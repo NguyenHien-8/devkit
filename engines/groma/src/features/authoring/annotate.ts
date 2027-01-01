@@ -1,13 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-
-import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { withPlannedParts } from '../drafts/graph.ts'
 import { draftsIn, storedDrafts } from '../drafts/stored-drafts.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { withDirectChildren } from '../model/element-children.ts'
-import { reviewRepositoryLinks } from '../validation/lint-drift.ts'
-import { moveBlocker } from './movable.ts'
-import { resolveFlows } from '../relationships/flow-model.ts'
 import { resolveGroups } from '../model/group-model.ts'
 import { elementOrigin } from '../model/origin.ts'
 import type {
@@ -15,12 +11,17 @@ import type {
   AnnotatedElement,
   ArchitectureModel,
   ArchitectureRecords,
-  UnresolvedFlowStep,
   ArchitectureRelationship,
+  UnresolvedFlowStep,
 } from '../model/types.ts'
+import { resolveFlows } from '../relationships/flow-model.ts'
+import { reviewRepositoryLinks } from '../validation/lint-drift.ts'
+import { moveBlocker } from './movable.ts'
 
 /** File footprint counts come from durable interactions, not a persisted analysis graph. */
-function connectionCounts(relationships: readonly ArchitectureRelationship[]): Map<string, { dependencies: number; dependents: number }> {
+function connectionCounts(
+  relationships: readonly ArchitectureRelationship[],
+): Map<string, { dependencies: number; dependents: number }> {
   const outgoing = new Map<string, Set<string>>()
   const incoming = new Map<string, Set<string>>()
   for (const relationship of relationships) {
@@ -33,12 +34,21 @@ function connectionCounts(relationships: readonly ArchitectureRelationship[]): M
       incoming.set(connection.target, sources)
     }
   }
-  return new Map([...new Set([...outgoing.keys(), ...incoming.keys()])].map(file => [file, {
-    dependencies: outgoing.get(file)?.size ?? 0, dependents: incoming.get(file)?.size ?? 0,
-  }]))
+  return new Map(
+    [...new Set([...outgoing.keys(), ...incoming.keys()])].map(file => [
+      file,
+      {
+        dependencies: outgoing.get(file)?.size ?? 0,
+        dependents: incoming.get(file)?.size ?? 0,
+      },
+    ]),
+  )
 }
 
-function optionalAnnotatedFields(element: ReturnType<typeof buildArchitectureModel>['elements'][number], group?: string) {
+function optionalAnnotatedFields(
+  element: ReturnType<typeof buildArchitectureModel>['elements'][number],
+  group?: string,
+) {
   return {
     ...(element.project === undefined ? {} : { project: element.project }),
     ...(group === undefined ? {} : { group }),
@@ -55,19 +65,26 @@ interface AnnotateOptions {
 }
 
 /** Resolves the stored records into the elements, relationships, groups and flows a viewer reads, with what the drafts plan. */
-export function annotateArchitecture(records: ArchitectureRecords, options: AnnotateOptions = {}): AnnotatedArchitectureModel {
+export function annotateArchitecture(
+  records: ArchitectureRecords,
+  options: AnnotateOptions = {},
+): AnnotatedArchitectureModel {
   return withPlannedParts(annotateCurrentArchitecture(records, options))
 }
 
 /** The same without what the drafts plan. A combined map adds that once, for all its projects. */
-export function annotateCurrentArchitecture(records: ArchitectureRecords, options: AnnotateOptions = {}): AnnotatedArchitectureModel {
+export function annotateCurrentArchitecture(
+  records: ArchitectureRecords,
+  options: AnnotateOptions = {},
+): AnnotatedArchitectureModel {
   const model = options.model ?? buildArchitectureModel(records.documents)
   const counts = connectionCounts(model.relationships)
   const documents = new Map(records.documents.map(document => [document.sourceFilename, document]))
   const unresolvedFlowSteps: UnresolvedFlowStep[] = []
-  const staleRelationships = options.reviewRoot === undefined
-    ? []
-    : reviewRepositoryLinks(options.reviewRoot, records.documents, model.elements).stale
+  const staleRelationships =
+    options.reviewRoot === undefined
+      ? []
+      : reviewRepositoryLinks(options.reviewRoot, records.documents, model.elements).stale
   const flows = resolveFlows(records.flows, model, options.reviewRoot === undefined ? undefined : unresolvedFlowSteps)
   const groups = resolveGroups(records.groups, model)
   const groupOfMember = new Map(groups.flatMap(group => group.memberIds.map(memberId => [memberId, group.id] as const)))
@@ -82,10 +99,14 @@ export function annotateCurrentArchitecture(records: ArchitectureRecords, option
     children: [],
     external: element.external,
     ...optionalAnnotatedFields(element, groupOfMember.get(element.id)),
-    code: element.code.map(reference => ({ ...reference, ...(counts.get(reference.file) ?? { dependencies: 0, dependents: 0 }) })),
+    code: element.code.map(reference => ({
+      ...reference,
+      ...(counts.get(reference.file) ?? { dependencies: 0, dependents: 0 }),
+    })),
     // The web pane offers a new parent only for a component the write would move.
-    movable: element.kind === 'component'
-      && moveBlocker(element, documents.get(element.sourceFilename)!.body, model.relationships, flows) === undefined,
+    movable:
+      element.kind === 'component' &&
+      moveBlocker(element, documents.get(element.sourceFilename)!.body, model.relationships, flows) === undefined,
     origin: elementOrigin(element),
   }))
 
@@ -109,20 +130,19 @@ export function annotateCurrentArchitecture(records: ArchitectureRecords, option
 }
 
 /** Measures each code file and its element total; an unreadable file counts 0. */
-export async function attachCodeLines(
-  repositoryRoot: string,
-  elements: AnnotatedElement[],
-): Promise<void> {
+export async function attachCodeLines(repositoryRoot: string, elements: AnnotatedElement[]): Promise<void> {
   const files = new Set(elements.flatMap(element => element.code.map(ref => ref.file)))
   const lineCounts = new Map<string, number>()
-  await Promise.all([...files].map(async file => {
-    try {
-      const text = await readFile(path.join(repositoryRoot, file), 'utf8')
-      lineCounts.set(file, text.split('\n').length)
-    } catch {
-      lineCounts.set(file, 0)
-    }
-  }))
+  await Promise.all(
+    [...files].map(async file => {
+      try {
+        const text = await readFile(path.join(repositoryRoot, file), 'utf8')
+        lineCounts.set(file, text.split('\n').length)
+      } catch {
+        lineCounts.set(file, 0)
+      }
+    }),
+  )
   for (const element of elements) {
     element.code = element.code.map(reference => ({
       ...reference,

@@ -55,7 +55,10 @@ export function moduleOperationId(file: string): string {
 }
 
 /** php-parser flags PHP 8.1's valid named argument after unpacking; its parsed argument remains intact. */
-function validNamedAfterUnpack(tree: Program, error: { message: string; loc?: { start: { offset: number } } | null }): boolean {
+function validNamedAfterUnpack(
+  tree: Program,
+  error: { message: string; loc?: { start: { offset: number } } | null },
+): boolean {
   if (!error.message.startsWith('Unexpected non-variadic argument after a variadic argument')) return false
   const offset = error.loc?.start.offset
   if (offset === undefined) return false
@@ -74,8 +77,11 @@ function validNamedAfterUnpack(tree: Program, error: { message: string; loc?: { 
 
 /** PHP syntax through 8.4; real parser errors throw instead of producing a partial tree. */
 export function parsePhp(file: string, source: string): Program {
-  const parser = new Engine({ parser: { version: '8.4', suppressErrors: true },
-    ast: { withPositions: true }, lexer: { short_tags: true } })
+  const parser = new Engine({
+    parser: { version: '8.4', suppressErrors: true },
+    ast: { withPositions: true },
+    lexer: { short_tags: true },
+  })
   const tree = parser.parseCode(source, file)
   const invalid = tree.errors.find(error => !validNamedAfterUnpack(tree, error))
   if (invalid !== undefined) throw invalid
@@ -113,17 +119,19 @@ export interface NameScope {
 
 /** The fully qualified name a class reference or attribute states, through the file's `use` aliases. */
 export function typeName(node: Fields | string | undefined, scope: NameScope): string | undefined {
-  if (typeof node !== 'string' && (node?.kind === 'selfreference' || node?.kind === 'staticreference')) return scope.type
+  if (typeof node !== 'string' && (node?.kind === 'selfreference' || node?.kind === 'staticreference'))
+    return scope.type
   if (typeof node !== 'string' && node?.kind !== 'name') return undefined
   const written = typeof node === 'string' ? node : String(node.name)
   if (written.startsWith('\\')) return qualifiedName(written)
   const [head, ...rest] = written.split('\\')
-  const imported = scope.imports.get(head!)
+  const imported = scope.imports.get(head)
   if (imported !== undefined) return [imported, ...rest].join('\\')
   return symbolName(scope.namespace, written)
 }
 
 export function children(node: Syntax): Syntax[] {
-  return Object.entries(node).filter(([key]) => !['loc', 'leadingComments', 'trailingComments'].includes(key))
-    .flatMap(([, value]) => Array.isArray(value) ? value.filter(isSyntax) : isSyntax(value) ? [value] : [])
+  return Object.entries(node)
+    .filter(([key]) => !['loc', 'leadingComments', 'trailingComments'].includes(key))
+    .flatMap(([, value]) => (Array.isArray(value) ? value.filter(isSyntax) : isSyntax(value) ? [value] : []))
 }

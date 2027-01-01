@@ -1,12 +1,12 @@
 import { resolveTaskFlow, resolveTaskReference } from '../../work/pins.ts'
+import { closeWork } from '../../work/tui/work/model.ts'
 import type { CodeFile } from '../shared/source/structure.ts'
+import { viewerTheme } from './atoms/theme.ts'
 import { openFlow } from './flow-navigation.ts'
+import { detailsContentWidth } from './layout.ts'
 import type { TerminalViewModel } from './model.ts'
 import type { ViewerAction, ViewerFocus, ViewerState } from './navigation.ts'
 import { goToChoice } from './navigation-selection.ts'
-import { viewerTheme } from './atoms/theme.ts'
-import { detailsContentWidth } from './layout.ts'
-import { closeWork } from '../../work/tui/work/model.ts'
 import { outlineRowKey, outlineSymbols, taskRecordView } from './panes/details.ts'
 
 export interface CodeStructureState {
@@ -45,8 +45,13 @@ function outlineStops(state: OutlineState): OutlineStop[] {
   const structure = state.codeStructure
   if (state.detailsTab !== 'how' || structure === undefined || structure.elementId !== state.currentId) return []
   // readCodeStructure returns files in the component's Code order, the order the pane draws them.
-  return structure.files.flatMap(file => outlineSymbols(file)
-    .map((symbol, row) => ({ key: outlineRowKey(file.file, row), file: file.file, line: symbol.line })))
+  return structure.files.flatMap(file =>
+    outlineSymbols(file).map((symbol, row) => ({
+      key: outlineRowKey(file.file, row),
+      file: file.file,
+      line: symbol.line,
+    })),
+  )
 }
 
 /** The details cursor keys of the How tab's outline rows, in authored order. */
@@ -58,7 +63,12 @@ export function outlineStopKeys(state: OutlineState): string[] {
 export function toggleOverlay(current: ViewerState, shows: DetailsOverlay['shows']): ViewerState {
   const { overlay } = current
   if (overlay?.shows === shows) return { ...current, overlay: undefined, focus: overlay.before, detailsScroll: 0 }
-  return { ...current, overlay: { shows, before: overlay?.before ?? current.focus }, focus: 'details', detailsScroll: 0 }
+  return {
+    ...current,
+    overlay: { shows, before: overlay?.before ?? current.focus },
+    focus: 'details',
+    detailsScroll: 0,
+  }
 }
 
 /** While the profile or the keys box lies over the details, Escape closes it, and it has the keys of the details: the arrows scroll it. */
@@ -74,10 +84,7 @@ function scrollDetails(current: ViewerState, step: 1 | -1): ViewerState {
 }
 
 /** Cursor stops in the selected element's details. */
-function detailsStops(
-  state: ViewerState,
-  commandIds: readonly string[],
-): string[] {
+function detailsStops(state: ViewerState, commandIds: readonly string[]): string[] {
   if (state.sourceView !== undefined || state.diffView !== undefined) return []
   return [...outlineStopKeys(state), ...commandIds]
 }
@@ -103,7 +110,16 @@ export function reduceDetailsNavigation(
 /** Read each rendered row, selecting a link only when its row is reached. */
 function recordContent(world: TerminalViewModel, current: ViewerState) {
   const item = world.work?.items.find(item => item.id === current.taskRecord?.id)
-  return item === undefined ? undefined : taskRecordView(viewerTheme(), item, current.taskRecord?.details, detailsContentWidth(current), current.taskRecord?.row, current.taskRecord?.diff?.files)
+  return item === undefined
+    ? undefined
+    : taskRecordView(
+        viewerTheme(),
+        item,
+        current.taskRecord?.details,
+        detailsContentWidth(current),
+        current.taskRecord?.row,
+        current.taskRecord?.diff?.files,
+      )
 }
 
 function moveRecordCursor(world: TerminalViewModel, current: ViewerState, step: 1 | -1): ViewerState {
@@ -138,9 +154,7 @@ function moveDetailsCursor(current: ViewerState, stops: readonly string[], step:
   return { ...current, actionCursor: stops[index + step], detailsScroll: 0 }
 }
 
-function openDetailsCursor(
-  current: ViewerState,
-): ViewerState | undefined {
+function openDetailsCursor(current: ViewerState): ViewerState | undefined {
   const stop = outlineStops(current).find(candidate => candidate.key === current.actionCursor)
   if (stop === undefined) return undefined
   return {

@@ -24,7 +24,8 @@ export function idsInFocus(lit: Lit | undefined): string[] {
 }
 
 /** What a box or a name has to do with what is lit. With nothing lit, everything is at rest. */
-export type Role = 'resting' | 'chosen' | 'uses' | 'used by' | 'both ways' | 'involved' | 'step source' | 'step target' | 'quiet'
+export type Role =
+  'resting' | 'chosen' | 'uses' | 'used by' | 'both ways' | 'involved' | 'step source' | 'step target' | 'quiet'
 
 /** Whether a role is drawn in the accent. */
 export function isLit(role: Role): boolean {
@@ -44,7 +45,10 @@ export function rolesOf(lit: Lit | undefined, { places, boxes }: MapLayout): (pl
   give('involved', keysOf(lit.involved))
   give('used by', usedBy)
   give('uses', uses)
-  give('both ways', uses.filter(key => usedBy.includes(key)))
+  give(
+    'both ways',
+    uses.filter(key => usedBy.includes(key)),
+  )
   if (lit.step !== undefined) {
     give('step source', keysOf([lit.step.source]))
     give('step target', keysOf([lit.step.target]))

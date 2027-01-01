@@ -1,6 +1,6 @@
-import { Worker } from 'node:worker_threads'
 import { access } from 'node:fs/promises'
-import { parseScanObservation, type CodeFile, type ScannerPlugin, type SourceReference } from '@groma/scanner'
+import { Worker } from 'node:worker_threads'
+import { type CodeFile, parseScanObservation, type ScannerPlugin, type SourceReference } from '@groma/scanner'
 
 const worker = new URL('../dist/worker/runtime.js', import.meta.url)
 
@@ -8,13 +8,27 @@ const worker = new URL('../dist/worker/runtime.js', import.meta.url)
 const isSource = (file: string) => file.endsWith('.py')
 
 /** Scans the files, or outlines them when references are given. */
-function run(workerData: { root: string; files?: readonly string[]; references?: readonly SourceReference[] }): Promise<string> {
+function run(workerData: {
+  root: string
+  files?: readonly string[]
+  references?: readonly SourceReference[]
+}): Promise<string> {
   return new Promise((resolve, reject) => {
     const thread = new Worker(worker, { workerData })
     let settled = false
-    thread.once('message', (result: string) => { settled = true; void thread.terminate(); resolve(result) })
-    thread.once('error', error => { settled = true; void thread.terminate(); reject(new Error(`PYTHON_SCAN_FAILED: ${error instanceof Error ? error.message : String(error)}`)) })
-    thread.once('exit', code => { if (!settled && code !== 0) reject(new Error(`PYTHON_SCAN_FAILED: Worker exited with code ${code}.`)) })
+    thread.once('message', (result: string) => {
+      settled = true
+      void thread.terminate()
+      resolve(result)
+    })
+    thread.once('error', error => {
+      settled = true
+      void thread.terminate()
+      reject(new Error(`PYTHON_SCAN_FAILED: ${error instanceof Error ? error.message : String(error)}`))
+    })
+    thread.once('exit', code => {
+      if (!settled && code !== 0) reject(new Error(`PYTHON_SCAN_FAILED: Worker exited with code ${code}.`))
+    })
   })
 }
 

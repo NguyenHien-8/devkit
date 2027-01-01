@@ -1,10 +1,10 @@
 import { diffWordsWithSpace } from 'diff'
-import type { ComponentChange, ChangeStatus, Comparison } from '../../comparison.ts'
 import { formatTags } from '../../../model/tags.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 import { heading, paragraph } from '../../../visualization/web/atoms/text.ts'
-import { isChange } from './tree.ts'
 import { fileDiffRow } from '../../../visualization/web/source/diff-view.ts'
+import type { ChangeStatus, Comparison, ComponentChange } from '../../comparison.ts'
+import { isChange } from './tree.ts'
 
 export function changeBadge(status: ChangeStatus): HTMLElement {
   const badge = document.createElement('span')
@@ -18,12 +18,21 @@ export function changeBadge(status: ChangeStatus): HTMLElement {
 export function textChanges(before: string, after: string) {
   const parts = diffWordsWithSpace(before, after)
   const changed = parts.filter(part => part.added || part.removed).reduce((total, part) => total + part.value.length, 0)
-  const mode = before === after ? 'same' : before === '' ? 'added' : after === '' ? 'removed'
-    : changed / (before.length + after.length) >= .5 ? 'rewrite' : 'words'
+  const mode =
+    before === after
+      ? 'same'
+      : before === ''
+        ? 'added'
+        : after === ''
+          ? 'removed'
+          : changed / (before.length + after.length) >= 0.5
+            ? 'rewrite'
+            : 'words'
   const spaced = parts.flatMap((part, index) => {
     const previous = parts[index - 1]
     return previous?.removed && part.added && !/\s$/.test(previous.value) && !/^\s/.test(part.value)
-      ? [{ value: ' ', added: false, removed: false, count: 0 }, part] : [part]
+      ? [{ value: ' ', added: false, removed: false, count: 0 }, part]
+      : [part]
   })
   return { mode, parts: spaced }
 }
@@ -45,7 +54,12 @@ function textVersions(className: string, mode: string, before: string, after: st
   return versions
 }
 
-function changedText(className: string, before: string | undefined, after: string | undefined, prose = false): HTMLElement {
+function changedText(
+  className: string,
+  before: string | undefined,
+  after: string | undefined,
+  prose = false,
+): HTMLElement {
   const text = paragraph(className, '')
   if (before === undefined || after === undefined || before === after) {
     text.textContent = after ?? before ?? ''
@@ -54,7 +68,10 @@ function changedText(className: string, before: string | undefined, after: strin
   const { mode, parts } = textChanges(before, after)
   if (prose && mode !== 'words') return textVersions(className, mode, before, after)
   for (const part of parts) {
-    if (!part.added && !part.removed) { text.append(part.value); continue }
+    if (!part.added && !part.removed) {
+      text.append(part.value)
+      continue
+    }
     const fragment = document.createElement(part.added ? 'ins' : 'del')
     fragment.textContent = part.value
     text.append(fragment)
@@ -63,8 +80,14 @@ function changedText(className: string, before: string | undefined, after: strin
 }
 
 const fields = [
-  ['title', 'name', 'what'], ['technology', 'technology', 'how'], ['parent', 'parent', 'what'],
-  ['group', 'group', 'what'], ['color', 'color', 'what'], ['icon', 'icon', 'what'], ['origin', 'status', 'what'], ['draft', 'draft', 'what'],
+  ['title', 'name', 'what'],
+  ['technology', 'technology', 'how'],
+  ['parent', 'parent', 'what'],
+  ['group', 'group', 'what'],
+  ['color', 'color', 'what'],
+  ['icon', 'icon', 'what'],
+  ['origin', 'status', 'what'],
+  ['draft', 'draft', 'what'],
 ] as const
 
 export function componentReasons(change: ComponentChange | undefined) {
@@ -76,13 +99,18 @@ export function componentReasons(change: ComponentChange | undefined) {
   }
   for (const [key, label, tab] of fields) if (before[key] !== after[key]) reasons.push({ key, label, tab })
   if (formatTags(before.tags) !== formatTags(after.tags)) reasons.push({ key: 'tags', label: 'tags', tab: 'what' })
-  const ownership = (element: typeof before) => JSON.stringify(element.code.map(({ scanner, file, symbol }) => [scanner, file, symbol]).sort())
+  const ownership = (element: typeof before) =>
+    JSON.stringify(element.code.map(({ scanner, file, symbol }) => [scanner, file, symbol]).sort())
   if (ownership(before) !== ownership(after)) reasons.push({ key: 'ownership', label: 'ownership', tab: 'how' })
   const files = change.files.filter(file => file.status !== 'unchanged')
   if (files.length > 0) {
     const added = files.reduce((sum, file) => sum + file.additions, 0)
     const removed = files.reduce((sum, file) => sum + file.deletions, 0)
-    reasons.push({ key: 'files', label: `${files.length} ${files.length === 1 ? 'file' : 'files'} +${added} −${removed}`, tab: 'how' })
+    reasons.push({
+      key: 'files',
+      label: `${files.length} ${files.length === 1 ? 'file' : 'files'} +${added} −${removed}`,
+      tab: 'how',
+    })
   }
   return reasons
 }
@@ -90,16 +118,29 @@ export function componentReasons(change: ComponentChange | undefined) {
 /** Only source and ownership changes start in build evidence; an explicit URL tab still wins. */
 export function comparisonDefaultTab(change: ComponentChange | undefined): 'what' | 'how' {
   const reasons = componentReasons(change)
-  return reasons.length > 0 && reasons.every(reason => reason.key === 'ownership' || reason.key === 'files') ? 'how' : 'what'
+  return reasons.length > 0 && reasons.every(reason => reason.key === 'ownership' || reason.key === 'files')
+    ? 'how'
+    : 'what'
 }
 
-export function comparisonReasons(change: ComponentChange, comparison: Comparison, world: ArchitectureGraph,
-  onTab: (tab: 'what' | 'how') => void): HTMLElement | undefined {
+export function comparisonReasons(
+  change: ComponentChange,
+  comparison: Comparison,
+  world: ArchitectureGraph,
+  onTab: (tab: 'what' | 'how') => void,
+): HTMLElement | undefined {
   if (change.status !== 'modified') return undefined
   const reasons = componentReasons(change)
   const id = (change.after ?? change.before)!.representationId
-  const count = world.relationships.filter(item => (item.source === id || item.target === id) && isChange(comparison.relationships[item.id])).length
-  if (count > 0) reasons.push({ key: 'relationships', label: `${count} ${count === 1 ? 'relationship' : 'relationships'}`, tab: 'what' })
+  const count = world.relationships.filter(
+    item => (item.source === id || item.target === id) && isChange(comparison.relationships[item.id]),
+  ).length
+  if (count > 0)
+    reasons.push({
+      key: 'relationships',
+      label: `${count} ${count === 1 ? 'relationship' : 'relationships'}`,
+      tab: 'what',
+    })
   const line = paragraph('comparison-reasons', 'Changed: ')
   for (const [index, reason] of reasons.entries()) {
     if (index > 0) line.append(', ')
@@ -127,7 +168,8 @@ function changedField(body: Element, label: string, before: string | undefined, 
 
 export function comparisonOverview(body: Element, change: ComponentChange, world: ArchitectureGraph): void {
   const { before, after } = change
-  const prose = (element: typeof before, key: 'description' | 'overview') => element === undefined ? undefined : element[key] ?? ''
+  const prose = (element: typeof before, key: 'description' | 'overview') =>
+    element === undefined ? undefined : (element[key] ?? '')
   for (const key of ['description', 'overview'] as const) {
     if (before?.[key] || after?.[key]) body.append(changedText(key, prose(before, key), prose(after, key), true))
   }
@@ -146,13 +188,24 @@ export function comparisonOverview(body: Element, change: ComponentChange, world
 
 export function comparisonTechnology(body: Element, change: ComponentChange): void {
   if (!change.before?.technology && !change.after?.technology) return
-  body.append(heading('Technology'), changedText('comparison-technology', change.before === undefined ? undefined : change.before.technology ?? '', change.after === undefined ? undefined : change.after.technology ?? ''))
+  body.append(
+    heading('Technology'),
+    changedText(
+      'comparison-technology',
+      change.before === undefined ? undefined : (change.before.technology ?? ''),
+      change.after === undefined ? undefined : (change.after.technology ?? ''),
+    ),
+  )
 }
 
 function ownership(file: string, change: ComponentChange): HTMLElement | undefined {
   if (change.before === undefined || change.after === undefined) return undefined
-  const describe = (element: typeof change.before) => element?.code.filter(code => code.file === file)
-    .map(code => `${code.scanner}${code.symbol === undefined ? '' : ` · ${code.symbol}`}`).sort().join(', ') ?? ''
+  const describe = (element: typeof change.before) =>
+    element?.code
+      .filter(code => code.file === file)
+      .map(code => `${code.scanner}${code.symbol === undefined ? '' : ` · ${code.symbol}`}`)
+      .sort()
+      .join(', ') ?? ''
   const before = describe(change.before)
   const after = describe(change.after)
   if (before === after) return undefined

@@ -1,6 +1,6 @@
 import type { TagCount } from '../../../model/tags.ts'
-import type { TagFocus } from '../../tag-selection.ts'
 import { bindPopover } from '../../../visualization/web/atoms/popover.ts'
+import type { TagFocus } from '../../tag-selection.ts'
 
 interface TagListActions {
   toggle(tag: string): void
@@ -224,7 +224,9 @@ export function bindTagList(host: HTMLElement, button: HTMLButtonElement, action
   return {
     open: openList,
     close: closeList,
-    get previewedTag() { return previewed },
+    get previewedTag() {
+      return previewed
+    },
     endPreview: () => preview(undefined),
     paintFocus,
     /** Only a new architecture replaces rows. A focus change leaves the current row usable. */

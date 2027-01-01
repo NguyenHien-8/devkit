@@ -17,14 +17,19 @@ interface FunctionBody {
 }
 
 function declaredName(node: Node): string {
-  return node.childrenForFieldName('name').map(part => part.text).join('')
+  return node
+    .childrenForFieldName('name')
+    .map(part => part.text)
+    .join('')
 }
 
 function implementationName(node: Node): string {
   const target = node.childForFieldName('type')!
   if (target.type !== 'type_path') return target.text
-  return target.namedChildren.filter(child => child.type === 'type_segment')
-    .map(segment => segment.firstNamedChild!.text).join('.')
+  return target.namedChildren
+    .filter(child => child.type === 'type_segment')
+    .map(segment => segment.firstNamedChild!.text)
+    .join('.')
 }
 
 function items(root: Node): Item[] {
@@ -32,7 +37,10 @@ function items(root: Node): Item[] {
   const result: Item[] = []
   for (const node of root.namedChildren) {
     if (node.type === 'namespace_item') {
-      namespace = node.namedChildren.filter(part => !part.isExtra).map(part => part.text).join('.')
+      namespace = node.namedChildren
+        .filter(part => !part.isExtra)
+        .map(part => part.text)
+        .join('.')
     } else if (node.type === 'impl_item') {
       result.push({ node, namespace, name: implementationName(node), line: node.startPosition.row + 1 })
     } else if (node.type === 'fn_item' || types.has(node.type)) {
@@ -66,7 +74,12 @@ function declaredTypes(all: Item[], entries: readonly string[]) {
   for (const { node, namespace, name, line } of all) {
     if (!types.has(node.type)) continue
     owners.set(`${namespace}:${name}`, {
-      kind: 'type', name, line, visibility: visibility(node), entry: entries.includes(name), members: [],
+      kind: 'type',
+      name,
+      line,
+      visibility: visibility(node),
+      entry: entries.includes(name),
+      members: [],
     })
   }
 
@@ -85,8 +98,14 @@ export function declarations(root: Node, entries: readonly string[] = []) {
     const declared = owners.get(key)
     if (declared) return declared
     // Declared types enter the outline at their own line. Only a type from another file needs a row here.
-    const type: CodeType = { kind: 'type', name, line: item.line, visibility: 'public',
-      entry: entries.includes(name), members: [] }
+    const type: CodeType = {
+      kind: 'type',
+      name,
+      line: item.line,
+      visibility: 'public',
+      entry: entries.includes(name),
+      members: [],
+    }
     owners.set(key, type)
     outline.push(type)
     return type

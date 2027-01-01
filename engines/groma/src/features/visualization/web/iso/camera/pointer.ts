@@ -1,6 +1,6 @@
 import type { Point } from '../../../../model/types.ts'
-import { wheelAction } from './camera.ts'
 import type { IsoMap } from '../painting/map.ts'
+import { wheelAction } from './camera.ts'
 
 /** A drag that a tool took over from the map. Points are in the map pane. */
 export interface ToolDrag {
@@ -56,13 +56,17 @@ export function bindMapPointer(host: HTMLElement, map: IsoMap, actions: MapPoint
   }
 
   /** The pane takes the wheel wherever the cursor is, pins included; the Live work island keeps it for its chip strip. */
-  host.addEventListener('wheel', event => {
-    if (event.target instanceof Element && event.target.closest('#work')) return
-    event.preventDefault()
-    const step = wheelAction(event)
-    if (step.kind === 'pan') actions.pan(step.dx, step.dy)
-    else actions.zoom(step.factor, inPane(event.clientX, event.clientY))
-  }, { passive: false })
+  host.addEventListener(
+    'wheel',
+    event => {
+      if (event.target instanceof Element && event.target.closest('#work')) return
+      event.preventDefault()
+      const step = wheelAction(event)
+      if (step.kind === 'pan') actions.pan(step.dx, step.dy)
+      else actions.zoom(step.factor, inPane(event.clientX, event.clientY))
+    },
+    { passive: false },
+  )
 
   /** Where each pressed pointer was last seen; while two are pressed, they pinch. */
   const pointers = new Map<number, Point>()
@@ -95,14 +99,17 @@ export function bindMapPointer(host: HTMLElement, map: IsoMap, actions: MapPoint
       toolDrag?.cancel()
       toolDrag = undefined
     }
-    press = pointers.size > 1 ? null : {
-      id: event.pointerId,
-      start,
-      targetId: map.hitId(event.target),
-      onSheet: map.isSheet(event.target),
-      projectEdit: map.isProjectEdit(event.target),
-      additive: event.shiftKey,
-    }
+    press =
+      pointers.size > 1
+        ? null
+        : {
+            id: event.pointerId,
+            start,
+            targetId: map.hitId(event.target),
+            onSheet: map.isSheet(event.target),
+            projectEdit: map.isProjectEdit(event.target),
+            additive: event.shiftKey,
+          }
     map.svg.setPointerCapture(event.pointerId)
   })
 

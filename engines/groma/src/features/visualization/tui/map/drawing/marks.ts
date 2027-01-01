@@ -1,9 +1,9 @@
-import type { WorkStage } from '../../../../work/pins.ts'
 import { mixColour } from '../../../../settings/themes/mix.ts'
+import type { WorkStage } from '../../../../work/pins.ts'
 import type { MapColors } from '../../atoms/colors.ts'
 import { textWidth } from '../../atoms/text.ts'
-import { FRAME_ROOM } from '../layout/text.ts'
 import type { MapBox } from '../layout/layout.ts'
+import { FRAME_ROOM } from '../layout/text.ts'
 import type { Role } from '../lit.ts'
 import type { Pen } from './pen.ts'
 
@@ -57,7 +57,8 @@ export function drawTask({ taskId, others, stage, selected }: TaskMark, { bounds
   const ink = selected ? colors.ink : taskInk(stage, pen.cellAt(bounds)?.ground ?? colors.paper, colors)
   pen.put(bounds, TASK_MARKS[stage].glyph, ink, true)
   const id = ` ${taskId}${others > 0 ? ` +${others}` : ''} `
-  if (textWidth(title) + FRAME_ROOM + textWidth(id) <= width) pen.write({ x: x + width - 1 - textWidth(id), y }, id, ink, selected)
+  if (textWidth(title) + FRAME_ROOM + textWidth(id) <= width)
+    pen.write({ x: x + width - 1 - textWidth(id), y }, id, ink, selected)
 }
 
 /** Marks one end of a flow's step in front of a box's title. Names carry these marks themselves. */

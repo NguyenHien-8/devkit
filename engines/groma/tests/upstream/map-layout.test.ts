@@ -1,17 +1,27 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-
-import type { CellRect } from '../../src/features/visualization/layout/types.ts'
+import assert from 'node:assert/strict'
 import type { Bounds } from '../../src/features/model/types.ts'
+import type { CellRect } from '../../src/features/visualization/layout/types.ts'
 import { textWidth } from '../../src/features/visualization/tui/atoms/text.ts'
 import { fits, type Size } from '../../src/features/visualization/tui/map/bounds.ts'
 import { layoutOf, type MapBox, type MapLayout } from '../../src/features/visualization/tui/map/layout/layout.ts'
 import { ZOOMS, type Zoom } from '../../src/features/visualization/tui/map/zoom.ts'
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
-import { box, largeWorldFixtureRoot, navigationWorld, openclawFixtureRoot, terminalModel, worldOf } from '../../tests/support/helpers.ts'
+import {
+  box,
+  largeWorldFixtureRoot,
+  navigationWorld,
+  openclawFixtureRoot,
+  terminalModel,
+  worldOf,
+} from '../../tests/support/helpers.ts'
 
 const CELL = { x: 0, y: 0, width: 1, height: 1 }
-const WINDOWS = [{ width: 200, height: 52 }, { width: 120, height: 32 }, { width: 80, height: 20 }]
+const WINDOWS = [
+  { width: 200, height: 52 },
+  { width: 120, height: 32 },
+  { width: 80, height: 20 },
+]
 
 /** One container with two groups, one without any, a person and an external system. */
 function groupedWorld() {
@@ -30,14 +40,25 @@ function groupedWorld() {
 /** A list whose two long names stand above each other in three columns and side by side in two, next to a higher list. */
 function longNamesWorld() {
   const list = (container: string, titles: readonly string[]) => {
-    const components = titles.map((title, index) => box(`${container}-${index}`, 'component', CELL, { parent: `observed:${container}`, title }))
-    return [box(container, 'container', CELL, { parent: 'observed:system', children: components.map(({ representationId }) => representationId) }), ...components]
+    const components = titles.map((title, index) =>
+      box(`${container}-${index}`, 'component', CELL, { parent: `observed:${container}`, title }),
+    )
+    return [
+      box(container, 'container', CELL, {
+        parent: 'observed:system',
+        children: components.map(({ representationId }) => representationId),
+      }),
+      ...components,
+    ]
   }
   const long = 'a component with a long name'
   return worldOf([
     box('system', 'system', CELL, { children: ['observed:mixed', 'observed:short'] }),
     ...list('mixed', ['first', 'second', long, long, 'third', 'fourth']),
-    ...list('short', Array.from({ length: 8 }, () => 'brief')),
+    ...list(
+      'short',
+      Array.from({ length: 8 }, () => 'brief'),
+    ),
   ])
 }
 
@@ -56,9 +77,14 @@ function setOut(model: TerminalViewModel): SetOut[] {
     ...[...islands, ...zones].map(({ key, rect }) => [key, rect] as const),
     ...[...slabs, ...buildings].map(({ representationId, rect }) => [representationId, rect] as const),
   ])
-  return ZOOMS.flatMap(zoom => WINDOWS.map(window => ({
-    layout: layoutOf(model, zoom, window), window, webRects, where: `at ${zoom} in ${window.width}x${window.height}`,
-  })))
+  return ZOOMS.flatMap(zoom =>
+    WINDOWS.map(window => ({
+      layout: layoutOf(model, zoom, window),
+      window,
+      webRects,
+      where: `at ${zoom} in ${window.width}x${window.height}`,
+    })),
+  )
 }
 
 async function setOutProjects(roots: readonly string[]): Promise<SetOut[]> {
@@ -70,8 +96,12 @@ async function setOutProjects(roots: readonly string[]): Promise<SetOut[]> {
 const realMaps = setOutProjects([openclawFixtureRoot, largeWorldFixtureRoot])
 
 function encloses(outer: Bounds, inner: Bounds): boolean {
-  return inner.x >= outer.x && inner.y >= outer.y
-    && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  )
 }
 
 function overlap(a: Bounds, b: Bounds): boolean {
@@ -114,11 +144,15 @@ interface Neighbours {
 }
 
 function neighboursOnWeb({ layout: { boxes }, webRects }: SetOut): Neighbours[] {
-  return boxes.flatMap(first => boxes.filter(({ parent }) => parent === first.parent).flatMap((second): Neighbours[] => {
-    const [a, b] = [webRects.get(first.key)!, webRects.get(second.key)!]
-    if (isLeftOnWeb(a, b)) return [{ first, second, axis: 'x' }]
-    return isAboveOnWeb(a, b) ? [{ first, second, axis: 'y' }] : []
-  }))
+  return boxes.flatMap(first =>
+    boxes
+      .filter(({ parent }) => parent === first.parent)
+      .flatMap((second): Neighbours[] => {
+        const [a, b] = [webRects.get(first.key)!, webRects.get(second.key)!]
+        if (isLeftOnWeb(a, b)) return [{ first, second, axis: 'x' }]
+        return isAboveOnWeb(a, b) ? [{ first, second, axis: 'y' }] : []
+      }),
+  )
 }
 
 /** Whether a box ends before another one starts, from left to right or from top to bottom. */
@@ -131,21 +165,27 @@ test.concurrent('every zoom draws one more C4 level, and the close-up draws the 
   // A group is no C4 level.
   const elements = new Set(model.elements.map(({ representationId }) => representationId))
   const drawn = (places: MapLayout['boxes'] | MapLayout['names']): string[] =>
-    places.flatMap(({ key }) => elements.has(key) ? key.replace('observed:', '') : []).sort()
+    places.flatMap(({ key }) => (elements.has(key) ? key.replace('observed:', '') : [])).sort()
   const at = (zoom: Zoom) => {
-    const { boxes, names } = layoutOf(model, zoom, WINDOWS[0]!)
+    const { boxes, names } = layoutOf(model, zoom, WINDOWS[0])
     return { boxes: drawn(boxes), names: drawn(names) }
   }
   assert.deepEqual(at('system'), { boxes: ['person', 'product', 'vendor'], names: [] })
   assert.deepEqual(at('containers'), { boxes: ['person', 'product', 'service', 'store', 'vendor'], names: [] })
-  assert.deepEqual(at('components'), { boxes: ['product', 'service', 'store'], names: ['person', 'read', 'rows', 'vendor', 'write'] })
-  assert.deepEqual(at('close-up'), { boxes: ['person', 'product', 'read', 'rows', 'service', 'store', 'vendor', 'write'], names: [] })
+  assert.deepEqual(at('components'), {
+    boxes: ['product', 'service', 'store'],
+    names: ['person', 'read', 'rows', 'vendor', 'write'],
+  })
+  assert.deepEqual(at('close-up'), {
+    boxes: ['person', 'product', 'read', 'rows', 'service', 'store', 'vendor', 'write'],
+    names: [],
+  })
 })
 
 test.concurrent('a component stands in its group, and the group in its container', () => {
   const model = groupedWorld()
   for (const zoom of ['components', 'close-up'] as const) {
-    const { boxes, places } = layoutOf(model, zoom, WINDOWS[0]!)
+    const { boxes, places } = layoutOf(model, zoom, WINDOWS[0])
     const read = places.get('observed:read')!
     const group = boxes.find(({ key }) => key === read.parent)!
     assert.deepEqual([group.kind, group.title, group.parent], ['group', 'Queries', 'observed:service'], zoom)
@@ -153,15 +193,16 @@ test.concurrent('a component stands in its group, and the group in its container
 })
 
 test.concurrent('at every zoom, boxes and names stand apart on what holds them and have room for their text', async () => {
-  for (const map of [...setOut(longNamesWorld()), ...await realMaps]) {
+  for (const map of [...setOut(longNamesWorld()), ...(await realMaps)]) {
     assertStandsApart(map)
     for (const item of map.layout.boxes) assertHoldsItsText(item, map.where)
-    for (const { title, bounds } of map.layout.names) assert.ok(textWidth(title) < bounds.width, `${title} is wider than its line ${map.where}`)
+    for (const { title, bounds } of map.layout.names)
+      assert.ok(textWidth(title) < bounds.width, `${title} is wider than its line ${map.where}`)
   }
 })
 
 test.concurrent('no zoom lets neighbours of the web map swap sides', async () => {
-  for (const map of [...setOut(navigationWorld()), ...await realMaps]) {
+  for (const map of [...setOut(navigationWorld()), ...(await realMaps)]) {
     for (const { first, second, axis } of neighboursOnWeb(map)) {
       if (endsBefore(second, first, axis)) assert.fail(`${first.title} and ${second.title} swap sides ${map.where}`)
     }
@@ -169,18 +210,24 @@ test.concurrent('no zoom lets neighbours of the web map swap sides', async () =>
 })
 
 test.concurrent('Components keeps the places of the web map in a window too small for them, so one more file moves no box', async () => {
-  const tooLarge = (await realMaps).filter(({ layout, window }) => layout.zoom === 'components' && !fits(layout, window))
+  const tooLarge = (await realMaps).filter(
+    ({ layout, window }) => layout.zoom === 'components' && !fits(layout, window),
+  )
   assert.equal(tooLarge.length, WINDOWS.length, 'the large world is larger than every window')
   for (const map of tooLarge) {
     for (const { first, second, axis } of neighboursOnWeb(map)) {
-      if (!endsBefore(first, second, axis)) assert.fail(`${first.title} no longer stands before ${second.title} ${map.where}`)
+      if (!endsBefore(first, second, axis))
+        assert.fail(`${first.title} no longer stands before ${second.title} ${map.where}`)
     }
   }
 })
 
 test.concurrent('System and Containers fold the rows of a wide web map to fit the window', async () => {
   const model = await terminalModel(largeWorldFixtureRoot)
-  for (const [zoom, window] of [['system', { width: 80, height: 20 }], ['containers', { width: 120, height: 32 }]] as const) {
+  for (const [zoom, window] of [
+    ['system', { width: 80, height: 20 }],
+    ['containers', { width: 120, height: 32 }],
+  ] as const) {
     assert.ok(fits(layoutOf(model, zoom, window), window), zoom)
   }
 })

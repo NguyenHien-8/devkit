@@ -1,31 +1,42 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { test } from 'bun:test'
 import { EMPTY_WORK_SNAPSHOT, type WorkSource } from '@devkit/work-source'
-import { loadProjectProfile, saveProjectProfile } from '../../src/features/workspaces/project-profile.ts'
 import { exportWebViewer } from '../../src/features/export/web/export.ts'
-import { startWebViewer } from '../../src/features/visualization/web/server.ts'
-import { bundledThemes } from '../../src/features/settings/themes/bundled.ts'
 import { sharingMetadata } from '../../src/features/export/web/sharing/metadata.ts'
+import { bundledThemes } from '../../src/features/settings/themes/bundled.ts'
+import { startWebViewer } from '../../src/features/visualization/web/server.ts'
+import { loadProjectProfile, saveProjectProfile } from '../../src/features/workspaces/project-profile.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/empty-project')
 const mappedFixture = path.resolve(import.meta.dir, '../../test/fixtures/source-view')
 
 function emptyWork(): WorkSource {
   return {
-    async read() { return EMPTY_WORK_SNAPSHOT },
-    async readItem() { throw new Error('No work items') },
-    watch() { return { close() {} } },
+    async read() {
+      return EMPTY_WORK_SNAPSHOT
+    },
+    async readItem() {
+      throw new Error('No work items')
+    },
+    watch() {
+      return { close() {} }
+    },
   }
 }
 
 async function headMetadata(html: string): Promise<Map<string, string>> {
   const fields = new Map<string, string>()
-  await new HTMLRewriter().on('head meta[property]', { element(element) {
-    fields.set(element.getAttribute('property')!, element.getAttribute('content')!)
-  } }).transform(new Response(html)).text()
+  await new HTMLRewriter()
+    .on('head meta[property]', {
+      element(element) {
+        fields.set(element.getAttribute('property')!, element.getAttribute('content')!)
+      },
+    })
+    .transform(new Response(html))
+    .text()
   return fields
 }
 
@@ -91,8 +102,12 @@ test.concurrent('Auto shares a light cover without inventing an unauthored proje
   try {
     await cp(fixture, root, { recursive: true })
     const project = await loadProjectProfile(root)
-    const fields = await headMetadata(`<html><head>${sharingMetadata(project!, bundledThemes, new URL('https://example.test/architecture/auto/'))}</head></html>`)
+    const fields = await headMetadata(
+      `<html><head>${sharingMetadata(project!, bundledThemes, new URL('https://example.test/architecture/auto/'))}</head></html>`,
+    )
     assert.equal(fields.get('og:image'), 'https://example.test/architecture/auto/cover-light.png')
     assert.equal(fields.has('og:description'), false)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

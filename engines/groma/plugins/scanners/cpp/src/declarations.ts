@@ -1,7 +1,17 @@
-import { storageIsStatic } from '../../c-storage.ts'
 import type { CodeVisibility, ScanInvocation, ScanOperation } from '@groma/scanner'
-import { declarationMacroEffect, declarationMacros, macroEscape, macroKeepsScope, macroCall, macroName, memberNameAlias, writtenReturnType, type CppMacros } from './macros.ts'
-import { conditionalKinds, field, functionName, nameParts, typeKinds, type Syntax } from './syntax.ts'
+import { storageIsStatic } from '../../c-storage.ts'
+import {
+  type CppMacros,
+  declarationMacroEffect,
+  declarationMacros,
+  macroCall,
+  macroEscape,
+  macroKeepsScope,
+  macroName,
+  memberNameAlias,
+  writtenReturnType,
+} from './macros.ts'
+import { conditionalKinds, field, functionName, nameParts, type Syntax, typeKinds } from './syntax.ts'
 
 interface Location {
   name: string
@@ -42,11 +52,18 @@ interface Scope {
   topLevel: boolean
   unknownOwner?: boolean
 }
-interface Collector extends CppDeclarations { file: string; macros: CppMacros }
+interface Collector extends CppDeclarations {
+  file: string
+  macros: CppMacros
+}
 
 /** Namespace const objects have internal linkage, except inline/extern or variable templates. */
 function constantBinding(node: Syntax): boolean {
-  const modifiers = new Set(node.namedChildren.filter(child => ['storage_class_specifier', 'type_qualifier'].includes(child.type)).map(child => child.text))
+  const modifiers = new Set(
+    node.namedChildren
+      .filter(child => ['storage_class_specifier', 'type_qualifier'].includes(child.type))
+      .map(child => child.text),
+  )
   if (node.parent?.type === 'template_declaration' || modifiers.has('volatile')) return false
   if (modifiers.has('inline') || modifiers.has('extern')) return false
   return modifiers.has('const') || modifiers.has('constexpr')
@@ -66,10 +83,11 @@ function parameterCount(parameters: Syntax | undefined, macros: CppMacros): numb
   if (!parameters) return undefined
   const values = parameters.namedChildren.filter(child => child.type !== 'comment')
   if (parameters.children.some(child => child.type === '...')) return undefined
-  if (values.some(child => !['parameter_declaration', 'optional_parameter_declaration'].includes(child.type))) return undefined
+  if (values.some(child => !['parameter_declaration', 'optional_parameter_declaration'].includes(child.type)))
+    return undefined
   const names = parameters.descendantsOfType(['identifier', 'type_identifier'])
   if (names.some(name => macros.definitions.has(name.text))) return undefined
-  if (values.length === 1 && field(values[0]!, 'type')?.text === 'void' && !field(values[0]!, 'declarator')) return 0
+  if (values.length === 1 && field(values[0], 'type')?.text === 'void' && !field(values[0], 'declarator')) return 0
   return values.length
 }
 
@@ -80,13 +98,24 @@ function addFunction(all: Collector, scope: Scope, node: Syntax, name: Syntax, b
   const prefix = scope.owner ? [scope.owner.qualified] : scope.namespace
   const qualified = [...prefix, ...parts.qualifier, parts.name].join('::')
   const knownScope = declarationMacros(node, all.macros).every(macro => macroKeepsScope(macro, all.macros))
-  const operation = body && knownScope ? { id: `${all.file}:${node.startIndex}`, file: all.file,
-    name: qualified, position: node.startIndex } : undefined
-  const fn: CppFunction = { ...parts, position: node.startIndex, qualified,
-    visibility: visibility(all, node, scope), topLevel: scope.topLevel,
-    owner: scope.owner?.qualified, namespace: scope.namespace, operation,
-    privateNamespace: scope.privateNamespace, conditional: Boolean(scope.conditional),
-    parameters: parameters?.text, parameterCount: parameterCount(parameters, all.macros) }
+  const operation =
+    body && knownScope
+      ? { id: `${all.file}:${node.startIndex}`, file: all.file, name: qualified, position: node.startIndex }
+      : undefined
+  const fn: CppFunction = {
+    ...parts,
+    position: node.startIndex,
+    qualified,
+    visibility: visibility(all, node, scope),
+    topLevel: scope.topLevel,
+    owner: scope.owner?.qualified,
+    namespace: scope.namespace,
+    operation,
+    privateNamespace: scope.privateNamespace,
+    conditional: Boolean(scope.conditional),
+    parameters: parameters?.text,
+    parameterCount: parameterCount(parameters, all.macros),
+  }
   all.functions.push(fn)
   scope.owner?.members.push(fn)
   if (!body || !operation) return
@@ -102,13 +131,19 @@ function addType(all: Collector, scope: Scope, node: Syntax): void {
   const name = field(node, 'name')
   if (!name) return
   const qualified = [...(scope.owner ? [scope.owner.qualified] : scope.namespace), name.text].join('::')
-  const type: CppType = { name: name.text, qualified, line: name.startPosition.row + 1,
-    position: node.startIndex, visibility: visibility(all, node, scope),
-    topLevel: scope.topLevel && !scope.owner, members: [] }
+  const type: CppType = {
+    name: name.text,
+    qualified,
+    line: name.startPosition.row + 1,
+    position: node.startIndex,
+    visibility: visibility(all, node, scope),
+    topLevel: scope.topLevel && !scope.owner,
+    members: [],
+  }
   all.types.push(type)
   const body = field(node, 'body')
-  if (body) walk(all, { ...scope, owner: type,
-    visibility: node.type === 'class_specifier' ? 'private' : 'public' }, body)
+  if (body)
+    walk(all, { ...scope, owner: type, visibility: node.type === 'class_specifier' ? 'private' : 'public' }, body)
 }
 
 function declaration(all: Collector, scope: Scope, node: Syntax): void {
@@ -148,9 +183,15 @@ function conditionalFunctions(all: Collector, scope: Scope, node: Syntax): void 
 }
 
 function visit(all: Collector, scope: Scope, node: Syntax): void {
-  if (['template_parameter_list', 'parameter_list', 'module_declaration', 'import_declaration'].includes(node.type)) return
+  if (['template_parameter_list', 'parameter_list', 'module_declaration', 'import_declaration'].includes(node.type))
+    return
   if (node.type === 'macro_qualified_definition') {
-    uncertain(all, node, macroName(node.namedChildren[0]!), 'A macro supplies the function owner; dependent declaration and caller facts are omitted.')
+    uncertain(
+      all,
+      node,
+      macroName(node.namedChildren[0]),
+      'A macro supplies the function owner; dependent declaration and caller facts are omitted.',
+    )
     return
   }
   if (node.type === 'conditional_function_definition') {
@@ -162,16 +203,26 @@ function visit(all: Collector, scope: Scope, node: Syntax): void {
     walk(all, { ...scope, owner: undefined, topLevel: false }, node)
     return
   }
-  if (node.type === 'namespace_definition') { namespace(all, scope, node); return }
-  if (typeKinds.has(node.type)) { addType(all, scope, node); return }
+  if (node.type === 'namespace_definition') {
+    namespace(all, scope, node)
+    return
+  }
+  if (typeKinds.has(node.type)) {
+    addType(all, scope, node)
+    return
+  }
   if (node.type === 'function_definition') {
     const declarator = field(node, 'declarator')
     const name = declarator && functionName(declarator)
     if (name) addFunction(all, scope, node, name, field(node, 'body'))
     return
   }
-  if (['declaration', 'field_declaration', 'type_definition'].includes(node.type)) { declaration(all, scope, node); return }
-  if (node.type === 'lambda_expression' || node.type.startsWith('preproc_') && !conditionalKinds.has(node.type)) return
+  if (['declaration', 'field_declaration', 'type_definition'].includes(node.type)) {
+    declaration(all, scope, node)
+    return
+  }
+  if (node.type === 'lambda_expression' || (node.type.startsWith('preproc_') && !conditionalKinds.has(node.type)))
+    return
   walk(all, scope, node)
 }
 
@@ -183,16 +234,21 @@ function sourceChildren(node: Syntax): Syntax[] {
 }
 
 function changesOwner(node: Syntax, macros: CppMacros): boolean {
-  if (typeKinds.has(node.type) || ['function_definition', 'conditional_function_definition'].includes(node.type)) return false
+  if (typeKinds.has(node.type) || ['function_definition', 'conditional_function_definition'].includes(node.type))
+    return false
   if (node.type.startsWith('preproc_') && !conditionalKinds.has(node.type)) return false
   const name = macroCall(node, macros)
-  return Boolean(name && !macroKeepsScope(node, macros)) || sourceChildren(node).some(child => changesOwner(child, macros))
+  return (
+    Boolean(name && !macroKeepsScope(node, macros)) || sourceChildren(node).some(child => changesOwner(child, macros))
+  )
 }
 
 function writtenBody(node: Syntax): Syntax | undefined {
   let current = node
   while (current.type === 'template_declaration') current = current.namedChildren.at(-1)!
-  return ['function_definition', 'conditional_function_definition'].includes(current.type) ? field(current, 'body') : undefined
+  return ['function_definition', 'conditional_function_definition'].includes(current.type)
+    ? field(current, 'body')
+    : undefined
 }
 
 function bodyEscapesOwner(node: Syntax, macros: CppMacros, depth = 0): boolean {
@@ -202,7 +258,8 @@ function bodyEscapesOwner(node: Syntax, macros: CppMacros, depth = 0): boolean {
     const closingDepth = macroEscape(node, macros)
     return closingDepth === undefined || closingDepth > depth
   }
-  const nested = depth + (['compound_statement', 'field_declaration_list', 'enumerator_list'].includes(node.type) ? 1 : 0)
+  const nested =
+    depth + (['compound_statement', 'field_declaration_list', 'enumerator_list'].includes(node.type) ? 1 : 0)
   return sourceChildren(node).some(child => bodyEscapesOwner(child, macros, nested))
 }
 
@@ -214,7 +271,11 @@ function opaqueMember(node: Syntax): boolean {
   return ['macro_invocation', 'macro_statement'].includes(node.type)
 }
 
-interface MacroFrame { scope: Scope; transparent: boolean; optional: boolean }
+interface MacroFrame {
+  scope: Scope
+  transparent: boolean
+  optional: boolean
+}
 
 function uncertain(all: Collector, node: Syntax, name: string, reason: string): void {
   all.uncertainties.push({ name, line: node.startPosition.row + 1, reason })
@@ -229,15 +290,18 @@ function opaqueScope(all: Collector, scope: Scope, node: Syntax, name: string): 
     return { ...scope, visibility: undefined }
   }
   uncertain(all, node, name, 'The macro can change the enclosing scope; later member ownership is unproven.')
-  if (scope.topLevel && !scope.owner) throw new Error(`cpp: ${all.file}:${node.startPosition.row + 1}: unknown scope boundary in macro ${name}.`)
+  if (scope.topLevel && !scope.owner)
+    throw new Error(`cpp: ${all.file}:${node.startPosition.row + 1}: unknown scope boundary in macro ${name}.`)
   return { ...scope, visibility: undefined, unknownOwner: true }
 }
 
-function macroScope(all: Collector, scope: Scope, frames: MacroFrame[], node: Syntax, name: string): Scope {
+function macroScope(all: Collector, initialScope: Scope, frames: MacroFrame[], node: Syntax, name: string): Scope {
+  let scope = initialScope
   all.macroUses.push(name)
   const boundary = all.macros.boundaries.get(name)
   if (!boundary) return opaqueScope(all, scope, node, name)
-  if (scope.owner) throw new Error(`cpp: ${all.file}:${node.startPosition.row + 1}: namespace/export macro inside a written type.`)
+  if (scope.owner)
+    throw new Error(`cpp: ${all.file}:${node.startPosition.row + 1}: namespace/export macro inside a written type.`)
   if (boundary.kind === 'namespace') {
     for (const names of boundary.namespaces) {
       frames.push({ scope, transparent: false, optional: false })
@@ -252,8 +316,14 @@ function macroScope(all: Collector, scope: Scope, frames: MacroFrame[], node: Sy
   }
   for (let index = 0; index < boundary.count; index++) {
     const frame = frames.pop()
-    if (!frame || boundary.optional && (!frame.transparent || !frame.optional) || frame.optional !== boundary.optional) {
-      throw new Error(`cpp: ${all.file}:${node.startPosition.row + 1}: ambiguous or unbalanced macro scope boundary ${name}.`)
+    if (
+      !frame ||
+      (boundary.optional && (!frame.transparent || !frame.optional)) ||
+      frame.optional !== boundary.optional
+    ) {
+      throw new Error(
+        `cpp: ${all.file}:${node.startPosition.row + 1}: ambiguous or unbalanced macro scope boundary ${name}.`,
+      )
     }
     scope = frame.scope
   }
@@ -264,9 +334,11 @@ function conditionalScope(all: Collector, scope: Scope, child: Syntax): Scope {
   all.conditional = true
   visit(all, { ...scope, conditional: true }, child)
   // A conditional label can change later access. No active branch is selected.
-  return { ...scope,
+  return {
+    ...scope,
     visibility: scope.owner && changesAccess(child) ? undefined : scope.visibility,
-    unknownOwner: scope.unknownOwner || changesOwner(child, all.macros) }
+    unknownOwner: scope.unknownOwner || changesOwner(child, all.macros),
+  }
 }
 
 function walkChild(all: Collector, scope: Scope, frames: MacroFrame[], child: Syntax): Scope {
@@ -277,7 +349,12 @@ function walkChild(all: Collector, scope: Scope, frames: MacroFrame[], child: Sy
   visit(all, scope, child)
   const body = writtenBody(child)
   if (scope.owner && body && bodyEscapesOwner(body, all.macros)) {
-    uncertain(all, child, scope.owner.name, 'A body macro can cross this type boundary; later member ownership is unproven.')
+    uncertain(
+      all,
+      child,
+      scope.owner.name,
+      'A body macro can cross this type boundary; later member ownership is unproven.',
+    )
     return { ...scope, unknownOwner: true }
   }
   return scope
@@ -290,14 +367,26 @@ function walk(all: Collector, initial: Scope, node: Syntax): void {
     if (conditionalKinds.has(node.type) && field(node, 'alternative')?.id === child.id) visit(all, initial, child)
     else scope = walkChild(all, scope, frames, child)
   }
-  if (frames.length) throw new Error(`cpp: ${all.file}:${node.startPosition.row + 1}: unbalanced macro scope boundaries.`)
+  if (frames.length)
+    throw new Error(`cpp: ${all.file}:${node.startPosition.row + 1}: unbalanced macro scope boundaries.`)
 }
 
-const unevaluated = new Set(['sizeof_expression', 'alignof_expression', 'decltype', 'noexcept_expression', 'requires_expression', 'reflection_expression'])
+const unevaluated = new Set([
+  'sizeof_expression',
+  'alignof_expression',
+  'decltype',
+  'noexcept_expression',
+  'requires_expression',
+  'reflection_expression',
+])
 
 function ignoredCallContext(node: Syntax): boolean {
   if (node.type.startsWith('preproc_')) return !conditionalKinds.has(node.type)
-  return typeKinds.has(node.type) || ['function_definition', 'ms_asm_statement', 'macro_qualified_definition'].includes(node.type) || unevaluated.has(node.type)
+  return (
+    typeKinds.has(node.type) ||
+    ['function_definition', 'ms_asm_statement', 'macro_qualified_definition'].includes(node.type) ||
+    unevaluated.has(node.type)
+  )
 }
 
 const namedCasts = new Set(['static_cast', 'dynamic_cast', 'reinterpret_cast', 'const_cast'])
@@ -309,7 +398,7 @@ function namedCast(node: Syntax): boolean {
 }
 
 function macroBlockCalls(all: Collector, source: string, node: Syntax, state: { certain: boolean }): void {
-  const macroNode = node.type === 'macro_block' ? node.namedChildren[0]! : node
+  const macroNode = node.type === 'macro_block' ? node.namedChildren[0] : node
   const name = macroName(macroNode)
   all.macroUses.push(name)
   if (!macroKeepsScope(macroNode, all.macros)) {
@@ -327,12 +416,19 @@ function macroBlockCalls(all: Collector, source: string, node: Syntax, state: { 
 
 function opaqueCallable(all: Collector, node: Syntax, state: { certain: boolean }): boolean {
   const callable = field(node, 'function')!
-  const nodes = [callable, ...callable.descendantsOfType('call_expression')].filter(child => macroCall(child, all.macros))
+  const nodes = [callable, ...callable.descendantsOfType('call_expression')].filter(child =>
+    macroCall(child, all.macros),
+  )
   if (!nodes.length) return false
   const names = [...new Set(nodes.map(child => macroCall(child, all.macros)!))]
   all.macroUses.push(...names)
   if (nodes.some(child => !macroKeepsScope(child, all.macros))) state.certain = false
-  uncertain(all, node, names.join(', '), 'An opaque macro forms the callable; its invocation and argument execution are unproven.')
+  uncertain(
+    all,
+    node,
+    names.join(', '),
+    'An opaque macro forms the callable; its invocation and argument execution are unproven.',
+  )
   return true
 }
 
@@ -340,21 +436,30 @@ function opaqueCall(all: Collector, node: Syntax, state: { certain: boolean }): 
   const macro = macroCall(node, all.macros)
   if (macro) {
     all.macroUses.push(macro)
-    if (!macroKeepsScope(node, all.macros)) { state.certain = false; uncertain(all, node, macro, 'The macro can change the enclosing caller; later calls are unproven.') }
+    if (!macroKeepsScope(node, all.macros)) {
+      state.certain = false
+      uncertain(all, node, macro, 'The macro can change the enclosing caller; later calls are unproven.')
+    }
     return true
   }
   return false
 }
 
 function recordCall(all: Collector, source: string, node: Syntax): void {
-    const callee = field(node, 'function') ?? field(node, 'type')
-    all.invocations.push({ source, targets: [], unresolved: true, line: node.startPosition.row + 1,
-      position: node.startIndex, ...(callee ? { member: callee.text } : {}) })
+  const callee = field(node, 'function') ?? field(node, 'type')
+  all.invocations.push({
+    source,
+    targets: [],
+    unresolved: true,
+    line: node.startPosition.row + 1,
+    position: node.startIndex,
+    ...(callee ? { member: callee.text } : {}),
+  })
 }
 
 function collectCalls(all: Collector, source: string, node: Syntax, state = { certain: true }): void {
   if (!state.certain) return
-  if (node.type === 'macro_block' || node.type === 'function_definition' && macroCall(node, all.macros)) {
+  if (node.type === 'macro_block' || (node.type === 'function_definition' && macroCall(node, all.macros))) {
     macroBlockCalls(all, source, node, state)
     return
   }
@@ -366,7 +471,7 @@ function collectCalls(all: Collector, source: string, node: Syntax, state = { ce
     return
   }
   if (node.type === 'call_expression' && opaqueCallable(all, node, state)) return
-  if (node.type === 'new_expression' || node.type === 'call_expression' && !namedCast(node)) {
+  if (node.type === 'new_expression' || (node.type === 'call_expression' && !namedCast(node))) {
     recordCall(all, source, node)
   }
   for (const child of sourceChildren(node)) collectCalls(all, source, child, state)
@@ -374,11 +479,36 @@ function collectCalls(all: Collector, source: string, node: Syntax, state = { ce
 
 /** Collect declarations and their body calls with explicit lexical scope; no compiler symbols are guessed. */
 export function cppDeclarations(file: string, root: Syntax, macros: CppMacros): CppDeclarations {
-  const macroUses = root.descendantsOfType(['macro_specifier', 'macro_annotation', 'macro_invocation', 'macro_statement', 'macro_type_invocation']).filter(node => !node.parent || node.id !== writtenReturnType(node.parent, macros)?.id).map(macroName)
-  const all: Collector = { file, macros, types: [], functions: [], namespaces: [], invocations: [], conditional: false, macroUses, uncertainties: [] }
+  const macroUses = root
+    .descendantsOfType([
+      'macro_specifier',
+      'macro_annotation',
+      'macro_invocation',
+      'macro_statement',
+      'macro_type_invocation',
+    ])
+    .filter(node => !node.parent || node.id !== writtenReturnType(node.parent, macros)?.id)
+    .map(macroName)
+  const all: Collector = {
+    file,
+    macros,
+    types: [],
+    functions: [],
+    namespaces: [],
+    invocations: [],
+    conditional: false,
+    macroUses,
+    uncertainties: [],
+  }
   for (const node of root.descendantsOfType(['macro_specifier', 'macro_type_invocation'])) {
     const name = macroName(node)
-    if (!macros.definitions.has(name) && (!node.parent || node.id !== writtenReturnType(node.parent, macros)?.id)) uncertain(all, node, name, 'No selected macro definition proves this modifier or invocation; dependent outline or caller facts are omitted.')
+    if (!macros.definitions.has(name) && (!node.parent || node.id !== writtenReturnType(node.parent, macros)?.id))
+      uncertain(
+        all,
+        node,
+        name,
+        'No selected macro definition proves this modifier or invocation; dependent outline or caller facts are omitted.',
+      )
   }
   walk(all, { namespace: [], privateNamespace: false, topLevel: true }, root)
   all.macroUses = [...new Set(all.macroUses)].sort()

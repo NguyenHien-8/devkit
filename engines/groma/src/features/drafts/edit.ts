@@ -18,7 +18,18 @@ export function isDrawnId(id: string): boolean {
 
 /** A new draft with nothing on it yet. */
 export function emptyDraft(id: string): ArchitectureDraft {
-  return { id, title: '', outcome: '', approved: false, parts: [], connections: [], flows: [], places: {}, otherFields: {}, sourceFilename: '' }
+  return {
+    id,
+    title: '',
+    outcome: '',
+    approved: false,
+    parts: [],
+    connections: [],
+    flows: [],
+    places: {},
+    otherFields: {},
+    sourceFilename: '',
+  }
 }
 
 /** What a part stands on. A component in a group stands on the container of the group too. */
@@ -27,7 +38,11 @@ export type Surface = Pick<PlannedPart, 'parentId' | 'group'>
 /** The two parts that a connection leads from and to. A draft has one connection for each such pair. */
 export type Ends = Pick<DraftConnection, 'source' | 'target'>
 
-export function newPart(id: string, { kind, external, title }: { kind: PartKind; external: boolean; title: string }, parentId: string | null): PlannedPart {
+export function newPart(
+  id: string,
+  { kind, external, title }: { kind: PartKind; external: boolean; title: string },
+  parentId: string | null,
+): PlannedPart {
   return { state: 'planned', id, kind, external, title, overview: '', parentId }
 }
 
@@ -43,11 +58,15 @@ export function partWithContents(draft: ArchitectureDraft, id: string): PlannedP
 }
 
 function withPlanned(draft: ArchitectureDraft, change: (part: PlannedPart) => PlannedPart): ArchitectureDraft {
-  return { ...draft, parts: draft.parts.map((part): DraftPart => part.state === 'planned' ? change(part) : part) }
+  return { ...draft, parts: draft.parts.map((part): DraftPart => (part.state === 'planned' ? change(part) : part)) }
 }
 
 /** Changes what the draft says about a part. An empty text takes the fact away. */
-export function withFacts(draft: ArchitectureDraft, id: string, facts: Partial<Pick<PlannedPart, 'title' | 'description' | 'technology'>>): ArchitectureDraft {
+export function withFacts(
+  draft: ArchitectureDraft,
+  id: string,
+  facts: Partial<Pick<PlannedPart, 'title' | 'description' | 'technology'>>,
+): ArchitectureDraft {
   return withPlanned(draft, part => {
     if (part.id !== id) return part
     const next = { ...part, ...facts }
@@ -90,13 +109,16 @@ function withoutEmptyGroup(draft: ArchitectureDraft, id: string | undefined): Ar
 export function withoutPart(draft: ArchitectureDraft, id: string): ArchitectureDraft {
   const gone = new Set(partWithContents(draft, id).map(part => part.id))
   const stays = ({ source, target }: Ends): boolean => !gone.has(source) && !gone.has(target)
-  return withoutEmptyGroup({
-    ...draft,
-    parts: draft.parts.filter(part => part.state !== 'planned' || !gone.has(part.id)),
-    connections: draft.connections.filter(stays),
-    flows: draft.flows.filter(flow => flow.steps.every(stays)),
-    places: Object.fromEntries(Object.entries(draft.places).filter(([key]) => !gone.has(key))),
-  }, plannedPart(draft, id)?.group)
+  return withoutEmptyGroup(
+    {
+      ...draft,
+      parts: draft.parts.filter(part => part.state !== 'planned' || !gone.has(part.id)),
+      connections: draft.connections.filter(stays),
+      flows: draft.flows.filter(flow => flow.steps.every(stays)),
+      places: Object.fromEntries(Object.entries(draft.places).filter(([key]) => !gone.has(key))),
+    },
+    plannedPart(draft, id)?.group,
+  )
 }
 
 /** Finds what leads from the one part to the other: a connection, or a step of a flow. */
@@ -108,12 +130,16 @@ export function connectionBetween(draft: ArchitectureDraft, ends: Ends): DraftCo
   return draft.connections.find(isBetween(ends))
 }
 
-export function withConnection(draft: ArchitectureDraft, ends: Ends, facts: Partial<Omit<DraftConnection, keyof Ends>>): ArchitectureDraft {
+export function withConnection(
+  draft: ArchitectureDraft,
+  ends: Ends,
+  facts: Partial<Omit<DraftConnection, keyof Ends>>,
+): ArchitectureDraft {
   const known = connectionBetween(draft, ends)
   if (known === undefined) {
     return { ...draft, connections: [...draft.connections, { ...ends, description: '', technology: '', ...facts }] }
   }
-  return { ...draft, connections: draft.connections.map(other => other === known ? { ...known, ...facts } : other) }
+  return { ...draft, connections: draft.connections.map(other => (other === known ? { ...known, ...facts } : other)) }
 }
 
 /** Takes a connection away, with the flows that step along it. */

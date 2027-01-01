@@ -56,16 +56,13 @@ function resolveExtension(filename: string, mimeType?: string): { stem: string; 
   const base = path.posix.basename(filename.replaceAll('\\', '/'))
   const rawExt = path.posix.extname(base).toLowerCase()
   const normalizedMime = mimeType?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
-  const ext = MIME_BY_EXTENSION[rawExt] !== undefined
-    ? rawExt
-    : (EXTENSION_BY_MIME[normalizedMime] ?? '')
+  const ext = MIME_BY_EXTENSION[rawExt] !== undefined ? rawExt : (EXTENSION_BY_MIME[normalizedMime] ?? '')
   const mime = MIME_BY_EXTENSION[ext]
   if (mime === undefined) {
     throw new Error('Unsupported asset type. Allowed formats: PNG, JPG, GIF, WebP, SVG, AVIF, and PDF.')
   }
-  const rawStem = rawExt !== '' && base.toLowerCase().endsWith(rawExt)
-    ? base.slice(0, base.length - rawExt.length)
-    : base
+  const rawStem =
+    rawExt !== '' && base.toLowerCase().endsWith(rawExt) ? base.slice(0, base.length - rawExt.length) : base
   return { stem: cleanStem(rawStem), ext, mime }
 }
 
@@ -77,7 +74,12 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
   return true
 }
 
-async function chooseAssetFilename(directory: string, stem: string, ext: string, bytes: Uint8Array): Promise<{ filename: string; exists: boolean }> {
+async function chooseAssetFilename(
+  directory: string,
+  stem: string,
+  ext: string,
+  bytes: Uint8Array,
+): Promise<{ filename: string; exists: boolean }> {
   for (let suffix = 1; suffix <= 1000; suffix += 1) {
     const filename = suffix === 1 ? `${stem}${ext}` : `${stem}-${suffix}${ext}`
     try {
@@ -137,12 +139,13 @@ function validAssetName(rawName: string): { filename: string; mime: string } | u
     return undefined
   }
   if (
-    decoded === ''
-    || decoded.startsWith('.')
-    || decoded.includes('/')
-    || decoded.includes('\\')
-    || decoded.includes('..')
-  ) return undefined
+    decoded === '' ||
+    decoded.startsWith('.') ||
+    decoded.includes('/') ||
+    decoded.includes('\\') ||
+    decoded.includes('..')
+  )
+    return undefined
   const mime = MIME_BY_EXTENSION[path.posix.extname(decoded).toLowerCase()]
   return mime === undefined ? undefined : { filename: decoded, mime }
 }
@@ -210,7 +213,8 @@ export async function assetUploadResponse(repositoryRoot: string, request: Reque
   }
 }
 
-const ASSET_REF_PATTERN = /(?:^|[\s([<"'])assets\/([A-Za-z0-9._-]+\.(?:png|jpe?g|gif|webp|svg|avif|pdf))(?=$|[\s)\]>#"'])/gi
+const ASSET_REF_PATTERN =
+  /(?:^|[\s([<"'])assets\/([A-Za-z0-9._-]+\.(?:png|jpe?g|gif|webp|svg|avif|pdf))(?=$|[\s)\]>#"'])/gi
 
 export function referencedAssetNames(texts: readonly (string | undefined)[]): string[] {
   const found = new Set<string>()

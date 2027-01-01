@@ -35,7 +35,11 @@ export function wiresOf(relationships: readonly AnnotatedRelationship[], layout:
     const place = chosen !== undefined && contains(chosen.bounds, own.bounds) ? chosen : own
     if ('look' in place) return { key: place.key, bounds: place.bounds, isRow: false }
     const { y } = place.bounds
-    return { key: `${place.parent} row ${y}`, bounds: { ...boxes.get(place.parent)!.bounds, y, height: 1 }, isRow: true }
+    return {
+      key: `${place.parent} row ${y}`,
+      bounds: { ...boxes.get(place.parent)!.bounds, y, height: 1 },
+      isRow: true,
+    }
   }
   const wires = new Map<string, Omit<Wire, 'bundle'>>()
   for (const { id, source, target, origin } of relationships) {
@@ -63,6 +67,10 @@ function bundled(wires: readonly Omit<Wire, 'bundle'>[]): Wire[] {
 
 /** Also true for a rectangle and itself. */
 function contains(outer: Bounds, inner: Bounds): boolean {
-  return inner.x >= outer.x && inner.y >= outer.y
-    && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  )
 }

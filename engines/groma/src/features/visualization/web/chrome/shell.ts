@@ -1,7 +1,7 @@
-import { ownsDetails, primarySelection } from '../selection.ts'
-import type { Selection } from '../selection.ts'
 import { MOBILE_MAP, MOBILE_MAP_WIDTH } from '../atoms/chrome.ts'
 import { bindPopover } from '../atoms/popover.ts'
+import type { Selection } from '../selection.ts'
+import { ownsDetails, primarySelection } from '../selection.ts'
 import { animateControl } from './motion.ts'
 import { bindShortcuts, type ShortcutActions } from './shortcuts.ts'
 
@@ -9,12 +9,24 @@ import { bindShortcuts, type ShortcutActions } from './shortcuts.ts'
 const ZOOM_STEP = 1.25
 
 /** The zoom and fit actions the header's buttons and the map keys share: each gives its button brief feedback, then moves the camera. */
-export function cameraActions(camera: { zoomBy(factor: number): void; refit(): void }): Pick<ShortcutActions, 'zoomIn' | 'zoomOut' | 'fit'> {
+export function cameraActions(camera: {
+  zoomBy(factor: number): void
+  refit(): void
+}): Pick<ShortcutActions, 'zoomIn' | 'zoomOut' | 'fit'> {
   const press = (id: string, kind: 'fit' | 'zoom'): void => animateControl(document.getElementById(id)!, kind)
   return {
-    zoomIn: () => { press('zoom-in', 'zoom'); camera.zoomBy(ZOOM_STEP) },
-    zoomOut: () => { press('zoom-out', 'zoom'); camera.zoomBy(1 / ZOOM_STEP) },
-    fit: () => { press('fit', 'fit'); camera.refit() },
+    zoomIn: () => {
+      press('zoom-in', 'zoom')
+      camera.zoomBy(ZOOM_STEP)
+    },
+    zoomOut: () => {
+      press('zoom-out', 'zoom')
+      camera.zoomBy(1 / ZOOM_STEP)
+    },
+    fit: () => {
+      press('fit', 'fit')
+      camera.refit()
+    },
   }
 }
 
@@ -65,8 +77,12 @@ export interface WebShell {
 export function createDetailsExpansion() {
   let choice: boolean | undefined
   return {
-    expanded(fileOpen: boolean): boolean { return choice ?? fileOpen },
-    toggle(fileOpen: boolean): void { choice = !(choice ?? fileOpen) },
+    expanded(fileOpen: boolean): boolean {
+      return choice ?? fileOpen
+    },
+    toggle(fileOpen: boolean): void {
+      choice = !(choice ?? fileOpen)
+    },
   }
 }
 
@@ -79,7 +95,10 @@ export function createWebShell(
   map: HTMLElement | SVGSVGElement,
 ): WebShell {
   // The room a classic scrollbar takes between the pane's border and its content; none with overlay scrollbars.
-  details.style.setProperty('--details-gutter', `${details.offsetWidth - details.clientWidth - 2 * details.clientLeft}px`)
+  details.style.setProperty(
+    '--details-gutter',
+    `${details.offsetWidth - details.clientWidth - 2 * details.clientLeft}px`,
+  )
   const mobile = matchMedia(MOBILE_MAP)
   let desktopHierarchyOpen = true
   let previousSelection: Selection = { kind: 'none' }
@@ -116,13 +135,18 @@ export function createWebShell(
   resize()
 
   return {
-    get mobile() { return mobile.matches },
+    get mobile() {
+      return mobile.matches
+    },
     setHud(visible) {
       root.classList.toggle('hud-hidden', !visible)
     },
     paint(selection) {
       paintExpansion()
-      if (selection.kind !== previousSelection.kind || primarySelection(selection) !== primarySelection(previousSelection)) {
+      if (
+        selection.kind !== previousSelection.kind ||
+        primarySelection(selection) !== primarySelection(previousSelection)
+      ) {
         details.scrollTop = 0
       }
       previousSelection = selection

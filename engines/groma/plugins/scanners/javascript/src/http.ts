@@ -18,7 +18,7 @@ import type { JavaScriptSource } from './sources.ts'
 export function fileChecker(syntax: ts.SourceFile): ts.TypeChecker {
   const options: ts.CompilerOptions = { allowJs: true, noLib: true, noResolve: true, types: [], noEmit: true }
   const host: ts.CompilerHost = {
-    getSourceFile: name => name === syntax.fileName ? syntax : undefined,
+    getSourceFile: name => (name === syntax.fileName ? syntax : undefined),
     getDefaultLibFileName: () => 'lib.d.ts',
     writeFile: () => undefined,
     getCurrentDirectory: () => '',
@@ -48,7 +48,9 @@ function fileContext({ file, syntax }: JavaScriptSource, evidence: FileEvidence)
     exportsHandOff: true,
     async handlerOperation(handler, registration) {
       const held = handler === undefined ? undefined : await heldAt(context, handler)
-      return typeof held === 'object' && ts.isFunctionLike(classic(held.node)) ? operationAt(held.node) : operationAt(registration)
+      return typeof held === 'object' && ts.isFunctionLike(classic(held.node))
+        ? operationAt(held.node)
+        : operationAt(registration)
     },
     callerOperation: operationAt,
     // The readers see no other file, so every node they ask about is in this one.
@@ -62,14 +64,18 @@ export interface HttpFacts {
 }
 
 /** The HTTP facts the shared readers find in one file, named against the operations its evidence already recorded. */
-async function statedFacts(context: RouterContext, source: JavaScriptSource, evidence: FileEvidence): Promise<HttpFacts> {
+async function statedFacts(
+  context: RouterContext,
+  source: JavaScriptSource,
+  evidence: FileEvidence,
+): Promise<HttpFacts> {
   const httpRequests: ScanHttpRequest[] = []
   for (const call of evidence.calls) {
     const request = await httpRequest(context, call)
     if (request !== undefined) httpRequests.push({ operation: evidence.operationAt(call), ...request })
   }
   const placed = await routerEndpoints(context, [source.syntax], evidence.calls)
-  return { httpEndpoints: [...withOrder(placed), ...await serveEndpoints(context, evidence.calls)], httpRequests }
+  return { httpEndpoints: [...withOrder(placed), ...(await serveEndpoints(context, evidence.calls))], httpRequests }
 }
 
 /** Whether the runtime ran out of call stack, which Bun and Node both report as a RangeError with this message. */
@@ -83,7 +89,10 @@ function stackExhausted(error: unknown): boolean {
  * JavaScript that means inferring a function's return type from its body, which calls the next function. A
  * large generated bundle nests those inferences deeper than the stack allows.
  */
-export async function javaScriptHttpFacts(source: JavaScriptSource, evidence: FileEvidence): Promise<HttpFacts | 'too-deep'> {
+export async function javaScriptHttpFacts(
+  source: JavaScriptSource,
+  evidence: FileEvidence,
+): Promise<HttpFacts | 'too-deep'> {
   // Creating the checker binds the file, and the binder keeps its working state in the compiler, shared by
   // every file. An interrupted bind would leave that state behind for the next file, so the checker is
   // created outside the guard and an error there stays a scan failure.

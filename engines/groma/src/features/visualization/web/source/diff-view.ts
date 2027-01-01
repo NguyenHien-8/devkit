@@ -26,12 +26,20 @@ export function fileDiffRow(file: FileDiff, onOpen: (file: string) => void, shar
     shared.textContent = 'Shared'
     facts.append(shared)
   }
-  if (file.additions > 0) facts.append(Object.assign(document.createElement('span'), {
-    className: 'diff-file-additions', textContent: `+${file.additions}`,
-  }))
-  if (file.deletions > 0) facts.append(Object.assign(document.createElement('span'), {
-    className: 'diff-file-deletions', textContent: `−${file.deletions}`,
-  }))
+  if (file.additions > 0)
+    facts.append(
+      Object.assign(document.createElement('span'), {
+        className: 'diff-file-additions',
+        textContent: `+${file.additions}`,
+      }),
+    )
+  if (file.deletions > 0)
+    facts.append(
+      Object.assign(document.createElement('span'), {
+        className: 'diff-file-deletions',
+        textContent: `−${file.deletions}`,
+      }),
+    )
   button.append(mark, name, facts)
   row.append(button)
   return row

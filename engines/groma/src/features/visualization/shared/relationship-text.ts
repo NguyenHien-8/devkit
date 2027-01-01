@@ -32,9 +32,7 @@ export function pairDescriptions(pair: { relationships: readonly { description: 
 
 export type ParentOf = (id: string) => string | null
 
-export function parentOfElements(
-  elements: Iterable<{ representationId: string; parent: string | null }>,
-): ParentOf {
+export function parentOfElements(elements: Iterable<{ representationId: string; parent: string | null }>): ParentOf {
   const byId = new Map<string, string | null>()
   for (const element of elements) byId.set(element.representationId, element.parent)
   return id => byId.get(id) ?? null

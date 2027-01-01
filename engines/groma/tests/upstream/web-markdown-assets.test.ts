@@ -6,11 +6,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
-
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { writes } from '../../src/features/authoring/authoring.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import { exportWebViewer } from '../../src/features/export/web/export.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
 import {
   applyBlockStyleSpec,
@@ -38,18 +37,20 @@ function memoryStorage() {
   const map = new Map<string, string>()
   return {
     getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => { map.set(key, value) },
+    setItem: (key: string, value: string) => {
+      map.set(key, value)
+    },
   }
 }
 
 async function emptyRepoFixture(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-md-assets-'))
   await cp(path.resolve(import.meta.dir, '../../test/fixtures/source-view'), root, { recursive: true })
-  const git = (...args: string[]) => execFileSync(
-    'git',
-    ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args],
-    { cwd: root, encoding: 'utf8' },
-  )
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    })
   git('init', '--quiet')
   git('add', '.')
   git('commit', '--quiet', '-m', 'Initial fixture')
@@ -108,9 +109,15 @@ test.concurrent('assets upload, ignore C4 scanning, serve with SVG CSP sandboxin
     session = await createWebMapSession(root, {
       scan: false,
       workSource: {
-        async read() { return EMPTY_WORK_SNAPSHOT },
-        async readItem() { throw new Error('No task') },
-        watch() { return { close() {} } },
+        async read() {
+          return EMPTY_WORK_SNAPSHOT
+        },
+        async readItem() {
+          throw new Error('No task')
+        },
+        watch() {
+          return { close() {} }
+        },
       },
     })
 
@@ -119,7 +126,7 @@ test.concurrent('assets upload, ignore C4 scanning, serve with SVG CSP sandboxin
     form.set('file', new File([pngBytes], 'Architecture Diagram.png', { type: 'image/png' }))
     const uploadRes = await session.fetch(new Request('http://localhost/api/assets', { method: 'POST', body: form }))
     expect(uploadRes.status).toBe(201)
-    const savedPng = await uploadRes.json() as { filename: string; relativePath: string; markdown: string }
+    const savedPng = (await uploadRes.json()) as { filename: string; relativePath: string; markdown: string }
     expect(savedPng.filename).toBe('Architecture-Diagram.png')
     expect(savedPng.relativePath).toBe('assets/Architecture-Diagram.png')
     expect(savedPng.markdown).toBe('![Architecture Diagram](assets/Architecture-Diagram.png)')
@@ -133,7 +140,10 @@ test.concurrent('assets upload, ignore C4 scanning, serve with SVG CSP sandboxin
 
     // SVG upload and CSP sandbox header on GET /assets/*
     const svgForm = new FormData()
-    svgForm.set('file', new File(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], 'badge.svg', { type: 'image/svg+xml' }))
+    svgForm.set(
+      'file',
+      new File(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], 'badge.svg', { type: 'image/svg+xml' }),
+    )
     const svgUpload = await session.fetch(new Request('http://localhost/api/assets', { method: 'POST', body: svgForm }))
     expect(svgUpload.status).toBe(201)
 
@@ -157,12 +167,20 @@ test.concurrent('assets upload, ignore C4 scanning, serve with SVG CSP sandboxin
       scan: false,
       mount: { basePath: '/projects/shop', workspaceUrl: '/' },
       workSource: {
-        async read() { return EMPTY_WORK_SNAPSHOT },
-        async readItem() { throw new Error('No task') },
-        watch() { return { close() {} } },
+        async read() {
+          return EMPTY_WORK_SNAPSHOT
+        },
+        async readItem() {
+          throw new Error('No task')
+        },
+        watch() {
+          return { close() {} }
+        },
       },
     })
-    const mountedGet = await mountedSession.fetch(new Request('http://localhost/projects/shop/assets/Architecture-Diagram.png'))
+    const mountedGet = await mountedSession.fetch(
+      new Request('http://localhost/projects/shop/assets/Architecture-Diagram.png'),
+    )
     expect(mountedGet.status).toBe(200)
     expect(new Uint8Array(await mountedGet.arrayBuffer())).toEqual(pngBytes)
 
@@ -223,11 +241,15 @@ test.concurrent('CodeMirror commands, mode persistence, fixed 140px dropdown, an
   expect(linked.update(insertLinkSpec(linked, docs)).state.doc.toString()).toBe(`[Docs](${docs})`)
 
   const callout = EditorState.create({ doc: 'Important constraint', selection: EditorSelection.range(0, 20) })
-  expect(callout.update(insertCalloutSpec(callout, 'IMPORTANT')).state.doc.toString()).toContain('> [!IMPORTANT]\n> Important constraint')
+  expect(callout.update(insertCalloutSpec(callout, 'IMPORTANT')).state.doc.toString()).toContain(
+    '> [!IMPORTANT]\n> Important constraint',
+  )
 
   const fence = EditorState.create({ doc: '' })
   expect(fence.update(insertCodeFenceSpec(fence, 'mermaid')).state.doc.toString()).toContain('```mermaid\nflowchart LR')
-  expect(fence.update(insertTableSpec(fence, 2, 3)).state.doc.toString()).toContain('| Column 1 | Column 2 | Column 3 |')
+  expect(fence.update(insertTableSpec(fence, 2, 3)).state.doc.toString()).toContain(
+    '| Column 1 | Column 2 | Column 3 |',
+  )
 
   // Rich HTML paste-as-Markdown clamps headings to OKF-valid levels
   const pasted = htmlToMarkdown(
@@ -256,22 +278,25 @@ test.concurrent('sanitized Markdown renderer auto-links C4 and DevKit task IDs, 
       },
     ])
 
-    const html = await renderMarkdownHtml([
-      'Coordinates orders with @shop and TASK-694 while editing `orders` in src/orders.ts.',
-      '',
-      'Returns Task<CommandResult> to callers.',
-      '',
-      'Explicit link: [Orders](../systems/shop/containers/api/components/orders.md "orders")',
-      '',
-      '![Diagram](../../assets/arch.png)',
-      '',
-      '> [!TIP]',
-      '> Safe tip',
-      '',
-      '<script>alert(1)</script>',
-      '',
-      '[bad](javascript:alert(1))',
-    ].join('\n'), records)
+    const html = await renderMarkdownHtml(
+      [
+        'Coordinates orders with @shop and TASK-694 while editing `orders` in src/orders.ts.',
+        '',
+        'Returns Task<CommandResult> to callers.',
+        '',
+        'Explicit link: [Orders](../systems/shop/containers/api/components/orders.md "orders")',
+        '',
+        '![Diagram](../../assets/arch.png)',
+        '',
+        '> [!TIP]',
+        '> Safe tip',
+        '',
+        '<script>alert(1)</script>',
+        '',
+        '[bad](javascript:alert(1))',
+      ].join('\n'),
+      records,
+    )
 
     expect(html).toContain('href="?component=orders" data-nav-kind="component" data-nav-id="orders"')
     expect(html).toContain('href="?system=shop" data-nav-kind="system" data-nav-id="shop"')

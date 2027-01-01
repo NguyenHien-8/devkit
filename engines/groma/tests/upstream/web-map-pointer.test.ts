@@ -1,9 +1,7 @@
-import assert from 'node:assert/strict'
-
 import { test } from 'bun:test'
-
-import type { IsoMap } from '../../src/features/visualization/web/iso/painting/map.ts'
+import assert from 'node:assert/strict'
 import { bindMapPointer, type MapTool } from '../../src/features/visualization/web/iso/camera/pointer.ts'
+import type { IsoMap } from '../../src/features/visualization/web/iso/painting/map.ts'
 
 /**
  * The map pane at the window's origin, reduced to what the gesture binding touches. Every press lands on the part
@@ -11,9 +9,19 @@ import { bindMapPointer, type MapTool } from '../../src/features/visualization/w
  */
 function mapPane(pressed?: string, tool?: (calls: unknown[]) => MapTool) {
   const listeners = new Map<string, (event: object) => void>()
-  const svg = { addEventListener: (type: string, listener: (event: object) => void) => { listeners.set(type, listener) }, setPointerCapture() {} }
+  const svg = {
+    addEventListener: (type: string, listener: (event: object) => void) => {
+      listeners.set(type, listener)
+    },
+    setPointerCapture() {},
+  }
   const map = {
-    svg, hitId: () => pressed, idAt: () => undefined, isSheet: () => pressed === undefined, isProjectEdit: () => false, dragging() {},
+    svg,
+    hitId: () => pressed,
+    idAt: () => undefined,
+    isSheet: () => pressed === undefined,
+    isProjectEdit: () => false,
+    dragging() {},
   } as unknown as IsoMap
   const host = { addEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) } as unknown as HTMLElement
   const calls: unknown[] = []
@@ -21,13 +29,25 @@ function mapPane(pressed?: string, tool?: (calls: unknown[]) => MapTool) {
     tool: () => tool?.(calls),
     orbiting: () => false,
     hold() {},
-    pan: (dx, dy) => { calls.push(['pan', dx, dy]) },
+    pan: (dx, dy) => {
+      calls.push(['pan', dx, dy])
+    },
     glide() {},
-    orbit: (dx, dy) => { calls.push(['orbit', dx, dy]) },
-    zoom: (factor, point) => { calls.push(['zoom', factor, point]) },
-    select: id => { calls.push(['select', id]) },
-    deselect: () => { calls.push(['deselect']) },
-    editProject: () => { calls.push(['editProject']) },
+    orbit: (dx, dy) => {
+      calls.push(['orbit', dx, dy])
+    },
+    zoom: (factor, point) => {
+      calls.push(['zoom', factor, point])
+    },
+    select: id => {
+      calls.push(['select', id])
+    },
+    deselect: () => {
+      calls.push(['deselect'])
+    },
+    editProject: () => {
+      calls.push(['editProject'])
+    },
   })
   const fire = (type: string, pointerId: number, clientX: number, clientY: number, shiftKey = false) => {
     listeners.get(type)?.({ pointerId, clientX, clientY, button: 0, shiftKey })
@@ -41,11 +61,20 @@ function carriesMine(calls: unknown[]): MapTool {
     hover() {},
     leave() {},
     tap: () => false,
-    drag: id => id !== 'mine' ? undefined : {
-      move: ({ x, y }) => { calls.push(['carry', x, y]) },
-      drop: () => { calls.push(['drop']) },
-      cancel: () => { calls.push(['cancel']) },
-    },
+    drag: id =>
+      id !== 'mine'
+        ? undefined
+        : {
+            move: ({ x, y }) => {
+              calls.push(['carry', x, y])
+            },
+            drop: () => {
+              calls.push(['drop'])
+            },
+            cancel: () => {
+              calls.push(['cancel'])
+            },
+          },
   }
 }
 
@@ -92,10 +121,5 @@ test.concurrent('a second finger lets go of the part without putting it down, an
   pane.fire('pointermove', 2, 210, 100)
   pane.fire('pointerup', 2, 210, 100)
   pane.fire('pointerup', 1, 130, 100)
-  assert.deepEqual(pane.calls, [
-    ['carry', 130, 100],
-    ['cancel'],
-    ['pan', 20, 0],
-    ['zoom', 2, { x: 170, y: 100 }],
-  ])
+  assert.deepEqual(pane.calls, [['carry', 130, 100], ['cancel'], ['pan', 20, 0], ['zoom', 2, { x: 170, y: 100 }]])
 })

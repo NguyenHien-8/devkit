@@ -2,8 +2,12 @@ import { expect, test } from 'bun:test'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import type { C4Kind } from '../../src/features/model/types.ts'
 import { filterC4Scene } from '../../src/features/visualization/web/chrome/c4-filter.ts'
+import {
+  EXPLODED_POSE,
+  NESTED_POSE,
+  OVERHEAD_POSE,
+} from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
-import { EXPLODED_POSE, NESTED_POSE, OVERHEAD_POSE } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
 import { sheetScene, viewerFixtureRoot } from '../support/helpers.ts'
 
 test.concurrent('hiding a container preserves its visible children and geometry in every map view', async () => {
@@ -18,7 +22,9 @@ test.concurrent('hiding a container preserves its visible children and geometry 
     expect(filtered.buildings).toEqual(scene.buildings)
     expect(filtered.bounds).toBe(scene.bounds)
     const hiddenIds = new Set(scene.slabs.map(item => item.slab.representationId))
-    expect(filtered.routes.every(item => !hiddenIds.has(item.route.source) && !hiddenIds.has(item.route.target))).toBe(true)
+    expect(filtered.routes.every(item => !hiddenIds.has(item.route.source) && !hiddenIds.has(item.route.target))).toBe(
+      true,
+    )
     expect(filterC4Scene(scene, new Set())).toBe(scene)
   }
   expect({ world, sheet }).toEqual(original)
@@ -30,10 +36,14 @@ test.concurrent('each hidden kind removes only its own bodies and routes with mi
   expect(scene.routes.length).toBeGreaterThan(0)
   for (const kind of ['actor', 'system', 'container', 'component'] as const) {
     const filtered = filterC4Scene(scene, new Set([kind]))
-    const hidden = new Set(world.elements.filter(element => element.kind === kind).map(element => element.representationId))
+    const hidden = new Set(
+      world.elements.filter(element => element.kind === kind).map(element => element.representationId),
+    )
     expect(hidden.size).toBeGreaterThan(0)
     expect(filtered.buildings).toEqual(scene.buildings.filter(item => !hidden.has(item.building.representationId)))
-    expect(filtered.routes).toEqual(scene.routes.filter(item => !hidden.has(item.route.source) && !hidden.has(item.route.target)))
+    expect(filtered.routes).toEqual(
+      scene.routes.filter(item => !hidden.has(item.route.source) && !hidden.has(item.route.target)),
+    )
     if (kind === 'system') {
       expect(filtered.islands.some(item => item.island.kind !== 'actors')).toBe(false)
       expect(filtered.slabs).toEqual(scene.slabs)

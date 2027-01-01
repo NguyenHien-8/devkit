@@ -190,6 +190,9 @@ it("keeps separate LCOV per profile pass and merges identical line sets once", a
 	expect(report.invocations.map((p: { name: string }) => p.name)).toEqual(["first", "second"]);
 	for (const pass of report.invocations) expect(pass.coverage.lcov).toContain("SF:math.ts");
 	expect(report.aggregate).toEqual([{ path: "math.ts", lines: 1, covered: 1 }]);
+	expect(report.inventory.totals).toMatchObject({ measured: 1, unmeasured: 1, lines: 1, covered: 1 });
+	expect(report.inventory.sources).toContainEqual({ path: "plan.ts", module: "core", status: "unmeasured" });
+	expect(report.inventory.lcov).toContain("SF:math.ts\nDA:1,1\nLF:1\nLH:1");
 	expect(await Bun.file(join(root, "coverage/lcov.info")).exists()).toBe(false);
 });
 
@@ -209,6 +212,30 @@ it("discards results when an ignored configuration changes without changing HEAD
 	await Bun.write(join(root, "tsconfig.json"), "{}");
 	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "check:types": "bun edit.ts" } }));
 	await Bun.write(join(root, "edit.ts"), 'await Bun.write("tsconfig.json","{ }")');
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const report = await runQuality(
+		new Core(root),
+		{ allowExecution: true, check: "types" },
+		new AbortController().signal,
+	);
+	expect(report).toMatchObject({
+		status: "stale",
+		raw: { exitCode: 0 },
+		revision: { dirty: false },
+		evidence: { verified: false, reusable: false },
+	});
+});
+
+it("invalidates a scanner project when an ignored inherited config changes", async () => {
+	const plugins = "engines/groma/plugins";
+	await Bun.write(join(root, ".gitignore"), "base.json\n");
+	await Bun.write(join(root, plugins, "package.json"), "{}");
+	await Bun.write(join(root, plugins, "tsconfig.json"), '{"extends":"../base.json"}');
+	await Bun.write(join(root, "engines/groma/base.json"), "{}");
+	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "check:types": "bun edit.ts" } }));
+	await Bun.write(join(root, "edit.ts"), 'await Bun.write("engines/groma/base.json","{ }")');
 	await $`git init -q`.cwd(root).quiet();
 	await $`git add .`.cwd(root).quiet();
 	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
@@ -283,6 +310,7 @@ it("preserves failing test diagnostics even without a usable LCOV payload", asyn
 	);
 	expect(report.evidence.reusable).toBe(false);
 	expect(report.summary.failed).toBe(1);
+	expect(report.inventory).toBeUndefined();
 	expect(report.findings[0]?.message).toContain("failure");
 	expect(report.raw?.stderr).toContain("invalid");
 });

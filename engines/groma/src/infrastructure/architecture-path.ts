@@ -1,5 +1,5 @@
-import { relativeToGromaRoot } from './architecture-location.ts'
 import type { C4Kind } from '../features/model/types.ts'
+import { relativeToGromaRoot } from './architecture-location.ts'
 
 function posixDirname(filename: string): string {
   const separator = filename.lastIndexOf('/')

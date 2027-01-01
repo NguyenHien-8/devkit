@@ -1,6 +1,8 @@
 import type { OfficialScanner } from './official-catalog.ts'
-export { officialScannerCatalog } from './official-catalog.ts'
+
 export type { OfficialScanner } from './official-catalog.ts'
+export { officialScannerCatalog } from './official-catalog.ts'
+
 import type { ScannerInventoryItem } from './inventory.ts'
 
 export interface TechnologyFinding {
@@ -33,11 +35,15 @@ export function recommendScanners(
     const evidence = findings.filter(finding => scanner.technologies.includes(finding.technology))
     const configured = inventory.find(item => item.id === scanner.id)
     if (evidence.length === 0 && configured === undefined) return []
-    return [{
-      id: scanner.id, package: scanner.package, evidence,
-      status: configured ? 'configured' : 'installable',
-      reason: scanner.description,
-      ...(configured ? {} : { installSource: scanner.package }),
-    }]
+    return [
+      {
+        id: scanner.id,
+        package: scanner.package,
+        evidence,
+        status: configured ? 'configured' : 'installable',
+        reason: scanner.description,
+        ...(configured ? {} : { installSource: scanner.package }),
+      },
+    ]
   })
 }

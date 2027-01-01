@@ -1,10 +1,9 @@
-import {
-  ConfirmPrompt,
-  SelectPrompt,
-  TextPrompt,
-} from '@clack/core'
+import { stripVTControlCharacters, styleText } from 'node:util'
 import type { State } from '@clack/core'
+import { ConfirmPrompt, SelectPrompt, TextPrompt } from '@clack/core'
 import {
+  limitOptions,
+  multiselect,
   S_BAR,
   S_BAR_END,
   S_BAR_H,
@@ -18,18 +17,11 @@ import {
   S_STEP_CANCEL,
   S_STEP_ERROR,
   S_STEP_SUBMIT,
-  limitOptions,
-  multiselect,
 } from '@clack/prompts'
-import {
-  createTerminalPalette,
-  normalizeTerminalPalette,
-} from '@opentui/core'
-import { styleText, stripVTControlCharacters } from 'node:util'
-
+import { createTerminalPalette, normalizeTerminalPalette } from '@opentui/core'
+import type { GromaDirectory } from '../../../infrastructure/groma-filesystem.ts'
 import { GROMA_ACCENT, GROMA_ACCENT_ON_LIGHT } from '../../../shared/brand.ts'
 import type { InitCommandUi } from './init-command.ts'
-import type { GromaDirectory } from '../../../infrastructure/groma-filesystem.ts'
 
 const output = process.stdout
 
@@ -75,14 +67,10 @@ async function textPrompt(
   return new TextPrompt({
     defaultValue: current,
     placeholder: current,
-    validate: candidate => (candidate ?? current)?.trim()
-      ? undefined
-      : 'Project name is required.',
+    validate: candidate => ((candidate ?? current)?.trim() ? undefined : 'Project name is required.'),
     render() {
       const heading = `${promptSymbol(this.state, accent)}  ${message}\n`
-      const placeholder = current
-        ? styleText('dim', current)
-        : styleText(['inverse', 'hidden'], '_')
+      const placeholder = current ? styleText('dim', current) : styleText(['inverse', 'hidden'], '_')
       const value = this.userInput ? this.userInputWithCursor : placeholder
       if (this.state === 'error') {
         return `${heading.trim()}\n${styleText('yellow', S_BAR)}  ${value}\n${styleText('yellow', S_BAR_END)}  ${styleText('yellow', this.error)}\n`
@@ -170,14 +158,16 @@ async function selectPrompt<T extends string>(
 
 function note(message: string, title: string, accent: (value: string) => string): void {
   const lines = ['', ...message.split('\n'), '']
-  const width = Math.max(
-    stripVTControlCharacters(title).length,
-    ...lines.map(line => stripVTControlCharacters(line).length),
-  ) + 2
+  const width =
+    Math.max(stripVTControlCharacters(title).length, ...lines.map(line => stripVTControlCharacters(line).length)) + 2
   output.write(`${styleText('gray', S_BAR)}\n`)
-  output.write(`${accent(S_STEP_SUBMIT)}  ${accent(title)} ${styleText('gray', S_BAR_H.repeat(Math.max(width - title.length - 1, 1)) + S_CORNER_TOP_RIGHT)}\n`)
+  output.write(
+    `${accent(S_STEP_SUBMIT)}  ${accent(title)} ${styleText('gray', S_BAR_H.repeat(Math.max(width - title.length - 1, 1)) + S_CORNER_TOP_RIGHT)}\n`,
+  )
   for (const line of lines) {
-    output.write(`${styleText('gray', S_BAR)}  ${line}${' '.repeat(width - stripVTControlCharacters(line).length)}${styleText('gray', S_BAR)}\n`)
+    output.write(
+      `${styleText('gray', S_BAR)}  ${line}${' '.repeat(width - stripVTControlCharacters(line).length)}${styleText('gray', S_BAR)}\n`,
+    )
   }
   output.write(`${styleText('gray', S_CONNECT_LEFT + S_BAR_H.repeat(width + 2) + S_CORNER_BOTTOM_RIGHT)}\n`)
 }
@@ -185,32 +175,31 @@ function note(message: string, title: string, accent: (value: string) => string)
 export function createClackInitUi(): InitCommandUi {
   let accentHex = GROMA_ACCENT
   const accent = (value: string) => foreground(accentHex, value)
-  const selected = <T>(value: T | symbol | undefined): T | undefined => typeof value === 'symbol' ? undefined : value
+  const selected = <T>(value: T | symbol | undefined): T | undefined => (typeof value === 'symbol' ? undefined : value)
 
   return {
     cancel: message => clackCancel(message),
-    confirmInit: async () => selected(await confirmPrompt(
-      'DevKit Architecture is not initialized here. Initialize now? (y/n)',
-      accent,
-    )),
-    confirmOpenWeb: async () => selected(await confirmPrompt(
-      'Open the browser map now?',
-      accent,
-    )),
-    confirmScan: async () => selected(await confirmPrompt(
-      'Run your first architecture scan now?',
-      accent,
-    )),
-    directory: async () => selected(await selectPrompt<GromaDirectory>(
-      'Where should DevKit store the architecture?',
-      [
-        { label: 'groma/ (recommended)', value: 'groma', hint: 'Visible beside the source code' },
-        { label: 'docs/architecture/groma/', value: 'docs/architecture/groma', hint: 'Keep the map with the documentation' },
-        { label: '.groma/', value: '.groma', hint: 'Hidden architecture directory' },
-      ],
-      accent,
-      'groma',
-    )),
+    confirmInit: async () =>
+      selected(await confirmPrompt('DevKit Architecture is not initialized here. Initialize now? (y/n)', accent)),
+    confirmOpenWeb: async () => selected(await confirmPrompt('Open the browser map now?', accent)),
+    confirmScan: async () => selected(await confirmPrompt('Run your first architecture scan now?', accent)),
+    directory: async () =>
+      selected(
+        await selectPrompt<GromaDirectory>(
+          'Where should DevKit store the architecture?',
+          [
+            { label: 'groma/ (recommended)', value: 'groma', hint: 'Visible beside the source code' },
+            {
+              label: 'docs/architecture/groma/',
+              value: 'docs/architecture/groma',
+              hint: 'Keep the map with the documentation',
+            },
+            { label: '.groma/', value: '.groma', hint: 'Hidden architecture directory' },
+          ],
+          accent,
+          'groma',
+        ),
+      ),
     error: message => output.write(`${styleText('red', S_STEP_ERROR)}  ${message}\n`),
     intro: async () => {
       accentHex = await detectAccent()
@@ -219,12 +208,15 @@ export function createClackInitUi(): InitCommandUi {
     note: (message, title) => note(message, title, accent),
     outro: message => output.write(`${styleText('gray', S_BAR)}\n${accent(S_BAR_END)}  ${message}\n\n`),
     projectName: async current => selected(await textPrompt('Project name', accent, current)),
-    selectScanners: async candidates => selected<string[]>(await multiselect({
-      message: 'Install selected scanner packages',
-      options: candidates.map(item => ({ value: item.id, label: item.installSource! })),
-      initialValues: candidates.map(item => item.id),
-      required: false,
-    })),
+    selectScanners: async candidates =>
+      selected<string[]>(
+        await multiselect({
+          message: 'Install selected scanner packages',
+          options: candidates.map(item => ({ value: item.id, label: item.installSource! })),
+          initialValues: candidates.map(item => item.id),
+          required: false,
+        }),
+      ),
   }
 }
 

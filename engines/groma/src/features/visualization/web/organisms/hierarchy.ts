@@ -1,9 +1,17 @@
-import { animateRow } from '../chrome/motion.ts'
 import type { Comparison } from '../../../history/comparison.ts'
-import { chromeButton } from '../atoms/button.ts'
-import { comparisonTree, changeStatuses, changeMarks, changeLabels, isChange, type ChangeCounts, type VisibleStatus } from '../../../history/web/comparison/tree.ts'
+import {
+  type ChangeCounts,
+  changeLabels,
+  changeMarks,
+  changeStatuses,
+  comparisonTree,
+  isChange,
+  type VisibleStatus,
+} from '../../../history/web/comparison/tree.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
-import { initialTree, semanticTreeRows, toggleExpansion, type TreeRow } from '../../tui/tree.ts'
+import { initialTree, semanticTreeRows, type TreeRow, toggleExpansion } from '../../tui/tree.ts'
+import { chromeButton } from '../atoms/button.ts'
+import { animateRow } from '../chrome/motion.ts'
 import { replaceTreeChildren, sidebarBranches, sidebarRow } from './sidebar-row.ts'
 import { sectionHeading } from './sidebar-section.ts'
 
@@ -28,14 +36,20 @@ function hierarchyRow(
   counts?: ChangeCounts,
   former = false,
 ): HTMLButtonElement {
-  const button = sidebarRow(row.id, row.title, row.kind, row.hasChildren
-    ? { expanded: row.expanded, count: row.count, toggle: () => onToggle(row) }
-    : undefined, row.icon)
+  const button = sidebarRow(
+    row.id,
+    row.title,
+    row.kind,
+    row.hasChildren ? { expanded: row.expanded, count: row.count, toggle: () => onToggle(row) } : undefined,
+    row.icon,
+  )
   button.dataset.id = row.id
   if (selectedIds.has(row.id)) button.classList.add('selected')
   if (row.origin === 'draft') button.classList.add('ghost')
 
-  const change = Object.values(comparison?.components ?? {}).find(item => (item.after ?? item.before)?.representationId === row.id)
+  const change = Object.values(comparison?.components ?? {}).find(
+    item => (item.after ?? item.before)?.representationId === row.id,
+  )
   if (change?.status === 'removed' || former) button.classList.add('former')
   if (counts !== undefined) {
     button.querySelector('.name')!.textContent = row.title
@@ -43,7 +57,10 @@ function hierarchyRow(
   } else if (isChange(change?.status)) {
     const files = change.files.filter(file => file.status !== 'unchanged')
     if (files.length > 0) {
-      const totals = files.reduce((sum, file) => ({ added: sum.added + file.additions, removed: sum.removed + file.deletions }), { added: 0, removed: 0 })
+      const totals = files.reduce(
+        (sum, file) => ({ added: sum.added + file.additions, removed: sum.removed + file.deletions }),
+        { added: 0, removed: 0 },
+      )
       const lines = document.createElement('span')
       lines.className = 'change-lines'
       lines.textContent = `+${totals.added} −${totals.removed}`
@@ -56,7 +73,7 @@ function hierarchyRow(
   return button
 }
 
-function statusMark(status: typeof changeStatuses[number], count?: number): HTMLElement {
+function statusMark(status: (typeof changeStatuses)[number], count?: number): HTMLElement {
   const mark = document.createElement('span')
   mark.className = 'change-mark'
   mark.dataset.change = status
@@ -67,9 +84,14 @@ function statusMark(status: typeof changeStatuses[number], count?: number): HTML
 }
 
 function replaceComparisonTree(host: HTMLElement, heading: HTMLElement, list: HTMLElement, comparing: boolean): void {
-  host.querySelectorAll('.comparison-exiting').forEach(row => { row.remove() })
-  const oldRows = [...host.querySelectorAll<HTMLElement>('.row[data-id]')]
-    .map(row => ({ row, id: row.dataset.id!, height: row.getBoundingClientRect().height }))
+  host.querySelectorAll('.comparison-exiting').forEach(row => {
+    row.remove()
+  })
+  const oldRows = [...host.querySelectorAll<HTMLElement>('.row[data-id]')].map(row => ({
+    row,
+    id: row.dataset.id!,
+    height: row.getBoundingClientRect().height,
+  }))
   const nextRows = new Map([...list.querySelectorAll<HTMLElement>('.row[data-id]')].map(row => [row.dataset.id!, row]))
   replaceTreeChildren(host, heading, list)
   if (!comparing || oldRows.length === 0) return
@@ -107,7 +129,16 @@ function paintHierarchy(
       shownExternals = true
     }
     const siblings = Array.from({ length: row.depth }, (_, depth) => hasLaterSibling(rows, index, depth + 1))
-    const button = hierarchyRow(row, selectedIds, onSelect, onToggle, siblings, comparison, changes?.counts.get(row.id), changes?.former.has(row.id))
+    const button = hierarchyRow(
+      row,
+      selectedIds,
+      onSelect,
+      onToggle,
+      siblings,
+      comparison,
+      changes?.counts.get(row.id),
+      changes?.former.has(row.id),
+    )
     list.append(button)
   }
   for (const relationship of changes?.relationships ?? []) {
@@ -148,20 +179,41 @@ export function createHierarchy(host: HTMLElement, onSelect: (id: string, additi
   const buttons = [chromeButton('Changes'), chromeButton('All')]
   modes.append(...buttons)
   document.getElementById('hierarchy-title')!.insertBefore(modes, document.getElementById('hierarchy-toggle'))
-  const paint = (world: ArchitectureGraph, selectedIds: readonly string[], comparison?: Comparison, enabled?: ReadonlySet<VisibleStatus>): void => {
+  const paint = (
+    world: ArchitectureGraph,
+    selectedIds: readonly string[],
+    comparison?: Comparison,
+    enabled?: ReadonlySet<VisibleStatus>,
+  ): void => {
     modes.hidden = comparison === undefined
     document.getElementById('flows')!.hidden = comparison !== undefined && changesOnly
     const changes = comparison === undefined ? undefined : comparisonTree(world, comparison, enabled)
     buttons.forEach((button, index) => {
       button.setAttribute('aria-pressed', String(changesOnly === (index === 0)))
-      button.onclick = () => { changesOnly = index === 0; paint(world, selectedIds, comparison, enabled) }
+      button.onclick = () => {
+        changesOnly = index === 0
+        paint(world, selectedIds, comparison, enabled)
+      }
     })
-    const rows = changes !== undefined && changesOnly ? semanticTreeRows(changes.world, selectedIds, { expanded: new Set(changes.world.elements.map(element => element.representationId)), collapsed: tree.collapsed })
-      : semanticTreeRows(world, selectedIds, tree).filter(row => row.kind !== 'actor')
-    paintHierarchy(host, rows, new Set(selectedIds), onSelect, row => {
-      tree = toggleExpansion(tree, row)
-      paint(world, selectedIds, comparison, enabled)
-    }, comparison, changesOnly ? changes : changes === undefined ? undefined : { ...changes, relationships: [] })
+    const rows =
+      changes !== undefined && changesOnly
+        ? semanticTreeRows(changes.world, selectedIds, {
+            expanded: new Set(changes.world.elements.map(element => element.representationId)),
+            collapsed: tree.collapsed,
+          })
+        : semanticTreeRows(world, selectedIds, tree).filter(row => row.kind !== 'actor')
+    paintHierarchy(
+      host,
+      rows,
+      new Set(selectedIds),
+      onSelect,
+      row => {
+        tree = toggleExpansion(tree, row)
+        paint(world, selectedIds, comparison, enabled)
+      },
+      comparison,
+      changesOnly ? changes : changes === undefined ? undefined : { ...changes, relationships: [] },
+    )
     const selected = selectedIds.at(-1) ?? ''
     if (selected !== lastSelection) {
       host.querySelector<HTMLElement>('.row.selected[data-id]')?.scrollIntoView({ block: 'nearest' })
@@ -171,7 +223,11 @@ export function createHierarchy(host: HTMLElement, onSelect: (id: string, additi
   return {
     paint,
     /** Another revision starts on its complete changes list. */
-    reset(): void { tree = initialTree(); changesOnly = true; lastSelection = '' },
+    reset(): void {
+      tree = initialTree()
+      changesOnly = true
+      lastSelection = ''
+    },
   }
 }
 

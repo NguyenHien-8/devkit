@@ -1,11 +1,14 @@
-import type { WebDataSource } from '../../../visualization/web/data.ts'
-import { createSettingsDialog } from '../../../visualization/web/atoms/settings-dialog.ts'
-import { bindPluginSettings } from './plugins.ts'
 import { bindPopover } from '../../../visualization/web/atoms/popover.ts'
+import { createSettingsDialog } from '../../../visualization/web/atoms/settings-dialog.ts'
+import type { WebDataSource } from '../../../visualization/web/data.ts'
 import { scannerRecommendationCount, scannerWarning } from './model.ts'
+import { bindPluginSettings } from './plugins.ts'
 
-export const settingsControl = (theme: string) => '<button id="scanner-warning" class="chrome-button" type="button" aria-label="Scanning needs attention" title="Scanning needs attention" aria-haspopup="dialog" aria-expanded="false" aria-controls="project-settings" hidden><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></button>'
-  + '<details id="settings-menu"><summary id="settings-toggle" class="chrome-button" aria-label="Settings" title="Settings" aria-controls="settings-options"><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--paper)"/><circle cx="15" cy="17" r="3" fill="var(--paper)"/></svg><span class="scanner-recommendations" aria-hidden="true" hidden></span></summary><div id="settings-options" class="anchored-popover"><button id="plugins-settings" class="anchored-option" type="button" aria-haspopup="dialog" aria-controls="project-settings" hidden>Plugins<span class="scanner-recommendations" aria-hidden="true" hidden></span></button>' + theme + '</div></details>'
+export const settingsControl = (theme: string) =>
+  '<button id="scanner-warning" class="chrome-button" type="button" aria-label="Scanning needs attention" title="Scanning needs attention" aria-haspopup="dialog" aria-expanded="false" aria-controls="project-settings" hidden><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></button>' +
+  '<details id="settings-menu"><summary id="settings-toggle" class="chrome-button" aria-label="Settings" title="Settings" aria-controls="settings-options"><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--paper)"/><circle cx="15" cy="17" r="3" fill="var(--paper)"/></svg><span class="scanner-recommendations" aria-hidden="true" hidden></span></summary><div id="settings-options" class="anchored-popover"><button id="plugins-settings" class="anchored-option" type="button" aria-haspopup="dialog" aria-controls="project-settings" hidden>Plugins<span class="scanner-recommendations" aria-hidden="true" hidden></span></button>' +
+  theme +
+  '</div></details>'
 
 export const settingsCss = `
   #plugins-settings[hidden], #scanner-warning[hidden], .scanner-recommendations[hidden] { display: none; }
@@ -55,21 +58,35 @@ export function createProjectSettings(data: WebDataSource) {
   const menu = document.getElementById('settings-menu') as HTMLDetailsElement
   const theme = document.getElementById('theme') as HTMLDetailsElement
   const plugins = document.getElementById('plugins-settings')!
-  const dismiss = () => { menu.open = false; theme.open = false }
+  const dismiss = () => {
+    menu.open = false
+    theme.open = false
+  }
   bindPopover(menu, { dismiss })
-  menu.addEventListener('toggle', () => { if (!menu.open) theme.open = false })
+  menu.addEventListener('toggle', () => {
+    if (!menu.open) theme.open = false
+  })
   menu.addEventListener('keydown', event => {
     event.stopPropagation()
     if (event.key !== 'Escape') return
     event.preventDefault()
-    if (theme.open) { theme.open = false; theme.querySelector('summary')!.focus() }
-    else { dismiss(); toggle.focus() }
+    if (theme.open) {
+      theme.open = false
+      theme.querySelector('summary')!.focus()
+    } else {
+      dismiss()
+      toggle.focus()
+    }
   })
   if (!data.readPluginSettings || !data.changePluginSettings) return
   const warning = document.getElementById('scanner-warning')!
   plugins.hidden = false
   let target: ReturnType<typeof scannerWarning>
-  const popup = createSettingsDialog('project-settings', 'Settings', '<h2 id="plugins-title">Plugins</h2><section id="scanner-settings" aria-labelledby="plugins-title"></section>')
+  const popup = createSettingsDialog(
+    'project-settings',
+    'Settings',
+    '<h2 id="plugins-title">Plugins</h2><section id="scanner-settings" aria-labelledby="plugins-title"></section>',
+  )
   const settings = bindPluginSettings(data, popup.dialog.querySelector<HTMLElement>('#scanner-settings')!, state => {
     const count = scannerRecommendationCount(state)
     showRecommendations(toggle, 'Settings', count)

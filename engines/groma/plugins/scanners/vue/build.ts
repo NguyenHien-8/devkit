@@ -9,7 +9,11 @@ const require = createRequire(new URL('./package.json', import.meta.url))
 
 export async function buildPackage(destination: string): Promise<void> {
   await buildFrameworkPackage(root, destination)
-  await cp(path.join(path.dirname(require.resolve('@vue/language-core/package.json')), 'types'), path.join(destination, 'types'), { recursive: true })
+  await cp(
+    path.join(path.dirname(require.resolve('@vue/language-core/package.json')), 'types'),
+    path.join(destination, 'types'),
+    { recursive: true },
+  )
 }
 
 if (import.meta.main) {

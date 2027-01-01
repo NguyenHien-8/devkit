@@ -3,13 +3,13 @@ import path from 'node:path'
 
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { contains, overlaps } from '../../src/features/visualization/layout/grid.ts'
-import { islandsSvg } from '../../src/features/visualization/web/iso/painting/ground.ts'
-import { projectScene } from '../../src/features/visualization/web/iso/projection/project.ts'
-import { markup } from '../../src/features/visualization/web/iso/painting/svg.ts'
-import { inspectSelection } from '../../src/features/visualization/web/organisms/details.ts'
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
 import { initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
 import { shownMap } from '../../src/features/visualization/tui/navigation-map.ts'
+import { islandsSvg } from '../../src/features/visualization/web/iso/painting/ground.ts'
+import { markup } from '../../src/features/visualization/web/iso/painting/svg.ts'
+import { projectScene } from '../../src/features/visualization/web/iso/projection/project.ts'
+import { inspectSelection } from '../../src/features/visualization/web/organisms/details.ts'
 import { SCREEN, sheetScene } from '../../tests/support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/unidentified-container')
@@ -20,7 +20,7 @@ test.concurrent('unknown placement is visible beside a real container without ch
   const scene = sheetScene(world)
   const group = scene.zones.find(zone => zone.unidentifiedContainer)!
   const system = scene.islands.find(island => island.key === group.parent)!
-  const container = scene.slabs[0]!
+  const container = scene.slabs[0]
   expect(scene.zones.filter(zone => zone.unidentifiedContainer)).toHaveLength(1)
   expect(world.elements.filter(element => element.kind === 'container').map(element => element.id)).toEqual(['browser'])
   expect(new Set(scene.buildings.map(building => building.id))).toEqual(new Set(['view', 'reader', 'formatter']))

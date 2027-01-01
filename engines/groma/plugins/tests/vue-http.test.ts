@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { cp, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { ScanObservation, ScannerPlugin } from '@groma/scanner'
+import type { ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/vue/build.ts'
 import manifest from '../../plugins/scanners/vue/package.json'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
@@ -16,7 +16,8 @@ async function setup() {
   const root = path.join(temporary, 'project')
   await cp(path.resolve(import.meta.dir, '../../test/fixtures/vue-http'), root, { recursive: true })
   for (const name of await readdir(root, { recursive: true })) {
-    if (name.endsWith('.fixture')) await rename(path.join(root, name), path.join(root, name.slice(0, -'.fixture'.length)))
+    if (name.endsWith('.fixture'))
+      await rename(path.join(root, name), path.join(root, name.slice(0, -'.fixture'.length)))
   }
   const git = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
   expect(await git.exited, await new Response(git.stderr).text()).toBe(0)
@@ -28,37 +29,43 @@ async function setup() {
 /** Each request as `file#operation method path`, with a dynamic or unknown segment marked. */
 function requests(observation: ScanObservation): string[] {
   const operations = new Map(observation.operations?.map(operation => [operation.id, operation]))
-  return (observation.httpRequests ?? []).map(request => {
-    const operation = operations.get(request.operation)
-    return [
-      `${operation?.file}#${operation?.name}`,
-      request.method ?? 'no-method',
-      `${request.configured ? 'configured:' : ''}/${request.path.map(segment => (
-        segment.kind === 'literal' ? segment.value : `<${segment.kind}>`
-      )).join('/')}`,
-    ].join(' ')
-  }).sort()
+  return (observation.httpRequests ?? [])
+    .map(request => {
+      const operation = operations.get(request.operation)
+      return [
+        `${operation?.file}#${operation?.name}`,
+        request.method ?? 'no-method',
+        `${request.configured ? 'configured:' : ''}/${request.path.map(segment => (segment.kind === 'literal' ? segment.value : `<${segment.kind}>`)).join('/')}`,
+      ].join(' ')
+    })
+    .sort()
 }
 
 /** Each endpoint as `file method path`, with parameter and catch-all segments named and a constrained one marked `!`. */
 function endpoints(observation: ScanObservation): string[] {
   const files = new Map(observation.operations?.map(operation => [operation.id, operation.file]))
-  return (observation.httpEndpoints ?? []).map(fact => [
-    files.get(fact.operation),
-    fact.method,
-    `/${fact.path.map(segment => {
-      if (segment.kind === 'literal') return segment.value
-      const rest = segment.kind === 'catch-all' ? (segment.optional ? '*' : '+') : ''
-      return `:${segment.name}${rest}${segment.constrained ? '!' : ''}`
-    }).join('/')}`,
-  ].join(' ')).sort()
+  return (observation.httpEndpoints ?? [])
+    .map(fact =>
+      [
+        files.get(fact.operation),
+        fact.method,
+        `/${fact.path
+          .map(segment => {
+            if (segment.kind === 'literal') return segment.value
+            const rest = segment.kind === 'catch-all' ? (segment.optional ? '*' : '+') : ''
+            return `:${segment.name}${rest}${segment.constrained ? '!' : ''}`
+          })
+          .join('/')}`,
+      ].join(' '),
+    )
+    .sort()
 }
 
 test.concurrent('the built Vue package reports Nuxt and axios requests, including from a component script', async () => {
   const { temporary, root, scanner } = await setup()
   try {
     const observation = (await scanner.scan(root, {}, await vueFiles(root)))!
-    expect(await scanner.scan(root, {}, [...await vueFiles(root)].reverse())).toEqual(observation)
+    expect(await scanner.scan(root, {}, [...(await vueFiles(root))].reverse())).toEqual(observation)
 
     // A `get` on another object, a reassigned axios instance, a helper's caller, a project's own
     // `useFetch` composable, and the named axios exports `isAxiosError` and `post` report nothing,
@@ -110,7 +117,9 @@ test.concurrent('the built Vue package reports Nuxt and axios requests, includin
       'web/client.ts#unresolved no-method /<unknown>/api/talks',
       'web/undici.ts#viaUndici GET /api/undici',
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)
 
 test.concurrent('the built Vue package reports Nuxt server routes as endpoints', async () => {
@@ -151,14 +160,18 @@ test.concurrent('the built Vue package reports Nuxt server routes as endpoints',
       'web/server/routes/health.ts * /health',
     ])
     const operations = new Map(observation.operations?.map(operation => [operation.id, operation.name]))
-    const named = (file: string) => operations.get(observation.httpEndpoints!.find(fact => (
-      observation.operations?.find(operation => operation.id === fact.operation)?.file === file
-    ))!.operation)
+    const named = (file: string) =>
+      operations.get(
+        observation.httpEndpoints!.find(
+          fact => observation.operations?.find(operation => operation.id === fact.operation)?.file === file,
+        )!.operation,
+      )
     expect(named('web/server/api/talks/named.get.ts')).toBe('handler')
     expect(named('web/server/api/talks/declared.get.ts')).toBe('declared')
     expect(named('web/server/api/imported.get.ts')).toBe('(module)')
-
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)
 
 test.concurrent('core derives rows from the Vue requests to the server routes that serve them', async () => {
@@ -184,5 +197,7 @@ test.concurrent('core derives rows from the Vue requests to the server routes th
       'web/undici.ts -> web/server/api/[resource].get.ts',
     ])
     expect(rows.find(row => row.target.endsWith('health.ts'))?.description).toContain('GET /health')
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)

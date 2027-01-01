@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createScanObservation, type ScanDiagnostic, type ScanEntryPoint, type ScanObservation } from '@groma/scanner'
+import { type BuildOutput, sourceOf } from '../workspace-packages.ts'
 import type { EntrySources } from './source.ts'
-import { sourceOf, type BuildOutput } from '../workspace-packages.ts'
 
 /** An execution entry; `compiled` names further files its build compiles into the same application. */
 export type SourceEntry = Omit<ScanEntryPoint, 'files'> & { compiled?: string[] }
@@ -17,8 +17,11 @@ function packageFor(file: string, packages: ReadonlySet<string>): string {
 function declaredBins(declaration: string, manifest: Record<string, unknown>): SourceEntry[] {
   const bins = typeof manifest.bin === 'string' ? { [String(manifest.name ?? 'main')]: manifest.bin } : manifest.bin
   if (!bins || typeof bins !== 'object') return []
-  return Object.entries(bins).flatMap(([name, target]) => typeof target === 'string'
-    ? [{ declaration, name, file: path.posix.join(path.posix.dirname(declaration), target) }] : [])
+  return Object.entries(bins).flatMap(([name, target]) =>
+    typeof target === 'string'
+      ? [{ declaration, name, file: path.posix.join(path.posix.dirname(declaration), target) }]
+      : [],
+  )
 }
 
 const RUNTIMES = new Set(['node', 'bun', 'tsx', 'ts-node'])
@@ -43,7 +46,7 @@ function commandScript(command: string): string | undefined {
   if (!RUNTIMES.has(words[index] ?? '')) return undefined
   let subcommand = true
   for (index += 1; index < words.length; index += 1) {
-    const word = words[index]!
+    const word = words[index]
     if (VALUE_OPTIONS.has(word)) index += 1
     else if (subcommand && (word === 'run' || word === 'watch')) subcommand = false
     else if (!word.startsWith('-')) return SCRIPT.test(word) ? word : undefined
@@ -58,13 +61,22 @@ function declaredScripts(declaration: string, scripts: Record<string, unknown> |
     const commands = /["'`]/.test(script) ? [script] : script.split(/\s+&&\s+/)
     return commands.flatMap(command => {
       const file = commandScript(command)
-      return file === undefined ? [] : [{ declaration, name, file: path.posix.join(path.posix.dirname(declaration), file) }]
+      return file === undefined
+        ? []
+        : [{ declaration, name, file: path.posix.join(path.posix.dirname(declaration), file) }]
     })
   })
 }
 
-interface BuildTarget { options?: Record<string, unknown>; configurations?: Record<string, { fileReplacements?: unknown }> }
-interface WorkspaceProject { name?: string; architect?: { build?: BuildTarget }; targets?: { build?: BuildTarget } }
+interface BuildTarget {
+  options?: Record<string, unknown>
+  configurations?: Record<string, { fileReplacements?: unknown }>
+}
+interface WorkspaceProject {
+  name?: string
+  architect?: { build?: BuildTarget }
+  targets?: { build?: BuildTarget }
+}
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 
@@ -76,15 +88,27 @@ function buildEntry(declaration: string, workspace: string, name: string, projec
   const build = (project.architect ?? project.targets)?.build
   const main = build?.options?.browser ?? build?.options?.main
   if (!isString(main)) return []
-  const replacements = Object.values(build?.configurations ?? {}).flatMap(configuration => Array.isArray(configuration.fileReplacements)
-    ? configuration.fileReplacements.map(replacement => (replacement as { with?: unknown } | undefined)?.with) : [])
+  const replacements = Object.values(build?.configurations ?? {}).flatMap(configuration =>
+    Array.isArray(configuration.fileReplacements)
+      ? configuration.fileReplacements.map(replacement => (replacement as { with?: unknown } | undefined)?.with)
+      : [],
+  )
   const at = (file: string) => path.posix.join(workspace, file)
-  return [{ declaration, name, file: at(main), compiled: [build?.options?.polyfills, ...replacements].flat().filter(isString).map(at) }]
+  return [
+    {
+      declaration,
+      name,
+      file: at(main),
+      compiled: [build?.options?.polyfills, ...replacements].flat().filter(isString).map(at),
+    },
+  ]
 }
 
 function angularEntries(declaration: string, source: string): SourceEntry[] {
   const projects: Record<string, WorkspaceProject> = JSON.parse(source).projects ?? {}
-  return Object.entries(projects).flatMap(([name, project]) => buildEntry(declaration, path.posix.dirname(declaration), name, project))
+  return Object.entries(projects).flatMap(([name, project]) =>
+    buildEntry(declaration, path.posix.dirname(declaration), name, project),
+  )
 }
 
 /** An Nx project's own build target; the workspace root is the nearest directory with nx.json. */
@@ -92,7 +116,12 @@ function nxEntries(declaration: string, source: string, workspaces: ReadonlySet<
   const workspace = packageFor(declaration, workspaces)
   if (!workspaces.has(workspace)) return []
   const project: WorkspaceProject = JSON.parse(source)
-  return buildEntry(declaration, workspace, project.name ?? path.posix.basename(path.posix.dirname(declaration)), project)
+  return buildEntry(
+    declaration,
+    workspace,
+    project.name ?? path.posix.basename(path.posix.dirname(declaration)),
+    project,
+  )
 }
 
 function browserEntries(declaration: string, source: string, packages: ReadonlySet<string>): SourceEntry[] {
@@ -102,7 +131,7 @@ function browserEntries(declaration: string, source: string, packages: ReadonlyS
   const page = path.posix.basename(declaration, '.html')
   const name = page === 'index' && folder !== '.' ? path.posix.basename(folder) : page
   return scripts.flatMap(match => {
-    const src = match[1]!
+    const src = match[1]
     if (/^(?:[a-z]+:|\/\/)/i.test(src)) return []
     const base = src.startsWith('/') ? packageFor(declaration, packages) : folder
     return [{ file: path.posix.join(base, src.replace(/^\//, '')), declaration, name }]
@@ -113,15 +142,21 @@ function browserEntries(declaration: string, source: string, packages: ReadonlyS
  * The files an entry reaches through local imports within its package, from the entry and the further files its build
  * compiles, with every file of each source unit it reaches.
  */
-function reachedFiles(entry: string, compiled: readonly string[], imports: ReadonlyMap<string, string[]>, packages: ReadonlySet<string>,
-  units: NonNullable<ScanObservation['sourceUnits']>): Set<string> {
-  const owner = packageFor(entry, packages), found = new Set<string>()
+function reachedFiles(
+  entry: string,
+  compiled: readonly string[],
+  imports: ReadonlyMap<string, string[]>,
+  packages: ReadonlySet<string>,
+  units: NonNullable<ScanObservation['sourceUnits']>,
+): Set<string> {
+  const owner = packageFor(entry, packages)
+  const found = new Set<string>()
   const pending = [entry, ...compiled]
   while (pending.length) {
     const file = pending.pop()!
     if (found.has(file) || packageFor(file, packages) !== owner) continue
     found.add(file)
-    pending.push(...imports.get(file) ?? [])
+    pending.push(...(imports.get(file) ?? []))
   }
   for (const unit of units) if (found.has(unit.primary)) for (const file of unit.files) found.add(file)
   return found
@@ -131,8 +166,12 @@ function reachedFiles(entry: string, compiled: readonly string[], imports: Reado
  * The entries that package manifests, workspace build targets and HTML pages declare. A manifest or workspace file
  * that is not JSON, such as a broken fixture the repository keeps on purpose, declares none and is reported.
  */
-async function declaredEntries(root: string, declarations: readonly string[], packages: ReadonlySet<string>,
-  workspaces: ReadonlySet<string>): Promise<{ entries: SourceEntry[]; diagnostics: ScanDiagnostic[] }> {
+async function declaredEntries(
+  root: string,
+  declarations: readonly string[],
+  packages: ReadonlySet<string>,
+  workspaces: ReadonlySet<string>,
+): Promise<{ entries: SourceEntry[]; diagnostics: ScanDiagnostic[] }> {
   const entries: SourceEntry[] = []
   const diagnostics: ScanDiagnostic[] = []
   for (const file of declarations) {
@@ -148,8 +187,12 @@ async function declaredEntries(root: string, declarations: readonly string[], pa
     } catch (error) {
       // JSON.parse reports invalid JSON with a SyntaxError; any other error is a defect and stays visible.
       if (!(error instanceof SyntaxError)) throw error
-      diagnostics.push({ severity: 'warning', code: 'JAVASCRIPT_MANIFEST_INVALID', file,
-        message: `The file is not valid JSON; the entry points it declares are not read. ${error.message}` })
+      diagnostics.push({
+        severity: 'warning',
+        code: 'JAVASCRIPT_MANIFEST_INVALID',
+        file,
+        message: `The file is not valid JSON; the entry points it declares are not read. ${error.message}`,
+      })
     }
   }
   return { entries, diagnostics }
@@ -166,32 +209,50 @@ function sourced(entry: SourceEntry, files: ReadonlySet<string>, outputs: readon
  * manifests, workspace files and pages among its `files`.
  */
 export async function withJavaScriptEntries(
-  root: string, observation: ScanObservation | undefined, inputs: EntrySources, files: readonly string[],
+  root: string,
+  observation: ScanObservation | undefined,
+  inputs: EntrySources,
+  files: readonly string[],
 ): Promise<ScanObservation | undefined> {
   if (!observation) return undefined
-  const inventory = files.filter(file =>
-    ['package.json', 'angular.json', 'project.json', 'nx.json'].includes(path.posix.basename(file)) || file.endsWith('.html'))
-  const workspaces = new Set(inventory.filter(file => path.posix.basename(file) === 'nx.json').map(file => path.posix.dirname(file)))
-  const packages = new Set(inventory.filter(file => path.posix.basename(file) === 'package.json').map(file => path.posix.dirname(file)))
+  const inventory = files.filter(
+    file =>
+      ['package.json', 'angular.json', 'project.json', 'nx.json'].includes(path.posix.basename(file)) ||
+      file.endsWith('.html'),
+  )
+  const workspaces = new Set(
+    inventory.filter(file => path.posix.basename(file) === 'nx.json').map(file => path.posix.dirname(file)),
+  )
+  const packages = new Set(
+    inventory.filter(file => path.posix.basename(file) === 'package.json').map(file => path.posix.dirname(file)),
+  )
   const active = new Set(observation.files.map(file => packageFor(file.file, packages)))
-  const declarations = inventory.filter(file => path.posix.basename(file) !== 'nx.json' && active.has(packageFor(file, packages)))
+  const declarations = inventory.filter(
+    file => path.posix.basename(file) !== 'nx.json' && active.has(packageFor(file, packages)),
+  )
   const declared = await declaredEntries(root, declarations, packages, workspaces)
   const entries = [...inputs.entries, ...declared.entries]
   const inventoryFiles = [...observation.files]
   const visible = new Set(inventoryFiles.map(file => file.file))
   const readable = new Set(files)
-  const entryPoints = entries.map(entry => sourced(entry, readable, inputs.buildOutputs)).flatMap(({ compiled = [], ...entry }) => {
-    if (!inputs.imports.has(entry.file)) return []
-    const reached = reachedFiles(entry.file, compiled, inputs.imports, packages, observation.sourceUnits ?? [])
-    const members = observation.files.filter(file => reached.has(file.file))
-    if (!members.length) return []
-    if (!visible.has(entry.file)) {
-      // Frameworks analyze the launcher as well as its components. Keep that physical identity explicit.
-      inventoryFiles.push({ file: entry.file, symbols: [], roots: [...new Set(members.flatMap(file => file.roots))] })
-      visible.add(entry.file)
-    }
-    return [{ ...entry, files: [...new Set([entry.file, ...members.map(file => file.file)])] }]
+  const entryPoints = entries
+    .map(entry => sourced(entry, readable, inputs.buildOutputs))
+    .flatMap(({ compiled = [], ...entry }) => {
+      if (!inputs.imports.has(entry.file)) return []
+      const reached = reachedFiles(entry.file, compiled, inputs.imports, packages, observation.sourceUnits ?? [])
+      const members = observation.files.filter(file => reached.has(file.file))
+      if (!members.length) return []
+      if (!visible.has(entry.file)) {
+        // Frameworks analyze the launcher as well as its components. Keep that physical identity explicit.
+        inventoryFiles.push({ file: entry.file, symbols: [], roots: [...new Set(members.flatMap(file => file.roots))] })
+        visible.add(entry.file)
+      }
+      return [{ ...entry, files: [...new Set([entry.file, ...members.map(file => file.file)])] }]
+    })
+  return createScanObservation({
+    ...observation,
+    files: inventoryFiles,
+    entryPoints,
+    diagnostics: [...observation.diagnostics, ...declared.diagnostics],
   })
-  return createScanObservation({ ...observation, files: inventoryFiles, entryPoints,
-    diagnostics: [...observation.diagnostics, ...declared.diagnostics] })
 }

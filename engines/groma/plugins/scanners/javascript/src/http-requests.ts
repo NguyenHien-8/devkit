@@ -1,11 +1,22 @@
 import ts from 'typescript'
-import { axiosRequest, fetchRequest, runtimeFetch, type RequestFact } from '../../http-clients.ts'
+import { axiosRequest, fetchRequest, type RequestFact, runtimeFetch } from '../../http-clients.ts'
 import { requestUrl } from '../../http-url.ts'
-import { heldAt, heldParts, importOrigin, methodName, runtimeGlobal, urlParts, type UrlContext } from '../../http-values.ts'
+import {
+  heldAt,
+  heldParts,
+  importOrigin,
+  methodName,
+  runtimeGlobal,
+  type UrlContext,
+  urlParts,
+} from '../../http-values.ts'
 
 /** jQuery helpers whose own name states the method. */
 const jqueryHelpers = new Map([
-  ['get', 'GET'], ['getJSON', 'GET'], ['getScript', 'GET'], ['post', 'POST'],
+  ['get', 'GET'],
+  ['getJSON', 'GET'],
+  ['getScript', 'GET'],
+  ['post', 'POST'],
 ])
 
 /** The `$` or `jQuery` the page provides, or the one the file imports or requires from `jquery`; one it declares is not it. */
@@ -31,25 +42,31 @@ async function ajaxMethod(context: UrlContext, settings: ts.Node | undefined): P
 async function ajaxRequest(context: UrlContext, call: ts.CallExpression): Promise<RequestFact | undefined> {
   const [first, second] = call.arguments
   if (first === undefined) return undefined
-  if (second !== undefined) return { ...await ajaxMethod(context, second), ...requestUrl(await urlParts(context, first)) }
+  if (second !== undefined)
+    return { ...(await ajaxMethod(context, second)), ...requestUrl(await urlParts(context, first)) }
   const url = await heldAt(context, first, 'url')
-  return url === 'absent' ? undefined : { ...await ajaxMethod(context, first), ...requestUrl(await heldParts(context, url)) }
+  return url === 'absent'
+    ? undefined
+    : { ...(await ajaxMethod(context, first)), ...requestUrl(await heldParts(context, url)) }
 }
 
 /** The jQuery ajax helpers, whose first argument is the URL. */
 async function jqueryRequest(context: UrlContext, call: ts.CallExpression): Promise<RequestFact | undefined> {
   const callee = call.expression
-  if (!ts.isPropertyAccessExpression(callee) || !await isJQuery(context, callee.expression)) return undefined
+  if (!ts.isPropertyAccessExpression(callee) || !(await isJQuery(context, callee.expression))) return undefined
   const member = callee.name.text
   const method = jqueryHelpers.get(member)
   const [url] = call.arguments
-  if (method !== undefined) return url === undefined ? undefined : { method, ...requestUrl(await urlParts(context, url)) }
+  if (method !== undefined)
+    return url === undefined ? undefined : { method, ...requestUrl(await urlParts(context, url)) }
   return member === 'ajax' ? ajaxRequest(context, call) : undefined
 }
 
 /** The request one call sends, when the call reaches a recognized client. */
 export async function httpRequest(context: UrlContext, call: ts.CallExpression): Promise<RequestFact | undefined> {
-  return await fetchRequest(context, call, callee => runtimeFetch(context, callee))
-    ?? await axiosRequest(context, call)
-    ?? jqueryRequest(context, call)
+  return (
+    (await fetchRequest(context, call, callee => runtimeFetch(context, callee))) ??
+    (await axiosRequest(context, call)) ??
+    jqueryRequest(context, call)
+  )
 }

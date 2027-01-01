@@ -20,7 +20,7 @@ function cellCount({ width, height }: Size): number {
 }
 
 function lowest<T>(items: readonly T[], compare: (a: T, b: T) => number): T {
-  return items.reduce((best, item) => compare(item, best) < 0 ? item : best)
+  return items.reduce((best, item) => (compare(item, best) < 0 ? item : best))
 }
 
 /** Of the arrangements that need the same cells, only the straightest. Combining boxes makes thousands of equal ones. */
@@ -47,11 +47,16 @@ function unbeaten(arrangements: readonly Arrangement[]): Arrangement[] {
 /** The smallest and the straightest arrangement of each proportion. Keeping only these makes combining them fast. */
 export function worthKeeping(arrangements: readonly Arrangement[]): Arrangement[] {
   const proportions = Map.groupBy(unbeaten(straightestOfEachSize(arrangements)), ({ width, height }) =>
-    Math.round(Math.log2(width / height) * PROPORTIONS))
-  return [...new Set([...proportions.values()].flatMap(similar => [
-    lowest(similar, (a, b) => cellCount(a) - cellCount(b)),
-    lowest(similar, (a, b) => a.bend - b.bend || cellCount(a) - cellCount(b)),
-  ]))]
+    Math.round(Math.log2(width / height) * PROPORTIONS),
+  )
+  return [
+    ...new Set(
+      [...proportions.values()].flatMap(similar => [
+        lowest(similar, (a, b) => cellCount(a) - cellCount(b)),
+        lowest(similar, (a, b) => a.bend - b.bend || cellCount(a) - cellCount(b)),
+      ]),
+    ),
+  ]
 }
 
 /**
@@ -62,7 +67,10 @@ export function closest(arrangements: readonly Arrangement[], room: Size): Arran
   const over = ({ width, height }: Size): number =>
     Math.max(0, width - room.width) / room.width + Math.max(0, height - room.height) / room.height
   const fitting = arrangements.filter(one => fits(one, room))
-  return lowest(fitting.length > 0 ? fitting : arrangements, (a, b) => a.bend - b.bend || over(a) - over(b) || cellCount(a) - cellCount(b))
+  return lowest(
+    fitting.length > 0 ? fitting : arrangements,
+    (a, b) => a.bend - b.bend || over(a) - over(b) || cellCount(a) - cellCount(b),
+  )
 }
 
 /** Places count far more than ground in the close-up, because the reader moves over it anyway. */
@@ -72,7 +80,9 @@ const STRETCH_WEIGHT = 0.5
 /** The arrangement with the least ground to cross that keeps the places of the web map and, roughly, its proportions. */
 export function compact(arrangements: readonly Arrangement[], web: Size): Arrangement {
   // A terminal cell is about twice as tall as it is wide.
-  const stretched = ({ width, height }: Size): number => Math.abs(Math.log(width / (2 * height) / (web.width / web.height)))
-  const cost = (one: Arrangement): number => Math.log(cellCount(one)) + STRETCH_WEIGHT * stretched(one) + BEND_WEIGHT * one.bend
+  const stretched = ({ width, height }: Size): number =>
+    Math.abs(Math.log(width / (2 * height) / (web.width / web.height)))
+  const cost = (one: Arrangement): number =>
+    Math.log(cellCount(one)) + STRETCH_WEIGHT * stretched(one) + BEND_WEIGHT * one.bend
   return lowest(arrangements, (a, b) => cost(a) - cost(b))
 }

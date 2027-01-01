@@ -1,34 +1,51 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-
-import { detailsCommands, initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
+import assert from 'node:assert/strict'
+import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
+import { detailsContentWidth } from '../../src/features/visualization/tui/layout.ts'
+import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
+import {
+  detailsCommands,
+  initialState,
+  reduceViewer,
+  type ViewerState,
+} from '../../src/features/visualization/tui/navigation.ts'
 import { litOf } from '../../src/features/visualization/tui/navigation-lit.ts'
 import { createMapSearch, reduceSearch } from '../../src/features/visualization/tui/navigation-search.ts'
-import { selectedWorkId } from '../../src/features/work/tui/work/model.ts'
 import { taskRecordView } from '../../src/features/visualization/tui/panes/details.ts'
-import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
-import { detailsContentWidth } from '../../src/features/visualization/tui/layout.ts'
-import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
-import { SCREEN, box, navigationWorld, terminalModel, uses, viewerFixtureRoot, worldOf } from '../../tests/support/helpers.ts'
+import { selectedWorkId } from '../../src/features/work/tui/work/model.ts'
+import {
+  box,
+  navigationWorld,
+  SCREEN,
+  terminalModel,
+  uses,
+  viewerFixtureRoot,
+  worldOf,
+} from '../../tests/support/helpers.ts'
 
 function actionWorld() {
-  return worldOf([
-    box('buyer', 'actor', { x: 0, y: 0, width: 1, height: 1 }),
-    box('product', 'system', { x: 0, y: 0, width: 1, height: 1 }, {
-      children: ['observed:api', 'observed:web', 'observed:jobs'],
-    }),
-    ...['api', 'web', 'jobs'].map(id => box(
-      id,
-      'container',
-      { x: 0, y: 0, width: 1, height: 1 },
-      { parent: 'observed:product' },
-    )),
-  ], [
-    uses('buyer-api', 'buyer', 'api'),
-    uses('buyer-web', 'buyer', 'web'),
-    uses('api-web', 'api', 'web'),
-    uses('api-jobs', 'api', 'jobs'),
-  ])
+  return worldOf(
+    [
+      box('buyer', 'actor', { x: 0, y: 0, width: 1, height: 1 }),
+      box(
+        'product',
+        'system',
+        { x: 0, y: 0, width: 1, height: 1 },
+        {
+          children: ['observed:api', 'observed:web', 'observed:jobs'],
+        },
+      ),
+      ...['api', 'web', 'jobs'].map(id =>
+        box(id, 'container', { x: 0, y: 0, width: 1, height: 1 }, { parent: 'observed:product' }),
+      ),
+    ],
+    [
+      uses('buyer-api', 'buyer', 'api'),
+      uses('buyer-web', 'buyer', 'web'),
+      uses('api-web', 'api', 'web'),
+      uses('api-jobs', 'api', 'jobs'),
+    ],
+  )
 }
 
 test.concurrent('search follows matches live, zooming closer only to draw them, and without a match or when cancelled the prior view is back', async () => {
@@ -38,16 +55,18 @@ test.concurrent('search follows matches live, zooming closer only to draw them, 
   let state = reduceSearch(model, search, before, { type: 'open' })
   for (const char of 'view') state = reduceSearch(model, search, state, { type: 'char', char })
   const matches = state.search?.matches ?? []
-  assert.deepEqual(
-    matches.map(match => match.representationId).sort(),
-    ['order-page', 'order-viewer', 'stock-page', 'stock-viewer'],
-  )
+  assert.deepEqual(matches.map(match => match.representationId).sort(), [
+    'order-page',
+    'order-viewer',
+    'stock-page',
+    'stock-viewer',
+  ])
 
-  assert.equal(state.currentId, matches[0]!.representationId)
+  assert.equal(state.currentId, matches[0].representationId)
   assert.equal(state.zoom, 'containers')
   assert.equal(reduceSearch(model, search, { ...state, zoom: 'close-up' }, { type: 'next' }).zoom, 'close-up')
   state = reduceSearch(model, search, state, { type: 'next' })
-  assert.equal(state.currentId, matches[1]!.representationId)
+  assert.equal(state.currentId, matches[1].representationId)
 
   const cancelled = reduceSearch(model, search, state, { type: 'cancel' })
   assert.equal(cancelled.search, undefined)
@@ -58,23 +77,29 @@ test.concurrent('search follows matches live, zooming closer only to draw them, 
   assert.deepEqual([lost.search?.matches, lost.currentId, lost.zoom], [[], before.currentId, 'system'])
   assert.deepEqual(reduceSearch(model, search, lost, { type: 'accept' }), lost)
   const found = typo.reduce(current => reduceSearch(model, search, current, { type: 'delete' }), lost)
-  assert.deepEqual([found.currentId, found.zoom], [matches[0]!.representationId, 'containers'])
+  assert.deepEqual([found.currentId, found.zoom], [matches[0].representationId, 'containers'])
 })
 
 test.concurrent('search finds a group by its title, and the group lights the relationships that leave it', () => {
   const cell = { x: 0, y: 0, width: 1, height: 1 }
-  const model = worldOf([
-    box('shop', 'system', cell, { children: ['observed:api'] }),
-    box('api', 'container', cell, { parent: 'observed:shop', children: ['observed:basket', 'observed:order', 'observed:log'] }),
-    box('basket', 'component', cell, { parent: 'observed:api', group: 'Checkout' }),
-    box('order', 'component', cell, { parent: 'observed:api', group: 'Checkout' }),
-    box('log', 'component', cell, { parent: 'observed:api' }),
-  ], [uses('basket-order', 'basket', 'order'), uses('order-log', 'order', 'log')])
+  const model = worldOf(
+    [
+      box('shop', 'system', cell, { children: ['observed:api'] }),
+      box('api', 'container', cell, {
+        parent: 'observed:shop',
+        children: ['observed:basket', 'observed:order', 'observed:log'],
+      }),
+      box('basket', 'component', cell, { parent: 'observed:api', group: 'Checkout' }),
+      box('order', 'component', cell, { parent: 'observed:api', group: 'Checkout' }),
+      box('log', 'component', cell, { parent: 'observed:api' }),
+    ],
+    [uses('basket-order', 'basket', 'order'), uses('order-log', 'order', 'log')],
+  )
   const search = createMapSearch(model)
   let state = reduceSearch(model, search, { ...initialState(model, SCREEN), zoom: 'system' }, { type: 'open' })
   for (const char of 'checkout') state = reduceSearch(model, search, state, { type: 'char', char })
   const [group] = model.sheet.zones
-  assert.deepEqual([state.currentId, state.zoom], [group!.key, 'components'])
+  assert.deepEqual([state.currentId, state.zoom], [group.key, 'components'])
   const lit = litOf(model, state)!
   assert.deepEqual([[...lit.relationshipIds], [...lit.uses], [...lit.usedBy]], [['order-log'], ['observed:log'], []])
 })
@@ -83,7 +108,7 @@ test.concurrent('search finds a group by its title, and the group lights the rel
 function litElements(model: TerminalViewModel, state: ViewerState): string[] {
   const lit = litOf(model, state)
   assert.equal(lit?.relationshipIds.size, 0)
-  return [...lit!.involved]
+  return [...lit.involved]
 }
 
 test.concurrent('Work focus keeps architecture and flow state while tasks own the side panes', () => {
@@ -95,12 +120,26 @@ test.concurrent('Work focus keeps architecture and flow state while tasks own th
       defaultStatus: 'To Do',
       items: [
         {
-          id: 'TASK-1', title: 'First', status: 'In Progress', assignees: [], references: ['api'], modifiedFiles: [],
-          acceptanceCriteriaCompleted: 0, acceptanceCriteriaCount: 0, updatedAt: '2026-08-30T12:00:00Z',
+          id: 'TASK-1',
+          title: 'First',
+          status: 'In Progress',
+          assignees: [],
+          references: ['api'],
+          modifiedFiles: [],
+          acceptanceCriteriaCompleted: 0,
+          acceptanceCriteriaCount: 0,
+          updatedAt: '2026-08-30T12:00:00Z',
         },
         {
-          id: 'TASK-2', title: 'Second', status: 'In Progress', assignees: [], references: ['web'], modifiedFiles: [],
-          acceptanceCriteriaCompleted: 0, acceptanceCriteriaCount: 0, updatedAt: '2026-08-30T12:00:00Z',
+          id: 'TASK-2',
+          title: 'Second',
+          status: 'In Progress',
+          assignees: [],
+          references: ['web'],
+          modifiedFiles: [],
+          acceptanceCriteriaCompleted: 0,
+          acceptanceCriteriaCount: 0,
+          updatedAt: '2026-08-30T12:00:00Z',
         },
       ],
     },
@@ -146,14 +185,32 @@ test.concurrent('Work focus keeps architecture and flow state while tasks own th
 })
 
 test.concurrent('component Tasks and global Work open the same record, diff and architecture reference', () => {
-  const model = { ...navigationWorld(), work: {
-    statuses: ['To Do', 'In Progress', 'Done'], defaultStatus: 'To Do', items: [{
-      id: 'TASK-1', title: 'Change a component', status: 'In Progress', assignees: [],
-      references: ['pmid'], modifiedFiles: ['src/change.ts'],
-      acceptanceCriteriaCompleted: 1, acceptanceCriteriaCount: 2, updatedAt: '2026-09-04T12:00:00Z',
-    }],
-  } }
-  const before: ViewerState = { ...initialState(model, SCREEN), currentId: 'observed:pmid', zoom: 'components', focus: 'details' }
+  const model = {
+    ...navigationWorld(),
+    work: {
+      statuses: ['To Do', 'In Progress', 'Done'],
+      defaultStatus: 'To Do',
+      items: [
+        {
+          id: 'TASK-1',
+          title: 'Change a component',
+          status: 'In Progress',
+          assignees: [],
+          references: ['pmid'],
+          modifiedFiles: ['src/change.ts'],
+          acceptanceCriteriaCompleted: 1,
+          acceptanceCriteriaCount: 2,
+          updatedAt: '2026-09-04T12:00:00Z',
+        },
+      ],
+    },
+  }
+  const before: ViewerState = {
+    ...initialState(model, SCREEN),
+    currentId: 'observed:pmid',
+    zoom: 'components',
+    focus: 'details',
+  }
   let component = reduceViewer(model, before, 'tab')
   component = reduceViewer(model, component, 'tab')
   assert.equal(component.detailsTab, 'tasks')
@@ -164,8 +221,29 @@ test.concurrent('component Tasks and global Work open the same record, diff and 
   assert.deepEqual(component.taskRecord, global.taskRecord)
   assert.equal(selectedWorkId(component.work), selectedWorkId(global.work))
   assert.equal(component.currentId, before.currentId)
-  component = { ...component, taskRecord: { id: 'TASK-1', row: 0, details: { id: 'TASK-1', description: '', acceptanceCriteria: [], definitionOfDone: [], implementationPlan: '', implementationNotes: '', comments: [] } } }
-  const rows = taskRecordView(viewerTheme(), model.work.items[0]!, component.taskRecord!.details, detailsContentWidth(component), undefined)
+  component = {
+    ...component,
+    taskRecord: {
+      id: 'TASK-1',
+      row: 0,
+      details: {
+        id: 'TASK-1',
+        description: '',
+        acceptanceCriteria: [],
+        definitionOfDone: [],
+        implementationPlan: '',
+        implementationNotes: '',
+        comments: [],
+      },
+    },
+  }
+  const rows = taskRecordView(
+    viewerTheme(),
+    model.work.items[0],
+    component.taskRecord!.details,
+    detailsContentWidth(component),
+    undefined,
+  )
   const readTo = (id: string) => {
     const row = rows.links.findIndex(link => link && ('file' in link ? link.file : link.reference) === id)
     assert.ok(row >= 0)
@@ -201,11 +279,22 @@ test.concurrent('How navigates declarations while What follows a selected relati
   const base = navigationWorld()
   const model = { ...base, relationships: [uses('read', 'ann', 'pleft')] }
   let state: ViewerState = {
-    ...initialState(model, SCREEN), currentId: 'observed:pleft', focus: 'details', detailsTab: 'how',
-    codeStructure: { elementId: 'observed:pleft', files: [{ file: 'src/part.ts', declarations: [
-      { kind: 'function', name: 'run', line: 8, visibility: 'public', entry: true },
-      { kind: 'function', name: 'save', line: 18, visibility: 'public', entry: false },
-    ] }] },
+    ...initialState(model, SCREEN),
+    currentId: 'observed:pleft',
+    focus: 'details',
+    detailsTab: 'how',
+    codeStructure: {
+      elementId: 'observed:pleft',
+      files: [
+        {
+          file: 'src/part.ts',
+          declarations: [
+            { kind: 'function', name: 'run', line: 8, visibility: 'public', entry: true },
+            { kind: 'function', name: 'save', line: 18, visibility: 'public', entry: false },
+          ],
+        },
+      ],
+    },
   }
   assert.deepEqual(detailsCommands(model, state), [])
   state = reduceViewer(model, state, 'down')
@@ -218,7 +307,10 @@ test.concurrent('How navigates declarations while What follows a selected relati
   assert.equal(state.sourceView?.line, 8)
   state = reduceViewer(model, state, 'dismiss')
   state = { ...state, focus: 'details', detailsTab: 'what', actionCursor: undefined }
-  assert.deepEqual(detailsCommands(model, state).map(item => item.id), ['read'])
+  assert.deepEqual(
+    detailsCommands(model, state).map(item => item.id),
+    ['read'],
+  )
   state = reduceViewer(model, state, 'down')
   assert.equal(state.activeActionId, undefined)
   state = reduceViewer(model, state, 'enter')
@@ -230,7 +322,12 @@ test.concurrent('How navigates declarations while What follows a selected relati
 
 test.concurrent('a newly opened element starts on its first details tab while a key that keeps the selection keeps the tab', () => {
   const model = navigationWorld()
-  const onHow: ViewerState = { ...initialState(model, SCREEN), zoom: 'close-up', currentId: 'observed:pleft', detailsTab: 'how' }
+  const onHow: ViewerState = {
+    ...initialState(model, SCREEN),
+    zoom: 'close-up',
+    currentId: 'observed:pleft',
+    detailsTab: 'how',
+  }
   const neighbour = reduceViewer(model, onHow, 'right')
   assert.equal(neighbour.currentId, 'observed:pmid')
   assert.equal(neighbour.detailsTab, 'what')

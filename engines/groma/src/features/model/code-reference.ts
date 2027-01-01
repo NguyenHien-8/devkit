@@ -15,11 +15,7 @@ function requiredString(
   return value as string
 }
 
-function referenceOf(
-  value: unknown,
-  index: number,
-  invalid: InvalidReference,
-): CodeReference {
+function referenceOf(value: unknown, index: number, invalid: InvalidReference): CodeReference {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     invalid(`code[${index}] must be a mapping`)
   }
@@ -40,11 +36,7 @@ function referenceOf(
   }
 }
 
-export function codeReferencesOf(
-  code: unknown,
-  kind: C4Kind,
-  invalid: InvalidReference,
-): CodeReference[] {
+export function codeReferencesOf(code: unknown, kind: C4Kind, invalid: InvalidReference): CodeReference[] {
   if (code === undefined) return []
   if (kind !== 'component') invalid('only a component can declare code')
   if (!Array.isArray(code)) invalid('code must be a list')

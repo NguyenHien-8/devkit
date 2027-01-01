@@ -1,5 +1,12 @@
 import { expect, it } from "bun:test";
-import { coverageReport, mergeLines } from "../../src/features/code-quality/domain/coverage.ts";
+import {
+	compatibleLines,
+	coverageReport,
+	mergeLines,
+	outsideCheckout,
+	unionLines,
+} from "../../src/features/code-quality/domain/coverage.ts";
+import { coverageInventory, productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
 import { validateJUnit } from "../../src/features/code-quality/domain/junit.ts";
 import { normalize } from "../../src/features/code-quality/domain/reports.ts";
 
@@ -82,6 +89,8 @@ it("distinguishes outside coverage, rejects aliases and incompatible totals", ()
 	expect(() => coverageReport(row.replace("FNH:1", "FNH:3"))).toThrow();
 	expect(() => coverageReport(row.replace("DA:1", "DA:0"))).toThrow();
 	const outside = record("../other.ts");
+	expect(outsideCheckout(process.cwd(), "src/..")).toBe(false);
+	expect(outsideCheckout(process.cwd(), "../other.ts")).toBe(true);
 	expect(coverageReport(outside)).toEqual({ lcov: outside, excluded: ["../other.ts"], files: [] });
 	const first = new Map([
 		[
@@ -104,6 +113,81 @@ it("distinguishes outside coverage, rejects aliases and incompatible totals", ()
 	expect(mergeLines([first, second])).toEqual([{ path: "a", lines: 2, covered: 2 }]);
 	second.get("a")?.delete(1);
 	expect(mergeLines([first, second])).toBeUndefined();
+	const stable = new Map([["b", new Map([[1, false]])]]);
+	const partial = compatibleLines([first, second, first, stable]);
+	expect(partial.incompatible).toEqual(["a"]);
+	expect(partial.merged).toEqual(stable);
+	expect(compatibleLines([stable, new Map([["b", new Map([[2, true]])]])]).merged.size).toBe(0);
+});
+
+it("preserves unmeasured files and canonicalizes measured lines without inventing hits", () => {
+	const paths = [
+		"src/z.ts",
+		"shared/a.ts",
+		"src/empty.ts",
+		"src/ui.tsx",
+		"scripts/tool.mjs",
+		"engines/groma/src/main.ts",
+		"engines/groma/plugins/scanners/go/worker/main.go",
+		"engines/groma/plugins/scanners/x/src/index.ts",
+		"src/types.d.ts",
+		"node_modules/a/x.js",
+		"tests/mock.ts",
+		"scripts/ci/tests/tool.test.cjs",
+		"engines/groma/test/fixtures/a.ts",
+		"dist/output.js",
+		"engines/groma/plugins/scanners/x/dist/run.js",
+	];
+	const hits = new Map([
+		[
+			"src/z.ts",
+			new Map([
+				[7, false],
+				[2, true],
+			]),
+		],
+		["shared/a.ts", new Map([[4, false]])],
+		["src/empty.ts", new Map<number, boolean>()],
+		["tests/mock.ts", new Map([[1, true]])],
+	]);
+	const result = coverageInventory(productionFiles(paths), hits);
+	expect(result).toEqual(coverageInventory(productionFiles([...paths].reverse()), new Map([...hits].reverse())));
+	expect(result.sources).toHaveLength(8);
+	expect(result.sources).toContainEqual({
+		path: "shared/a.ts",
+		module: "core",
+		status: "uncovered",
+		lines: 1,
+		covered: 0,
+	});
+	expect(result.sources).toContainEqual({ path: "src/ui.tsx", module: "core", status: "unmeasured" });
+	expect(result.sources).toContainEqual({ path: "src/empty.ts", module: "core", status: "unmeasured" });
+	expect(result.sources).toContainEqual({
+		path: "engines/groma/plugins/scanners/go/worker/main.go",
+		module: "scanners",
+		status: "unsupported",
+	});
+	expect(result.totals).toEqual({ measured: 1, uncovered: 1, unmeasured: 5, unsupported: 1, lines: 3, covered: 1 });
+	expect(result.lcov).toBe(
+		"TN:\nSF:shared/a.ts\nDA:4,0\nLF:1\nLH:0\nend_of_record\nTN:\nSF:src/z.ts\nDA:2,1\nDA:7,0\nLF:2\nLH:1\nend_of_record\n",
+	);
+	expect(unionLines([hits, new Map([["src/z.ts", new Map([[7, true]])]])])).toBeUndefined();
+	expect(
+		unionLines([
+			hits,
+			new Map([
+				[
+					"src/z.ts",
+					new Map([
+						[7, true],
+						[2, false],
+					]),
+				],
+			]),
+		])
+			?.get("src/z.ts")
+			?.get(7),
+	).toBe(true);
 });
 
 it("counts a failure once when Bun repeats the case in the final recap", () => {

@@ -1,5 +1,5 @@
 import type { AnnotatedElement } from '../../model/types.ts'
-import { buildingFont, floorsOf, footprintOf, roofLines, type FileMeasureRanges } from './measure.ts'
+import { buildingFont, type FileMeasureRanges, floorsOf, footprintOf, roofLines } from './measure.ts'
 import type { Building, Shape } from './types.ts'
 
 /** A virtual component stands a quarter of one unmeasured building unit above its container. */
@@ -25,7 +25,11 @@ function heightOf(element: AnnotatedElement, floors: Building['floors']): number
 }
 
 /** Measures one building. `ranges` compares its files with the whole project's; `connections` need room on its walls. */
-export function measuredBuilding(element: AnnotatedElement, ranges: FileMeasureRanges, connections: number): MeasuredBuilding {
+export function measuredBuilding(
+  element: AnnotatedElement,
+  ranges: FileMeasureRanges,
+  connections: number,
+): MeasuredBuilding {
   const shape = shapeOf(element)
   const size = buildingFont(element)
   const lines = shape.kind === 'pill' ? [element.title] : roofLines(element.title, size)
@@ -34,6 +38,9 @@ export function measuredBuilding(element: AnnotatedElement, ranges: FileMeasureR
   return {
     w: Math.max(base.w, ...floors.map(floor => floor.footprint.w)),
     d: Math.max(base.d, ...floors.map(floor => floor.footprint.d)),
-    heightUnits: heightOf(element, floors), shape, floors, lines,
+    heightUnits: heightOf(element, floors),
+    shape,
+    floors,
+    lines,
   }
 }

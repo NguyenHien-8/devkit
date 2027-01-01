@@ -12,7 +12,11 @@ export interface ProjectAccess {
 // Apply the same read boundary to recursive discovery and linked metadata as to HTTP routes.
 export const projectReads = new AsyncLocalStorage<ProjectPermission>()
 
-export interface WorkspaceMember { id: string; path: string; name?: string }
+export interface WorkspaceMember {
+  id: string
+  path: string
+  name?: string
+}
 export type WorkspaceRegistry = ReadonlyMap<string, readonly WorkspaceMember[]>
 
 // Bind one immutable registry snapshot to each CLI invocation or server session.
@@ -27,5 +31,5 @@ export function workspaceChildren(root: string) {
 
 /** A comparison may read the live tree and both isolated revisions in one call. */
 export function inSnapshot<T>(roots: WorkspaceRegistry, run: () => T): T {
-  return registries.run(new Map([...registries.getStore() ?? [], ...roots]), run)
+  return registries.run(new Map([...(registries.getStore() ?? []), ...roots]), run)
 }

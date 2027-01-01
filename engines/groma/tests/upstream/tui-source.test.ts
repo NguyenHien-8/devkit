@@ -1,34 +1,43 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 
 import type { WorkSnapshot } from '../../src/features/model/types.ts'
+import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
+import { detailsContentWidth } from '../../src/features/visualization/tui/layout.ts'
+import { initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
 import { outlineStopKeys } from '../../src/features/visualization/tui/navigation-details.ts'
 import { detailsLines, taskRecordView } from '../../src/features/visualization/tui/panes/details.ts'
 import { detailsScrollOffset } from '../../src/features/visualization/tui/panes/screen.ts'
-import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
-import { detailsContentWidth } from '../../src/features/visualization/tui/layout.ts'
-
-import { initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
 import { openWorkTask } from '../../src/features/work/tui/work/navigation.ts'
-import { SCREEN, navigationWorld } from '../../tests/support/helpers.ts'
+import { navigationWorld, SCREEN } from '../../tests/support/helpers.ts'
 
-const emptyRecord = { id: 'TASK-1', description: '', acceptanceCriteria: [], definitionOfDone: [], implementationPlan: '', implementationNotes: '', comments: [] }
+const emptyRecord = {
+  id: 'TASK-1',
+  description: '',
+  acceptanceCriteria: [],
+  definitionOfDone: [],
+  implementationPlan: '',
+  implementationNotes: '',
+  comments: [],
+}
 
 function workWithModifiedFile(): WorkSnapshot {
   return {
     statuses: ['To Do', 'In Progress', 'Done'],
     defaultStatus: 'To Do',
-    items: [{
-      id: 'TASK-1',
-      title: 'Change orders',
-      status: 'In Progress',
-      assignees: [],
-      references: ['ann'],
-      modifiedFiles: ['src/orders.ts'],
-      acceptanceCriteriaCompleted: 0,
-      acceptanceCriteriaCount: 1,
-      updatedAt: '2026-09-03T12:00:00Z',
-    }],
+    items: [
+      {
+        id: 'TASK-1',
+        title: 'Change orders',
+        status: 'In Progress',
+        assignees: [],
+        references: ['ann'],
+        modifiedFiles: ['src/orders.ts'],
+        acceptanceCriteriaCompleted: 0,
+        acceptanceCriteriaCount: 1,
+        updatedAt: '2026-09-03T12:00:00Z',
+      },
+    ],
   }
 }
 
@@ -44,28 +53,44 @@ test.concurrent('details declarations open source at their exact line and Escape
     detailsTab: 'how',
     codeStructure: {
       elementId: 'observed:pleft',
-      files: [{
-        file,
-        declarations: [{
-          kind: 'type',
-          name: 'OrderBook',
-          line: 5,
-          visibility: 'public',
-          entry: true,
-          members: [{ name: 'totalWithOutstandingDiscounts', line: 6, visibility: 'public', entry: false }],
-        }],
-      }],
+      files: [
+        {
+          file,
+          declarations: [
+            {
+              kind: 'type',
+              name: 'OrderBook',
+              line: 5,
+              visibility: 'public',
+              entry: true,
+              members: [{ name: 'totalWithOutstandingDiscounts', line: 6, visibility: 'public', entry: false }],
+            },
+          ],
+        },
+      ],
     },
   }
 
   const width = detailsContentWidth(state)
   const outline = () => {
-    const pane = detailsLines(viewerTheme(), owner, model, width, 'how', undefined, state.actionCursor, state.codeStructure?.files)
+    const pane = detailsLines(
+      viewerTheme(),
+      owner,
+      model,
+      width,
+      'how',
+      undefined,
+      state.actionCursor,
+      state.codeStructure?.files,
+    )
     const rows = pane.lines.map(line => line.map(part => part.text).join(''))
     for (const row of rows) assert.ok(row.length <= width, `Outline spills out of the pane: ${row}`)
     const height = 8
     const top = detailsScrollOffset(pane, 0, height)
-    const visible = rows.slice(top, top + height).map(row => row.trim()).join('')
+    const visible = rows
+      .slice(top, top + height)
+      .map(row => row.trim())
+      .join('')
     return { rows, visible, selected: rows[pane.cursor ?? -1] }
   }
   const stops = outlineStopKeys(state)
@@ -73,7 +98,12 @@ test.concurrent('details declarations open source at their exact line and Escape
   state = reduceViewer(model, state, 'down')
   assert.equal(state.actionCursor, stops[0])
   const type = outline()
-  assert.ok(type.rows.map(row => row.trim()).join('').includes(file))
+  assert.ok(
+    type.rows
+      .map(row => row.trim())
+      .join('')
+      .includes(file),
+  )
   assert.ok(type.rows.some(row => row.includes('order-book.ts')))
   assert.ok(type.rows.some(row => row.includes('120 lines')))
   assert.ok(type.selected?.includes('OrderBook'))
@@ -109,13 +139,22 @@ test.concurrent('declarations sharing a line are separate cursor stops', () => {
     detailsTab: 'how',
     codeStructure: {
       elementId: 'observed:pleft',
-      files: [{
-        file: 'src/reader.ts',
-        declarations: [
-          { kind: 'type', name: 'Reader', line: 1, visibility: 'public', entry: false, members: [{ name: 'read', line: 1, visibility: 'public', entry: false }] },
-          { kind: 'function', name: 'next', line: 2, visibility: 'public', entry: false },
-        ],
-      }],
+      files: [
+        {
+          file: 'src/reader.ts',
+          declarations: [
+            {
+              kind: 'type',
+              name: 'Reader',
+              line: 1,
+              visibility: 'public',
+              entry: false,
+              members: [{ name: 'read', line: 1, visibility: 'public', entry: false }],
+            },
+            { kind: 'function', name: 'next', line: 2, visibility: 'public', entry: false },
+          ],
+        },
+      ],
     },
   }
 
@@ -132,7 +171,7 @@ test.concurrent('declarations sharing a line are separate cursor stops', () => {
 test.concurrent('a task modified file opens its diff and Escape returns to the record', () => {
   const work = workWithModifiedFile()
   const model = { ...navigationWorld(), work }
-  const task = work.items[0]!
+  const task = work.items[0]
   const owner = model.elements.find(element => element.id === 'pmid')!
   owner.code = [{ scanner: 'typescript', file: 'src/orders.ts' }]
   task.references = ['src/orders.ts']

@@ -1,7 +1,7 @@
 import type { GitRevision } from '../../history/revisions.ts'
+import { closeWork } from '../../work/tui/work/model.ts'
 import type { TerminalViewModel } from './model.ts'
 import type { ViewerAction, ViewerState } from './navigation.ts'
-import { closeWork } from '../../work/tui/work/model.ts'
 
 /** The open list of the commits that changed the architecture. */
 export interface HistoryState {
@@ -29,12 +29,20 @@ const closeHistory = (current: ViewerState): ViewerState => ({ ...current, histo
 export function withRevisions(current: ViewerState, revisions: readonly GitRevision[]): ViewerState {
   const { history, revisionId } = current
   if (history === undefined) return current
-  const cursor = Math.max(0, revisions.findIndex(({ id }) => id === revisionId))
+  const cursor = Math.max(
+    0,
+    revisions.findIndex(({ id }) => id === revisionId),
+  )
   return { ...current, history: { ...history, revisions, cursor } }
 }
 
 /** Asks for a commit. The list stays open until the map shows the commit, because Groma may not be able to read it. */
-function chooseRevision(world: TerminalViewModel, current: ViewerState, history: HistoryState, cursor: number): ViewerState {
+function chooseRevision(
+  world: TerminalViewModel,
+  current: ViewerState,
+  history: HistoryState,
+  cursor: number,
+): ViewerState {
   const revision = history.revisions?.[cursor]
   if (revision === undefined || history.unsupported.has(revision.id)) return current
   const wanted: ViewerState = { ...current, revisionId: revision.id, history: { ...history, cursor } }

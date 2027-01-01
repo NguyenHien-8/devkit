@@ -1,16 +1,16 @@
 import { expect, test } from 'bun:test'
-import type { ScanOperation } from '@groma/scanner'
 import { cp, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import type { ScanOperation } from '@groma/scanner'
+import typescriptManifest from '../../plugins/scanners/typescript/package.json'
+import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
 import { buildPackage } from '../../plugins/scanners/vue/build.ts'
 import manifest from '../../plugins/scanners/vue/package.json'
 import { VueEvidence } from '../../plugins/scanners/vue/src/evidence.ts'
 import { scanVue } from '../../plugins/scanners/vue/src/index.ts'
 import { addComparedOperations } from '../../plugins/scanners/vue/src/operations.ts'
 import { vueProject } from '../../plugins/scanners/vue/src/project.ts'
-import typescriptManifest from '../../plugins/scanners/typescript/package.json'
-import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 
@@ -40,9 +40,15 @@ test.concurrent('devkit architecture lint reports identical and near-duplicate V
   try {
     await buildPackage(path.join(temporary, 'scanner'))
     await addScanner(root, path.join(temporary, 'scanner'))
-    const lint = Bun.spawn([process.execPath, cli, 'architecture', 'lint'], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
+    const lint = Bun.spawn([process.execPath, cli, 'architecture', 'lint'], {
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
     const [code, out, error] = await Promise.all([
-      lint.exited, new Response(lint.stdout).text(), new Response(lint.stderr).text(),
+      lint.exited,
+      new Response(lint.stdout).text(),
+      new Response(lint.stderr).text(),
     ])
 
     expect(code, error).toBe(1)
@@ -57,7 +63,9 @@ test.concurrent('devkit architecture lint reports identical and near-duplicate V
     expect(out).not.toContain('Checks.vue')
     expect(out).not.toContain('Depth.vue')
     expect(out).not.toContain('Head.vue')
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)
 
 test.concurrent('the Vue scanner and the TypeScript scanner report the same tokens for one body', async () => {
@@ -65,18 +73,23 @@ test.concurrent('the Vue scanner and the TypeScript scanner report the same toke
   try {
     const vue = (await scanVue(root, {}, await vueFiles(root)))!
     const typescript = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    const compared = (operations: ScanOperation[], file: string) => operations
-      .filter(operation => operation.file === file && operation.tokens)
-      .sort((left, right) => left.startLine! - right.startLine!)
+    const compared = (operations: ScanOperation[], file: string) =>
+      operations
+        .filter(operation => operation.file === file && operation.tokens)
+        .sort((left, right) => left.startLine! - right.startLine!)
 
     // The fixture repeats a function and a constructor in a script and in a module. The bodies use an `as`
     // assertion, postfix `++`, parentheses, `typeof`, `else` and an index.
     const component = compared(vue.operations!, 'Totals.vue')
-    expect(component.map(operation => operation.tokens)).toEqual(compared(typescript.operations!, 'totals.ts').map(operation => operation.tokens))
+    expect(component.map(operation => operation.tokens)).toEqual(
+      compared(typescript.operations!, 'totals.ts').map(operation => operation.tokens),
+    )
     expect(component.map(operation => operation.name)).toEqual(['total', 'constructor'])
-    expect(component[0]!.startLine).toBe(4)
-    expect(component[0]!.endLine).toBe(16)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(component[0].startLine).toBe(4)
+    expect(component[0].endLine).toBe(16)
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)
 
 test.concurrent('a template binding keeps the compared body of the function it names, whichever is recorded first', async () => {
@@ -100,5 +113,7 @@ test.concurrent('a template binding keeps the compared body of the function it n
     const handler = `Host.vue#${host.indexOf('(value: string) =>')}`
     expect(evidence.invocations.some(invocation => invocation.targets.includes(handler))).toBe(true)
     expect(evidence.operations.get(handler)?.tokens).toBeDefined()
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })

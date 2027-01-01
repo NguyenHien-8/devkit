@@ -1,18 +1,9 @@
-import { toPosixRelative } from '../../shared/repository-path.ts'
 import path from 'node:path'
-
-import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
-import { ArchitectureModelError } from '../model/architecture-model.ts'
-import { checkEdit } from '../authoring/authoring-conflict.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { parsedDocument } from '../okf/markdown-emitter.ts'
 import { requireText } from '../../shared/naming.ts'
-import { findRecordProject, type ProjectTree } from './project-discovery.ts'
-import { findStoredRelationship, requireAllowedNamedElements, storedRelationships, type StoredRelationship } from '../relationships/relationship-markdown.ts'
-import { withStoredRelationships } from '../relationships/relationship-storage.ts'
-import type { RelationInput } from '../relationships/relation.ts'
-import { sliceQualifiedFile, sliceQualifiedId } from './supergraph-id.ts'
-import { flowsNeedingRow, storedOwner, superRowRemovalBlocker } from './supergraph-row-blockers.ts'
+import { toPosixRelative } from '../../shared/repository-path.ts'
+import { checkEdit } from '../authoring/authoring-conflict.ts'
+import { ArchitectureModelError } from '../model/architecture-model.ts'
 import type {
   ArchitectureDocument,
   ArchitectureElement,
@@ -20,9 +11,23 @@ import type {
   FilesystemAccessHandler,
   RelationshipConnection,
 } from '../model/types.ts'
+import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
+import { parsedDocument } from '../okf/markdown-emitter.ts'
+import type { RelationInput } from '../relationships/relation.ts'
+import {
+  findStoredRelationship,
+  requireAllowedNamedElements,
+  type StoredRelationship,
+  storedRelationships,
+} from '../relationships/relationship-markdown.ts'
+import { withStoredRelationships } from '../relationships/relationship-storage.ts'
+import { findRecordProject, type ProjectTree } from './project-discovery.ts'
+import { sliceQualifiedFile, sliceQualifiedId } from './supergraph-id.ts'
+import { flowsNeedingRow, storedOwner, superRowRemovalBlocker } from './supergraph-row-blockers.ts'
 
 const RELATIONSHIPS_REL = 'relationships.md'
-const RELATIONSHIPS_HEADER = `---\ntype: Groma Relationships\ntitle: Relationships\n---\n\nCross-repository interactions between mounted projects.\n`
+const RELATIONSHIPS_HEADER =
+  '---\ntype: Groma Relationships\ntitle: Relationships\n---\n\nCross-repository interactions between mounted projects.\n'
 
 export interface SupergraphSliceElements {
   key: string
@@ -89,7 +94,13 @@ function indexSliceElement(
   })
 
   const parentId = raw.parentId === null ? null : sliceQualifiedId(slice.key, raw.parentId)
-  const mapped: ArchitectureElement = { ...raw, id: qualifiedId, parentId, sourceFilename: docDiskPath, code: mappedCode }
+  const mapped: ArchitectureElement = {
+    ...raw,
+    id: qualifiedId,
+    parentId,
+    sourceFilename: docDiskPath,
+    code: mappedCode,
+  }
   acc.elements.push(mapped)
   acc.byId.set(mapped.id, mapped)
   acc.byDocument.set(docDiskPath, mapped)
@@ -142,7 +153,8 @@ function readStoredSuperRows(document: ArchitectureDocument, index: Superproject
 }
 
 export async function readRelationshipsFile(
-  root: string, onFilesystemAccess?: FilesystemAccessHandler,
+  root: string,
+  onFilesystemAccess?: FilesystemAccessHandler,
 ): Promise<ArchitectureDocument | undefined> {
   const filesystem = GromaFileSystem.find(root)
   if (filesystem === undefined || !filesystem.exists(RELATIONSHIPS_REL)) return undefined
@@ -285,7 +297,11 @@ function storedSuperRow(
   root: string,
   index: SuperprojectLinkIndex,
 ): StoredRelationship | undefined {
-  return findStoredRelationship(rows, storedSuperCandidate(input.source, tree, root, index), storedSuperCandidate(input.target, tree, root, index))
+  return findStoredRelationship(
+    rows,
+    storedSuperCandidate(input.source, tree, root, index),
+    storedSuperCandidate(input.target, tree, root, index),
+  )
 }
 
 function requireSuperRow(
@@ -298,7 +314,9 @@ function requireSuperRow(
   if (found !== undefined) return found
   const source = canonicalEndpoint(input.source, 'source', target.ownMap)
   const destination = canonicalEndpoint(input.target, 'target', target.ownMap)
-  requireAllowedNamedElements(source.namedElement, destination.namedElement, file => shownSuperEndpoint(target.ownMap, file))
+  requireAllowedNamedElements(source.namedElement, destination.namedElement, file =>
+    shownSuperEndpoint(target.ownMap, file),
+  )
   throw new Error(`${input.source} does not relate to ${input.target}`)
 }
 
@@ -336,7 +354,8 @@ function updatedSuperRow(
   return {
     source: nextSrcStored,
     target: nextTgtStored,
-    description: input.description !== undefined ? requireText(input.description, '--description') : current.description,
+    description:
+      input.description !== undefined ? requireText(input.description, '--description') : current.description,
     technology: input.technology !== undefined ? requireText(input.technology, '--technology') : current.technology,
     authored: true,
     document: filename,
@@ -362,21 +381,32 @@ function refuseEditOffOwnMap(
 ): void {
   const newSource = input.newSource ?? input.source
   const newTarget = input.newTarget ?? input.target
-  const outside = [newSource, newTarget].find(endpoint =>
-    findEndpoint(endpoint, target.ownMap) === undefined && findEndpoint(endpoint, target.combinedMap) !== undefined)
+  const outside = [newSource, newTarget].find(
+    endpoint =>
+      findEndpoint(endpoint, target.ownMap) === undefined && findEndpoint(endpoint, target.combinedMap) !== undefined,
+  )
   if (outside === undefined) return
-  const usingFlows = flowsNeedingRow(rows.filter(row => row !== current), current, target.ownMap, activeFlows)
+  const usingFlows = flowsNeedingRow(
+    rows.filter(row => row !== current),
+    current,
+    target.ownMap,
+    activeFlows,
+  )
   if (usingFlows.length > 0) throw new Error(`cannot change relationship: used by flows ${usingFlows.join(', ')}`)
-  const stored = `${target.key} stores this relationship in ${sliceQualifiedFile(target.key, filename)}, and its map `
-    + `shows only the projects it mounts, not ${outside}.`
+  const stored =
+    `${target.key} stores this relationship in ${sliceQualifiedFile(target.key, filename)}, and its map ` +
+    `shows only the projects it mounts, not ${outside}.`
   const add = `devkit architecture add relation ${newSource} ${newTarget} --description <text> --technology <text>`
   if (superRowRemovalBlocker(rows, current, target, []) === undefined) {
-    const remove = `devkit architecture remove relation ${shownSuperEndpoint(target.ownMap, current.source)} `
-      + shownSuperEndpoint(target.ownMap, current.target)
+    const remove =
+      `devkit architecture remove relation ${shownSuperEndpoint(target.ownMap, current.source)} ` +
+      shownSuperEndpoint(target.ownMap, current.target)
     throw new Error(`${stored} Remove it here with: ${remove}, then add the new relationship here with: ${add}`)
   }
-  throw new Error(`${stored} The new relationship can be added here with: ${add}. The existing row stays in `
-    + `${target.key}'s map: DevKit Architecture has no command that removes a current authored relationship.`)
+  throw new Error(
+    `${stored} The new relationship can be added here with: ${add}. The existing row stays in ` +
+      `${target.key}'s map: DevKit Architecture has no command that removes a current authored relationship.`,
+  )
 }
 
 function applyEditedSuperRows(
@@ -387,7 +417,8 @@ function applyEditedSuperRows(
   input: RelationInput,
   activeFlows: readonly ArchitectureFlow[],
 ): { next: StoredRelationship[]; ownerId: string } {
-  if (!hasSuperEditField(input)) throw new Error('--description, --technology, --new-source or --new-target is required')
+  if (!hasSuperEditField(input))
+    throw new Error('--description, --technology, --new-source or --new-target is required')
   refuseEditOffOwnMap(rows, current, target, filename, input, activeFlows)
   const index = target.ownMap
   const newSourceInput = input.newSource ?? input.source
@@ -400,7 +431,10 @@ function applyEditedSuperRows(
     throw new Error(`${newSourceInput} already relates to ${newTargetInput}; use devkit architecture edit relation`)
   }
   checkEdit(input.original, current, { description: input.description?.trim(), technology: input.technology?.trim() })
-  const next = [...rows.filter(r => r !== current), updatedSuperRow(current, nextSrc.stored, nextTgt.stored, filename, input)]
+  const next = [
+    ...rows.filter(r => r !== current),
+    updatedSuperRow(current, nextSrc.stored, nextTgt.stored, filename, input),
+  ]
   const broken = flowsNeedingRow(next, current, index, activeFlows)
   if (broken.length > 0) throw new Error(`cannot change relationship: used by flows ${broken.join(', ')}`)
   return { next, ownerId: nextSrc.owner.id }
@@ -414,7 +448,10 @@ function applyRemovedSuperRows(
 ): { next: StoredRelationship[]; ownerId: string } {
   const blocker = superRowRemovalBlocker(rows, current, target, activeFlows)
   if (blocker !== undefined) throw new Error(blocker)
-  return { next: rows.filter(r => r !== current), ownerId: storedOwner(target.ownMap, current.source)?.id ?? 'relationships' }
+  return {
+    next: rows.filter(r => r !== current),
+    ownerId: storedOwner(target.ownMap, current.source)?.id ?? 'relationships',
+  }
 }
 
 type SuperRowAction = 'add' | 'edit' | 'remove'
@@ -443,10 +480,19 @@ function computeNextSuperRows(
   const current = findStoredRelationship(rows, src.stored, tgt.stored)
   const description = requireText(input.description, '--description')
   const technology = requireText(input.technology, '--technology')
-  if (current?.authored) throw new Error(`${input.source} already relates to ${input.target}; use devkit architecture edit relation`)
-  const next: StoredRelationship[] = [...rows.filter(r => r !== current), {
-    source: src.stored, target: tgt.stored, description, technology, authored: true, document: filename,
-  }]
+  if (current?.authored)
+    throw new Error(`${input.source} already relates to ${input.target}; use devkit architecture edit relation`)
+  const next: StoredRelationship[] = [
+    ...rows.filter(r => r !== current),
+    {
+      source: src.stored,
+      target: tgt.stored,
+      description,
+      technology,
+      authored: true,
+      document: filename,
+    },
+  ]
   return { next, ownerId: src.owner.id }
 }
 

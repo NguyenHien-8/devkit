@@ -1,9 +1,9 @@
 import type { ScanOperation } from '@groma/scanner'
-import { moduleUses, type ModuleScope } from '../modules.ts'
+import { type ModuleScope, moduleUses } from '../modules.ts'
 import type { GeneratedFunction } from '../source.ts'
-import { ashDomain, type AshDomain } from './domain.ts'
-import { jsonApiRouter, type JsonApiRouter } from './json-api.ts'
-import { ashResource, type AshResource } from './resource.ts'
+import { type AshDomain, ashDomain } from './domain.ts'
+import { type JsonApiRouter, jsonApiRouter } from './json-api.ts'
+import { type AshResource, ashResource } from './resource.ts'
 
 export { ashMounts } from './mount.ts'
 
@@ -41,7 +41,10 @@ export interface AshFacts {
  * lists the functions code interfaces generate on those modules; it holds syntax nodes, so the
  * caller turns it into declarations before the syntax tree is freed and does not keep it.
  */
-export function readAsh(scopes: readonly ModuleScope[], file: string): { facts: AshFacts; generated: GeneratedFunction[] } {
+export function readAsh(
+  scopes: readonly ModuleScope[],
+  file: string,
+): { facts: AshFacts; generated: GeneratedFunction[] } {
   const facts: AshFacts = { resources: [], domains: [], routers: [], operations: [] }
   const generated: GeneratedFunction[] = []
   for (const scope of scopes) {

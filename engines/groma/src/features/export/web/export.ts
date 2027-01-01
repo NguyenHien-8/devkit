@@ -1,29 +1,29 @@
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
-import { watchArchitecture } from '../../../infrastructure/architecture-watch.ts'
-import { collectReferencedAssets, type ExportedAssetFile } from '../../../shared/assets.ts'
 import { loadAnnotatedArchitecture } from '../../../app/core.ts'
+import { watchArchitecture } from '../../../infrastructure/architecture-watch.ts'
 import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
+import { collectReferencedAssets, type ExportedAssetFile } from '../../../shared/assets.ts'
+import type { TagFocus } from '../../authoring/tag-selection.ts'
 import { compareArchitecture, ownedFiles, type SourceTexts } from '../../history/comparison.ts'
 import type { GitRevision } from '../../history/revisions.ts'
 import { readSourceTexts, withSourceSnapshots } from '../../history/snapshots.ts'
 import {
-  planExportRevisions,
-  readSnapshotOutlines,
   type ExportRevisionPlan,
+  planExportRevisions,
   type RevisionOptionInput,
+  readSnapshotOutlines,
 } from '../../history/supergraph-history.ts'
-import { measuredSheetScene } from '../../visualization/layout/scene.ts'
-import { superprojectTreeIfConfigured } from '../../workspaces/supergraph.ts'
+import { knownTags } from '../../model/tags.ts'
 import { loadThemes } from '../../settings/themes/configured.ts'
 import type { ThemeDefinition } from '../../settings/themes/definition.ts'
-import type { TagFocus } from '../../authoring/tag-selection.ts'
-import { knownTags } from '../../model/tags.ts'
+import { measuredSheetScene } from '../../visualization/layout/scene.ts'
 import { renderPage } from '../../visualization/web/page.ts'
-import { PUBLISHED_EVENT, PUBLISHED_VERSION_EVENT } from '../../visualization/web/payload.ts'
 import type { PublishedView, WebBootPayload } from '../../visualization/web/payload.ts'
+import { PUBLISHED_EVENT, PUBLISHED_VERSION_EVENT } from '../../visualization/web/payload.ts'
 import { bundleRenderer, loadMapRoot } from '../../visualization/web/runtime.ts'
+import { superprojectTreeIfConfigured } from '../../workspaces/supergraph.ts'
 import { generateCover } from './sharing/images.ts'
 import { coverFile } from './sharing/metadata.ts'
 
@@ -58,13 +58,15 @@ async function snapshotView(
   sliceRevisions?: ReadonlyMap<string, string>,
 ): Promise<PublishedView> {
   if (map.project === null) throw new Error('No DevKit Architecture architecture in this snapshot')
-  const [code, texts] = await withSourceSnapshots(repositoryRoot, sliceRevisions ?? new Map(), roots => Promise.all([
-    readSnapshotOutlines(repositoryRoot, root, map.world, revision?.id ?? null, sliceRevisions, roots),
-    readSourceTexts(root, files, roots),
-  ]))
-  const sources = Object.entries(texts).flatMap(([file, source]) => (
-    source === undefined ? [] : [{ file, source: { source } }]
-  ))
+  const [code, texts] = await withSourceSnapshots(repositoryRoot, sliceRevisions ?? new Map(), roots =>
+    Promise.all([
+      readSnapshotOutlines(repositoryRoot, root, map.world, revision?.id ?? null, sliceRevisions, roots),
+      readSourceTexts(root, files, roots),
+    ]),
+  )
+  const sources = Object.entries(texts).flatMap(([file, source]) =>
+    source === undefined ? [] : [{ file, source: { source } }],
+  )
   return {
     payload: { generation, ...map, revision, revisions, ...emptyWork(generation) },
     reads: { code, sources },
@@ -77,14 +79,27 @@ function sourceTexts(view: PublishedView): SourceTexts {
 
 function comparisonView(before: PublishedView, after: PublishedView): PublishedView {
   const started = performance.now()
-  const compared = compareArchitecture(before.payload.world, after.payload.world, sourceTexts(before), sourceTexts(after))
+  const compared = compareArchitecture(
+    before.payload.world,
+    after.payload.world,
+    sourceTexts(before),
+    sourceTexts(after),
+  )
   const sheet = measuredSheetScene(compared.world)
   // Changed files use comparison hunks; ordinary source reads use B, or A for removed files.
   const sources = new Map([...before.reads.sources, ...after.reads.sources].map(item => [item.file, item]))
   return {
-    payload: { ...after.payload, world: compared.world, sheet: sheet.scene,
-      comparison: { from: before.payload.revision, components: compared.components, relationships: compared.relationships },
-      timings: { architectureLoadMilliseconds: 0, ...sheet.timings, totalMilliseconds: performance.now() - started } },
+    payload: {
+      ...after.payload,
+      world: compared.world,
+      sheet: sheet.scene,
+      comparison: {
+        from: before.payload.revision,
+        components: compared.components,
+        relationships: compared.relationships,
+      },
+      timings: { architectureLoadMilliseconds: 0, ...sheet.timings, totalMilliseconds: performance.now() - started },
+    },
     reads: { code: [], sources: [...sources.values()] },
   }
 }
@@ -98,7 +113,10 @@ async function refuseTagsNothingCarries(roots: readonly string[], filter: TagFoc
   const worlds = await Promise.all(roots.map(root => loadAnnotatedArchitecture(root)))
   const carried = new Set(worlds.flatMap(world => knownTags(world)))
   const unused = [...filter.focused, ...filter.excluded].filter(tag => !carried.has(tag))
-  if (unused.length > 0) throw new Error(`The export filter names ${unused.length === 1 ? 'a tag' : 'tags'} that nothing carries: ${unused.join(', ')}`)
+  if (unused.length > 0)
+    throw new Error(
+      `The export filter names ${unused.length === 1 ? 'a tag' : 'tags'} that nothing carries: ${unused.join(', ')}`,
+    )
 }
 
 function overviewTexts(payload: Pick<WebBootPayload, 'project' | 'world'>): (string | undefined)[] {
@@ -138,9 +156,19 @@ async function publishedSnapshot(
     if (from === undefined) await refuseTagsNothingCarries([afterRoot], filter)
     const afterMap = await loadMapRoot(afterRoot, { filter })
     // A filter that leaves nothing of the exported commit is a mistake worth stopping for, not an empty site.
-    if (filter !== undefined && afterMap.world.elements.length === 0) throw new Error('The export filter leaves no element to export')
+    if (filter !== undefined && afterMap.world.elements.length === 0)
+      throw new Error('The export filter leaves no element to export')
     if (from === undefined) {
-      const view = await snapshotView(root, afterRoot, to.revision, revisions, generation, afterMap, ownedFiles(afterMap.world), to.sliceRevisions)
+      const view = await snapshotView(
+        root,
+        afterRoot,
+        to.revision,
+        revisions,
+        generation,
+        afterMap,
+        ownedFiles(afterMap.world),
+        to.sliceRevisions,
+      )
       const assets = await collectSnapshotAssets(afterRoot, overviewTexts(view.payload))
       return { boot: { ...view.payload, delivery: { kind: 'published', views: [view] }, themes }, assets }
     }
@@ -150,11 +178,20 @@ async function publishedSnapshot(
       const beforeMap = await loadMapRoot(beforeRoot, { filter })
       const files = [...new Set([...ownedFiles(beforeMap.world), ...ownedFiles(afterMap.world)])]
       // A filtered snapshot reads only the files its own subset owns: a part excluded in one commit publishes no source from that commit.
-      const filesOf = (map: typeof afterMap) => filter === undefined ? files : ownedFiles(map.world)
+      const filesOf = (map: typeof afterMap) => (filter === undefined ? files : ownedFiles(map.world))
       // The time machine lists the commits newest first, as it does live.
       const history = [...revisions].reverse()
       const [before, after] = await Promise.all([
-        snapshotView(root, beforeRoot, from.revision, history, generation, beforeMap, filesOf(beforeMap), from.sliceRevisions),
+        snapshotView(
+          root,
+          beforeRoot,
+          from.revision,
+          history,
+          generation,
+          beforeMap,
+          filesOf(beforeMap),
+          from.sliceRevisions,
+        ),
         snapshotView(root, afterRoot, to.revision, history, generation, afterMap, filesOf(afterMap), to.sliceRevisions),
       ])
       const [afterAssets, beforeAssets] = await Promise.all([
@@ -204,7 +241,9 @@ export async function exportWebViewer(
   let generation = Date.now()
   let closed = false
   let closePromise: () => void = () => {}
-  const finished = new Promise<void>(resolve => { closePromise = resolve })
+  const finished = new Promise<void>(resolve => {
+    closePromise = resolve
+  })
 
   async function publish(): Promise<void> {
     generation += 1
@@ -235,10 +274,14 @@ export async function exportWebViewer(
   await publish()
   let chain = Promise.resolve()
   function schedule(): void {
-    chain = chain.then(publish).catch(error => { options.onError?.(error) })
+    chain = chain.then(publish).catch(error => {
+      options.onError?.(error)
+    })
   }
-  const watch = options.watch && revisions.length === 0
-    ? await watchArchitecture(repositoryRoot, { onChange: schedule }) : undefined
+  const watch =
+    options.watch && revisions.length === 0
+      ? await watchArchitecture(repositoryRoot, { onChange: schedule })
+      : undefined
   return {
     closed: finished,
     async close() {

@@ -1,13 +1,19 @@
-import { lazyLanguage } from '../../tree-sitter.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { Parser, type Node, type Tree } from 'web-tree-sitter'
+import { type Node, Parser, type Tree } from 'web-tree-sitter'
 import runtimeWasm from 'web-tree-sitter/web-tree-sitter.wasm' with { type: 'file' }
-import { definitions, normalize, scopeChangingMacros, type ScopeChange, type Span } from './preprocessing.ts'
+import { lazyLanguage } from '../../tree-sitter.ts'
 import grammarWasm from '../assets/tree-sitter-mql5.wasm' with { type: 'file' }
+import { definitions, normalize, type ScopeChange, type Span, scopeChangingMacros } from './preprocessing.ts'
 
 export type Syntax = Node
-export interface Source { file: string; tree: Tree; opaque: Span[]; uncertainCallers: ScopeChange[]; macros: ReadonlySet<string> }
+export interface Source {
+  file: string
+  tree: Tree
+  opaque: Span[]
+  uncertainCallers: ScopeChange[]
+  macros: ReadonlySet<string>
+}
 const loadLanguage = lazyLanguage(import.meta.url, runtimeWasm, grammarWasm)
 
 export function sourceFiles(files: readonly string[]): string[] {
@@ -24,17 +30,26 @@ async function sourceText(file: string): Promise<string> {
 
 function syntaxError(node: Syntax): Syntax | undefined {
   if (node.isError || node.isMissing) return node
-  return node.children.filter((child): child is Syntax => child?.hasError === true).map(syntaxError).find(Boolean)
+  return node.children
+    .filter((child): child is Syntax => child?.hasError === true)
+    .map(syntaxError)
+    .find(Boolean)
 }
 
 /** Each request owns its parser and trees. No file outside the supplied list is read. */
-export async function withSources<T>(root: string, files: readonly string[], inspect: (sources: Source[]) => T): Promise<T> {
+export async function withSources<T>(
+  root: string,
+  files: readonly string[],
+  inspect: (sources: Source[]) => T,
+): Promise<T> {
   const grammar = await loadLanguage()
   const parser = new Parser()
   const sources: Source[] = []
   try {
     parser.setLanguage(grammar)
-    const inputs = await Promise.all(sourceFiles(files).map(async file => ({ file, text: await sourceText(path.join(root, file)) })))
+    const inputs = await Promise.all(
+      sourceFiles(files).map(async file => ({ file, text: await sourceText(path.join(root, file)) })),
+    )
     const macros = definitions(inputs.map(input => input.text))
     const macroNames = new Set(macros.keys())
     const uncertainMacros = scopeChangingMacros(macros)
@@ -43,9 +58,18 @@ export async function withSources<T>(root: string, files: readonly string[], ins
       // A virtual final newline terminates directives at EOF without moving any physical source.
       const tree = parser.parse(`${prepared.text}\n`)
       if (!tree) throw new Error(`MQL5_PARSE_ERROR: ${file}: no syntax tree was produced`)
-      sources.push({ file, tree, opaque: prepared.spans, uncertainCallers: prepared.uncertainCallers, macros: macroNames })
+      sources.push({
+        file,
+        tree,
+        opaque: prepared.spans,
+        uncertainCallers: prepared.uncertainCallers,
+        macros: macroNames,
+      })
       const error = syntaxError(tree.rootNode)
-      if (tree.rootNode.hasError) throw new Error(`MQL5_PARSE_ERROR: ${file}:${(error ?? tree.rootNode).startPosition.row + 1}: unsupported or invalid syntax near ${(error ?? tree.rootNode).type}`)
+      if (tree.rootNode.hasError)
+        throw new Error(
+          `MQL5_PARSE_ERROR: ${file}:${(error ?? tree.rootNode).startPosition.row + 1}: unsupported or invalid syntax near ${(error ?? tree.rootNode).type}`,
+        )
     }
     return inspect(sources)
   } finally {
@@ -55,9 +79,22 @@ export async function withSources<T>(root: string, files: readonly string[], ins
 }
 
 export const typeKinds = new Set(['class_specifier', 'struct_specifier', 'interface_specifier', 'enum_specifier'])
-export const conditionalKinds = new Set(['preproc_if', 'preproc_ifdef', 'preproc_else', 'preproc_elif', 'preproc_elifdef', 'conditional_declaration_prefix'])
-export function field(node: Syntax, name: string): Syntax | undefined { return node.childForFieldName(name) ?? undefined }
+export const conditionalKinds = new Set([
+  'preproc_if',
+  'preproc_ifdef',
+  'preproc_else',
+  'preproc_elif',
+  'preproc_elifdef',
+  'conditional_declaration_prefix',
+])
+export function field(node: Syntax, name: string): Syntax | undefined {
+  return node.childForFieldName(name) ?? undefined
+}
 
-export function children(node: Syntax): Syntax[] { return node.namedChildren.filter((child): child is Syntax => child !== null) }
+export function children(node: Syntax): Syntax[] {
+  return node.namedChildren.filter((child): child is Syntax => child !== null)
+}
 
-export function touches(source: Source, start: number, end: number): boolean { return source.opaque.some(span => span.start < end && start < span.end) }
+export function touches(source: Source, start: number, end: number): boolean {
+  return source.opaque.some(span => span.start < end && start < span.end)
+}

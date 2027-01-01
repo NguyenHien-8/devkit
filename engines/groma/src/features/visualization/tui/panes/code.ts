@@ -1,18 +1,24 @@
 import { TextAttributes } from '@opentui/core'
-
-import { codeTokens } from '../../shared/source/highlight.ts'
-import type { DiffLine } from '../../shared/source/diff-lines.ts'
 import type { TaskFileDiff } from '../../shared/source/diff.ts'
+import type { DiffLine } from '../../shared/source/diff-lines.ts'
+import { codeTokens } from '../../shared/source/highlight.ts'
 import { wrap } from '../atoms/text.ts'
 import type { ViewerTheme } from '../atoms/theme.ts'
-import { chunk, dim, plain, type Line } from './text.ts'
+import { chunk, dim, type Line, plain } from './text.ts'
 
 /** Syntax colors remain palette references, so the terminal owns light and dark themes. */
 function codeLine(theme: ViewerTheme, source: string): Line {
-  return codeTokens(source).map(token => chunk(token.text,
-    token.kind === undefined ? theme.foreground : theme.syntax[token.kind],
-    token.kind === 'comment' ? TextAttributes.ITALIC
-      : token.kind === 'keyword' || token.kind === 'type' || token.kind === 'function' ? TextAttributes.BOLD : 0))
+  return codeTokens(source).map(token =>
+    chunk(
+      token.text,
+      token.kind === undefined ? theme.foreground : theme.syntax[token.kind],
+      token.kind === 'comment'
+        ? TextAttributes.ITALIC
+        : token.kind === 'keyword' || token.kind === 'type' || token.kind === 'function'
+          ? TextAttributes.BOLD
+          : 0,
+    ),
+  )
 }
 
 export function fileFacts(theme: ViewerTheme, file: TaskFileDiff): Line {
@@ -29,7 +35,10 @@ export function taskFileRows(theme: ViewerTheme, path: string, file: TaskFileDif
   const marks = { added: 'A', removed: 'D', modified: 'M', unchanged: '·' }
   const colors = { added: theme.added, removed: theme.removed, modified: theme.modified, unchanged: theme.quiet }
   const rows: Line[] = wrap(path, width - 2).map((part, index) => [
-    chunk(index === 0 ? `${file === undefined ? '…' : marks[file.status]} ` : '  ', file === undefined ? theme.quiet : colors[file.status]),
+    chunk(
+      index === 0 ? `${file === undefined ? '…' : marks[file.status]} ` : '  ',
+      file === undefined ? theme.quiet : colors[file.status],
+    ),
     plain(theme, part),
   ])
   const facts = file === undefined ? [] : fileFacts(theme, file)
@@ -42,7 +51,11 @@ export function taskFileRows(theme: ViewerTheme, path: string, file: TaskFileDif
 }
 
 /** Numbered source uses the same syntax treatment as the diff reader. */
-export function sourceLines(theme: ViewerTheme, view: { file: string; line: number; text?: string }, width: number): Line[] {
+export function sourceLines(
+  theme: ViewerTheme,
+  view: { file: string; line: number; text?: string },
+  width: number,
+): Line[] {
   if (view.text === undefined) return [[dim(theme, view.file)]]
   const rows = view.text.split('\n')
   const gutter = String(rows.length).length

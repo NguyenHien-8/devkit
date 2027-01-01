@@ -16,10 +16,10 @@ function reducedMotion(): boolean {
 /** Rotates a repainted disclosure from its previous state into its current one. */
 export function animateDisclosure(chevron: HTMLElement, expanded: boolean): void {
   if (reducedMotion()) return
-  chevron.animate([
-    { transform: `rotate(${expanded ? -45 : 45}deg)` },
-    { transform: `rotate(${expanded ? 45 : -45}deg)` },
-  ], { duration: 180, easing: 'ease-out' })
+  chevron.animate(
+    [{ transform: `rotate(${expanded ? -45 : 45}deg)` }, { transform: `rotate(${expanded ? 45 : -45}deg)` }],
+    { duration: 180, easing: 'ease-out' },
+  )
 }
 
 /** Gives an existing map control brief feedback without moving its button. */
@@ -29,7 +29,12 @@ export function animateControl(control: HTMLElement, kind: 'fit' | 'zoom'): void
   for (const running of mark.getAnimations()) running.cancel()
   mark.animate(
     kind === 'fit'
-      ? [{ transform: 'scale(1)' }, { transform: 'scale(0.72)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }]
+      ? [
+          { transform: 'scale(1)' },
+          { transform: 'scale(0.72)' },
+          { transform: 'scale(1.08)' },
+          { transform: 'scale(1)' },
+        ]
       : [{ transform: 'scale(1)' }, { transform: 'scale(1.24)' }, { transform: 'scale(1)' }],
     { duration: kind === 'fit' ? 220 : 150, easing: 'ease-out' },
   )
@@ -49,7 +54,9 @@ export function createThemeTransition(host: HTMLElement) {
       return
     }
     const cover = fade.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 90, easing: 'ease-in', fill: 'forwards',
+      duration: 90,
+      easing: 'ease-in',
+      fill: 'forwards',
     })
     active = cover
     cover.onfinish = () => {
@@ -65,15 +72,24 @@ export function createThemeTransition(host: HTMLElement) {
 export function animateContent(host: HTMLElement): void {
   if (reducedMotion()) return
   const style = getComputedStyle(host)
-  host.animate([{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], {
-    duration: Number.parseFloat(style.getPropertyValue('--chrome-motion')),
-    easing: style.getPropertyValue('--chrome-ease').trim(),
-  })
+  host.animate(
+    [
+      { opacity: 0, transform: 'translateY(3px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ],
+    {
+      duration: Number.parseFloat(style.getPropertyValue('--chrome-motion')),
+      easing: style.getPropertyValue('--chrome-ease').trim(),
+    },
+  )
 }
 
 /** Tree rows enter or leave in place, so neighboring rows move with the disclosure. */
 export function animateRow(row: HTMLElement, entering: boolean, height: number): void {
-  if (reducedMotion()) { if (!entering) row.remove(); return }
+  if (reducedMotion()) {
+    if (!entering) row.remove()
+    return
+  }
   const style = getComputedStyle(row)
   const open = { height: `${height}px`, paddingTop: style.paddingTop, paddingBottom: style.paddingBottom, opacity: 1 }
   const closed = { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 }
@@ -83,5 +99,7 @@ export function animateRow(row: HTMLElement, entering: boolean, height: number):
     duration: Number.parseFloat(style.getPropertyValue('--chrome-motion')),
     easing: style.getPropertyValue('--chrome-ease').trim(),
   })
-  animation.onfinish = () => { if (!entering) row.remove() }
+  animation.onfinish = () => {
+    if (!entering) row.remove()
+  }
 }

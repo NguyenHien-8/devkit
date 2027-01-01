@@ -11,7 +11,14 @@ import { surfaceLabel, surfaceLabelLayout, surfaceText } from './text.ts'
  * (measure.ts's iconAbove says for which roofs). One function draws both from one slot, so the name always starts
  * where the icon's box ends. `still` is set for a drawing without a live stylesheet, such as a cover.
  */
-export function roofName(text: SurfaceText, size: number, view: ProjectionView, above: boolean, icon?: IconName, still?: Still): SvgNode[] {
+export function roofName(
+  text: SurfaceText,
+  size: number,
+  view: ProjectionView,
+  above: boolean,
+  icon?: IconName,
+  still?: Still,
+): SvgNode[] {
   if (icon === undefined) return [surfaceText(text, size, 'label', view)]
   const slot = roofIconSlot(text.lines, size, above)
   return [

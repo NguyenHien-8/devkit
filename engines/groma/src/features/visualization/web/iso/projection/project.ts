@@ -1,19 +1,22 @@
-import { centredRect } from '../../../layout/grid.ts'
-import { CONTAINER_FONT, GROUP_FONT, ISLAND_FONT, ISLAND_SPACING, PLANE, buildingFont, curved, iconAbove, labelBand, roofBlock, textWidth } from '../../../layout/measure.ts'
-import type {
-  Building,
-  CellRect,
-  Island,
-  Route,
-  RoutePoint,
-  SheetScene,
-  Slab,
-  Zone,
-} from '../../../layout/types.ts'
-import type { ProjectProfile } from '../../../../workspaces/project-profile.ts'
 import type { Bounds, Point } from '../../../../model/types.ts'
-import { projectBlueprint, projectedCorners } from './blueprint.ts'
+import type { ProjectProfile } from '../../../../workspaces/project-profile.ts'
+import { centredRect } from '../../../layout/grid.ts'
+import {
+  buildingFont,
+  CONTAINER_FONT,
+  curved,
+  GROUP_FONT,
+  ISLAND_FONT,
+  ISLAND_SPACING,
+  iconAbove,
+  labelBand,
+  PLANE,
+  roofBlock,
+  textWidth,
+} from '../../../layout/measure.ts'
+import type { Building, CellRect, Island, Route, RoutePoint, SheetScene, Slab, Zone } from '../../../layout/types.ts'
 import type { Blueprint } from './blueprint.ts'
+import { projectBlueprint, projectedCorners } from './blueprint.ts'
 
 /** A cell is a 48 × 24 diamond; one height unit is 12 px. */
 const CELL_X = 24
@@ -67,7 +70,9 @@ export function cellAt(point: Point, view: ProjectionView = DEFAULT_PROJECTION):
  * A face is seen when it is turned this way. It follows from `project`: the reader looks from the side of
  * greater depth, `pitch` degrees above the ground.
  */
-export function towardsReader(view: ProjectionView = DEFAULT_PROJECTION): readonly [gx: number, gy: number, up: number] {
+export function towardsReader(
+  view: ProjectionView = DEFAULT_PROJECTION,
+): readonly [gx: number, gy: number, up: number] {
   const yaw = view.yaw * RAD
   const pitch = view.pitch * RAD
   return [Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)]
@@ -173,21 +178,28 @@ export function boxFaces(rect: CellRect, z0: number, z1: number, view: Projectio
   const centre = project(rect.gx + rect.w / 2, rect.gy + rect.d / 2, (z0 + z1) / 2, view)
   const walls: Omit<Face, 'side'>[] = []
   if (Math.abs(Math.sin(yaw)) > 1e-8) {
-    walls.push(Math.sin(yaw) > 0
-      ? { plane: 'left', points: [e0!, s0!, s1!, e1!] }
-      : { plane: 'left', points: [n0!, w0!, w1!, n1!] })
+    walls.push(
+      Math.sin(yaw) > 0
+        ? { plane: 'left', points: [e0!, s0!, s1!, e1!] }
+        : { plane: 'left', points: [n0!, w0!, w1!, n1!] },
+    )
   }
   if (Math.abs(Math.cos(yaw)) > 1e-8) {
-    walls.push(Math.cos(yaw) > 0
-      ? { plane: 'right', points: [w0!, s0!, s1!, w1!] }
-      : { plane: 'right', points: [n0!, e0!, e1!, n1!] })
+    walls.push(
+      Math.cos(yaw) > 0
+        ? { plane: 'right', points: [w0!, s0!, s1!, w1!] }
+        : { plane: 'right', points: [n0!, e0!, e1!, n1!] },
+    )
   }
-  const visible = walls.map(face => ({
-    ...face,
-    side: face.points.reduce((sum, point) => sum + point.x, 0) / face.points.length < centre.x
-      ? 'left' as const
-      : 'right' as const,
-  })).sort((left, right) => left.side === right.side ? 0 : left.side === 'left' ? -1 : 1)
+  const visible = walls
+    .map(face => ({
+      ...face,
+      side:
+        face.points.reduce((sum, point) => sum + point.x, 0) / face.points.length < centre.x
+          ? ('left' as const)
+          : ('right' as const),
+    }))
+    .sort((left, right) => (left.side === right.side ? 0 : left.side === 'left' ? -1 : 1))
   return [...visible, { side: 'top', points: [n1!, e1!, s1!, w1!] }]
 }
 
@@ -203,8 +215,9 @@ export function paintOrder<T extends { rect: CellRect }>(
   items: readonly T[],
   view: ProjectionView = DEFAULT_PROJECTION,
 ): T[] {
-  return [...items].sort((left, right) =>
-    depthKey(left.rect, view) - depthKey(right.rect, view) || left.rect.gx - right.rect.gx)
+  return [...items].sort(
+    (left, right) => depthKey(left.rect, view) - depthKey(right.rect, view) || left.rect.gx - right.rect.gx,
+  )
 }
 
 /** A curved footprint in ground cells: every point `radius` from the segment between the two cap centres, which runs from `west` to `east` along `middle`; in a square the caps share a centre and the shape is a circle. */
@@ -221,13 +234,11 @@ function stadium(rect: CellRect): { radius: number; west: number; east: number; 
 /** Points around a curved roof: the ring starts at the east cap's north, runs over its east to the south, and returns along the west cap. */
 function roofOutline(rect: CellRect): { gx: number; gy: number }[] {
   const { radius, west, east, middle } = stadium(rect)
-  const arc = (cx: number, from: number, to: number): { gx: number; gy: number }[] => Array.from(
-    { length: ARC_STEPS + 1 },
-    (_, step) => {
+  const arc = (cx: number, from: number, to: number): { gx: number; gy: number }[] =>
+    Array.from({ length: ARC_STEPS + 1 }, (_, step) => {
       const t = from + ((to - from) * step) / ARC_STEPS
       return { gx: cx + radius * Math.cos(t), gy: middle + radius * Math.sin(t) }
-    },
-  )
+    })
   return [...arc(east, -Math.PI / 2, Math.PI / 2), ...arc(west, Math.PI / 2, (3 * Math.PI) / 2)]
 }
 
@@ -250,11 +261,7 @@ function rayEdgeDistance(origin: Point, direction: Point, start: Point, end: Poi
  * the first visible face in the current pose, including flattened footprints
  * and buildings without source-file floors. The route body stays unchanged.
  */
-function onVisibleBuilding(
-  at: Point,
-  from: Point,
-  building: ProjectedBuilding | undefined,
-): Point {
+function onVisibleBuilding(at: Point, from: Point, building: ProjectedBuilding | undefined): Point {
   if (building === undefined) return at
   const direction = { x: at.x - from.x, y: at.y - from.y }
   const distances: number[] = []
@@ -270,9 +277,7 @@ function onVisibleBuilding(
     }
   }
   const distance = Math.min(...distances)
-  return Number.isFinite(distance)
-    ? { x: from.x + direction.x * distance, y: from.y + direction.y * distance }
-    : at
+  return Number.isFinite(distance) ? { x: from.x + direction.x * distance, y: from.y + direction.y * distance } : at
 }
 
 /**
@@ -382,10 +387,10 @@ function bandText(rect: CellRect, lines: string[], size: number, view: Projectio
 
 export function boundsOf(points: readonly Point[]): Bounds {
   if (points.length === 0) return { x: 0, y: 0, width: 1, height: 1 }
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
   for (const point of points) {
     minX = Math.min(minX, point.x)
     minY = Math.min(minY, point.y)
@@ -431,7 +436,7 @@ export function projectScene(
     const last = cells[end]!
     const before = cells[end - 1]!
     const turn = last.gx > before.gx ? 0 : last.gy > before.gy ? 90 : last.gx < before.gx ? 180 : 270
-    return { route, points, arrow: { at: points[end]!, turn } }
+    return { route, points, arrow: { at: points[end], turn } }
   })
   const blueprint = projectBlueprint(scene.sheet, profile, (gx, gy, z) => project(gx, gy, z, view))
   return {

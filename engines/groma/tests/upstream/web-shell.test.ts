@@ -1,8 +1,8 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
-
 import { createDetailsExpansion } from '../../src/features/visualization/web/chrome/shell.ts'
+
 test.concurrent('file inspection widens the reader until an explicit panel choice is made', () => {
   const panel = createDetailsExpansion()
   assert.equal(panel.expanded(false), false)

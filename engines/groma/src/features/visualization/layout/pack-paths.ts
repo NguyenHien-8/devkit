@@ -1,11 +1,16 @@
-import { centre } from './grid.ts'
 import { GAP, SPOT_BEND, SPOT_DETOUR } from './forces.ts'
-import { overlaps } from './grid.ts'
+import { centre, overlaps } from './grid.ts'
 import type { Partnered, PartnerLink } from './pack.ts'
 import type { CellRect } from './types.ts'
 
-interface StripEntry { rect: CellRect }
-interface BucketEntry<T> { entry: T; x: number; y: number }
+interface StripEntry {
+  rect: CellRect
+}
+interface BucketEntry<T> {
+  entry: T
+  x: number
+  y: number
+}
 
 /** Entries spanning several buckets are yielded once, at the first shared bucket. */
 class Buckets<T extends StripEntry> {
@@ -33,19 +38,32 @@ class Buckets<T extends StripEntry> {
       if (!column) continue
       for (let y = y0; y <= Math.floor((rect.gy + rect.d) / this.size); y += 1) {
         for (const stored of column.get(y) ?? []) {
-          if (x === Math.max(x0, stored.x) && y === Math.max(y0, stored.y)
-            && overlaps(stored.entry.rect, rect)) yield stored.entry
+          if (x === Math.max(x0, stored.x) && y === Math.max(y0, stored.y) && overlaps(stored.entry.rect, rect))
+            yield stored.entry
         }
       }
     }
   }
 }
 
-const endpoint = (rect: CellRect, offset: PartnerLink['own']) => ({ x: centre(rect).x + offset.x, y: centre(rect).y + offset.y })
+const endpoint = (rect: CellRect, offset: PartnerLink['own']) => ({
+  x: centre(rect).x + offset.x,
+  y: centre(rect).y + offset.y,
+})
 const overlapX = (a: CellRect, b: CellRect) => a.gx < b.gx + b.w && b.gx < a.gx + a.w
 const overlapY = (a: CellRect, b: CellRect) => a.gy < b.gy + b.d && b.gy < a.gy + a.d
-const across = (x0: number, x1: number, y: number): CellRect => ({ gx: Math.min(x0, x1), gy: y - 0.5, w: Math.abs(x1 - x0), d: 1 })
-const along = (x: number, y0: number, y1: number): CellRect => ({ gx: x - 0.5, gy: Math.min(y0, y1), w: 1, d: Math.abs(y1 - y0) })
+const across = (x0: number, x1: number, y: number): CellRect => ({
+  gx: Math.min(x0, x1),
+  gy: y - 0.5,
+  w: Math.abs(x1 - x0),
+  d: 1,
+})
+const along = (x: number, y0: number, y1: number): CellRect => ({
+  gx: x - 0.5,
+  gy: Math.min(y0, y1),
+  w: 1,
+  d: Math.abs(y1 - y0),
+})
 
 /** The three bends for a pair of facing edges, in the order used to break placement ties. */
 function facingPaths(a: CellRect, b: CellRect, link: PartnerLink, horizontal: boolean): CellRect[][] {
@@ -55,9 +73,11 @@ function facingPaths(a: CellRect, b: CellRect, link: PartnerLink, horizontal: bo
   const end = horizontal ? far.gx : far.gy
   const from = endpoint(near, first ? link.own : link.other)
   const to = endpoint(far, first ? link.other : link.own)
-  return [start + 0.5, (start + end) / 2, end - 0.5].map(bend => horizontal
-    ? [across(start, bend, from.y), along(bend, from.y, to.y), across(bend, end, to.y)]
-    : [along(from.x, start, bend), across(from.x, to.x, bend), along(to.x, bend, end)])
+  return [start + 0.5, (start + end) / 2, end - 0.5].map(bend =>
+    horizontal
+      ? [across(start, bend, from.y), along(bend, from.y, to.y), across(bend, end, to.y)]
+      : [along(from.x, start, bend), across(from.x, to.x, bend), along(to.x, bend, end)],
+  )
 }
 
 /** The existing placement choices: three Z paths for facing siblings, or both L paths. */
@@ -76,9 +96,18 @@ function paths(a: CellRect, b: CellRect, link: PartnerLink): CellRect[][] {
   ]
 }
 
-interface Connection { source: string; target: string; link: PartnerLink }
-interface Arrow { clear: number }
-interface ArrowStrip extends StripEntry { arrow: Arrow; bit: number }
+interface Connection {
+  source: string
+  target: string
+  link: PartnerLink
+}
+interface Arrow {
+  clear: number
+}
+interface ArrowStrip extends StripEntry {
+  arrow: Arrow
+  bit: number
+}
 
 /** Tracks which paths remain clear as placement adds siblings, without repricing old obstacles. */
 export class PackingPaths {

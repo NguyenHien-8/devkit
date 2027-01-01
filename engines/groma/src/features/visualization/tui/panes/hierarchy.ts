@@ -1,16 +1,19 @@
 import type { TextChunk } from '@opentui/core'
 
 import type { GitRevision } from '../../../history/revisions.ts'
+import type { WorkItem } from '../../../model/types.ts'
+import type { WorkRow, WorkSelection } from '../../../work/tui/work/model.ts'
+import { taskRows } from '../../../work/tui/work/rows.ts'
 import { kindGlyph, kindLabel } from '../../shared/atoms/kind.ts'
 import type { ViewerTheme } from '../atoms/theme.ts'
 import type { HistoryState } from '../navigation-history.ts'
 import type { TreeRow } from '../tree.ts'
-import type { WorkRow, WorkSelection } from '../../../work/tui/work/model.ts'
-import { accent, bold, dim, kindMark, plain, styleRow, type Line, type PaneLines } from './text.ts'
-import type { WorkItem } from '../../../model/types.ts'
-import { taskRows } from '../../../work/tui/work/rows.ts'
+import { accent, bold, dim, kindMark, type Line, type PaneLines, plain, styleRow } from './text.ts'
 
-const legendKinds = [['actor', 'system'], ['container', 'component']] as const
+const legendKinds = [
+  ['actor', 'system'],
+  ['container', 'component'],
+] as const
 
 /** The selection mark in the first column. */
 function marker(theme: ViewerTheme, marked: boolean): TextChunk {
@@ -18,7 +21,7 @@ function marker(theme: ViewerTheme, marked: boolean): TextChunk {
 }
 
 function treeRow(theme: ViewerTheme, row: TreeRow, selected: boolean): Line {
-  const expand = row.hasChildren ? row.expanded ? '▾' : '▸' : ' '
+  const expand = row.hasChildren ? (row.expanded ? '▾' : '▸') : ' '
   const suffix = row.hasChildren && !row.expanded ? ` (${row.count})` : ''
   const dimmed = row.origin === 'draft' || row.external
   return [
@@ -80,7 +83,8 @@ export function revisionLines(
   focused: boolean,
 ): PaneLines {
   const lines: Line[] = [[accent(theme, ' History')], []]
-  if (!revisions?.length) return { lines: [...lines, [dim(theme, revisions ? ' No architecture revisions' : ' Reading revisions')]] }
+  if (!revisions?.length)
+    return { lines: [...lines, [dim(theme, revisions ? ' No architecture revisions' : ' Reading revisions')]] }
   /** The date, or what became of the commit when the reader asked for it. The pane has no room for both. */
   const noteOf = ({ id, date }: GitRevision): string => {
     if (unsupported.has(id)) return 'Unsupported'
@@ -92,8 +96,24 @@ export function revisionLines(
     const atCursor = index === cursor
     if (atCursor) cursorRow = lines.length
     const selected = revision.id === shownId
-    lines.push(styleRow(theme, [marker(theme, selected), plain(theme, ` ${revision.subject}`)], width, selected, atCursor && focused))
-    lines.push(styleRow(theme, [plain(theme, ' '), dim(theme, `  ${revision.shortId} · ${noteOf(revision)}`)], width, false, atCursor && focused))
+    lines.push(
+      styleRow(
+        theme,
+        [marker(theme, selected), plain(theme, ` ${revision.subject}`)],
+        width,
+        selected,
+        atCursor && focused,
+      ),
+    )
+    lines.push(
+      styleRow(
+        theme,
+        [plain(theme, ' '), dim(theme, `  ${revision.shortId} · ${noteOf(revision)}`)],
+        width,
+        false,
+        atCursor && focused,
+      ),
+    )
     ids.push(revision.id, revision.id)
   }
   return { lines, ids, cursor: cursorRow }
@@ -129,7 +149,15 @@ export function workListLines(
     const atCursor = selection.state === 'status' && selection.status === row.status
     if (atCursor) cursor = lines.length
     const mark = row.toggle ? statusMark(row.status, shown) : ''
-    lines.push(styleRow(theme, [plain(theme, row.expanded ? ' ▾ ' : ' ▸ '), bold(theme, `${mark}${row.status} (${row.count})`)], width, false, atCursor && focused))
+    lines.push(
+      styleRow(
+        theme,
+        [plain(theme, row.expanded ? ' ▾ ' : ' ▸ '), bold(theme, `${mark}${row.status} (${row.count})`)],
+        width,
+        false,
+        atCursor && focused,
+      ),
+    )
   }
   return { lines, cursor }
 }

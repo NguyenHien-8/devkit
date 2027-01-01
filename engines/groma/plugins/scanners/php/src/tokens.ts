@@ -1,4 +1,4 @@
-import { children, isSyntax, nameOf, type Fields, type Syntax } from './syntax.ts'
+import { children, type Fields, isSyntax, nameOf, type Syntax } from './syntax.ts'
 
 interface Scope {
   parent?: Scope
@@ -6,10 +6,25 @@ interface Scope {
 }
 
 /** Variables that never name a local of the operation. */
-const nonlocal = new Set(['this', 'GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_ENV'])
+const nonlocal = new Set([
+  'this',
+  'GLOBALS',
+  '_SERVER',
+  '_GET',
+  '_POST',
+  '_FILES',
+  '_COOKIE',
+  '_SESSION',
+  '_REQUEST',
+  '_ENV',
+])
 /** Wrappers whose children carry the meaning. */
 const wrappers = new Set(['block', 'expressionstatement', 'staticvariable', 'encapsedpart'])
-const memberOperators: Record<string, string> = { propertylookup: '->', nullsafepropertylookup: '?->', staticlookup: '::' }
+const memberOperators: Record<string, string> = {
+  propertylookup: '->',
+  nullsafepropertylookup: '?->',
+  staticlookup: '::',
+}
 
 function find(scope: Scope | undefined, name: string): string | undefined {
   return scope && (scope.names.get(name) ?? find(scope.parent, name))
@@ -76,8 +91,12 @@ export function operationTokens(operation: Syntax): string[] {
   function member(node: Fields): void {
     walk(node.what)
     const offset = node.offset as Fields
-    const name = offset.kind === 'identifier' ? String(offset.name)
-      : node.kind === 'staticlookup' && offset.kind === 'variable' && typeof offset.name === 'string' ? `$${offset.name}` : undefined
+    const name =
+      offset.kind === 'identifier'
+        ? String(offset.name)
+        : node.kind === 'staticlookup' && offset.kind === 'variable' && typeof offset.name === 'string'
+          ? `$${offset.name}`
+          : undefined
     tokens.push(memberOperators[node.kind] + (name ?? ''))
     if (name === undefined) walk(offset)
   }
@@ -107,7 +126,10 @@ export function operationTokens(operation: Syntax): string[] {
       // A variable bound by reference, such as `foreach ($items as &$item)` or `use (&$total)`, changes what it writes to.
       if (node.byref) tokens.push('&')
       if (typeof node.name === 'string') tokens.push(variable(node.name))
-      else { tokens.push('$$'); walk(node.name) }
+      else {
+        tokens.push('$$')
+        walk(node.name)
+      }
     },
     string: stringLiteral,
     nowdoc: stringLiteral,
@@ -120,11 +142,26 @@ export function operationTokens(operation: Syntax): string[] {
     bin: node => infix(node, String(node.type)),
     assign: node => infix(node, String(node.operator)),
     assignref: node => infix(node, '=&'),
-    unary: node => { tokens.push(String(node.type)); walk(node.what) },
-    pre: node => { tokens.push(`${node.type}${node.type}`); walk(node.what) },
-    post: node => { walk(node.what); tokens.push(`${node.type}${node.type}`) },
-    cast: node => { tokens.push(`(${node.type})`); walk(node.expr) },
-    namedargument: node => { tokens.push(`${node.name}:`); walk(node.value) },
+    unary: node => {
+      tokens.push(String(node.type))
+      walk(node.what)
+    },
+    pre: node => {
+      tokens.push(`${node.type}${node.type}`)
+      walk(node.what)
+    },
+    post: node => {
+      walk(node.what)
+      tokens.push(`${node.type}${node.type}`)
+    },
+    cast: node => {
+      tokens.push(`(${node.type})`)
+      walk(node.expr)
+    },
+    namedargument: node => {
+      tokens.push(`${node.name}:`)
+      walk(node.value)
+    },
     call,
     new: call,
     propertylookup: member,

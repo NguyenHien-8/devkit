@@ -1,8 +1,8 @@
 import type { IconName } from '../../../../shared/icons.ts'
 import type { C4Kind } from '../../../model/types.ts'
-import { glyphElement } from '../icons/glyph-element.ts'
 import { showIdOnHover } from '../atoms/text.ts'
 import { animateDisclosure } from '../chrome/motion.ts'
+import { glyphElement } from '../icons/glyph-element.ts'
 
 export function disclosureChevron(): HTMLSpanElement {
   const chevron = document.createElement('span')
@@ -14,8 +14,9 @@ export function disclosureChevron(): HTMLSpanElement {
 /** Keep fold animations across a tree repaint without animating newly added rows. */
 export function replaceTreeChildren(host: HTMLElement, ...children: HTMLElement[]): void {
   const selector = '[data-id][aria-expanded]'
-  const previous = new Map([...host.querySelectorAll<HTMLElement>(selector)]
-    .map(row => [row.dataset.id, row.getAttribute('aria-expanded')]))
+  const previous = new Map(
+    [...host.querySelectorAll<HTMLElement>(selector)].map(row => [row.dataset.id, row.getAttribute('aria-expanded')]),
+  )
   host.replaceChildren(...children)
   for (const row of host.querySelectorAll<HTMLElement>(selector)) {
     const before = previous.get(row.dataset.id)
@@ -38,7 +39,12 @@ export function sidebarBranches(followingSiblings: readonly boolean[]): HTMLSpan
 }
 
 /** The columns of every tree row: the twist that folds it, its mark and its name. It shows its record's id on hover. */
-export function treeRow(id: string, title: string, mark: Element, fold?: { expanded: boolean; toggle(): void }): HTMLButtonElement {
+export function treeRow(
+  id: string,
+  title: string,
+  mark: Element,
+  fold?: { expanded: boolean; toggle(): void },
+): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'row'

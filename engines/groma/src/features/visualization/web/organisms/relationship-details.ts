@@ -1,3 +1,4 @@
+import { relationshipRemovalBlocker } from '../../../authoring/removable.ts'
 import type {
   AnnotatedArchitectureModel,
   AnnotatedElement,
@@ -5,12 +6,11 @@ import type {
   ArchitectureFlow,
   RelationshipConnection,
 } from '../../../model/types.ts'
-import { relationshipRemovalBlocker } from '../../../authoring/removable.ts'
 import { heading, paragraph } from '../atoms/text.ts'
 import { editEntry, removeEntry } from './commands.ts'
 import { planRow } from './record-rows.ts'
-import { isWriteViewOpen, paintWriteEntries } from './write-view.ts'
 import { relationshipCard } from './relationship-card.ts'
+import { isWriteViewOpen, paintWriteEntries } from './write-view.ts'
 import type { RelationWrites } from './writes.ts'
 
 /** How many file interactions the scanners derived between two elements, as the pane says it. */
@@ -31,8 +31,11 @@ export function paintRelationship(
   const writes = connection === undefined ? {} : writesFor(connection.source, connection.target)
   // An open Edit view stays across repaints while the pane may write. On another revision it gives way to reading.
   if (writes.onEdit !== undefined && isWriteViewOpen(host, relationship.id)) return
-  const related = world.relationships.filter(row => (row.source === relationship.source && row.target === relationship.target)
-    || (row.source === relationship.target && row.target === relationship.source))
+  const related = world.relationships.filter(
+    row =>
+      (row.source === relationship.source && row.target === relationship.target) ||
+      (row.source === relationship.target && row.target === relationship.source),
+  )
   const byId = new Map(world.elements.map(item => [item.representationId, item]))
   const body = host.querySelector('.body')!
   body.replaceChildren()
@@ -40,20 +43,35 @@ export function paintRelationship(
   host.querySelector('.meta')!.textContent = ''
   host.querySelector('.tabs')!.replaceChildren()
   for (const row of related) {
-    const count = new Set((row.connections ?? []).filter(connection => !connection.authored)
-      .map(connection => `${connection.source}\0${connection.target}`)).size
-    if (count) body.append(paragraph('relationship-count', `${byId.get(row.source)!.title} → ${byId.get(row.target)!.title}: ${derivedInteractions(count)}`))
+    const count = new Set(
+      (row.connections ?? [])
+        .filter(connection => !connection.authored)
+        .map(connection => `${connection.source}\0${connection.target}`),
+    ).size
+    if (count)
+      body.append(
+        paragraph(
+          'relationship-count',
+          `${byId.get(row.source)!.title} → ${byId.get(row.target)!.title}: ${derivedInteractions(count)}`,
+        ),
+      )
   }
   const ends = { source: byId.get(relationship.source)!, target: byId.get(relationship.target)! }
-  body.append(relationshipCard({ ...relationship, ...ends }, onSelect), ...planRow(relationship.draft, world.drafts, onSelect))
+  body.append(
+    relationshipCard({ ...relationship, ...ends }, onSelect),
+    ...planRow(relationship.draft, world.drafts, onSelect),
+  )
   if (!connection) return
   const details = document.createElement('div')
   body.append(details)
   details.append(heading(connection.authored ? 'Authored interaction' : 'Derived interaction'))
   details.append(paragraph('description', connection.description), paragraph('technology', connection.technology))
   // A derived interaction is edited only while no authored row has taken over its endpoint pair.
-  const editable = connection.authored || !related.flatMap(row => row.connections ?? []).some(row => row.authored
-    && row.source === connection.source && row.target === connection.target)
+  const editable =
+    connection.authored ||
+    !related
+      .flatMap(row => row.connections ?? [])
+      .some(row => row.authored && row.source === connection.source && row.target === connection.target)
   if (editable) paintWrites(host, relationship, connection, ends, world.flows, writes)
 }
 
@@ -69,15 +87,24 @@ function paintWrites(
   const { onEdit, onRead, onRemove } = writes
   if (onEdit === undefined || onRead === undefined) return
   const hasVirtualEnd = ends.source.origin === 'virtual' || ends.target.origin === 'virtual'
-  const flowIds = flows.filter(flow => flow.steps.some(step => step.relationshipId === relationship.id)).map(flow => flow.id)
+  const flowIds = flows
+    .filter(flow => flow.steps.some(step => step.relationshipId === relationship.id))
+    .map(flow => flow.id)
   const removable = relationshipRemovalBlocker(hasVirtualEnd, flowIds) === undefined
   const title = `the relationship from ${ends.source.title} to ${ends.target.title}`
-  paintWriteEntries(host, relationship.id, [editEntry(
+  paintWriteEntries(
+    host,
+    relationship.id,
     [
-      { name: 'description', label: 'Description', value: connection.description, required: true },
-      { name: 'technology', label: 'Technology', value: connection.technology, required: true },
+      editEntry(
+        [
+          { name: 'description', label: 'Description', value: connection.description, required: true },
+          { name: 'technology', label: 'Technology', value: connection.technology, required: true },
+        ],
+        onEdit,
+        removable && onRemove !== undefined ? [removeEntry(title, onRemove)] : [],
+      ),
     ],
-    onEdit,
-    removable && onRemove !== undefined ? [removeEntry(title, onRemove)] : [],
-  )], onRead)
+    onRead,
+  )
 }

@@ -1,8 +1,8 @@
 import path from 'node:path'
 import type { ScannerSettings } from '@groma/scanner'
 import ignore from 'ignore'
-import { GromaFileSystem } from './groma-filesystem.ts'
 import { AUTO_THEME } from '../features/settings/themes/definition.ts'
+import { GromaFileSystem } from './groma-filesystem.ts'
 
 export interface ConfiguredScanner {
   id: string
@@ -72,7 +72,7 @@ export function stringArray(value: unknown): value is string[] {
 
 /** A scanner's exclusions in the order they apply: the global list, then the scanner's own. */
 export function exclusionPatterns(config: GromaConfig, scanner: string): string[] {
-  return [...config.exclude ?? [], ...config.scanners.find(entry => entry.id === scanner)?.exclude ?? []]
+  return [...(config.exclude ?? []), ...(config.scanners.find(entry => entry.id === scanner)?.exclude ?? [])]
 }
 
 /**
@@ -97,28 +97,29 @@ export function inclusion(list: readonly string[]): (file: string) => boolean {
   return patternMatcher(list)
 }
 
-
-function configuredScanner(
-  value: unknown,
-  index: number,
-  sourceFilename: string,
-): ConfiguredScanner {
+function configuredScanner(value: unknown, index: number, sourceFilename: string): ConfiguredScanner {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`${sourceFilename} scanners[${index}] must be an object`)
   }
   const candidate = value as Record<string, unknown>
   const fields = Object.keys(candidate)
   if (fields.some(field => !['id', 'source', 'settings', 'include', 'exclude'].includes(field))) {
-    throw new Error(`${sourceFilename} scanners[${index}] must contain id, source and include, and optionally settings and exclude`)
+    throw new Error(
+      `${sourceFilename} scanners[${index}] must contain id, source and include, and optionally settings and exclude`,
+    )
   }
   if (!stringArray(candidate.include)) {
-    throw new Error(`${sourceFilename} scanners[${index}].include must be an array of strings naming the files the scanner reads`)
+    throw new Error(
+      `${sourceFilename} scanners[${index}].include must be an array of strings naming the files the scanner reads`,
+    )
   }
   if (candidate.exclude !== undefined && !stringArray(candidate.exclude)) {
     throw new Error(`${sourceFilename} scanners[${index}].exclude must be an array of strings`)
   }
-  if (candidate.settings !== undefined && (candidate.settings === null
-    || typeof candidate.settings !== 'object' || Array.isArray(candidate.settings))) {
+  if (
+    candidate.settings !== undefined &&
+    (candidate.settings === null || typeof candidate.settings !== 'object' || Array.isArray(candidate.settings))
+  ) {
     throw new Error(`${sourceFilename} scanners[${index}].settings must be an object`)
   }
   if (typeof candidate.id !== 'string' || !pluginId.test(candidate.id)) {
@@ -127,7 +128,9 @@ function configuredScanner(
   if (typeof candidate.source !== 'string' || candidate.source.trim() === '') {
     throw new Error(`${sourceFilename} scanners[${index}].source must be non-empty`)
   }
-  return { id: candidate.id, source: candidate.source,
+  return {
+    id: candidate.id,
+    source: candidate.source,
     ...(candidate.settings === undefined ? {} : { settings: candidate.settings as ScannerSettings }),
     include: candidate.include,
     ...(candidate.exclude === undefined ? {} : { exclude: candidate.exclude }),
@@ -137,8 +140,12 @@ function configuredScanner(
 function validatePluginEntry(entry: unknown, filename: string, section: 'themes' | 'workSources'): void {
   const theme = section === 'themes'
   const fields = ['id', theme ? 'source' : 'version']
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)
-    || Object.keys(entry).some(key => !fields.includes(key))) {
+  if (
+    !entry ||
+    typeof entry !== 'object' ||
+    Array.isArray(entry) ||
+    Object.keys(entry).some(key => !fields.includes(key))
+  ) {
     const expected = theme ? 'id, and source for a theme file' : 'only id and version'
     throw new Error(`${filename} ${section} entries must contain ${expected}`)
   }
@@ -150,7 +157,8 @@ function validatePluginEntry(entry: unknown, filename: string, section: 'themes'
 function configuredWorkSources(value: unknown, filename: string): ConfiguredWorkSource[] {
   if (value === undefined) return []
   if (!Array.isArray(value)) throw new Error(`${filename} workSources must be an array`)
-  if (value.length > 1) throw new Error(`${filename} supports at most one work source; remove one before adding another`)
+  if (value.length > 1)
+    throw new Error(`${filename} supports at most one work source; remove one before adding another`)
   return value.map(entry => {
     validatePluginEntry(entry, filename, 'workSources')
     if (typeof entry.version !== 'string' || !exactVersion.test(entry.version)) {
@@ -162,10 +170,12 @@ function configuredWorkSources(value: unknown, filename: string): ConfiguredWork
 
 function configuredThemes(value: unknown, filename: string): ConfiguredTheme[] | undefined {
   if (value === undefined) return undefined
-  if (!Array.isArray(value) || value.length === 0) throw new Error(`${filename} themes must be an array with at least one theme`)
+  if (!Array.isArray(value) || value.length === 0)
+    throw new Error(`${filename} themes must be an array with at least one theme`)
   return value.map(entry => {
     validatePluginEntry(entry, filename, 'themes')
-    if (entry.id === AUTO_THEME) throw new Error(`${filename} themes id ${AUTO_THEME} is reserved for following the system appearance`)
+    if (entry.id === AUTO_THEME)
+      throw new Error(`${filename} themes id ${AUTO_THEME} is reserved for following the system appearance`)
     if (entry.source !== undefined && (typeof entry.source !== 'string' || entry.source.trim() === '')) {
       throw new Error(`${filename} themes source must be non-empty`)
     }
@@ -191,7 +201,10 @@ function configuredScanners(values: unknown[], sourceFilename: string): Configur
 function requireUniqueIds(plugins: readonly { id: string }[], sourceFilename: string): void {
   const ids = new Set<string>()
   for (const { id } of plugins) {
-    if (ids.has(id)) throw new Error(`${sourceFilename} uses plugin id ${id} more than once; an id names one plugin across all sections`)
+    if (ids.has(id))
+      throw new Error(
+        `${sourceFilename} uses plugin id ${id} more than once; an id names one plugin across all sections`,
+      )
     ids.add(id)
   }
 }
@@ -227,7 +240,9 @@ function requireConfigShape(value: unknown, sourceFilename: string): Record<stri
   const config = value as Record<string, unknown>
   const invalidKey = Object.keys(config).some(key => !allowedConfigKeys.has(key))
   if (invalidKey || !Array.isArray(config.scanners)) {
-    throw new Error(`${sourceFilename} must contain a scanners array, and optionally workSources, themes, exclude, useGitignore, automaticUpdates and webHost`)
+    throw new Error(
+      `${sourceFilename} must contain a scanners array, and optionally workSources, themes, exclude, useGitignore, automaticUpdates and webHost`,
+    )
   }
   if (config.exclude !== undefined && !stringArray(config.exclude)) {
     throw new Error(`${sourceFilename} exclude must be an array of strings`)
@@ -235,10 +250,7 @@ function requireConfigShape(value: unknown, sourceFilename: string): Record<stri
   return config
 }
 
-function parseGromaConfig(
-  source: string,
-  sourceFilename: string,
-): GromaConfig {
+function parseGromaConfig(source: string, sourceFilename: string): GromaConfig {
   const config = requireConfigShape(JSON.parse(source), sourceFilename)
   const useGitignore = configuredBoolean(config.useGitignore, sourceFilename, 'useGitignore')
   const automaticUpdates = configuredBoolean(config.automaticUpdates, sourceFilename, 'automaticUpdates')
@@ -246,7 +258,7 @@ function parseGromaConfig(
   const workSources = configuredWorkSources(config.workSources, sourceFilename)
   const scanners = configuredScanners(config.scanners as unknown[], sourceFilename)
   const themes = configuredThemes(config.themes, sourceFilename)
-  requireUniqueIds([...scanners, ...workSources, ...themes ?? []], sourceFilename)
+  requireUniqueIds([...scanners, ...workSources, ...(themes ?? [])], sourceFilename)
   return {
     scanners,
     workSources,
@@ -269,20 +281,21 @@ export async function readGromaConfig(repositoryRoot: string): Promise<GromaConf
 }
 
 /** Saves config.json in one key order, and only when the parser accepts it: every rule of the file has that one owner. */
-export async function writeGromaConfig(
-  repositoryRoot: string,
-  config: GromaConfig,
-): Promise<void> {
+export async function writeGromaConfig(repositoryRoot: string, config: GromaConfig): Promise<void> {
   const filesystem = GromaFileSystem.open(repositoryRoot)
-  const text = `${JSON.stringify({
-    scanners: [...config.scanners].sort((left, right) => left.id.localeCompare(right.id)),
-    workSources: config.workSources,
-    ...(config.themes === undefined ? {} : { themes: config.themes }),
-    ...(config.exclude === undefined ? {} : { exclude: config.exclude }),
-    ...(config.useGitignore === undefined ? {} : { useGitignore: config.useGitignore }),
-    ...(config.automaticUpdates === undefined ? {} : { automaticUpdates: config.automaticUpdates }),
-    ...(config.webHost === undefined ? {} : { webHost: config.webHost }),
-  }, null, 2)}\n`
+  const text = `${JSON.stringify(
+    {
+      scanners: [...config.scanners].sort((left, right) => left.id.localeCompare(right.id)),
+      workSources: config.workSources,
+      ...(config.themes === undefined ? {} : { themes: config.themes }),
+      ...(config.exclude === undefined ? {} : { exclude: config.exclude }),
+      ...(config.useGitignore === undefined ? {} : { useGitignore: config.useGitignore }),
+      ...(config.automaticUpdates === undefined ? {} : { automaticUpdates: config.automaticUpdates }),
+      ...(config.webHost === undefined ? {} : { webHost: config.webHost }),
+    },
+    null,
+    2,
+  )}\n`
   parseGromaConfig(text, filesystem.sourceFilename('config.json'))
   await filesystem.write('config.json', text)
 }

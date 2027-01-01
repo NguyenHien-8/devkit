@@ -14,7 +14,8 @@ export const unreadablePattern = ''
  * A placeholder: `{name}` or `{name?}` (Laravel), `{name<pattern>}` (Symfony), `{name:pattern}` (Slim)
  * or `(?P<name>pattern)` (WordPress). A pattern may itself hold braces, parentheses or `/`.
  */
-const placeholder = /\{(\w+)(?:<([^>]*)>)?(\?[^:}]*)?(?::((?:[^{}]|\{[^{}]*\})*))?\}|\(\?P<(\w+)>((?:[^()]|\([^()]*\))*)\)/g
+const placeholder =
+  /\{(\w+)(?:<([^>]*)>)?(\?[^:}]*)?(?::((?:[^{}]|\{[^{}]*\})*))?\}|\(\?P<(\w+)>((?:[^()]|\([^()]*\))*)\)/g
 
 /**
  * A pattern that stays inside one segment: word characters, `\d`, `\w`, classes of those or a
@@ -22,7 +23,11 @@ const placeholder = /\{(\w+)(?:<([^>]*)>)?(\?[^:}]*)?(?::((?:[^{}]|\{[^{}]*\})*)
  */
 const withinSegment = /^(?:\\[dw]|[\w\-|()+*?:]|\[(?:\\[dw]|[\w-])+\]|\[\^[^\]]*\/[^\]]*\]|\{\d+(?:,\d*)?\})+$/
 
-interface Placeholder { name: string; pattern: string | undefined; optional: boolean }
+interface Placeholder {
+  name: string
+  pattern: string | undefined
+  optional: boolean
+}
 /** Literal text, a placeholder, or the start of a Slim optional group such as `[/{page}]`. */
 type Piece = string | Placeholder | { tail: true }
 
@@ -31,7 +36,7 @@ function routePieces(route: string, colonPattern: boolean): Piece[][] {
   const segments: Piece[][] = [[]]
   function text(value: string): boolean {
     const [before, tail] = value.split(/\[(.*)/s)
-    for (const [index, part] of before!.split('/').entries()) {
+    for (const [index, part] of before.split('/').entries()) {
       if (index > 0) segments.push([])
       if (part !== '') segments.at(-1)!.push(part)
     }
@@ -41,8 +46,11 @@ function routePieces(route: string, colonPattern: boolean): Piece[][] {
   let at = 0
   for (const match of route.matchAll(placeholder)) {
     if (text(route.slice(at, match.index))) return segments.filter(pieces => pieces.length > 0)
-    segments.at(-1)!.push({ name: (match[1] ?? match[5])!,
-      pattern: match[2] ?? (colonPattern ? match[4] : undefined) ?? match[6], optional: match[3] !== undefined })
+    segments.at(-1)!.push({
+      name: match[1] ?? match[5],
+      pattern: match[2] ?? (colonPattern ? match[4] : undefined) ?? match[6],
+      optional: match[3] !== undefined,
+    })
     at = match.index + match[0].length
   }
   text(route.slice(at))
@@ -71,7 +79,11 @@ function pieceInSegment(piece: Piece, requirements: Requirements): boolean {
 }
 
 /** A segment that is one placeholder: a parameter, or a catch-all for `.*` or `.+` in the last segment. */
-function placeholderSegment(piece: Placeholder, requirements: Requirements, last: boolean): HttpEndpointSegment | undefined {
+function placeholderSegment(
+  piece: Placeholder,
+  requirements: Requirements,
+  last: boolean,
+): HttpEndpointSegment | undefined {
   const pattern = patternOf(piece, requirements)
   const optional = piece.optional ? { optional: true } : {}
   if (pattern === undefined) return { kind: 'parameter', name: piece.name, ...optional }
@@ -86,8 +98,9 @@ function placeholderSegment(piece: Placeholder, requirements: Requirements, last
  */
 function segmentOf(pieces: Piece[], requirements: Requirements, last: boolean): HttpEndpointSegment | undefined {
   const [only] = pieces
-  if (pieces.length === 1 && typeof only === 'string') return pathSegment.test(only) ? { kind: 'literal', value: only } : undefined
-  if (pieces.length === 1 && isPlaceholder(only!)) return placeholderSegment(only, requirements, last)
+  if (pieces.length === 1 && typeof only === 'string')
+    return pathSegment.test(only) ? { kind: 'literal', value: only } : undefined
+  if (pieces.length === 1 && isPlaceholder(only)) return placeholderSegment(only, requirements, last)
   // Text mixed with placeholders, such as `photo-{size}`, is one constrained parameter.
   const [first] = pieces.filter(isPlaceholder)
   const statable = first !== undefined && pieces.every(piece => pieceInSegment(piece, requirements))
@@ -123,5 +136,8 @@ export function routeSegments(route: string, requirements: Requirements, colonPa
  */
 export function blockerPath(segments: readonly HttpEndpointSegment[]): HttpEndpointSegment[] {
   const literal = segments.findIndex(segment => segment.kind !== 'literal')
-  return [...segments.slice(0, literal < 0 ? segments.length : literal), { kind: 'catch-all', name: 'path', optional: true, constrained: true }]
+  return [
+    ...segments.slice(0, literal < 0 ? segments.length : literal),
+    { kind: 'catch-all', name: 'path', optional: true, constrained: true },
+  ]
 }

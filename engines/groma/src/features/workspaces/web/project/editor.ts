@@ -1,10 +1,10 @@
-import type { ProjectProfile } from '../../project-profile.ts'
 import { changedEdit, type EditValues } from '../../../authoring/authoring-conflict.ts'
 import { approvalBar } from '../../../visualization/web/atoms/write-form.ts'
 import type { WebDataSource } from '../../../visualization/web/data.ts'
 import type { IsoMap } from '../../../visualization/web/iso/painting/map.ts'
 import { readSavedEditorMode } from '../../../visualization/web/markdown/context.ts'
 import { createMarkdownEditorField } from '../../../visualization/web/markdown/editor.ts'
+import type { ProjectProfile } from '../../project-profile.ts'
 
 export const projectEditorCss = `
   #project-editor {
@@ -46,11 +46,7 @@ function clamp(value: number, minimum: number, maximum: number): number {
 function placeEditor(dialog: HTMLDialogElement, anchor: Element, line: HTMLElement): void {
   const anchorRect = anchor.getBoundingClientRect()
   const editorRect = dialog.getBoundingClientRect()
-  const left = clamp(
-    anchorRect.right + EDITOR_GAP,
-    VIEWPORT_INSET,
-    innerWidth - editorRect.width - VIEWPORT_INSET,
-  )
+  const left = clamp(anchorRect.right + EDITOR_GAP, VIEWPORT_INSET, innerWidth - editorRect.width - VIEWPORT_INSET)
   const top = clamp(
     anchorRect.top - editorRect.height - EDITOR_GAP,
     VIEWPORT_INSET,
@@ -72,12 +68,11 @@ function placeEditor(dialog: HTMLDialogElement, anchor: Element, line: HTMLEleme
   line.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`
 }
 
-function createProjectEditor(
-  save: (input: EditValues & { original: EditValues }) => Promise<void>,
-) {
+function createProjectEditor(save: (input: EditValues & { original: EditValues }) => Promise<void>) {
   const dialog = document.createElement('dialog')
   dialog.id = 'project-editor'
-  dialog.innerHTML = '<span class="anchor-line" aria-hidden="true"></span><form class="write-form"><h1></h1><label>Title<input name="title" required></label><label>Description<input name="description"></label></form>'
+  dialog.innerHTML =
+    '<span class="anchor-line" aria-hidden="true"></span><form class="write-form"><h1></h1><label>Title<input name="title" required></label><label>Description<input name="description"></label></form>'
   document.body.append(dialog)
 
   const line = dialog.querySelector<HTMLElement>('.anchor-line')!
@@ -142,7 +137,11 @@ function createProjectEditor(
  * Opens the editor from the pencil on the project plate. Answers with the way a click opens it; the keyboard is bound
  * here. `profile` is undefined while the project cannot be edited.
  */
-export function bindProjectPencil(map: IsoMap, edit: WebDataSource['edit'], profile: () => ProjectProfile | undefined): () => void {
+export function bindProjectPencil(
+  map: IsoMap,
+  edit: WebDataSource['edit'],
+  profile: () => ProjectProfile | undefined,
+): () => void {
   if (edit === undefined) return () => {}
   const editor = createProjectEditor(input => edit({ id: 'project', ...input }))
   const open = (): void => {

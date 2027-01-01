@@ -18,10 +18,15 @@ export interface EntryPlacement {
 export function runtimeEntry(file: string, declaration = file): boolean {
   // Application names such as tool.gemspec, apps/tool and Example.mq5 are not tooling directories.
   const toolingDirectory = /(^|\/)(?:examples?|tools)\//i
-  const tooling = /(^|\/)(?:__tests__|tests?|specs?|fixtures?|scripts?|build|dist|packaging|dev|benchmarks?)(?:\/|\.|$)|(?:\.|-)(?:test|spec|config|bench)\./i
+  const tooling =
+    /(^|\/)(?:__tests__|tests?|specs?|fixtures?|scripts?|build|dist|packaging|dev|benchmarks?)(?:\/|\.|$)|(?:\.|-)(?:test|spec|config|bench)\./i
   // A build manifest can declare a real executable. Distinguish it from a build script.
-  return !toolingDirectory.test(file) && !toolingDirectory.test(declaration)
-    && !tooling.test(file) && !tooling.test(declaration.replace(/(^|\/)build$/i, '$1'))
+  return (
+    !toolingDirectory.test(file) &&
+    !toolingDirectory.test(declaration) &&
+    !tooling.test(file) &&
+    !tooling.test(declaration.replace(/(^|\/)build$/i, '$1'))
+  )
 }
 
 /** Different compilers and build declarations can describe the same physical execution entry. */
@@ -78,9 +83,14 @@ export function entryPointPlacements(world: World, observations: readonly ScanOb
     // An entry file is stronger identity evidence than a helper already owned by another application.
     const anchor = world.byCodeFile.get(entry.file)
     if (!anchor) continue
-    const components = owners.filter(owner => owner.kind === 'component' && owner.parent === boundary.id
-      && owner.code.every(reference => membership.get(reference.file)?.size === 1
-        && membership.get(reference.file)?.has(entry)))
+    const components = owners.filter(
+      owner =>
+        owner.kind === 'component' &&
+        owner.parent === boundary.id &&
+        owner.code.every(
+          reference => membership.get(reference.file)?.size === 1 && membership.get(reference.file)?.has(entry),
+        ),
+    )
     if (components.length === 0) continue
     const container = anchor.kind === 'container' ? anchor : parent(world, anchor)
     placements.push({

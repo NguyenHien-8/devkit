@@ -1,15 +1,24 @@
-import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
 import ts from 'typescript'
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 
 function isOperation(node: ts.Node): boolean {
-  return ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)
-    || ts.isConstructorDeclaration(node)
+  return (
+    ts.isArrowFunction(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isFunctionDeclaration(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node)
+  )
 }
 
 /** The class construction that runs an instance field initializer: its constructor, or the class's implicit one. */
 function construction(field: ts.PropertyDeclaration): ts.Node | undefined {
-  if (!ts.isClassLike(field.parent) || ts.getModifiers(field)?.some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword)) return undefined
+  if (
+    !ts.isClassLike(field.parent) ||
+    ts.getModifiers(field)?.some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword)
+  )
+    return undefined
   return field.parent.members.find(member => ts.isConstructorDeclaration(member) && member.body) ?? field.parent
 }
 
@@ -17,7 +26,8 @@ function construction(field: ts.PropertyDeclaration): ts.Node | undefined {
 export function enclosingOperation(node: ts.Node): ts.Node | undefined {
   for (let current = node.parent; current; current = current.parent) {
     if (isOperation(current)) return current
-    if (ts.isPropertyDeclaration(current) && current.initializer !== undefined && node.pos >= current.initializer.pos) return construction(current)
+    if (ts.isPropertyDeclaration(current) && current.initializer !== undefined && node.pos >= current.initializer.pos)
+      return construction(current)
   }
   return undefined
 }
@@ -35,7 +45,9 @@ export class Evidence {
   readonly diagnostics: ScanDiagnostic[] = []
   private readonly root: string
 
-  constructor(root: string) { this.root = root }
+  constructor(root: string) {
+    this.root = root
+  }
 
   /** One operation per function, shared by binding and HTTP facts. */
   operationId(node: ts.Node): string {

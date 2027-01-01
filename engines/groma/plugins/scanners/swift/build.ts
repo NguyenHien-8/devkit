@@ -1,11 +1,11 @@
-import { scannerRepository } from '../package-metadata.ts'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { scannerRepository } from '../package-metadata.ts'
 
 const execute = promisify(execFile)
 const root = fileURLToPath(new URL('./', import.meta.url))
@@ -18,34 +18,78 @@ export async function buildPackage(destination: string): Promise<void> {
   const host = path.join(target.paths.runtimeResourcePath, 'host')
   const platform = `${process.platform}-${process.arch}`
   const assets = path.join(destination, 'dist', platform)
-  const moduleCache = process.platform === 'win32' ? undefined : await mkdtemp(path.join(os.tmpdir(), 'groma-swift-build-'))
+  const moduleCache =
+    process.platform === 'win32' ? undefined : await mkdtemp(path.join(os.tmpdir(), 'groma-swift-build-'))
   try {
     await mkdir(assets, { recursive: true })
     const sources = (await readdir(path.join(root, 'worker'))).filter(file => file.endsWith('.swift')).sort()
     const worker = path.join(assets, process.platform === 'win32' ? 'worker.exe' : 'worker')
     if (moduleCache === undefined) await buildWindowsWorker(worker)
-    else await execute('swiftc', ['-O', '-module-cache-path', moduleCache, '-I', host, '-L', host,
-      ...linkerFlags(host), ...sources.map(file => path.join(root, 'worker', file)), '-o', worker])
+    else
+      await execute('swiftc', [
+        '-O',
+        '-module-cache-path',
+        moduleCache,
+        '-I',
+        host,
+        '-L',
+        host,
+        ...linkerFlags(host),
+        ...sources.map(file => path.join(root, 'worker', file)),
+        '-o',
+        worker,
+      ])
     if (process.platform === 'darwin') {
       for (const library of libraries) await copyLibrary(host, assets, library)
     } else if (process.platform === 'linux') await copyLinuxLibraries(worker, target.paths.runtimeResourcePath, assets)
     else await copyWindowsLibraries(worker, compilerBin, assets)
     await writeFile(path.join(assets, 'engine.json'), `${JSON.stringify({ version: target.compilerVersion })}\n`)
-    const bundle = await Bun.build({ entrypoints: [path.join(root, 'src/index.ts')], outdir: path.join(destination, 'src'),
-      target: 'bun', format: 'esm', naming: 'index.js' })
+    const bundle = await Bun.build({
+      entrypoints: [path.join(root, 'src/index.ts')],
+      outdir: path.join(destination, 'src'),
+      target: 'bun',
+      format: 'esm',
+      naming: 'index.js',
+    })
     if (!bundle.success) throw new AggregateError(bundle.logs, 'Swift scanner adapter build failed')
     const { dependencies: _, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-    await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({ ...manifest, os: [process.platform], cpu: [process.arch],
-      groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
-      repository: scannerRepository('swift'),
-      files: ['src', 'dist', 'LICENSE', 'SwiftSyntax.LICENSE', 'THIRD-PARTY-NOTICES.txt', 'README.md', 'validation.md'],
-    }, null, 2)}\n`)
+    await writeFile(
+      path.join(destination, 'package.json'),
+      `${JSON.stringify(
+        {
+          ...manifest,
+          os: [process.platform],
+          cpu: [process.arch],
+          groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
+          repository: scannerRepository('swift'),
+          files: [
+            'src',
+            'dist',
+            'LICENSE',
+            'SwiftSyntax.LICENSE',
+            'THIRD-PARTY-NOTICES.txt',
+            'README.md',
+            'validation.md',
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    )
     await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
     await cp(path.join(root, 'SwiftSyntax.LICENSE'), path.join(destination, 'SwiftSyntax.LICENSE'))
     await cp(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(destination, 'THIRD-PARTY-NOTICES.txt'))
-    await cp(path.join(root, '../../../../../docs/architecture/scanners/swift/index.md'), path.join(destination, 'README.md'))
-    await cp(path.join(root, '../../../../../docs/architecture/scanners/swift/validation.md'), path.join(destination, 'validation.md'))
-  } finally { if (moduleCache !== undefined) await rm(moduleCache, { recursive: true, force: true }) }
+    await cp(
+      path.join(root, '../../../../../docs/architecture/scanners/swift/index.md'),
+      path.join(destination, 'README.md'),
+    )
+    await cp(
+      path.join(root, '../../../../../docs/architecture/scanners/swift/validation.md'),
+      path.join(destination, 'validation.md'),
+    )
+  } finally {
+    if (moduleCache !== undefined) await rm(moduleCache, { recursive: true, force: true })
+  }
 }
 
 /** SwiftPM package whose .build CI caches by toolchain and the SwiftSyntax revision. */
@@ -64,10 +108,15 @@ export async function prepareWindowsSwiftPackage(packageRoot: string): Promise<v
 }
 
 function linkerFlags(host: string): string[] {
-  if (process.platform === 'darwin') return [
-    '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macosx14.0`,
-    '-Xlinker', '-rpath', '-Xlinker', '@executable_path',
-  ]
+  if (process.platform === 'darwin')
+    return [
+      '-target',
+      `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macosx14.0`,
+      '-Xlinker',
+      '-rpath',
+      '-Xlinker',
+      '@executable_path',
+    ]
   if (process.platform === 'linux') return ['-Xlinker', '-rpath', '-Xlinker', host]
   throw new Error(`Unsupported Swift scanner build host: ${process.platform}`)
 }
@@ -76,8 +125,18 @@ function linkerFlags(host: string): string[] {
 async function buildWindowsWorker(worker: string): Promise<void> {
   const packageRoot = windowsSwiftPackageRoot()
   await prepareWindowsSwiftPackage(packageRoot)
-  const args = ['build', '--package-path', packageRoot, '--configuration', 'release',
-    '--disable-index-store', '--product', 'groma-swift-scanner', '-Xswiftc', '-use-ld=lld-link']
+  const args = [
+    'build',
+    '--package-path',
+    packageRoot,
+    '--configuration',
+    'release',
+    '--disable-index-store',
+    '--product',
+    'groma-swift-scanner',
+    '-Xswiftc',
+    '-use-ld=lld-link',
+  ]
   await execute('swift', args)
   const binaries = (await execute('swift', [...args, '--show-bin-path'])).stdout.trim()
   await copyFile(path.join(binaries, 'groma-swift-scanner.exe'), worker)
@@ -87,7 +146,8 @@ async function buildWindowsWorker(worker: string): Promise<void> {
 async function copyLinuxLibraries(worker: string, runtime: string, destination: string): Promise<void> {
   const linked = (await execute('ldd', [worker])).stdout
   if (linked.includes('=> not found')) throw new Error(`Swift runtime library is missing:\n${linked}`)
-  const files = [...linked.matchAll(/=> (\/.+) \(0x[0-9a-f]+\)/g)].map(match => match[1]!)
+  const files = [...linked.matchAll(/=> (\/.+) \(0x[0-9a-f]+\)/g)]
+    .map(match => match[1])
     .filter(file => file.startsWith(`${runtime}${path.sep}`))
   for (const file of files) {
     const bundled = path.join(destination, path.basename(file))
@@ -101,11 +161,13 @@ async function copyLinuxLibraries(worker: string, runtime: string, destination: 
 async function copyWindowsLibraries(worker: string, compilerBin: string, destination: string): Promise<void> {
   const system = path.join(process.env.SystemRoot!, 'System32')
   const search = [compilerBin, ...(process.env.PATH ?? '').split(path.delimiter), system]
-  const pending = [worker], copied = new Set<string>()
+  const pending = [worker]
+  const copied = new Set<string>()
   for (const file of pending) {
     const imports = (await execute(path.join(compilerBin, 'llvm-readobj.exe'), ['--coff-imports', file])).stdout
     for (const match of imports.matchAll(/^\s*Name: (.+\.dll)\s*$/gim)) {
-      const name = match[1]!.trim(), key = name.toLowerCase()
+      const name = match[1].trim()
+      const key = name.toLowerCase()
       if (copied.has(key) || /^(api|ext)-ms-win-/.test(key)) continue
       copied.add(key)
       const library = windowsLibrary(name, [path.dirname(file), ...search], system)
@@ -127,8 +189,11 @@ function windowsLibrary(name: string, directories: string[], system: string): st
 async function copyLibrary(host: string, destination: string, name: string): Promise<void> {
   const file = path.join(destination, `lib${name}.dylib`)
   await cp(path.join(host, `lib${name}.dylib`), file)
-  const linked = (await execute('otool', ['-L', file])).stdout.split('\n').slice(1)
-    .map(line => line.trim().split(' ')[0]!).filter(library => library.startsWith('@rpath/'))
+  const linked = (await execute('otool', ['-L', file])).stdout
+    .split('\n')
+    .slice(1)
+    .map(line => line.trim().split(' ')[0])
+    .filter(library => library.startsWith('@rpath/'))
   const changes = linked.flatMap(library => ['-change', library, `@loader_path/${path.basename(library)}`])
   await execute('install_name_tool', ['-id', `@rpath/lib${name}.dylib`, ...changes, file])
   await execute('codesign', ['--force', '--sign', '-', file])
@@ -137,7 +202,10 @@ async function copyLibrary(host: string, destination: string, name: string): Pro
 if (import.meta.main) {
   const destination = process.argv[2] ?? path.join(root, 'dist/package')
   await buildPackage(destination)
-  await cp(path.join(destination, 'dist', `${process.platform}-${process.arch}`),
-    path.join(root, 'dist', `${process.platform}-${process.arch}`), { recursive: true })
+  await cp(
+    path.join(destination, 'dist', `${process.platform}-${process.arch}`),
+    path.join(root, 'dist', `${process.platform}-${process.arch}`),
+    { recursive: true },
+  )
   console.log(destination)
 }

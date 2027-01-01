@@ -13,15 +13,20 @@ import { scannerFiles } from '../../src/features/scanning/runtime/modules/select
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
 
 const variants = [
-  ['domain', 'atoms'], ['domain', 'molecules'], ['domain', 'organisms'],
-  ['service', 'paint'], ['service', 'types'], ['serve', 'drawTicket'],
+  ['domain', 'atoms'],
+  ['domain', 'molecules'],
+  ['domain', 'organisms'],
+  ['service', 'paint'],
+  ['service', 'types'],
+  ['serve', 'drawTicket'],
 ] as const
 
 async function project(parent: string, name: string, rename: (text: string) => string) {
   const root = path.join(parent, name)
   await cp(path.resolve(import.meta.dir, '../../test/fixtures/empty-project'), root, { recursive: true })
-  const files: Record<string, string> = JSON.parse(await readFile(
-    path.resolve(import.meta.dir, '../../test/fixtures/typescript-placement.json'), 'utf8'))
+  const files: Record<string, string> = JSON.parse(
+    await readFile(path.resolve(import.meta.dir, '../../test/fixtures/typescript-placement.json'), 'utf8'),
+  )
   for (const [file, source] of Object.entries(files)) {
     const target = path.join(root, rename(file))
     await mkdir(path.dirname(target), { recursive: true })
@@ -34,12 +39,14 @@ async function project(parent: string, name: string, rename: (text: string) => s
 
 function membership(scan: ScanObservation, normalize: (text: string) => string) {
   const roots = new Map(scan.roots.map(root => [root.id, root.file]))
-  return scan.files.map(file => ({
-    file: normalize(file.file),
-    scopes: file.roots.map(root => normalize(roots.get(root)!)).sort(),
-    declarations: file.symbols.length,
-    operations: scan.operations!.filter(operation => operation.file === file.file).length,
-  })).sort((left, right) => left.file.localeCompare(right.file))
+  return scan.files
+    .map(file => ({
+      file: normalize(file.file),
+      scopes: file.roots.map(root => normalize(roots.get(root)!)).sort(),
+      declarations: file.symbols.length,
+      operations: scan.operations!.filter(operation => operation.file === file.file).length,
+    }))
+    .sort((left, right) => left.file.localeCompare(right.file))
 }
 
 for (const [neutral, special] of variants) {
@@ -63,8 +70,13 @@ for (const [neutral, special] of variants) {
       const component = before.elements.find(element => element.code.some(code => code.file === service.file))!
       await editArchitecture(root, { id: component.id, title: 'Curated responsibility' })
       const curated = await loadAnnotatedArchitecture(root)
-      expect((await reconcileScanObservations(root, [(await scanTypeScriptSource(root, await typescriptFiles(root)))!])).created).toBe(0)
+      expect(
+        (await reconcileScanObservations(root, [(await scanTypeScriptSource(root, await typescriptFiles(root)))!]))
+          .created,
+      ).toBe(0)
       expect(await loadAnnotatedArchitecture(root)).toEqual(curated)
-    } finally { await rm(temporary, { recursive: true, force: true }) }
+    } finally {
+      await rm(temporary, { recursive: true, force: true })
+    }
   })
 }

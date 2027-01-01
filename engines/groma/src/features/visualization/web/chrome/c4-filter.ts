@@ -27,23 +27,30 @@ export function filterC4Scene(scene: LayeredScene, hidden: ReadonlySet<MapFilter
   const slabs = hidden.has('container') ? [] : scene.slabs
   const buildings = scene.buildings.filter(({ building }) => !hidden.has(building.kind))
   const visible = new Set([
-    ...islands.flatMap(({ island }) => island.element === null ? [] : [island.element.representationId]),
+    ...islands.flatMap(({ island }) => (island.element === null ? [] : [island.element.representationId])),
     ...slabs.map(({ slab }) => slab.representationId),
     ...buildings.map(({ building }) => building.representationId),
   ])
   return {
-    ...scene, islands, slabs, buildings,
+    ...scene,
+    islands,
+    slabs,
+    buildings,
     zones: scene.zones.filter(({ zone }) => zone.members.some(id => visible.has(id))),
-    routes: hidden.has('relationship') ? [] : scene.routes.filter(({ route }) => visible.has(route.source) && visible.has(route.target)),
+    routes: hidden.has('relationship')
+      ? []
+      : scene.routes.filter(({ route }) => visible.has(route.source) && visible.has(route.target)),
     layerPlanes: scene.layerPlanes.filter(plane => !hidden.has(plane.layer)),
   }
 }
 
 export function c4FilterControl(): string {
-  return `<div id="c4-filter" class="floating-map-bar" role="group" aria-label="Map filters">${filters.map(({ filter, icon }) => {
-    const label = filter === 'relationship' ? 'Relationships' : `${kindLabel(filter)}s`
-    return `<button type="button" data-filter="${filter}" aria-label="${label}" aria-pressed="true" aria-controls="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg><span class="c4-tooltip" aria-hidden="true">${label}</span></button>`
-  }).join('')}</div>`
+  return `<div id="c4-filter" class="floating-map-bar" role="group" aria-label="Map filters">${filters
+    .map(({ filter, icon }) => {
+      const label = filter === 'relationship' ? 'Relationships' : `${kindLabel(filter)}s`
+      return `<button type="button" data-filter="${filter}" aria-label="${label}" aria-pressed="true" aria-controls="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg><span class="c4-tooltip" aria-hidden="true">${label}</span></button>`
+    })
+    .join('')}</div>`
 }
 
 /** The control owns visibility; restored choices and clicks use the same buttons and projection. */
@@ -65,9 +72,14 @@ export function bindC4Filter(host: HTMLElement, initial: ReadonlySet<MapFilter>,
   }
   paint()
   return {
-    get hidden(): ReadonlySet<MapFilter> { return hidden },
+    get hidden(): ReadonlySet<MapFilter> {
+      return hidden
+    },
     project: (scene: LayeredScene) => filterC4Scene(scene, hidden),
-    setHidden(next: ReadonlySet<MapFilter>): void { hidden = new Set(next); paint() },
+    setHidden(next: ReadonlySet<MapFilter>): void {
+      hidden = new Set(next)
+      paint()
+    },
   }
 }
 

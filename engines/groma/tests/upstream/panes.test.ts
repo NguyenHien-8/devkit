@@ -1,19 +1,23 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-
+import assert from 'node:assert/strict'
+import type { WorkItem } from '../../src/features/model/types.ts'
 import { textWidth } from '../../src/features/visualization/tui/atoms/text.ts'
 import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
 import { detailsContentWidth, mapWindow, terminalLayout } from '../../src/features/visualization/tui/layout.ts'
-import { initialState, reduceViewer, type ViewerAction, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
 import { fits } from '../../src/features/visualization/tui/map/bounds.ts'
-import { shownMap } from '../../src/features/visualization/tui/navigation-map.ts'
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
+import {
+  initialState,
+  reduceViewer,
+  type ViewerAction,
+  type ViewerState,
+} from '../../src/features/visualization/tui/navigation.ts'
+import { shownMap } from '../../src/features/visualization/tui/navigation-map.ts'
 import { detailsLines, taskLines } from '../../src/features/visualization/tui/panes/details.ts'
 import { detailsScrollOffset } from '../../src/features/visualization/tui/panes/screen.ts'
 import type { Line } from '../../src/features/visualization/tui/panes/text.ts'
 import { openWorkTask } from '../../src/features/work/tui/work/navigation.ts'
-import type { WorkItem } from '../../src/features/model/types.ts'
-import { SCREEN, box, navigationWorld, uses, worldOf } from '../../tests/support/helpers.ts'
+import { box, navigationWorld, SCREEN, uses, worldOf } from '../../tests/support/helpers.ts'
 
 function after(model: TerminalViewModel, state: ViewerState, ...actions: ViewerAction[]): ViewerState {
   return actions.reduce((current, action) => reduceViewer(model, current, action), state)
@@ -42,7 +46,11 @@ test.concurrent('a pane opens and folds with its key, and the map is set out in 
   const left = after(model, both, 'dismiss')
   assert.deepEqual(screenOf(left), ['hierarchy', 'map', 'details', 'keys: architecture'])
   assert.deepEqual(screenOf(after(model, left, 'toggle-hierarchy')), ['hierarchy', 'map', 'details', 'keys: hierarchy'])
-  assert.deepEqual(screenOf(after(model, left, 'toggle-hierarchy', 'toggle-hierarchy')), ['map', 'details', 'keys: architecture'])
+  assert.deepEqual(screenOf(after(model, left, 'toggle-hierarchy', 'toggle-hierarchy')), [
+    'map',
+    'details',
+    'keys: architecture',
+  ])
 })
 
 test.concurrent('details that Enter opened fold again when the reader leaves them', () => {
@@ -64,7 +72,10 @@ test.concurrent('Tab changes the tab of the details that have the keys, and does
 
 test.concurrent('a terminal of 80 columns keeps room for the map and shows the pane that has the keys', () => {
   const model = navigationWorld()
-  const kept: ViewerState = { ...initialState(model, { width: 80, height: 24 }), panes: { hierarchy: true, details: true } }
+  const kept: ViewerState = {
+    ...initialState(model, { width: 80, height: 24 }),
+    panes: { hierarchy: true, details: true },
+  }
   assert.deepEqual(screenOf(kept), ['hierarchy', 'map', 'keys: architecture'])
   const details = after(model, { ...kept, currentId: 'observed:alpha' }, 'toggle-details')
   assert.deepEqual(screenOf(details), ['map', 'details', 'keys: details'])
@@ -74,10 +85,16 @@ test.concurrent('a terminal of 80 columns keeps room for the map and shows the p
 test.concurrent('a task record gets 80 columns of text where the terminal has them, and closing it leaves the panes as they were', () => {
   const model = navigationWorld()
   for (const width of [80, 120, 200]) {
-    const before: ViewerState = { ...initialState(model, { width, height: 36 }), panes: { hierarchy: true, details: true } }
+    const before: ViewerState = {
+      ...initialState(model, { width, height: 36 }),
+      panes: { hierarchy: true, details: true },
+    }
     const reading = openWorkTask(model, before, 'TASK-1')
     assert.equal(detailsContentWidth(reading), Math.min(80, width - 4))
-    assert.deepEqual(screenOf(reading), width === 200 ? ['hierarchy', 'map', 'details', 'keys: details'] : ['details', 'keys: details'])
+    assert.deepEqual(
+      screenOf(reading),
+      width === 200 ? ['hierarchy', 'map', 'details', 'keys: details'] : ['details', 'keys: details'],
+    )
     if (width === 200) assert.ok(mapWindow(reading).width >= 40)
     // While the reader is in the task list, a record gets the wide pane only when the map keeps its room.
     const inList: ViewerState = { ...reading, focus: 'hierarchy' }
@@ -93,20 +110,27 @@ test.concurrent('the project profile and the keys box lie over the details, and 
   const start = initialState(model, SCREEN)
   const inHierarchy = after(model, start, 'toggle-hierarchy')
   const reading: ViewerState = { ...start, currentId: 'observed:pleft', focus: 'details', detailsTab: 'how' }
-  for (const [open, shows] of [['toggle-profile', 'profile'], ['toggle-keys', 'keys']] as const) {
+  for (const [open, shows] of [
+    ['toggle-profile', 'profile'],
+    ['toggle-keys', 'keys'],
+  ] as const) {
     for (const before of [start, inHierarchy, reading]) {
       const opened = after(model, before, open)
       assert.deepEqual([opened.overlay?.shows, opened.focus, terminalLayout(opened).details], [shows, 'details', true])
       for (const close of [open, 'dismiss'] as const) {
         const closed = after(model, opened, close)
-        assert.deepEqual([closed.overlay, closed.focus, closed.currentId, closed.detailsTab], [undefined, before.focus, before.currentId, before.detailsTab])
+        assert.deepEqual(
+          [closed.overlay, closed.focus, closed.currentId, closed.detailsTab],
+          [undefined, before.focus, before.currentId, before.detailsTab],
+        )
         assert.deepEqual(screenOf(closed), screenOf(before))
       }
     }
   }
   const profile = after(model, start, 'toggle-profile')
   assert.equal(after(model, profile, 'toggle-hierarchy').overlay?.shows, 'profile')
-  for (const action of ['toggle-details', 'toggle-work'] as const) assert.equal(after(model, profile, action).overlay, undefined)
+  for (const action of ['toggle-details', 'toggle-work'] as const)
+    assert.equal(after(model, profile, action).overlay, undefined)
 })
 
 const INVOICES = 'Reconciles the outstanding invoices with the payments of the last quarter'
@@ -116,17 +140,26 @@ function longNames() {
   const cell = { x: 0, y: 0, width: 1, height: 1 }
   const api = {
     ...box('api', 'container', cell, {
-      parent: 'observed:shop', children: ['observed:reader'], overview: INVOICES, technology: 'TypeScript, PostgreSQL, OpenTelemetry, Kubernetes',
+      parent: 'observed:shop',
+      children: ['observed:reader'],
+      overview: INVOICES,
+      technology: 'TypeScript, PostgreSQL, OpenTelemetry, Kubernetes',
     }),
     tags: ['finance', 'customer-facing', 'audited-every-year'],
   }
-  const model = worldOf([
-    box('shop', 'system', cell, { children: ['observed:api'] }),
-    api,
-    box('reader', 'component', cell, { parent: 'observed:api', title: 'Reader of scanned paper invoices' }),
-    box('ledger', 'system', cell, { external: true, title: 'Ledger of the parent company' }),
-    box('clerk', 'actor', cell, { title: 'Clerk in the accounting department' }),
-  ], [{ ...uses('api-ledger', 'api', 'ledger'), description: INVOICES }, { ...uses('clerk-api', 'clerk', 'api'), description: INVOICES }])
+  const model = worldOf(
+    [
+      box('shop', 'system', cell, { children: ['observed:api'] }),
+      api,
+      box('reader', 'component', cell, { parent: 'observed:api', title: 'Reader of scanned paper invoices' }),
+      box('ledger', 'system', cell, { external: true, title: 'Ledger of the parent company' }),
+      box('clerk', 'actor', cell, { title: 'Clerk in the accounting department' }),
+    ],
+    [
+      { ...uses('api-ledger', 'api', 'ledger'), description: INVOICES },
+      { ...uses('clerk-api', 'clerk', 'api'), description: INVOICES },
+    ],
+  )
   return { model, api }
 }
 
@@ -135,18 +168,38 @@ const textOf = (lines: readonly Line[]): string[] => lines.map(line => line.map(
 test.concurrent('the details wrap every name, text and list that is wider than the pane', () => {
   const { model, api } = longNames()
   const task: WorkItem = {
-    id: 'TASK-1', title: INVOICES, status: 'Waiting for the auditors', assignees: ['@accounting-team', '@night-shift'], references: [], modifiedFiles: [],
-    acceptanceCriteriaCompleted: 12, acceptanceCriteriaCount: 15, updatedAt: '2026-09-03T12:00:00Z',
+    id: 'TASK-1',
+    title: INVOICES,
+    status: 'Waiting for the auditors',
+    assignees: ['@accounting-team', '@night-shift'],
+    references: [],
+    modifiedFiles: [],
+    acceptanceCriteriaCompleted: 12,
+    acceptanceCriteriaCount: 15,
+    updatedAt: '2026-09-03T12:00:00Z',
   }
   const width = 28
   const rows = [
-    ...(['what', 'how'] as const).flatMap(tab => textOf(detailsLines(viewerTheme(), api, model, width, tab, undefined, undefined, undefined).lines)),
+    ...(['what', 'how'] as const).flatMap(tab =>
+      textOf(detailsLines(viewerTheme(), api, model, width, tab, undefined, undefined, undefined).lines),
+    ),
     ...textOf(taskLines(viewerTheme(), task, width)),
   ]
-  assert.deepEqual(rows.filter(row => textWidth(row) > width), [])
+  assert.deepEqual(
+    rows.filter(row => textWidth(row) > width),
+    [],
+  )
   const text = rows.map(row => row.trim()).join(' ')
-  const whole = [...model.elements.filter(element => element.id !== 'shop' && element.id !== 'api').map(element => element.title), ...api.tags, INVOICES, ...task.assignees]
-  assert.deepEqual(whole.filter(part => !text.includes(part)), [])
+  const whole = [
+    ...model.elements.filter(element => element.id !== 'shop' && element.id !== 'api').map(element => element.title),
+    ...api.tags,
+    INVOICES,
+    ...task.assignees,
+  ]
+  assert.deepEqual(
+    whole.filter(part => !text.includes(part)),
+    [],
+  )
 })
 
 test.concurrent('the row under the cursor is in view with its name first and all its lines, and going up from the first one returns to the top', () => {
@@ -156,7 +209,9 @@ test.concurrent('the row under the cursor is in view with its name first and all
   const inView = (): string[] => {
     const pane = detailsLines(viewerTheme(), api, model, 28, 'what', undefined, state.actionCursor, undefined)
     const top = detailsScrollOffset(pane, state.detailsScroll, height)
-    return textOf(pane.lines).slice(top, top + height).map(row => row.trim())
+    return textOf(pane.lines)
+      .slice(top, top + height)
+      .map(row => row.trim())
   }
   const start = inView()
   for (const name of ['Ledger of the parent company', 'Clerk in the accounting department']) {

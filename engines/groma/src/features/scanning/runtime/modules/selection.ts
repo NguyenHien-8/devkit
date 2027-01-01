@@ -1,5 +1,5 @@
+import { exclusion, exclusionPatterns, type GromaConfig, inclusion } from '../../../../infrastructure/config.ts'
 import { repositoryListing } from '../../../../infrastructure/repository-listing.ts'
-import { exclusion, exclusionPatterns, inclusion, type GromaConfig } from '../../../../infrastructure/config.ts'
 
 /** Which repository files a scanner reads: those its include list names and no exclusion names. */
 export interface ScannerSelection {
@@ -27,7 +27,9 @@ export function selectedFiles(listing: readonly string[], selection: ScannerSele
 
 /** The files a scanner with these lists reads in a repository, as Groma hands them to its scan. */
 export async function scannerFiles(
-  root: string, lists: { include: readonly string[]; exclude?: readonly string[] }, useGitignore = true,
+  root: string,
+  lists: { include: readonly string[]; exclude?: readonly string[] },
+  useGitignore = true,
 ): Promise<string[]> {
   return selectedFiles(await repositoryListing(root, useGitignore), scannerSelection(lists))
 }

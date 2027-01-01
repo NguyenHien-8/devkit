@@ -21,7 +21,8 @@ export function launchEvidence(root?: Node): LaunchEvidence {
     const required = requiredLiteral(node)
     if (required) result.requires.push(required)
     if (node.type === 'if') result.main ||= mainGuard(node.childForFieldName('condition'))
-    if (node.type === 'class') result.rails ||= node.childForFieldName('superclass')?.text.replace(/\s/g, '') === '<Rails::Application'
+    if (node.type === 'class')
+      result.rails ||= node.childForFieldName('superclass')?.text.replace(/\s/g, '') === '<Rails::Application'
     if (node.type === 'call') inspectCall(node, result)
     for (const child of node.namedChildren) visit(child)
   }
@@ -48,9 +49,16 @@ function inspectCall(node: Node, result: LaunchEvidence): void {
   result.autoloadLib = ignore ? literalList(ignore) : []
 }
 
-interface EntrySource { file: string; launch: LaunchEvidence }
+interface EntrySource {
+  file: string
+  launch: LaunchEvidence
+}
 
-export function rubyEntries(sources: EntrySource[], declarations: ProjectDeclaration[], memberships: Map<string, string>): ScanEntryPoint[] {
+export function rubyEntries(
+  sources: EntrySource[],
+  declarations: ProjectDeclaration[],
+  memberships: Map<string, string>,
+): ScanEntryPoint[] {
   const byFile = new Map(sources.map(source => [source.file, source]))
   function closure(file: string): string[] {
     const project = memberships.get(file)!
@@ -72,21 +80,32 @@ export function rubyEntries(sources: EntrySource[], declarations: ProjectDeclara
   const entries = sources.flatMap(source => {
     if (source.launch.main) return [entry(source.file, source.file, path.posix.basename(source.file, '.rb'))]
     if (path.posix.basename(source.file) === 'config.ru' && source.launch.rack) {
-      return [entry(source.file, source.file, path.posix.basename(path.posix.dirname(source.file)) === '.'
-        ? 'Rack application' : path.posix.basename(path.posix.dirname(source.file)))]
+      return [
+        entry(
+          source.file,
+          source.file,
+          path.posix.basename(path.posix.dirname(source.file)) === '.'
+            ? 'Rack application'
+            : path.posix.basename(path.posix.dirname(source.file)),
+        ),
+      ]
     }
     return []
   })
-  for (const declaration of declarations) for (const file of declaration.commands) {
-    if (byFile.has(file)) entries.push(entry(file, declaration.file, path.posix.basename(file)))
-  }
+  for (const declaration of declarations)
+    for (const file of declaration.commands) {
+      if (byFile.has(file)) entries.push(entry(file, declaration.file, path.posix.basename(file)))
+    }
   return entries
 }
 
 function requiredTargets(file: string, project: string, sources: Map<string, EntrySource>): string[] {
   return sources.get(file)!.launch.requires.flatMap(required => {
     const bases = required.relative ? [path.posix.dirname(file)] : [project, path.posix.join(project, 'lib')]
-    const candidates = bases.flatMap(base => [path.posix.join(base, required.target), path.posix.join(base, `${required.target}.rb`)])
+    const candidates = bases.flatMap(base => [
+      path.posix.join(base, required.target),
+      path.posix.join(base, `${required.target}.rb`),
+    ])
     const targets = [...new Set(candidates.filter(candidate => sources.has(candidate)))]
     return targets.length === 1 ? targets : []
   })
@@ -99,13 +118,21 @@ function railsMembers(closure: string[], sources: EntrySource[], memberships: Ma
   const project = memberships.get(application.file)!
   const prefix = project === '.' ? '' : `${project}/`
   const ignore = application.launch.autoloadLib
-  const files = sources.filter(source => {
-    if (memberships.get(source.file) !== project) return false
-    const local = source.file.slice(prefix.length)
-    if (local.startsWith('app/') || local.startsWith('config/initializers/') || local.startsWith('config/environments/')) return true
-    if (local === 'config/routes.rb') return true
-    return ignore !== undefined && local.startsWith('lib/') && !ignore.some(folder => local.startsWith(`lib/${folder}/`))
-  }).map(source => source.file)
+  const files = sources
+    .filter(source => {
+      if (memberships.get(source.file) !== project) return false
+      const local = source.file.slice(prefix.length)
+      if (
+        local.startsWith('app/') ||
+        local.startsWith('config/initializers/') ||
+        local.startsWith('config/environments/')
+      )
+        return true
+      if (local === 'config/routes.rb') return true
+      return (
+        ignore !== undefined && local.startsWith('lib/') && !ignore.some(folder => local.startsWith(`lib/${folder}/`))
+      )
+    })
+    .map(source => source.file)
   return [...new Set([...closure, ...files])].sort()
 }
-

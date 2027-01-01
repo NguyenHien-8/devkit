@@ -2,7 +2,7 @@ import type { Bounds, Point } from '../../../../model/types.ts'
 import { startOf } from '../../atoms/text.ts'
 import { around } from '../bounds.ts'
 import type { MapBox, MapLayout, MapName, MapPlace } from '../layout/layout.ts'
-import { rolesOf, type Lit } from '../lit.ts'
+import { type Lit, rolesOf } from '../lit.ts'
 import { boxColors, drawBox } from './boxes.ts'
 import type { CellGrid } from './cells.ts'
 import { drawName } from './names.ts'
@@ -41,9 +41,12 @@ export function paintMorph(from: MapPicture, to: MapPicture, t: number, lit: Lit
 
 /** The names of a list while it stands somewhere else. */
 function namesMovedTo({ x, y }: Bounds, list: MapBox, { names }: MapLayout): MapName[] {
-  return names.filter(({ parent }) => parent === list.key).map(name => ({
-    ...name, bounds: { ...name.bounds, x: name.bounds.x + x - list.bounds.x, y: name.bounds.y + y - list.bounds.y },
-  }))
+  return names
+    .filter(({ parent }) => parent === list.key)
+    .map(name => ({
+      ...name,
+      bounds: { ...name.bounds, x: name.bounds.x + x - list.bounds.x, y: name.bounds.y + y - list.bounds.y },
+    }))
 }
 
 function inWindow(bounds: Bounds, camera: Point): Bounds {
@@ -63,7 +66,8 @@ class Origins {
   private readonly around: ReadonlyMap<string, MapBox>
 
   constructor(from: MapPicture, to: MapPicture) {
-    const placesOf = (places: readonly MapPlace[]) => new Map(places.map(({ key, bounds }) => [key, inWindow(bounds, from.camera)]))
+    const placesOf = (places: readonly MapPlace[]) =>
+      new Map(places.map(({ key, bounds }) => [key, inWindow(bounds, from.camera)]))
     this.boxes = placesOf(from.map.layout.boxes)
     this.names = placesOf(from.map.layout.names)
     this.to = to
@@ -72,8 +76,12 @@ class Origins {
 
   of(box: MapBox): Bounds {
     // A name in a list grows to its card out of the list, not out of its line: all lines would cover each other on the way.
-    return this.boxes.get(box.key) ?? this.shareOfHolder(box) ?? this.names.get(box.key) ?? this.membersOf(box)
-      ?? { ...middle(inWindow(box.bounds, this.to.camera)), width: 1, height: 1 }
+    return (
+      this.boxes.get(box.key) ??
+      this.shareOfHolder(box) ??
+      this.names.get(box.key) ??
+      this.membersOf(box) ?? { ...middle(inWindow(box.bounds, this.to.camera)), width: 1, height: 1 }
+    )
   }
 
   /** The same share of the box that held it before. */
@@ -84,8 +92,10 @@ class Origins {
     const before = this.boxes.get(holder.key)!
     const [across, down] = [before.width / holder.bounds.width, before.height / holder.bounds.height]
     return {
-      x: before.x + (box.bounds.x - holder.bounds.x) * across, y: before.y + (box.bounds.y - holder.bounds.y) * down,
-      width: box.bounds.width * across, height: box.bounds.height * down,
+      x: before.x + (box.bounds.x - holder.bounds.x) * across,
+      y: before.y + (box.bounds.y - holder.bounds.y) * down,
+      width: box.bounds.width * across,
+      height: box.bounds.height * down,
     }
   }
 

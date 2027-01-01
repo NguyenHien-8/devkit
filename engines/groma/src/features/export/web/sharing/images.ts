@@ -1,20 +1,22 @@
-import { resolve as resolveAsset } from 'node:path'
 import { readFileSync } from 'node:fs'
+import { resolve as resolveAsset } from 'node:path'
 import { initWasm, Resvg } from '@resvg/resvg-wasm'
 import wasm from '@resvg/resvg-wasm/index_bg.wasm' with { type: 'file' }
-import { fontBuffers } from '../../../visualization/web/atoms/fonts/index.ts'
 import type { ThemeDefinition } from '../../../settings/themes/definition.ts'
-import { renderCover, type CoverPayload } from './cover.ts'
+import { fontBuffers } from '../../../visualization/web/atoms/fonts/index.ts'
+import { type CoverPayload, renderCover } from './cover.ts'
 
 let ready: Promise<void> | undefined
 
 function renderPng(svg: string): Uint8Array<ArrayBuffer> {
-  const renderer = new Resvg(svg, { font: {
-    fontBuffers,
-    defaultFontFamily: 'DejaVu Sans Mono',
-    monospaceFamily: 'DejaVu Sans Mono',
-    sansSerifFamily: 'DejaVu Sans',
-  } })
+  const renderer = new Resvg(svg, {
+    font: {
+      fontBuffers,
+      defaultFontFamily: 'DejaVu Sans Mono',
+      monospaceFamily: 'DejaVu Sans Mono',
+      sansSerifFamily: 'DejaVu Sans',
+    },
+  })
   try {
     const image = renderer.render()
     try {

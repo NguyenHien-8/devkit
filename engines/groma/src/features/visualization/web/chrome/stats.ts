@@ -1,8 +1,12 @@
-import type { ProjectProfile } from '../../../workspaces/project-profile.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
+import type { ProjectProfile } from '../../../workspaces/project-profile.ts'
 
 /** The internal C4 levels that exist. Actors, external systems and what only a draft plans stay outside this summary. */
-export function c4Counts(world: Pick<ArchitectureGraph, 'elements'>): { system: number; container: number; component: number } {
+export function c4Counts(world: Pick<ArchitectureGraph, 'elements'>): {
+  system: number
+  container: number
+  component: number
+} {
   const counts = { system: 0, container: 0, component: 0 }
   for (const element of world.elements) {
     if (element.kind === 'actor' || element.external || element.origin === 'draft') continue

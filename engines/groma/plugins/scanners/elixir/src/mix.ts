@@ -3,7 +3,14 @@ import type { ScanEntryPoint, ScanRoot } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
 import { isUnder } from '../../projects.ts'
 import { moduleName } from './aliases.ts'
-import { aliasesAt, moduleFunctions, moduleScopes, moduleUses, type FunctionDeclaration, type ModuleScope } from './modules.ts'
+import {
+  aliasesAt,
+  type FunctionDeclaration,
+  type ModuleScope,
+  moduleFunctions,
+  moduleScopes,
+  moduleUses,
+} from './modules.ts'
 import { atomLiteral, body, callName, keywordPairs, listItems, operator, positional, stringList } from './syntax.ts'
 
 /*
@@ -44,7 +51,7 @@ function results(functions: Functions, name: string, arity: number): Node[] {
 function keywordList(node: Node | undefined): Map<string, Node> | undefined {
   const items = listItems(node)
   if (items?.length === 0) return new Map()
-  return items?.length === 1 && items[0]!.type === 'keywords' ? keywordPairs(items[0]) : undefined
+  return items?.length === 1 && items[0].type === 'keywords' ? keywordPairs(items[0]) : undefined
 }
 
 /** A keyword list written in place, or returned by the single clause of a function of the same module. */
@@ -74,7 +81,7 @@ function sourcePaths(node: Node, functions: Functions, reading: ReadonlySet<stri
   if (reading.has(key)) return []
   const returned = results(functions, name, positional(node).length)
   const lists = returned.map(result => sourcePaths(result, functions, new Set([...reading, key])))
-  return returned.length > 0 && lists.every(list => list !== undefined) ? lists.flat() as string[] : undefined
+  return returned.length > 0 && lists.every(list => list !== undefined) ? (lists.flat() as string[]) : undefined
 }
 
 /** Project-relative directories without `./` or a trailing slash; a path leaving the project is unreadable. */
@@ -98,7 +105,10 @@ function applicationCallback(functions: Functions, scope: ModuleScope): { declar
   if (!settings) return { declared: true }
   const callback = settings.get('mod')
   if (!callback) return { declared: false }
-  return { declared: true, module: callback.type === 'tuple' ? namedModule(callback.namedChildren[0], scope) : undefined }
+  return {
+    declared: true,
+    module: callback.type === 'tuple' ? namedModule(callback.namedChildren[0], scope) : undefined,
+  }
 }
 
 function entryModule(project: Map<string, Node>, functions: Functions, scope: ModuleScope): string | undefined {
@@ -117,17 +127,21 @@ export function mixProject(root: Node, file: string): MixProject {
   if (!scope || !project) return { file, directory }
   const paths = project.get('elixirc_paths')
   return {
-    file, directory,
+    file,
+    directory,
     app: atomLiteral(project.get('app')),
     // An umbrella root (`apps_path`) only groups its child projects; Mix compiles no source for it.
-    sourceRoots: project.has('apps_path') ? [] : sourceRoots(paths ? sourcePaths(paths, functions, new Set()) : ['lib']),
+    sourceRoots: project.has('apps_path')
+      ? []
+      : sourceRoots(paths ? sourcePaths(paths, functions, new Set()) : ['lib']),
     entryModule: entryModule(project, functions, scope),
   }
 }
 
 /** The project whose directory is the nearest one containing `file`. */
 function nearestProject(projects: readonly MixProject[], file: string, except?: MixProject): MixProject | undefined {
-  return projects.filter(project => project !== except && isUnder(file, project.directory))
+  return projects
+    .filter(project => project !== except && isUnder(file, project.directory))
     .sort((left, right) => right.directory.length - left.directory.length)[0]
 }
 
@@ -145,7 +159,10 @@ function compiles(project: MixProject, file: string, nearest: MixProject | undef
  * project. A project whose source directories reach into another project, such as
  * `elixirc_paths: ["lib", "proto/lib"]` beside `proto/mix.exs`, compiles those files as well.
  */
-export function compiledSources(projects: readonly MixProject[], candidates: readonly string[]): Map<string, MixProject[]> {
+export function compiledSources(
+  projects: readonly MixProject[],
+  candidates: readonly string[],
+): Map<string, MixProject[]> {
   const sources = new Map<string, MixProject[]>()
   for (const file of [...candidates].sort()) {
     if (!file.endsWith('.ex')) continue
@@ -165,8 +182,13 @@ function projectName(project: MixProject, repositoryRoot: string): string {
 export function projectRoots(projects: readonly MixProject[], repositoryRoot: string): ScanRoot[] {
   return projects.map(project => {
     const parent = nearestProject(projects, project.file, project)
-    return { id: project.file, kind: 'project', name: projectName(project, repositoryRoot), file: project.file,
-      ...(parent ? { parent: parent.file } : {}) }
+    return {
+      id: project.file,
+      kind: 'project',
+      name: projectName(project, repositoryRoot),
+      file: project.file,
+      ...(parent ? { parent: parent.file } : {}),
+    }
   })
 }
 
@@ -174,12 +196,16 @@ export function projectRoots(projects: readonly MixProject[], repositoryRoot: st
  * One execution entry per project that declares what launches it. The entry file is the one source
  * of that project declaring the launch module; its source unit is every file the project compiles.
  */
-export function projectEntries(projects: readonly MixProject[], sources: ReadonlyMap<string, readonly MixProject[]>,
-  repositoryRoot: string, declaringFile: (module: string) => string | undefined): ScanEntryPoint[] {
+export function projectEntries(
+  projects: readonly MixProject[],
+  sources: ReadonlyMap<string, readonly MixProject[]>,
+  repositoryRoot: string,
+  declaringFile: (module: string) => string | undefined,
+): ScanEntryPoint[] {
   return projects.flatMap(project => {
     const file = project.entryModule === undefined ? undefined : declaringFile(project.entryModule)
     if (file === undefined || !sources.get(file)?.includes(project)) return []
-    const files = [...sources].flatMap(([source, compiling]) => compiling.includes(project) ? [source] : [])
+    const files = [...sources].flatMap(([source, compiling]) => (compiling.includes(project) ? [source] : []))
     return [{ file, declaration: project.file, name: projectName(project, repositoryRoot), files }]
   })
 }

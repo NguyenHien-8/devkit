@@ -70,7 +70,7 @@ export function createFactsForm() {
         controls = fields.map(({ control }) => control)
         const remove = chromeButton('Delete')
         remove.addEventListener('click', () => onDelete?.())
-        form.replaceChildren(...fields.map(({ row }) => row), ...onDelete === undefined ? [] : [remove])
+        form.replaceChildren(...fields.map(({ row }) => row), ...(onDelete === undefined ? [] : [remove]))
       }
       for (const control of controls) {
         if (control !== document.activeElement) control.value = factOf(control)!.value

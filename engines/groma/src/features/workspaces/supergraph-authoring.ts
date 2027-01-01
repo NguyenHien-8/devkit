@@ -1,19 +1,19 @@
-import { resolveProjectTree, type ProjectTree } from './project-discovery.ts'
+import type { ArchitectureFlow } from '../model/types.ts'
+import { type ProjectTree, resolveProjectTree } from './project-discovery.ts'
 import {
   composeSupergraph,
   composeSupergraphRelationships,
-  resolveExternalVisibility,
   type LoadedSlice,
+  resolveExternalVisibility,
 } from './supergraph.ts'
 import { splitSupergraphId } from './supergraph-id.ts'
 import {
   buildSuperprojectLinkIndex,
-  superRowStoredBy,
   type LoadedSuperproject,
   type SuperprojectLinkIndex,
   type SuperprojectWriteTarget,
+  superRowStoredBy,
 } from './supergraph-links.ts'
-import type { ArchitectureFlow } from '../model/types.ts'
 
 /** The stored relationships a write changes: a project's element documents, or a superproject's relationships.md. */
 export type EditedRelationships = { project: string } | { superproject: string }
@@ -23,11 +23,15 @@ export type EditedRelationships = { project: string } | { superproject: string }
  * projects it mounts at any depth, without the external systems that map hides. The opened tree lists a shared
  * checkout under one parent only, so the superproject's own project tree tells which projects it mounts.
  */
-async function ownMapOf(superproject: LoadedSuperproject, slices: readonly LoadedSlice[]): Promise<SuperprojectLinkIndex> {
+async function ownMapOf(
+  superproject: LoadedSuperproject,
+  slices: readonly LoadedSlice[],
+): Promise<SuperprojectLinkIndex> {
   const ownTree = await resolveProjectTree(superproject.root)
   const mounted = new Set(ownTree.architectureProjects.map(project => project.identity))
-  const ownSlices = slices.filter(slice =>
-    slice.root === superproject.root || (slice.identity !== undefined && mounted.has(slice.identity)))
+  const ownSlices = slices.filter(
+    slice => slice.root === superproject.root || (slice.identity !== undefined && mounted.has(slice.identity)),
+  )
   const { suppressed } = await resolveExternalVisibility(ownSlices)
   return buildSuperprojectLinkIndex(superproject.root, ownSlices, suppressed)
 }
@@ -37,8 +41,14 @@ async function ownMapOf(superproject: LoadedSuperproject, slices: readonly Loade
  * the elements of its own map, and the superproject flows an edit must keep.
  */
 export async function loadSuperprojectAuthoringContext(tree: ProjectTree) {
-  const { current, slices, openedRoot: loadedRoot, superprojects, superprojectFlows, suppressed } =
-    await composeSupergraph(tree, { reviewLinks: true, skipBrokenFlows: true })
+  const {
+    current,
+    slices,
+    openedRoot: loadedRoot,
+    superprojects,
+    superprojectFlows,
+    suppressed,
+  } = await composeSupergraph(tree, { reviewLinks: true, skipBrokenFlows: true })
 
   async function writeTarget(superproject: LoadedSuperproject): Promise<SuperprojectWriteTarget> {
     // The opened root's own map is the combined map.
@@ -69,16 +79,26 @@ export async function loadSuperprojectAuthoringContext(tree: ProjectTree) {
     const remainingRows = superprojects
       .filter(superproject => superproject.key !== editedSuperproject)
       .flatMap(superproject => superproject.connections)
-    const otherEdges = composeSupergraphRelationships(slices.filter(slice => slice.key !== editedProject), suppressed, remainingRows)
+    const otherEdges = composeSupergraphRelationships(
+      slices.filter(slice => slice.key !== editedProject),
+      suppressed,
+      remainingRows,
+    )
     const remaining = new Set(otherEdges.map(edge => `${edge.source}\0${edge.target}`))
     return superprojectFlows.map(flow => ({
       ...flow,
       steps: flow.steps
         .filter(step => !remaining.has(`${step.source}\0${step.target}`))
         // A project's element documents name its elements by local ID.
-        .map(step => editedProject === undefined ? step : {
-          ...step, source: splitSupergraphId(step.source).localId, target: splitSupergraphId(step.target).localId,
-        }),
+        .map(step =>
+          editedProject === undefined
+            ? step
+            : {
+                ...step,
+                source: splitSupergraphId(step.source).localId,
+                target: splitSupergraphId(step.target).localId,
+              },
+        ),
     }))
   }
   return { openedRoot, current, flowsDependingOn, superprojectStoringRow }

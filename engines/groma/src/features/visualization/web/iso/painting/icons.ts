@@ -1,12 +1,12 @@
 import type { IconName } from '../../../../../shared/icons.ts'
-import { PLANE } from '../../../layout/measure.ts'
 import type { Point } from '../../../../model/types.ts'
+import { PLANE } from '../../../layout/measure.ts'
 import { iconObjects } from '../../icons/objects.ts'
 import type { IconMark, IconPart, Prism } from '../../icons/parts.ts'
-import { CELL_HEIGHT, CELL_LENGTH, project } from '../projection/project.ts'
 import type { ProjectionView } from '../projection/project.ts'
+import { CELL_HEIGHT, CELL_LENGTH, project } from '../projection/project.ts'
 import { iconStroke, type Still } from './icon-camera.ts'
-import { backToFront, groundMiddle, markPoints, prismFaces, type IconPoint } from './icon-faces.ts'
+import { backToFront, groundMiddle, type IconPoint, markPoints, prismFaces } from './icon-faces.ts'
 import { node, pointsAttribute, round, type SvgNode } from './svg.ts'
 
 /**
@@ -33,10 +33,12 @@ type Layer = (point: IconPoint) => Point
 function markSvg(part: Prism, mark: IconMark, at: Layer, view: ProjectionView): SvgNode[] {
   const points = markPoints(part, mark, view)
   if (points === undefined) return []
-  const d = points.map((point, index) => {
-    const { x, y } = at(point)
-    return `${index === 0 ? 'M' : 'L'}${round(x)} ${round(y)}`
-  }).join('')
+  const d = points
+    .map((point, index) => {
+      const { x, y } = at(point)
+      return `${index === 0 ? 'M' : 'L'}${round(x)} ${round(y)}`
+    })
+    .join('')
   const accent = mark.accent || part.accent ? ' icon-accent' : ''
   return [node('path', { d: mark.kind === 'line' ? d : `${d}Z` }, `icon-part icon-${mark.kind}${accent}`)]
 }
@@ -47,11 +49,18 @@ function partSvg(part: IconPart, at: Layer, unit: number, view: ProjectionView):
   if (part.shape === 'ball') {
     const centre = at([part.x, part.y, part.z])
     const radius = round(part.r * unit)
-    return [node('ellipse', { cx: round(centre.x), cy: round(centre.y), rx: radius, ry: radius }, `icon-part icon-top${accent}`)]
+    return [
+      node(
+        'ellipse',
+        { cx: round(centre.x), cy: round(centre.y), rx: radius, ry: radius },
+        `icon-part icon-top${accent}`,
+      ),
+    ]
   }
   return [
     ...prismFaces(part, view).map(face =>
-      node('polygon', { points: pointsAttribute(face.points.map(at)) }, `icon-part icon-${face.tone}${accent}`)),
+      node('polygon', { points: pointsAttribute(face.points.map(at)) }, `icon-part icon-${face.tone}${accent}`),
+    ),
     ...part.marks.flatMap(mark => markSvg(part, mark, at, view)),
   ]
 }
@@ -64,7 +73,8 @@ function partSvg(part: IconPart, at: Layer, unit: number, view: ProjectionView):
 function objectSvg(name: IconName, cells: number, view: ProjectionView): SvgNode[] {
   const parts = iconObjects[name]
   const [middleX, middleY] = groundMiddle(parts)
-  const at: Layer = ([x, y, z]) => project((x - middleX + 0.5) * cells, (y - middleY + 0.5) * cells, z * cells * CELL_HEIGHT, view)
+  const at: Layer = ([x, y, z]) =>
+    project((x - middleX + 0.5) * cells, (y - middleY + 0.5) * cells, z * cells * CELL_HEIGHT, view)
   return backToFront(parts, view).flatMap(part => partSvg(part, at, cells * CELL_LENGTH, view))
 }
 

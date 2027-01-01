@@ -44,7 +44,7 @@ export const mapDebugCss = `
 
 /** Frames per second across one positive sample window. */
 export function framesPerSecond(frames: number, elapsedMs: number): number {
-  return Math.round(frames * 1000 / elapsedMs)
+  return Math.round((frames * 1000) / elapsedMs)
 }
 
 /** One immutable diagnostic snapshot derived from the exact map generation. */

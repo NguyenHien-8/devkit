@@ -1,23 +1,22 @@
-import { inWorkspace } from '../../src/features/workspaces/workspace-context.ts'
 import { expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-
 import { EMPTY_WORK_SOURCE } from '@devkit/work-source'
-import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
-import type { WebPayload } from '../../src/features/visualization/web/payload.ts'
 import manifest from '../../plugins/scanners/typescript/package.json'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
+import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { writes } from '../../src/features/authoring/authoring.ts'
-import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
-import { initializeGroma } from '../../src/features/setup/cli/initialize.ts'
-import { collectRepositoryDriftItems, collectSuperprojectDriftItems } from '../../src/features/validation/lint-drift.ts'
-import { resolveProjectTree } from '../../src/features/workspaces/project-discovery.ts'
 import { storedRelationships } from '../../src/features/relationships/relationship-markdown.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { initializeGroma } from '../../src/features/setup/cli/initialize.ts'
+import { collectRepositoryDriftItems, collectSuperprojectDriftItems } from '../../src/features/validation/lint-drift.ts'
+import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
+import type { WebPayload } from '../../src/features/visualization/web/payload.ts'
+import { resolveProjectTree } from '../../src/features/workspaces/project-discovery.ts'
+import { inWorkspace } from '../../src/features/workspaces/workspace-context.ts'
 
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
 
@@ -33,10 +32,13 @@ async function runGit(root: string, args: readonly string[]): Promise<void> {
 
 async function initGitRepo(root: string, title: string, checkout = root): Promise<void> {
   await initializeGroma(root, { projectName: title, directory: 'groma' })
-  await writeFile(path.join(root, 'tsconfig.json'), JSON.stringify({
-    compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true },
-    include: ['src'],
-  }))
+  await writeFile(
+    path.join(root, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true },
+      include: ['src'],
+    }),
+  )
   await mkdir(path.join(root, 'src'), { recursive: true })
   await runGit(checkout, ['init', '--quiet'])
   await runGit(root, ['config', 'user.email', 'test@example.com'])
@@ -44,9 +46,14 @@ async function initGitRepo(root: string, title: string, checkout = root): Promis
 }
 
 async function cliReport(root: string, command: 'scan' | 'lint', expectedCode: number) {
-  const cli = Bun.spawn([process.execPath, path.resolve(import.meta.dir, '../../../../src/app/cli.ts'), 'architecture', command], {
-    cwd: root, stdout: 'pipe', stderr: 'pipe',
-  })
+  const cli = Bun.spawn(
+    [process.execPath, path.resolve(import.meta.dir, '../../../../src/app/cli.ts'), 'architecture', command],
+    {
+      cwd: root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  )
   const [exit, out, error] = await Promise.all([
     cli.exited,
     new Response(cli.stdout).text(),
@@ -62,7 +69,7 @@ async function openSavedMap(root: string, readOnly = false) {
     close: session.close,
     async world() {
       const response = await session.fetch(new Request('http://localhost/world.json'))
-      return (await response.json() as WebPayload).world
+      return ((await response.json()) as WebPayload).world
     },
     post(action: string, input: object) {
       return session.fetch(new Request(`http://localhost/${action}`, { method: 'POST', body: JSON.stringify(input) }))
@@ -86,7 +93,10 @@ test.concurrent.each(['.', 'shop'])('scan follows staged and committed Git renam
     await mkdir(root, { recursive: true })
     await initGitRepo(root, 'Shop', checkout)
     await writeFile(path.join(root, 'src/caller.ts'), 'export function submitOrder() { return true }\n')
-    await writeFile(path.join(root, 'src/old-order.ts'), 'export function processOrder(id: string) { return id.trim() }\n')
+    await writeFile(
+      path.join(root, 'src/old-order.ts'),
+      'export function processOrder(id: string) { return id.trim() }\n',
+    )
     await writeFile(path.join(root, 'src/store.ts'), 'export function saveOrderRecord(id: string) { return id }\n')
     await runGit(root, ['add', '.'])
     await runGit(root, ['commit', '-m', 'Initial commit'])
@@ -141,18 +151,24 @@ test.concurrent.each(['.', 'shop'])('scan follows staged and committed Git renam
     expect(preservedOrder.overview).toBe('Owns order validation rules.')
     expect(preservedOrder.tags).toEqual(['orders'])
     expect(afterStaged.flows).toHaveLength(1)
-    expect(afterStaged.relationships).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        source: caller.id,
-        target: order.id,
-        connections: [expect.objectContaining({ source: 'src/caller.ts', target: 'src/order-service.ts', authored: true })],
-      }),
-      expect.objectContaining({
-        source: order.id,
-        target: store.id,
-        connections: [expect.objectContaining({ source: 'src/order-service.ts', target: 'src/store.ts', authored: true })],
-      }),
-    ]))
+    expect(afterStaged.relationships).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: caller.id,
+          target: order.id,
+          connections: [
+            expect.objectContaining({ source: 'src/caller.ts', target: 'src/order-service.ts', authored: true }),
+          ],
+        }),
+        expect.objectContaining({
+          source: order.id,
+          target: store.id,
+          connections: [
+            expect.objectContaining({ source: 'src/order-service.ts', target: 'src/store.ts', authored: true }),
+          ],
+        }),
+      ]),
+    )
 
     await runGit(root, ['add', '.'])
     await runGit(root, ['commit', '-m', 'Commit order-service rename'])
@@ -185,7 +201,13 @@ test.concurrent('opening a saved map reviews missing files without scanning and 
     const incoming = { id: 'src/checkout.ts', relation: 'src/legacy.ts' }
     const outgoing = { id: 'src/legacy.ts', relation: 'src/billing.ts' }
     for (const { id, relation } of [incoming, outgoing]) {
-      await writes.add(root, { thing: 'relation', name: id, relation, description: 'Charges card', technology: 'HTTPS' })
+      await writes.add(root, {
+        thing: 'relation',
+        name: id,
+        relation,
+        description: 'Charges card',
+        technology: 'HTTPS',
+      })
     }
     await rm(path.join(root, 'src/legacy.ts'))
 
@@ -204,7 +226,9 @@ test.concurrent('opening a saved map reviews missing files without scanning and 
       )
       expect((await map.post('edit', { ...incoming, newTarget: 'src/billing.ts' })).ok).toBe(true)
       const repaired = await map.world()
-      expect(repaired.relationships).toContainEqual(expect.objectContaining({ description: 'Charges card', technology: 'HTTPS' }))
+      expect(repaired.relationships).toContainEqual(
+        expect.objectContaining({ description: 'Charges card', technology: 'HTTPS' }),
+      )
       expect(repaired.staleRelationships).toEqual([
         expect.objectContaining({ source: outgoing.id, target: outgoing.relation, sourceIssue: 'missing' }),
       ])
@@ -267,7 +291,11 @@ test.concurrent('deleted files with authored relationships leave groma.code on s
     expect(storedAfterScan).toHaveLength(2)
 
     const drift = collectRepositoryDriftItems(root, recordsAfterScan.documents, modelAfterScan.elements)
-    expect(drift.some(item => item.includes('src/checkout.ts -> src/legacy-billing.ts') && item.includes('src/legacy-billing.ts'))).toBe(true)
+    expect(
+      drift.some(
+        item => item.includes('src/checkout.ts -> src/legacy-billing.ts') && item.includes('src/legacy-billing.ts'),
+      ),
+    ).toBe(true)
     expect(drift.some(item => item.includes('src/legacy-billing.ts -> src/ledger.ts'))).toBe(true)
     expect(drift.some(item => item.includes(legacy.id))).toBe(true)
 
@@ -344,7 +372,9 @@ test.concurrent('deleted files with authored relationships leave groma.code on s
     await rm(path.join(root, 'src/redundant-billing.ts'))
     await scanTs(root)
     const afterRedundantScan = await loadAnnotatedArchitecture(root)
-    expect(afterRedundantScan.elements.find(el => el.id === modern.id)!.code.map(ref => ref.file)).toEqual(['src/modern-billing.ts'])
+    expect(afterRedundantScan.elements.find(el => el.id === modern.id)!.code.map(ref => ref.file)).toEqual([
+      'src/modern-billing.ts',
+    ])
     expect(afterRedundantScan.flows).toHaveLength(1)
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -359,23 +389,39 @@ test.concurrent('superprojects report, repoint, and remove stale cross-repositor
     await initGitRepo(firstRoot, 'First')
     await initGitRepo(secondRoot, 'Second')
     await writeFile(path.join(firstRoot, 'src/client.ts'), 'export function callApi() { return 1 }\n')
-    await writeFile(path.join(secondRoot, 'src/old-api.ts'), [
-      "import { track } from './events.ts'; import { serveNew } from './new-api.ts'",
-      'export function serveOld() { return serveNew({ track: track }) }',
-    ].join('\n'))
-    await writeFile(path.join(secondRoot, 'src/new-api.ts'),
-      'export function serveNew(options: { track(): boolean }) { return options.track() }')
+    await writeFile(
+      path.join(secondRoot, 'src/old-api.ts'),
+      [
+        "import { track } from './events.ts'; import { serveNew } from './new-api.ts'",
+        'export function serveOld() { return serveNew({ track: track }) }',
+      ].join('\n'),
+    )
+    await writeFile(
+      path.join(secondRoot, 'src/new-api.ts'),
+      'export function serveNew(options: { track(): boolean }) { return options.track() }',
+    )
     await writeFile(path.join(secondRoot, 'src/dead-api.ts'), 'export function serveDead() { return 4 }\n')
     await writeFile(path.join(secondRoot, 'src/events.ts'), 'export function track() { return true }')
     await scanTs(firstRoot)
     await scanTs(secondRoot)
     await writes.add(secondRoot, {
-      thing: 'relation', name: 'src/events.ts', relation: 'src/dead-api.ts',
-      description: 'Sends local events', technology: 'HTTPS',
+      thing: 'relation',
+      name: 'src/events.ts',
+      relation: 'src/dead-api.ts',
+      description: 'Sends local events',
+      technology: 'HTTPS',
     })
 
     await initializeGroma(root, { projectName: 'Platform', directory: 'groma' })
-    const registry = new Map([[root, [{ id: 'first', path: firstRoot }, { id: 'second', path: secondRoot }]]])
+    const registry = new Map([
+      [
+        root,
+        [
+          { id: 'first', path: firstRoot },
+          { id: 'second', path: secondRoot },
+        ],
+      ],
+    ])
     await inWorkspace(registry, () => checkSuperprojectDrift(root, secondRoot))
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -384,18 +430,22 @@ test.concurrent('superprojects report, repoint, and remove stale cross-repositor
 
 async function checkSuperprojectDrift(root: string, secondRoot: string): Promise<void> {
   await writes.add(root, {
-    thing: 'relation', name: 'first/src/client.ts',
+    thing: 'relation',
+    name: 'first/src/client.ts',
     relation: 'second/src/old-api.ts',
     description: 'Fetches profile',
     technology: 'HTTPS',
   })
   await writes.add(root, {
-    thing: 'relation', name: 'first/src/client.ts',
+    thing: 'relation',
+    name: 'first/src/client.ts',
     relation: 'second/src/dead-api.ts',
-    description: 'Fetches legacy metrics', technology: 'HTTPS',
+    description: 'Fetches legacy metrics',
+    technology: 'HTTPS',
   })
   await writes.add(root, {
-    thing: 'flow', name: 'Load profile',
+    thing: 'flow',
+    name: 'Load profile',
     overview: 'Client loads profile from Second.',
     steps: [
       '| From | To | Action |',
@@ -405,8 +455,11 @@ async function checkSuperprojectDrift(root: string, secondRoot: string): Promise
   })
 
   await writes.add(root, {
-    thing: 'flow', name: 'Send events', overview: 'Second reports metrics.',
-    steps: '| From | To | Action |\n| --- | --- | --- |\n| [Events](second::events) | [Dead](second::dead-api) | Send |',
+    thing: 'flow',
+    name: 'Send events',
+    overview: 'Second reports metrics.',
+    steps:
+      '| From | To | Action |\n| --- | --- | --- |\n| [Events](second::events) | [Dead](second::dead-api) | Send |',
   })
   await rm(path.join(secondRoot, 'src/dead-api.ts'))
   const saved = await openSavedMap(root)
@@ -419,8 +472,11 @@ async function checkSuperprojectDrift(root: string, secondRoot: string): Promise
   }
   // A local and a shared row can supply the same step. Removing just one preserves it.
   const shared = {
-    thing: 'relation' as const, name: 'second/src/events.ts', relation: 'second/src/dead-api.ts',
-    description: 'Sends shared events', technology: 'HTTPS',
+    thing: 'relation' as const,
+    name: 'second/src/events.ts',
+    relation: 'second/src/dead-api.ts',
+    description: 'Sends shared events',
+    technology: 'HTTPS',
   }
   await writes.add(root, shared)
   await writes.remove(root, { id: shared.name, relation: shared.relation })
@@ -430,7 +486,9 @@ async function checkSuperprojectDrift(root: string, secondRoot: string): Promise
 
   // Dropping a derived connection in the child must not prevent a repair in the combined map.
   await writes.add(secondRoot, {
-    thing: 'flow', name: 'Report traffic', overview: 'The service reports a call.',
+    thing: 'flow',
+    name: 'Report traffic',
+    overview: 'The service reports a call.',
     steps: `| From | To | Action |
 | --- | --- | --- |
 | [New](../systems/second/components/new-api.md) | [Events](../systems/second/components/events.md) | Send |`,
@@ -447,17 +505,34 @@ async function checkSuperprojectDrift(root: string, secondRoot: string): Promise
   try {
     const world = await map.world()
     expect(world.staleRelationships).toContainEqual(
-      expect.objectContaining({ source: 'first/src/client.ts', target: 'second/src/dead-api.ts', targetIssue: 'missing' }),
+      expect.objectContaining({
+        source: 'first/src/client.ts',
+        target: 'second/src/dead-api.ts',
+        targetIssue: 'missing',
+      }),
     )
     expect(world.unresolvedFlowSteps?.map(step => step.flow).sort()).toEqual(['load-profile', 'second::report-traffic'])
     const local = world.staleRelationships!.find(row => row.projectKey === 'second')!
-    expect((await map.post('edit', {
-      relationProject: local.projectKey, id: local.source, relation: local.target, newTarget: 'src/new-api.ts',
-    })).ok).toBe(true)
+    expect(
+      (
+        await map.post('edit', {
+          relationProject: local.projectKey,
+          id: local.source,
+          relation: local.target,
+          newTarget: 'src/new-api.ts',
+        })
+      ).ok,
+    ).toBe(true)
     expect((await map.world()).staleRelationships?.map(row => row.description)).toContain('Sends shared events')
-    expect((await map.post('remove', {
-      relationProject: null, id: 'second/src/events.ts', relation: 'second/src/dead-api.ts',
-    })).ok).toBe(true)
+    expect(
+      (
+        await map.post('remove', {
+          relationProject: null,
+          id: 'second/src/events.ts',
+          relation: 'second/src/dead-api.ts',
+        })
+      ).ok,
+    ).toBe(true)
     expect((await map.world()).staleRelationships).toHaveLength(2)
   } finally {
     await map.close()
@@ -486,9 +561,13 @@ async function checkSuperprojectDrift(root: string, secondRoot: string): Promise
   expect(await collectSuperprojectDriftItems(await resolveProjectTree(root))).toEqual([])
   const supergraph = await loadAnnotatedArchitecture(root)
   expect(supergraph.relationships).toHaveLength(2)
-  expect(supergraph.relationships).toContainEqual(expect.objectContaining({
-    source: 'second::events', target: 'second::new-api', description: 'Sends local events',
-  }))
+  expect(supergraph.relationships).toContainEqual(
+    expect.objectContaining({
+      source: 'second::events',
+      target: 'second::new-api',
+      description: 'Sends local events',
+    }),
+  )
   expect(supergraph.relationships).toContainEqual(
     expect.objectContaining({
       source: 'first::client',

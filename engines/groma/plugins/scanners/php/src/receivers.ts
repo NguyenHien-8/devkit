@@ -1,6 +1,17 @@
-import { noRoute, routeText, unresolvedRoute, type RouteText } from './http-url.ts'
+import { noRoute, type RouteText, routeText, unresolvedRoute } from './http-url.ts'
 import {
-  callables, children, field, list, memberOf, nameOf, receiverOf, typeKinds, typeName, type Fields, type NameScope, type Syntax,
+  callables,
+  children,
+  type Fields,
+  field,
+  list,
+  memberOf,
+  type NameScope,
+  nameOf,
+  receiverOf,
+  type Syntax,
+  typeKinds,
+  typeName,
 } from './syntax.ts'
 
 /**
@@ -11,9 +22,7 @@ import {
  * only the whole scan shows.
  */
 export type Receiver =
-  | { role: 'client' }
-  | { role: 'laravel' }
-  | { role: 'slim'; prefix: RouteText; projectBase: boolean }
+  { role: 'client' } | { role: 'laravel' } | { role: 'slim'; prefix: RouteText; projectBase: boolean }
 
 export type Role = Receiver['role']
 export type Router = 'laravel' | 'slim'
@@ -26,13 +35,15 @@ export type Receivers = ReadonlyMap<string, Receiver>
  * `get`, so a call counts only when its receiver is proved to hold one of these.
  */
 const receivers = new Map<string, Receiver>([
-  ['GuzzleHttp\\Client', { role: 'client' }], ['GuzzleHttp\\ClientInterface', { role: 'client' }],
+  ['GuzzleHttp\\Client', { role: 'client' }],
+  ['GuzzleHttp\\ClientInterface', { role: 'client' }],
   ['Psr\\Http\\Client\\ClientInterface', { role: 'client' }],
   ['Symfony\\Contracts\\HttpClient\\HttpClientInterface', { role: 'client' }],
   ['Slim\\App', { role: 'slim', prefix: noRoute, projectBase: true }],
   ['Slim\\Routing\\RouteCollectorProxy', { role: 'slim', prefix: unresolvedRoute, projectBase: false }],
   ['Slim\\Interfaces\\RouteCollectorProxyInterface', { role: 'slim', prefix: unresolvedRoute, projectBase: false }],
-  ['Illuminate\\Routing\\Router', { role: 'laravel' }], ['Illuminate\\Contracts\\Routing\\Registrar', { role: 'laravel' }],
+  ['Illuminate\\Routing\\Router', { role: 'laravel' }],
+  ['Illuminate\\Contracts\\Routing\\Registrar', { role: 'laravel' }],
 ])
 
 /** Laravel's `Route` facade registers routes statically, imported or through its global alias. */
@@ -46,7 +57,11 @@ function receiverOfType(node: Fields | undefined, scope: NameScope): Receiver | 
 /** A receiver this scanner can follow, spelled `$client` or `$this->http`. */
 export function receiverName(node: Fields | undefined): string | undefined {
   if (node?.kind === 'variable' && typeof node.name === 'string') return `$${node.name}`
-  if (node?.kind !== 'propertylookup' || field(node, 'what')?.kind !== 'variable' || field(node, 'what')?.name !== 'this') {
+  if (
+    node?.kind !== 'propertylookup' ||
+    field(node, 'what')?.kind !== 'variable' ||
+    field(node, 'what')?.name !== 'this'
+  ) {
     return undefined
   }
   const offset = field(node, 'offset')
@@ -54,7 +69,10 @@ export function receiverName(node: Fields | undefined): string | undefined {
 }
 
 /** What the receiver of a call, or the start of a builder chain, is proved to hold. */
-export function proved(receiver: Fields | undefined, scope: NameScope & { receivers: Receivers }): Receiver | undefined {
+export function proved(
+  receiver: Fields | undefined,
+  scope: NameScope & { receivers: Receivers },
+): Receiver | undefined {
   if (receiver?.kind === 'name') return routeFacades.has(typeName(receiver, scope)!) ? { role: 'laravel' } : undefined
   const name = receiverName(receiver)
   return name === undefined ? undefined : scope.receivers.get(name)
@@ -64,10 +82,12 @@ export function proved(receiver: Fields | undefined, scope: NameScope & { receiv
 export function typeReceivers(type: Fields, scope: NameScope): Map<string, Receiver> {
   const found = new Map<string, Receiver>()
   for (const member of list(type, 'body')) {
-    const properties = member.kind === 'propertystatement' ? list(member, 'properties')
-      : member.kind === 'method' && nameOf(member.name)?.toLowerCase() === '__construct'
-        ? list(member, 'arguments').filter(parameter => Number(parameter.flags) !== 0)
-        : []
+    const properties =
+      member.kind === 'propertystatement'
+        ? list(member, 'properties')
+        : member.kind === 'method' && nameOf(member.name)?.toLowerCase() === '__construct'
+          ? list(member, 'arguments').filter(parameter => Number(parameter.flags) !== 0)
+          : []
     for (const property of properties) {
       const receiver = receiverOfType(field(property, 'type'), scope)
       if (receiver !== undefined) found.set(`$this->${nameOf(property.name)}`, receiver)
@@ -100,23 +120,30 @@ function ownNodes(body: Fields | undefined): Fields[] {
 function writesIn(body: Fields | undefined): Map<string, number> {
   const writes = new Map<string, number>()
   function target(node: Fields | undefined): void {
-    if (node?.kind === 'variable' && typeof node.name === 'string') writes.set(node.name, (writes.get(node.name) ?? 0) + 1)
-    if (node?.kind === 'list' || node?.kind === 'array') for (const item of list(node, 'items')) target(field(item, 'value'))
+    if (node?.kind === 'variable' && typeof node.name === 'string')
+      writes.set(node.name, (writes.get(node.name) ?? 0) + 1)
+    if (node?.kind === 'list' || node?.kind === 'array')
+      for (const item of list(node, 'items')) target(field(item, 'value'))
   }
   for (const node of ownNodes(body)) {
     if (node.kind === 'assign' || node.kind === 'assignref') target(field(node, 'left'))
     if (node.kind === 'foreach') [field(node, 'key'), field(node, 'value')].forEach(target)
     // A nested closure can assign an enclosing variable only through an import by reference.
-    if (node !== body && node.kind === 'closure') list(node, 'uses').filter(used => used.byref === true).forEach(target)
+    if (node !== body && node.kind === 'closure')
+      list(node, 'uses')
+        .filter(used => used.byref === true)
+        .forEach(target)
   }
   return writes
 }
 
 /** Whether a value is a Slim application the statement creates: `AppFactory::create()` or `new App(...)`. */
 function createdApplication(value: Fields | undefined, scope: NameScope): boolean {
-  const factory = value?.kind === 'call' && receiverOf(value)?.kind === 'name'
-    && typeName(receiverOf(value), scope) === 'Slim\\Factory\\AppFactory'
-    && memberOf(value)?.toLowerCase().startsWith('create') === true
+  const factory =
+    value?.kind === 'call' &&
+    receiverOf(value)?.kind === 'name' &&
+    typeName(receiverOf(value), scope) === 'Slim\\Factory\\AppFactory' &&
+    memberOf(value)?.toLowerCase().startsWith('create') === true
   const constructed = value?.kind === 'new' && typeName(field(value, 'what'), scope) === 'Slim\\App'
   return factory || constructed
 }
@@ -152,11 +179,15 @@ export function boundReceivers(body: Fields | undefined, scope: NameScope): Map<
   for (const node of nodes) {
     const left = node.kind === 'assign' ? field(node, 'left') : undefined
     const name = left?.kind === 'variable' && typeof left.name === 'string' ? left.name : undefined
-    if (name !== undefined && createdApplication(field(node, 'right'), scope)) bindings.set(name, (bindings.get(name) ?? 0) + 1)
+    if (name !== undefined && createdApplication(field(node, 'right'), scope))
+      bindings.set(name, (bindings.get(name) ?? 0) + 1)
   }
   const bases = basePaths(nodes)
-  return new Map([...bindings].filter(([name, count]) => writes.get(name) === count)
-    .map(([name]) => [`$${name}`, { role: 'slim', prefix: bases.get(`$${name}`) ?? noRoute, projectBase: false }]))
+  return new Map(
+    [...bindings]
+      .filter(([name, count]) => writes.get(name) === count)
+      .map(([name]) => [`$${name}`, { role: 'slim', prefix: bases.get(`$${name}`) ?? noRoute, projectBase: false }]),
+  )
 }
 
 /**
@@ -166,7 +197,11 @@ export function boundReceivers(body: Fields | undefined, scope: NameScope): Map<
  * fills with the group. A parameter or import the body assigns proves nothing; other variables of
  * enclosing code are not visible.
  */
-export function callableReceivers(callable: Fields, scope: NameScope & { receivers: Receivers }, group?: Receiver): Map<string, Receiver> {
+export function callableReceivers(
+  callable: Fields,
+  scope: NameScope & { receivers: Receivers },
+  group?: Receiver,
+): Map<string, Receiver> {
   const writes = writesIn(field(callable, 'body'))
   const found = boundReceivers(field(callable, 'body'), scope)
   for (const used of list(callable, 'uses')) {

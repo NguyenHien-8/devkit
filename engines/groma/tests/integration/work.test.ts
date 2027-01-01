@@ -1,28 +1,34 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
-
-import { resolveProjectTree } from '../../src/features/workspaces/project-discovery.ts'
 import type { WorkItem, WorkSnapshot } from '../../src/features/model/types.ts'
 import { readTaskDiff } from '../../src/features/visualization/shared/source/diff.ts'
-import { initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
-import { litOf } from '../../src/features/visualization/tui/navigation-lit.ts'
 import { mapOf } from '../../src/features/visualization/tui/map/map.ts'
 import type { Zoom } from '../../src/features/visualization/tui/map/zoom.ts'
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
+import { initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
+import { litOf } from '../../src/features/visualization/tui/navigation-lit.ts'
 import {
-  toggleShownStatus,
   initialWorkFocus,
   moveWorkFocus,
   reconcileWorkFocus,
   selectedWorkId,
   taskMarks,
-  workGroups,
+  toggleShownStatus,
   type WorkFocus,
+  workGroups,
 } from '../../src/features/work/tui/work/model.ts'
-import { SCREEN, withRegistry, mountProjects, navigationWorld, repositoryRoot, withFixture } from '../support/helpers.ts'
+import { resolveProjectTree } from '../../src/features/workspaces/project-discovery.ts'
+import {
+  mountProjects,
+  navigationWorld,
+  repositoryRoot,
+  SCREEN,
+  withFixture,
+  withRegistry,
+} from '../support/helpers.ts'
 
 const snapshot = (items: WorkItem[] = []): WorkSnapshot => ({
   statuses: ['To Do', 'In Progress', 'Done'],
@@ -44,33 +50,47 @@ const item = (id: string, extra: Partial<WorkItem> = {}): WorkItem => ({
 })
 
 function gitIn(root: string) {
-  return (...args: string[]) => execFileSync('git', [
-    '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args,
-  ], { cwd: root, encoding: 'utf8' }).trim()
+  return (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim()
 }
 
-test.concurrent('active and completed task diffs use the mounted project’s file in a shared checkout', () => withRegistry(async () => {
-  await withFixture(path.join(repositoryRoot, 'test/fixtures/workspace'), async root => {
-    await mountProjects(root, ['./first'])
-    const tree = await resolveProjectTree(root)
-    const git = gitIn(root)
-    const child = path.join(root, 'first', 'orders.ts')
-    await writeFile(path.join(root, 'orders.ts'), 'parent\n')
-    await writeFile(child, 'pending\n')
-    git('init', '--quiet')
-    git('add', 'orders.ts', 'first/orders.ts')
-    git('commit', '-qm', 'Initial orders')
-    await writeFile(child, 'paid\n')
+test.concurrent('active and completed task diffs use the mounted project’s file in a shared checkout', () =>
+  withRegistry(async () => {
+    await withFixture(path.join(repositoryRoot, 'test/fixtures/workspace'), async root => {
+      await mountProjects(root, ['./first'])
+      const tree = await resolveProjectTree(root)
+      const git = gitIn(root)
+      const child = path.join(root, 'first', 'orders.ts')
+      await writeFile(path.join(root, 'orders.ts'), 'parent\n')
+      await writeFile(child, 'pending\n')
+      git('init', '--quiet')
+      git('add', 'orders.ts', 'first/orders.ts')
+      git('commit', '-qm', 'Initial orders')
+      await writeFile(child, 'paid\n')
 
-    for (const status of ['In Progress', 'Done']) {
-      if (status === 'Done') git('commit', '-qam', 'TASK-1 - Pay order')
-      const task = item('first:TASK-1', { projectKey: 'first', title: 'Pay order', modifiedFiles: ['orders.ts'], status })
-      const diff = await readTaskDiff(root, task, snapshot([task]), tree)
-      const lines = diff.files[0]!.hunks.flatMap(hunk => hunk.lines)
-      assert.deepEqual(lines.map(line => [line.kind, line.text]), [['removed', 'pending'], ['added', 'paid']])
-    }
-  })
-}))
+      for (const status of ['In Progress', 'Done']) {
+        if (status === 'Done') git('commit', '-qam', 'TASK-1 - Pay order')
+        const task = item('first:TASK-1', {
+          projectKey: 'first',
+          title: 'Pay order',
+          modifiedFiles: ['orders.ts'],
+          status,
+        })
+        const diff = await readTaskDiff(root, task, snapshot([task]), tree)
+        const lines = diff.files[0].hunks.flatMap(hunk => hunk.lines)
+        assert.deepEqual(
+          lines.map(line => [line.kind, line.text]),
+          [
+            ['removed', 'pending'],
+            ['added', 'paid'],
+          ],
+        )
+      }
+    })
+  }))
 
 test.concurrent('a task diff selects its squash commit and skips later changes with similar subjects', async () => {
   await withFixture(path.join(repositoryRoot, 'test/fixtures/source-view'), async root => {
@@ -106,7 +126,10 @@ test.concurrent('Work orders default, active and terminal groups while selecting
     item('TASK-ACTIVE', { title: 'Active' }),
   ])
 
-  assert.deepEqual(workGroups(work).map(group => group.status), ['To Do', 'In Progress', 'Done'])
+  assert.deepEqual(
+    workGroups(work).map(group => group.status),
+    ['To Do', 'In Progress', 'Done'],
+  )
   const model = { ...navigationWorld(), work }
   const first = initialWorkFocus(work, beforeWork())
   assert.equal(selectedWorkId(first), 'TASK-ACTIVE')
@@ -131,37 +154,59 @@ test.concurrent('default-status work is mapped by default while its task group s
 
   assert.deepEqual(focus.expanded, ['In Progress'])
   assert.deepEqual(focus.shown, ['To Do', 'In Progress'])
-  assert.deepEqual(marksAt(model, 'containers', focus).map(mark => [mark.taskId, mark.stage]).sort(), [
-    ['TASK-ACTIVE', 'progress'],
-    ['TASK-TODO', 'todo'],
-  ])
+  assert.deepEqual(
+    marksAt(model, 'containers', focus)
+      .map(mark => [mark.taskId, mark.stage])
+      .sort(),
+    [
+      ['TASK-ACTIVE', 'progress'],
+      ['TASK-TODO', 'todo'],
+    ],
+  )
 })
 
 test.concurrent('work in progress is the mark of a place that has other tasks too', () => {
-  const work = snapshot([item('TASK-TODO', { status: 'To Do', references: ['cleft'] }), item('TASK-ACTIVE', { references: ['cleft'] })])
+  const work = snapshot([
+    item('TASK-TODO', { status: 'To Do', references: ['cleft'] }),
+    item('TASK-ACTIVE', { references: ['cleft'] }),
+  ])
   const marks = marksAt({ ...navigationWorld(), work }, 'containers')
-  assert.deepEqual(marks.map(({ taskId, stage, others }) => [taskId, stage, others]), [['TASK-ACTIVE', 'progress', 1]])
+  assert.deepEqual(
+    marks.map(({ taskId, stage, others }) => [taskId, stage, others]),
+    [['TASK-ACTIVE', 'progress', 1]],
+  )
 })
 
 test.concurrent('a task marks and lights the containers of its modified files and of its references', () => {
   const base = navigationWorld()
   const model = {
     ...base,
-    elements: base.elements.map(element => element.id === 'cleft'
-      ? { ...element, code: [{ file: 'src/cleft.ts', scanner: 'fixture' }] }
-      : element),
-    work: snapshot([item('TASK-1', {
-      title: 'Change two containers',
-      assignees: ['@codex'],
-      references: ['cright'],
-      modifiedFiles: ['src/cleft.ts'],
-    })]),
+    elements: base.elements.map(element =>
+      element.id === 'cleft' ? { ...element, code: [{ file: 'src/cleft.ts', scanner: 'fixture' }] } : element,
+    ),
+    work: snapshot([
+      item('TASK-1', {
+        title: 'Change two containers',
+        assignees: ['@codex'],
+        references: ['cright'],
+        modifiedFiles: ['src/cleft.ts'],
+      }),
+    ]),
   }
-  const mark = (key: string, selected: boolean) => ({ key, taskId: 'TASK-1', others: 0, stage: 'progress' as const, selected })
+  const mark = (key: string, selected: boolean) => ({
+    key,
+    taskId: 'TASK-1',
+    others: 0,
+    stage: 'progress' as const,
+    selected,
+  })
   assert.deepEqual(marksAt(model, 'containers'), [mark('observed:cleft', false), mark('observed:cright', false)])
 
   const inWork = reduceViewer(model, initialState(model, SCREEN), 'toggle-work')
-  assert.deepEqual(marksAt(model, 'containers', inWork.work), [mark('observed:cleft', true), mark('observed:cright', true)])
+  assert.deepEqual(marksAt(model, 'containers', inWork.work), [
+    mark('observed:cleft', true),
+    mark('observed:cright', true),
+  ])
   assert.deepEqual([...litOf(model, inWork)!.involved], ['observed:cleft', 'observed:cright'])
 })
 
@@ -206,12 +251,31 @@ test.concurrent('status toggles start with the default and without the final sta
   assert.ok(folded.work?.expanded?.includes('Done'))
   const toggled = reduceViewer(model, folded, 'toggle-selection')
   assert.deepEqual(toggled.work?.shown, ['To Do', 'In Progress', 'Done'])
-  assert.deepEqual([toggled.zoom, toggled.currentId, toggled.work?.selection], [state.zoom, state.currentId, state.work?.selection])
+  assert.deepEqual(
+    [toggled.zoom, toggled.currentId, toggled.work?.selection],
+    [state.zoom, state.currentId, state.work?.selection],
+  )
 })
 
 test.concurrent('the component Tasks tab walks related tasks and Enter opens the record', () => {
-  const model = { ...navigationWorld(), work: snapshot([item('TASK-HERE', { title: 'Here', references: ['pmid'], acceptanceCriteriaCompleted: 1, acceptanceCriteriaCount: 3 })]) }
-  let state: ViewerState = { ...initialState(model, SCREEN), currentId: 'observed:pmid', zoom: 'components', focus: 'details', detailsTab: 'tasks' }
+  const model = {
+    ...navigationWorld(),
+    work: snapshot([
+      item('TASK-HERE', {
+        title: 'Here',
+        references: ['pmid'],
+        acceptanceCriteriaCompleted: 1,
+        acceptanceCriteriaCount: 3,
+      }),
+    ]),
+  }
+  let state: ViewerState = {
+    ...initialState(model, SCREEN),
+    currentId: 'observed:pmid',
+    zoom: 'components',
+    focus: 'details',
+    detailsTab: 'tasks',
+  }
   state = reduceViewer(model, state, 'down')
   state = reduceViewer(model, state, 'down')
   assert.equal(state.actionCursor, 'TASK-HERE')

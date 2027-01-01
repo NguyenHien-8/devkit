@@ -1,12 +1,17 @@
 import { textWidth } from '../../atoms/text.ts'
 import type { Arrangement } from './arrangement.ts'
-import { GROUP_GAP, GROUP_INSET, type Density, type ZoomLayout } from './densities.ts'
-import { framed, pack, solid, type Packing } from './pack.ts'
+import { type Density, GROUP_GAP, GROUP_INSET, type ZoomLayout } from './densities.ts'
+import { framed, type Packing, pack, solid } from './pack.ts'
 import type { MapCard, MapPart } from './parts.ts'
-import { CARD_ROOM, FRAME_ROOM, ZONE_ROOM, cardLines, listings, type CardLines } from './text.ts'
+import { CARD_ROOM, type CardLines, cardLines, FRAME_ROOM, listings, ZONE_ROOM } from './text.ts'
 
 /** Every way to set out the parts of a zoom at one density, with or without folding the rows of the web map. */
-export function arrangementsOf(parts: readonly MapPart[], style: ZoomLayout, density: Density, folds: boolean): Arrangement[] {
+export function arrangementsOf(
+  parts: readonly MapPart[],
+  style: ZoomLayout,
+  density: Density,
+  folds: boolean,
+): Arrangement[] {
   return new Arranger(style, density, folds).map(parts)
 }
 
@@ -32,15 +37,28 @@ class Arranger {
   }
 
   private packed(parts: readonly MapPart[], packing: Packing): Arrangement[] {
-    return pack(parts.map(part => ({ web: part.web, arrangements: this.sizes(part) })), packing)
+    return pack(
+      parts.map(part => ({ web: part.web, arrangements: this.sizes(part) })),
+      packing,
+    )
   }
 
   private sizes(part: MapPart): Arrangement[] {
     const { inset, fitsRoom } = this.style
     switch (part.look) {
-      case 'card': return this.card(part, this.widths(part))
-      case 'list': return solid(part.key, listings(part.title, part.names.map(name => name.title), this.density.about))
-      case 'open': return this.open(part.cards)
+      case 'card':
+        return this.card(part, this.widths(part))
+      case 'list':
+        return solid(
+          part.key,
+          listings(
+            part.title,
+            part.names.map(name => name.title),
+            this.density.about,
+          ),
+        )
+      case 'open':
+        return this.open(part.cards)
       case 'zone': {
         const inner = this.packed(part.parts, { ...this.together, gap: GROUP_GAP })
         return framed(part.key, inner, GROUP_INSET, textWidth(part.title) + ZONE_ROOM)
@@ -55,7 +73,10 @@ class Arranger {
   /** The actors, or the external systems: all cards get the width that the longest title needs. */
   private open(cards: readonly MapCard[]): Arrangement[] {
     const width = Math.max(this.density.widths.at(-1)!, ...cards.map(card => textWidth(card.title) + CARD_ROOM))
-    return pack(cards.map(card => ({ web: card.web, arrangements: this.card(card, [width]) })), this.together)
+    return pack(
+      cards.map(card => ({ web: card.web, arrangements: this.card(card, [width]) })),
+      this.together,
+    )
   }
 
   /** A container that lies under a whole row of others may spread its text over their width. */
@@ -67,9 +88,12 @@ class Arranger {
   private card(card: MapCard, widths: readonly number[]): Arrangement[] {
     const { title, text } = card
     const least = CARD_ROOM + Math.max(...[title, text.technology ?? '', text.holds?.count ?? ''].map(textWidth))
-    return solid(card.key, widths.map(wanted => {
-      const width = Math.max(wanted, least)
-      return { width, height: 1 + cardLines(text, width - CARD_ROOM, linesFor(card, this.density)).length }
-    }))
+    return solid(
+      card.key,
+      widths.map(wanted => {
+        const width = Math.max(wanted, least)
+        return { width, height: 1 + cardLines(text, width - CARD_ROOM, linesFor(card, this.density)).length }
+      }),
+    )
   }
 }

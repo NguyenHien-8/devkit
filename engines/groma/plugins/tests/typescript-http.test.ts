@@ -11,14 +11,20 @@ import { scannerFiles } from '../../src/features/scanning/runtime/modules/select
 /** The files Groma hands the TypeScript scanner with its package defaults. */
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
 
-async function scanFixture(fixture = 'typescript-http'): Promise<{ scan: ScanObservation; clean: () => Promise<void> }> {
+async function scanFixture(
+  fixture = 'typescript-http',
+): Promise<{ scan: ScanObservation; clean: () => Promise<void> }> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-ts-http-'))
   await cp(path.resolve(import.meta.dir, '../../test/fixtures', fixture), root, { recursive: true })
   // The fixture ships framework imports this repository does not install, so its sources stay unbuilt.
   for (const name of await readdir(root, { recursive: true })) {
-    if (name.endsWith('.fixture')) await rename(path.join(root, name), path.join(root, name.slice(0, -'.fixture'.length)))
+    if (name.endsWith('.fixture'))
+      await rename(path.join(root, name), path.join(root, name.slice(0, -'.fixture'.length)))
   }
-  for (const command of [['git', 'init', '--quiet'], ['git', 'add', '-A']]) {
+  for (const command of [
+    ['git', 'init', '--quiet'],
+    ['git', 'add', '-A'],
+  ]) {
     const child = Bun.spawn(command, { cwd: root, stdout: 'ignore', stderr: 'pipe' })
     expect(await child.exited, await new Response(child.stderr).text()).toBe(0)
   }
@@ -54,11 +60,16 @@ function endpointTable(scan: ScanObservation): string[] {
   const rows = (scan.httpEndpoints ?? []).map(endpoint => ({
     application: endpoint.order?.application ?? '',
     position: endpoint.order?.position ?? -1,
-    line: `${endpoint.order === undefined ? '' : `${endpoint.order.application}@${endpoint.order.position} `}`
-      + `${endpoint.method} /${endpoint.path.map(endpointLabel).join('/')} ${owner(scan, endpoint.operation)}`,
+    line:
+      `${endpoint.order === undefined ? '' : `${endpoint.order.application}@${endpoint.order.position} `}` +
+      `${endpoint.method} /${endpoint.path.map(endpointLabel).join('/')} ${owner(scan, endpoint.operation)}`,
   }))
-  rows.sort((left, right) => left.application.localeCompare(right.application) || left.position - right.position
-    || left.line.localeCompare(right.line))
+  rows.sort(
+    (left, right) =>
+      left.application.localeCompare(right.application) ||
+      left.position - right.position ||
+      left.line.localeCompare(right.line),
+  )
   return rows.map(row => row.line)
 }
 
@@ -150,7 +161,9 @@ test.concurrent('every supported framework reports its served endpoints in the o
       'unsupported.ts#patterns@6 GET /files/:path* unsupported.ts#handle',
       'unsupported.ts#patterns@7 GET /users/:**! unsupported.ts#handle',
     ])
-  } finally { await clean() }
+  } finally {
+    await clean()
+  }
 })
 
 test.concurrent('NestJS behind a FastifyAdapter prefers the most specific route and states no order', async () => {
@@ -159,7 +172,9 @@ test.concurrent('NestJS behind a FastifyAdapter prefers the most specific route 
     // A program that compiles the controller without the file creating the application states nothing else,
     // whether the controller's own library config or a check outside every config.
     expect(endpointTable(scan)).toEqual(['GET /speakers/:id library/controller.ts#find'])
-  } finally { await clean() }
+  } finally {
+    await clean()
+  }
 })
 
 test.concurrent('fetch and axios requests keep every proven part and mark the rest unknown', async () => {
@@ -216,17 +231,21 @@ test.concurrent('fetch and axios requests keep every proven part and mark the re
       'POST /api/talks values.ts#tunedCall',
       'POST <base>/speakers axios-client.ts#saveSpeaker',
     ])
-  } finally { await clean() }
+  } finally {
+    await clean()
+  }
 })
 
 test.concurrent('an assignment to the axios defaults in another file sets the base of every request', async () => {
   const { scan, clean } = await scanFixture('typescript-axios-defaults')
   try {
-    const requests = (scan.httpRequests ?? []).map(request => (
-      `${request.method} ${request.configured ? '<base>' : ''}/${request.path.map(requestLabel).join('/')}`
-    ))
+    const requests = (scan.httpRequests ?? []).map(
+      request => `${request.method} ${request.configured ? '<base>' : ''}/${request.path.map(requestLabel).join('/')}`,
+    )
     expect(requests).toEqual(['GET <base>/talks'])
-  } finally { await clean() }
+  } finally {
+    await clean()
+  }
 })
 
 test.concurrent('a request through a fetch wrapper and a URL helper is reported at the call', async () => {
@@ -247,20 +266,22 @@ test.concurrent('a request through a fetch wrapper and a URL helper is reported 
       'viaNamespace GET /v2/billing/namespace',
       'viaPlain GET /v2/billing/plain',
     ])
-  } finally { await clean() }
+  } finally {
+    await clean()
+  }
 })
 
 /** Each request as `operation method path`, with a configured base and a computed segment marked. */
 function requestsIn(scan: ScanObservation, file: string): string[] {
   const operations = new Map(scan.operations?.map(operation => [operation.id, operation]))
-  return (scan.httpRequests ?? []).flatMap(request => {
-    const operation = operations.get(request.operation)!
-    if (operation.file !== file) return []
-    const url = `${request.configured ? 'configured:' : ''}/${request.path.map(segment => (
-      segment.kind === 'literal' ? segment.value : `<${segment.kind}>`
-    )).join('/')}`
-    return [`${operation.name} ${request.method ?? 'no-method'} ${url}`]
-  }).sort()
+  return (scan.httpRequests ?? [])
+    .flatMap(request => {
+      const operation = operations.get(request.operation)!
+      if (operation.file !== file) return []
+      const url = `${request.configured ? 'configured:' : ''}/${request.path.map(segment => (segment.kind === 'literal' ? segment.value : `<${segment.kind}>`)).join('/')}`
+      return [`${operation.name} ${request.method ?? 'no-method'} ${url}`]
+    })
+    .sort()
 }
 
 test.concurrent('values fold as the framework scanners fold them, whatever changes an object or a client', async () => {
@@ -291,7 +312,9 @@ test.concurrent('values fold as the framework scanners fold them, whatever chang
     // A `fetch` the program declares, or imports from its own module or a package other than
     // `node-fetch`, is that function.
     expect(['shadow.tsx', 'wrapped.tsx', 'required.tsx'].flatMap(file => requestsIn(scan, file))).toEqual([])
-  } finally { await clean() }
+  } finally {
+    await clean()
+  }
 })
 
 test.concurrent('an axios client is configured by what the program sets on its defaults', async () => {
@@ -311,5 +334,7 @@ test.concurrent('an axios client is configured by what the program sets on its d
       // Two assignments to one setting leave it unknown.
       'twiceCall GET /<unknown>/talks',
     ])
-  } finally { await clean() }
+  } finally {
+    await clean()
+  }
 })

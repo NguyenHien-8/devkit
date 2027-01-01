@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test'
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { writes } from '../../src/features/authoring/authoring.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import { mountProjects, withRegistry } from '../../tests/support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
@@ -33,43 +33,69 @@ async function nestedFixture(run: (root: string, commerce: string) => Promise<vo
 }
 
 const handOver = {
-  thing: 'relation', name: 'front/src/entry.ts', relation: 'back/src/worker.ts', description: 'Hands over work', technology: 'HTTPS',
+  thing: 'relation',
+  name: 'front/src/entry.ts',
+  relation: 'back/src/worker.ts',
+  description: 'Hands over work',
+  technology: 'HTTPS',
 } as const
 
-test.concurrent('edits on the outer map keep a nested superproject\'s rows on its own map', async () => {
+test.concurrent("edits on the outer map keep a nested superproject's rows on its own map", async () => {
   await withNestedSuperproject(async (root, commerce) => {
     await writes.add(commerce, handOver)
-    await writes.add(commerce, { thing: 'relation', name: 'requester', relation: 'back/src/worker.ts', description: 'Asks', technology: 'HTTPS' })
+    await writes.add(commerce, {
+      thing: 'relation',
+      name: 'requester',
+      relation: 'back/src/worker.ts',
+      description: 'Asks',
+      technology: 'HTTPS',
+    })
     const commerceRows = path.join(commerce, 'groma/relationships.md')
 
     // The outer root's requester document comes first on the combined map, but commerce does not mount the outer root.
     await writes.edit(root, { id: 'requester', relation: 'back/src/worker.ts', description: 'Asks again' })
-    const asks = (await loadAnnotatedArchitecture(commerce)).relationships
-      .find(relationship => relationship.source === 'requester' && relationship.target === 'back::worker')
+    const asks = (await loadAnnotatedArchitecture(commerce)).relationships.find(
+      relationship => relationship.source === 'requester' && relationship.target === 'back::worker',
+    )
     expect(asks?.description).toBe('Asks again')
 
     const before = await readFile(commerceRows, 'utf8')
-    const repoint = (newTarget: string) => writes.edit(root, { id: handOver.name, relation: handOver.relation, newTarget })
-    await expect(repoint('identity/src/worker.ts')).rejects.toThrow('devkit architecture add relation front/src/entry.ts identity/src/worker.ts')
+    const repoint = (newTarget: string) =>
+      writes.edit(root, { id: handOver.name, relation: handOver.relation, newTarget })
+    await expect(repoint('identity/src/worker.ts')).rejects.toThrow(
+      'devkit architecture add relation front/src/entry.ts identity/src/worker.ts',
+    )
     await expect(repoint('back/src/missing.ts')).rejects.toThrow('unknown target "back/src/missing.ts"')
     expect(await readFile(commerceRows, 'utf8')).toBe(before)
 
     // A flow that steps over the row keeps it, before any advice to move the row.
-    const steps = '| From | To | Action |\n| --- | --- | --- |\n| [Entry](front::entry) | [Worker](back::worker) | Hands over |'
+    const steps =
+      '| From | To | Action |\n| --- | --- | --- |\n| [Entry](front::entry) | [Worker](back::worker) | Hands over |'
     await writes.add(commerce, { thing: 'flow', name: 'Hand over', overview: 'Hands work over.', steps })
-    await expect(repoint('identity/src/worker.ts')).rejects.toThrow('cannot change relationship: used by flows commerce::hand-over')
+    await expect(repoint('identity/src/worker.ts')).rejects.toThrow(
+      'cannot change relationship: used by flows commerce::hand-over',
+    )
   })
 })
 
 test.concurrent('a row of a nested superproject that an edit would move off its map is removed by the command the refusal names', async () => {
   await withNestedSuperproject(async (root, commerce) => {
     // Only a row onto a virtual component can be removed while both of its ends exist.
-    await writes.add(path.join(commerce, 'back'), { thing: 'component', name: 'Approval', parent: 'api', overview: 'A person approves.' })
+    await writes.add(path.join(commerce, 'back'), {
+      thing: 'component',
+      name: 'Approval',
+      parent: 'api',
+      overview: 'A person approves.',
+    })
     const asks = { name: 'front/src/worker.ts', relation: 'back::approval' }
     await writes.add(commerce, { thing: 'relation', ...asks, description: 'Asks for approval', technology: 'Form' })
     // The outer root also takes each file behind the key of the superproject that mounts it; commerce does not.
     for (const typed of ['', 'commerce/']) {
-      const repoint = writes.edit(root, { id: typed + asks.name, relation: asks.relation, newTarget: 'identity/src/entry.ts' })
+      const repoint = writes.edit(root, {
+        id: typed + asks.name,
+        relation: asks.relation,
+        newTarget: 'identity/src/entry.ts',
+      })
       await expect(repoint).rejects.toThrow('devkit architecture remove relation front/src/worker.ts back::approval')
     }
     await writes.remove(root, { id: asks.name, relation: asks.relation })
@@ -83,7 +109,10 @@ test.concurrent('an edit on the outer map changes the authored copy of a row tha
     // Only a hand edit files a row under Derived relationships in a superproject's relationships.md.
     await writes.add(root, handOver)
     const outerRows = path.join(root, 'groma/relationships.md')
-    await writeFile(outerRows, (await readFile(outerRows, 'utf8')).replace('## Relationships', '## Derived relationships'))
+    await writeFile(
+      outerRows,
+      (await readFile(outerRows, 'utf8')).replace('## Relationships', '## Derived relationships'),
+    )
 
     await writes.edit(root, { id: handOver.name, relation: handOver.relation, description: 'Hands over paid work' })
     expect(await readFile(path.join(commerce, 'groma/relationships.md'), 'utf8')).toContain('Hands over paid work')

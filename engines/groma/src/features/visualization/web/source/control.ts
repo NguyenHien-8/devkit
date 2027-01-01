@@ -1,10 +1,10 @@
-import { chromeButton } from '../atoms/button.ts'
 import type { ComponentChange } from '../../../history/comparison.ts'
-import { paintFileDiff } from './diff-view.ts'
 import type { AnnotatedElement } from '../../../model/types.ts'
 import type { SourcePayload } from '../../shared/source/read.ts'
 import type { CodeFile } from '../../shared/source/structure.ts'
+import { chromeButton } from '../atoms/button.ts'
 import { mayLeaveWriteView } from '../organisms/write-view.ts'
+import { paintFileDiff } from './diff-view.ts'
 import { leaveSource, paintSource } from './view.ts'
 
 export interface SourceControl {
@@ -43,10 +43,12 @@ function sameRequest(
   elementId: string,
   from: string | undefined,
 ): boolean {
-  return request === activeRequest
-    && options.revision() === revision
-    && options.from?.() === from
-    && options.element()?.representationId === elementId
+  return (
+    request === activeRequest &&
+    options.revision() === revision &&
+    options.from?.() === from &&
+    options.element()?.representationId === elementId
+  )
 }
 
 function errorMessage(reason: unknown): string {
@@ -141,7 +143,9 @@ export function createSourceControl(options: SourceControlOptions): SourceContro
       const button = chromeButton('', { glyph, ariaLabel: label })
       const target = files[index + direction]
       button.disabled = target === undefined
-      button.onclick = () => { if (target !== undefined) void load(target.file) }
+      button.onclick = () => {
+        if (target !== undefined) void load(target.file)
+      }
       return button
     }
     navigation.append(step(-1, 'Previous changed file', '←'), position, step(1, 'Next changed file', '→'))
@@ -191,7 +195,10 @@ export function createSourceControl(options: SourceControlOptions): SourceContro
         leaveSource(options.host)
         return false
       }
-      if (element === undefined || (element.representationId !== openedBy && !ownsFile(element, file, options.comparison?.()))) {
+      if (
+        element === undefined ||
+        (element.representationId !== openedBy && !ownsFile(element, file, options.comparison?.()))
+      ) {
         clear()
         leaveSource(options.host)
         return false

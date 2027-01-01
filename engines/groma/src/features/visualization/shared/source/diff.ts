@@ -1,10 +1,6 @@
-import { scanSource, inside } from '../../../../../../../shared/external-storage.ts'
 import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
-import type { ProjectTree } from '../../../workspaces/project-discovery.ts'
-import { resolveSliceRoot } from '../../../history/supergraph-history.ts'
-import { localTaskId } from '../../../workspaces/supergraph-id.ts'
-
+import { inside, scanSource } from '../../../../../../../shared/external-storage.ts'
 import {
   currentGitRevision,
   findGitCommitBySubject,
@@ -12,10 +8,15 @@ import {
   parentGitRevision,
   readGitText,
 } from '../../../history/revisions.ts'
+import { resolveSliceRoot } from '../../../history/supergraph-history.ts'
 import type { WorkItem, WorkSnapshot } from '../../../model/types.ts'
-import { projectFileDiff, type FileDiff } from './diff-lines.ts'
+import type { ProjectTree } from '../../../workspaces/project-discovery.ts'
+import { localTaskId } from '../../../workspaces/supergraph-id.ts'
+import { type FileDiff, projectFileDiff } from './diff-lines.ts'
 
-export interface TaskFileDiff extends FileDiff { shared: boolean }
+export interface TaskFileDiff extends FileDiff {
+  shared: boolean
+}
 
 export interface TaskDiffPayload {
   taskId: string
@@ -39,9 +40,9 @@ async function workingText(repositoryRoot: string, filename: string): Promise<st
 
 function sharedFiles(item: WorkItem, work: WorkSnapshot): Set<string> {
   const terminal = work.statuses.at(-1)
-  const otherActive = work.items.filter(candidate => (
-    candidate.projectKey === item.projectKey && candidate.id !== item.id && candidate.status !== terminal
-  ))
+  const otherActive = work.items.filter(
+    candidate => candidate.projectKey === item.projectKey && candidate.id !== item.id && candidate.status !== terminal,
+  )
   return new Set(otherActive.flatMap(candidate => candidate.modifiedFiles))
 }
 
@@ -55,7 +56,7 @@ export async function readTaskDiff(
   const data = resolveSliceRoot(tree, root, item.projectKey)
   const repositoryRoot = scanSource(data)
   const isolate = data !== repositoryRoot || data !== root
-  if (!await hasGitCommits(repositoryRoot, isolate)) {
+  if (!(await hasGitCommits(repositoryRoot, isolate))) {
     throw new Error('File changes are unavailable until this project has a Git commit.')
   }
   const localId = localTaskId(item.id, item.projectKey)
@@ -67,13 +68,15 @@ export async function readTaskDiff(
   if (revision === undefined) throw new Error(`Commit not found for ${item.id}`)
   const base = completed ? await parentGitRevision(repositoryRoot, revision, isolate) : revision
   const shared = completed ? new Set<string>() : sharedFiles(item, work)
-  const files = await Promise.all(item.modifiedFiles.map(async file => {
-    const before = await readGitText(repositoryRoot, base, file, isolate)
-    const after = completed
-      ? await readGitText(repositoryRoot, revision, file, isolate)
-      : await workingText(repositoryRoot, file)
-    return { ...projectFileDiff(file, before, after), shared: shared.has(file) }
-  }))
+  const files = await Promise.all(
+    item.modifiedFiles.map(async file => {
+      const before = await readGitText(repositoryRoot, base, file, isolate)
+      const after = completed
+        ? await readGitText(repositoryRoot, revision, file, isolate)
+        : await workingText(repositoryRoot, file)
+      return { ...projectFileDiff(file, before, after), shared: shared.has(file) }
+    }),
+  )
   return {
     taskId: item.id,
     source: { kind: completed ? 'commit' : 'working-tree', base, revision },

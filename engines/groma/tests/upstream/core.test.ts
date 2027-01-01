@@ -1,21 +1,20 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { test } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 
 import { annotateArchitecture, loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { elementDocument } from './architecture-model-helpers.ts'
 
-const fixtureRoot = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../test/fixtures',
-  'validate',
-)
+const fixtureRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../test/fixtures', 'validate')
 
 test.concurrent('reconstructs observed elements, drafted parts, and drafts from the OKF profile', async () => {
   const model = await loadAnnotatedArchitecture(fixtureRoot)
 
-  assert.deepEqual(model.drafts.map(draft => draft.id), ['next'])
+  assert.deepEqual(
+    model.drafts.map(draft => draft.id),
+    ['next'],
+  )
   assert.ok(model.elements.every(element => element.representationId === element.id))
   const api = model.elements.find(element => element.id === 'api')
   assert.deepEqual(api?.children, ['orders', 'stock'])
@@ -58,7 +57,12 @@ test.concurrent('move eligibility uses the complete Markdown body', () => {
     ['p', {}, 'Keep this requirement.'],
   ]
 
-  const model = annotateArchitecture({ documents: [system, container, empty, sectioned], drafts: [], flows: [], groups: [] })
+  const model = annotateArchitecture({
+    documents: [system, container, empty, sectioned],
+    drafts: [],
+    flows: [],
+    groups: [],
+  })
 
   assert.equal(model.elements.find(element => element.id === 'empty')?.movable, true)
   assert.equal(model.elements.find(element => element.id === 'sectioned')?.movable, false)

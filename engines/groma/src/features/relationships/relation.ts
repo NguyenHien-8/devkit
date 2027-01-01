@@ -1,16 +1,25 @@
-import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
-import { buildArchitectureModel } from '../model/architecture-model.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
-import { checkEdit, type EditValues } from '../authoring/authoring-conflict.ts'
-import { resolveFlows } from './flow-model.ts'
 import { requireText } from '../../shared/naming.ts'
+import { checkEdit, type EditValues } from '../authoring/authoring-conflict.ts'
+import {
+  hasCheckedOutSourceTree,
+  isStaleRelationshipEndpoint,
+  relationshipRemovalBlocker,
+} from '../authoring/removable.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { isVirtualComponent } from '../model/origin.ts'
-import { findStoredRelationship, requireAllowedNamedElements, storedRelationships, type StoredRelationship } from './relationship-markdown.ts'
-import { placeRelationships, saveRelationships } from './relationship-storage.ts'
-import { hasCheckedOutSourceTree, isStaleRelationshipEndpoint, relationshipRemovalBlocker } from '../authoring/removable.ts'
 import { sourceIndex } from '../model/source-index.ts'
-import { sourceRelationships } from '../scanning/reconciliation/source-relationships.ts'
 import type { ArchitectureElement, ArchitectureFlow, RelationshipConnection } from '../model/types.ts'
+import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
+import { sourceRelationships } from '../scanning/reconciliation/source-relationships.ts'
+import { resolveFlows } from './flow-model.ts'
+import {
+  findStoredRelationship,
+  requireAllowedNamedElements,
+  type StoredRelationship,
+  storedRelationships,
+} from './relationship-markdown.ts'
+import { placeRelationships, saveRelationships } from './relationship-storage.ts'
 
 /** Exact source files or the element IDs a relationship names by document. */
 export interface RelationEnds {
@@ -87,11 +96,17 @@ function brokenResolvingFlowIds(
   parentFlows: readonly ArchitectureFlow[],
 ): string[] {
   const localFlows = store.records.flows.flatMap(flowDoc => {
-    try { return resolveFlows([flowDoc], store.model) } catch { return [] }
+    try {
+      return resolveFlows([flowDoc], store.model)
+    } catch {
+      return []
+    }
   })
   const resolving = [...localFlows, ...parentFlows]
   if (resolving.length === 0) return []
-  const afterEdges = new Set(sourceRelationships(store.model.elements, afterRows).map(rel => `${rel.sourceId}\0${rel.targetId}`))
+  const afterEdges = new Set(
+    sourceRelationships(store.model.elements, afterRows).map(rel => `${rel.sourceId}\0${rel.targetId}`),
+  )
   return resolving
     .filter(flow => flow.steps.some(step => !afterEdges.has(`${step.source}\0${step.target}`)))
     .map(flow => flow.id)
@@ -120,7 +135,10 @@ export async function addRelation(repositoryRoot: string, input: RelationInput):
   const store = await loadRelationStore(repositoryRoot)
   const ends = resolveLiveEnds(store.index, input)
   const existing = findStoredRelationship(store.rows, ends.input.source, ends.input.target)
-  if (existing?.authored) throw new Error(`${ends.input.source} already relates to ${ends.input.target}; use devkit architecture edit relation`)
+  if (existing?.authored)
+    throw new Error(
+      `${ends.input.source} already relates to ${ends.input.target}; use devkit architecture edit relation`,
+    )
   const nextRows: StoredRelationship[] = [
     ...store.rows.filter(row => row !== existing),
     { ...ends.input, description, technology, authored: true, document: ends.source.sourceFilename },
@@ -129,10 +147,12 @@ export async function addRelation(repositoryRoot: string, input: RelationInput):
 }
 
 function hasEditFields(input: RelationInput): boolean {
-  return input.description !== undefined
-    || input.technology !== undefined
-    || input.newSource !== undefined
-    || input.newTarget !== undefined
+  return (
+    input.description !== undefined ||
+    input.technology !== undefined ||
+    input.newSource !== undefined ||
+    input.newTarget !== undefined
+  )
 }
 
 export async function editRelation(
@@ -150,16 +170,21 @@ export async function editRelation(
     target: input.newTarget ?? input.target,
   })
   const endpointChanged = nextEnds.input.source !== current.source || nextEnds.input.target !== current.target
-  const targetCollision = endpointChanged ? findStoredRelationship(store.rows, nextEnds.input.source, nextEnds.input.target) : undefined
+  const targetCollision = endpointChanged
+    ? findStoredRelationship(store.rows, nextEnds.input.source, nextEnds.input.target)
+    : undefined
   if (targetCollision?.authored) {
-    throw new Error(`${nextEnds.input.source} already relates to ${nextEnds.input.target}; use devkit architecture edit relation`)
+    throw new Error(
+      `${nextEnds.input.source} already relates to ${nextEnds.input.target}; use devkit architecture edit relation`,
+    )
   }
   checkEdit(input.original, current, {
     description: input.description?.trim(),
     technology: input.technology?.trim(),
   })
   const nextSentence: Sentence = {
-    description: input.description === undefined ? current.description : requireText(input.description, '--description'),
+    description:
+      input.description === undefined ? current.description : requireText(input.description, '--description'),
     technology: input.technology === undefined ? current.technology : requireText(input.technology, '--technology'),
   }
   const nextRows: StoredRelationship[] = [
@@ -187,10 +212,24 @@ export async function removeRelation(
   const checkedOut = hasCheckedOutSourceTree(repositoryRoot, store.model.elements)
   const nextRows = store.rows.filter(row => row !== current)
   const flowIds = brokenResolvingFlowIds(store, nextRows, parentFlows)
-  const hasVirtualEnd = (sourceOwner !== undefined && isVirtualComponent(sourceOwner))
-    || (targetOwner !== undefined && isVirtualComponent(targetOwner))
-  const hasStaleEnd = isStaleRelationshipEndpoint(repositoryRoot, checkedOut, elementIds.has(current.source), sourceOwner !== undefined, current.source)
-    || isStaleRelationshipEndpoint(repositoryRoot, checkedOut, elementIds.has(current.target), targetOwner !== undefined, current.target)
+  const hasVirtualEnd =
+    (sourceOwner !== undefined && isVirtualComponent(sourceOwner)) ||
+    (targetOwner !== undefined && isVirtualComponent(targetOwner))
+  const hasStaleEnd =
+    isStaleRelationshipEndpoint(
+      repositoryRoot,
+      checkedOut,
+      elementIds.has(current.source),
+      sourceOwner !== undefined,
+      current.source,
+    ) ||
+    isStaleRelationshipEndpoint(
+      repositoryRoot,
+      checkedOut,
+      elementIds.has(current.target),
+      targetOwner !== undefined,
+      current.target,
+    )
   const blocker = relationshipRemovalBlocker(hasVirtualEnd, flowIds, hasStaleEnd)
   if (blocker !== undefined) throw new Error(blocker)
   const hostOwner = store.model.elements.find(element => element.sourceFilename === current.document)

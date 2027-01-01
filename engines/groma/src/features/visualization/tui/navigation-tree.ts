@@ -1,11 +1,14 @@
+import { toggleFlow } from './flow-navigation.ts'
 import type { TerminalViewModel } from './model.ts'
 import type { ViewerAction, ViewerState } from './navigation.ts'
 import { goToChoice, treeRowId } from './navigation-selection.ts'
-import { toggleFlow } from './flow-navigation.ts'
 import { semanticTreeRows, type TreeRow, type TreeState } from './tree.ts'
 
 /** The rows of the hierarchy, open down to the one for what is chosen. */
-export function treeRows(world: TerminalViewModel, { currentId, tree }: Pick<ViewerState, 'currentId' | 'tree'>): TreeRow[] {
+export function treeRows(
+  world: TerminalViewModel,
+  { currentId, tree }: Pick<ViewerState, 'currentId' | 'tree'>,
+): TreeRow[] {
   const chosen = treeRowId(world, currentId)
   return semanticTreeRows(world, chosen === undefined ? [] : [chosen], tree)
 }
@@ -49,8 +52,8 @@ export function reduceTree(world: TerminalViewModel, current: ViewerState, actio
     return { ...current, tree: { ...current.tree, cursor: next } }
   }
   if (index < 0) return current
-  if (index < flows.length) return action === 'enter' || action === 'toggle-selection'
-    ? toggleFlow(current, ids[index]!) : current
+  if (index < flows.length)
+    return action === 'enter' || action === 'toggle-selection' ? toggleFlow(current, ids[index]!) : current
   const cursor = rows[index - flows.length]!
   if (action === 'left') return foldRow(world, current, cursor)
   if (action === 'right') return { ...current, tree: expandRow(current.tree, cursor.id) }

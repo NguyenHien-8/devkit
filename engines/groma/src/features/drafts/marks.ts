@@ -1,4 +1,11 @@
-import type { AnnotatedArchitectureModel, AnnotatedElement, ArchitectureDraft, DraftPart, ExistingPart, PlannedPart } from '../model/types.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  ArchitectureDraft,
+  DraftPart,
+  ExistingPart,
+  PlannedPart,
+} from '../model/types.ts'
 
 /** What a draft says about a part: it is planned, planned and approved, it changes, or it goes away. */
 export type DraftMark = 'drafted' | 'approved' | 'changes' | 'goes'
@@ -21,7 +28,10 @@ function addMark(marks: Map<string, DraftMark>, id: string, mark: DraftMark): vo
 }
 
 /** What one draft says about its parts. A part that exists has no mark unless the draft changes it or takes it away. */
-export function marksOf({ parts, approved }: ArchitectureDraft, elements: readonly AnnotatedElement[]): Map<string, DraftMark> {
+export function marksOf(
+  { parts, approved }: ArchitectureDraft,
+  elements: readonly AnnotatedElement[],
+): Map<string, DraftMark> {
   const marks = new Map<string, DraftMark>()
   // What stands on a part goes away with it.
   const childrenOf = new Map(elements.map(element => [element.id, element.children]))
@@ -50,14 +60,20 @@ export interface DraftAboutPart {
 /** The drafts that plan a part, had it built, change it or take it away. One that only builds on it says nothing about it. */
 export function draftsAbout(id: string, drafts: readonly ArchitectureDraft[]): DraftAboutPart[] {
   return drafts.flatMap(({ id: draft, title, approved, parts }) => {
-    const part = parts.find((candidate): candidate is PlannedPart | ExistingPart => candidate.state !== 'gone' && candidate.id === id)
+    const part = parts.find(
+      (candidate): candidate is PlannedPart | ExistingPart => candidate.state !== 'gone' && candidate.id === id,
+    )
     if (part === undefined) return []
     const mark = markOf(part, approved)
     if (mark === undefined && part.state !== 'built') return []
-    return [{
-      id: draft, title, ...(mark === undefined ? {} : { mark }),
-      ...(part.state === 'planned' || part.change === undefined ? {} : { change: part.change }),
-    }]
+    return [
+      {
+        id: draft,
+        title,
+        ...(mark === undefined ? {} : { mark }),
+        ...(part.state === 'planned' || part.change === undefined ? {} : { change: part.change }),
+      },
+    ]
   })
 }
 
@@ -66,6 +82,7 @@ export function draftMarks({ elements, groups, drafts }: AnnotatedArchitectureMo
   const marks = new Map<string, DraftMark>()
   for (const draft of drafts) for (const [id, mark] of marksOf(draft, elements)) addMark(marks, id, mark)
   // A map exported by tag can hold a planned part without the page of its draft.
-  for (const { id, draft, approved } of [...elements, ...groups]) if (draft !== undefined) addMark(marks, id, approved ? 'approved' : 'drafted')
+  for (const { id, draft, approved } of [...elements, ...groups])
+    if (draft !== undefined) addMark(marks, id, approved ? 'approved' : 'drafted')
   return marks
 }

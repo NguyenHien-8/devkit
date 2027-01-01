@@ -14,4 +14,3 @@ if (import.meta.main) {
   await buildPackage(destination)
   console.log(destination)
 }
-

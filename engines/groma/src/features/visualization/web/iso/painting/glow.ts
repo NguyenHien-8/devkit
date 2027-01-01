@@ -1,7 +1,7 @@
 import type { Point } from '../../../../model/types.ts'
-import type { LayeredScene } from '../projection/separation.ts'
 import type { Camera } from '../camera/camera.ts'
 import { boundsOf } from '../projection/project.ts'
+import type { LayeredScene } from '../projection/separation.ts'
 import { node, patch, pointsAttribute, svg } from './svg.ts'
 
 /**
@@ -30,9 +30,10 @@ export const glowCss = `
 
 /** The glow follows the same projected geometry as the highlighted architecture body. */
 function glowShapes(scene: LayeredScene, id: string): Point[][] | undefined {
-  const source = scene.buildings.find(item => item.building.representationId === id)
-    ?? scene.slabs.find(item => item.slab.representationId === id)
-    ?? scene.islands.find(item => item.island.element?.representationId === id)
+  const source =
+    scene.buildings.find(item => item.building.representationId === id) ??
+    scene.slabs.find(item => item.slab.representationId === id) ??
+    scene.islands.find(item => item.island.element?.representationId === id)
   if (source === undefined) return undefined
   if ('floors' in source) return source.floors.flat().map(face => face.points)
   if ('faces' in source) return source.faces.map(face => face.points)
@@ -47,15 +48,30 @@ function highlightGlow(id: string, shapes: readonly Point[][]) {
   const body = boundsOf(shapes.flat())
   const blur = 32
   const margin = blur * 3
-  const bounds = { x: body.x - margin, y: body.y - margin, width: body.width + margin * 2, height: body.height + margin * 2 }
+  const bounds = {
+    x: body.x - margin,
+    y: body.y - margin,
+    width: body.width + margin * 2,
+    height: body.height + margin * 2,
+  }
   const filter = `highlight-glow-${id}`
-  const drawing = svg('svg', { width: '100%', height: '100%', viewBox: `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}` })
+  const drawing = svg('svg', {
+    width: '100%',
+    height: '100%',
+    viewBox: `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`,
+  })
   patch(drawing, [
-    node('defs', {}, '', [node('filter', { id: filter, filterUnits: 'userSpaceOnUse', ...bounds }, '', [
-      node('feGaussianBlur', { stdDeviation: blur }),
-    ])]),
-    node('g', { fill: 'var(--highlight)', filter: `url(#${filter})` }, '',
-      shapes.map(points => node('polygon', { points: pointsAttribute(points) }))),
+    node('defs', {}, '', [
+      node('filter', { id: filter, filterUnits: 'userSpaceOnUse', ...bounds }, '', [
+        node('feGaussianBlur', { stdDeviation: blur }),
+      ]),
+    ]),
+    node(
+      'g',
+      { fill: 'var(--highlight)', filter: `url(#${filter})` },
+      '',
+      shapes.map(points => node('polygon', { points: pointsAttribute(points) })),
+    ),
   ])
   // A fresh wrapper starts the halo in the same frame as the newly focused border.
   const pulse = document.createElement('div')

@@ -1,9 +1,19 @@
 import type { HttpEndpointSegment } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
-import { aliasesAfter, moduleName, type Aliases } from '../aliases.ts'
-import { isDefinition, moduleFunctions, moduleUses, type ModuleScope } from '../modules.ts'
+import { type Aliases, aliasesAfter, moduleName } from '../aliases.ts'
+import { isDefinition, type ModuleScope, moduleFunctions, moduleUses } from '../modules.ts'
 import type { ModuleLookup } from '../source.ts'
-import { argumentCount, atomList, atomLiteral, body, booleanLiteral, callName, options, positional, stringLiteral } from '../syntax.ts'
+import {
+  argumentCount,
+  atomList,
+  atomLiteral,
+  body,
+  booleanLiteral,
+  callName,
+  options,
+  positional,
+  stringLiteral,
+} from '../syntax.ts'
 import { readablePrefix, routeSegments } from './paths.ts'
 
 /*
@@ -65,7 +75,8 @@ function fullPath(scope: RoutingScope, pattern: Node | undefined): HttpEndpointS
 }
 
 /** The blocker for a route whose pattern is unreadable: the scope path and the pattern's literal start. */
-const unreadable = (scope: RoutingScope, pattern: Node | undefined) => blocker([...scope.prefix, ...readablePrefix(pattern)])
+const unreadable = (scope: RoutingScope, pattern: Node | undefined) =>
+  blocker([...scope.prefix, ...readablePrefix(pattern)])
 
 /** The module a route names: its lexical aliases expanded, then placed under the scope's module prefix. */
 function scopedModule(written: Node | undefined, scope: RoutingScope, scoped = true): string | undefined {
@@ -88,8 +99,9 @@ function actionRoute(statement: Node, method: string | undefined, args: Node[], 
   return { kind: 'route', method, path, module, handlers: [{ name: handler, arity: 2 }] }
 }
 
-const verbRoute: Reader = (statement, scope) =>
-  [actionRoute(statement, callName(statement)!.toUpperCase(), positional(statement), scope)]
+const verbRoute: Reader = (statement, scope) => [
+  actionRoute(statement, callName(statement)!.toUpperCase(), positional(statement), scope),
+]
 
 /** `match :verb, path, Controller, :action`; `:*` accepts every method. */
 const matchRoute: Reader = (statement, scope) => {
@@ -100,7 +112,11 @@ const matchRoute: Reader = (statement, scope) => {
 }
 
 /** The LiveView callbacks Phoenix LiveView runs, in this order, to answer the page's HTTP request. */
-const liveHandlers: Handler[] = [{ name: 'mount', arity: 3 }, { name: 'handle_params', arity: 3 }, { name: 'render', arity: 1 }]
+const liveHandlers: Handler[] = [
+  { name: 'mount', arity: 3 },
+  { name: 'handle_params', arity: 3 },
+  { name: 'render', arity: 1 },
+]
 
 /** `live path, LiveView`: a `GET` route. LiveView always places the module under the scope's module prefix. */
 const liveRoute: Reader = (statement, scope) => {
@@ -140,7 +156,10 @@ const identifier = /^[a-z_][A-Za-z0-9_]*$/
 /** `Admin.UserProfileController` gives `user_profile`, as Phoenix.Naming.resource_name with Macro.underscore does. */
 function resourceName(controller: string): string {
   const last = controller.slice(controller.lastIndexOf('.') + 1).replace(/Controller$/, '')
-  return last.replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2').replace(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase()
+  return last
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .replace(/([a-z\d])([A-Z])/g, '$1_$2')
+    .toLowerCase()
 }
 
 /** The actions a `resources` call keeps: `only` wins over `except`, and neither changes the order. */
@@ -149,8 +168,10 @@ function keptActions(config: Map<string, Node>, singleton: boolean): string[] | 
   const only = config.has('only') ? atomList(config.get('only')) : undefined
   const except = config.has('except') ? atomList(config.get('except')) : undefined
   if ((config.has('only') && !only) || (config.has('except') && !except)) return undefined
-  if ([...only ?? [], ...except ?? []].some(action => !supported.includes(action))) return undefined
-  return only ? supported.filter(action => only.includes(action)) : supported.filter(action => !except?.includes(action))
+  if ([...(only ?? []), ...(except ?? [])].some(action => !supported.includes(action))) return undefined
+  return only
+    ? supported.filter(action => only.includes(action))
+    : supported.filter(action => !except?.includes(action))
 }
 
 /** A string option that must be an identifier, or its default when the option is absent. */
@@ -186,18 +207,37 @@ function resourceDefinition(statement: Node, scope: RoutingScope): ResourceDefin
   const name = identifierOption(config, 'name', resourceName(lexical))
   if (!actions || !param || !name) return undefined
   // A singleton resource has one record and addresses it without a parameter.
-  const oneRecord = (parameter: string): HttpEndpointSegment[] => singleton ? collection : [...collection, { kind: 'parameter', name: parameter }]
-  return { module: scopedModule(controller, scope)!, actions, collection, record: oneRecord(param), nested: oneRecord(`${name}_${param}`) }
+  const oneRecord = (parameter: string): HttpEndpointSegment[] =>
+    singleton ? collection : [...collection, { kind: 'parameter', name: parameter }]
+  return {
+    module: scopedModule(controller, scope)!,
+    actions,
+    collection,
+    record: oneRecord(param),
+    nested: oneRecord(`${name}_${param}`),
+  }
 }
 
 /** `resources path, Controller, options do ... end`: its own routes first, then the nested block under one record. */
 const resourceRoutes: Reader = (statement, scope) => {
   const resource = resourceDefinition(statement, scope)
   if (!resource) return [unreadable(scope, positional(statement)[0])]
-  const own = resourceActions.filter(route => resource.actions.includes(route.action)).flatMap(route => route.methods.map((method): RouteDeclaration => ({
-    kind: 'route', method, module: resource.module, handlers: [{ name: route.action, arity: 2 }],
-    path: [...(route.member ? resource.record : resource.collection), ...(route.tail ? [{ kind: 'literal' as const, value: route.tail }] : [])],
-  })))
+  const own = resourceActions
+    .filter(route => resource.actions.includes(route.action))
+    .flatMap(route =>
+      route.methods.map(
+        (method): RouteDeclaration => ({
+          kind: 'route',
+          method,
+          module: resource.module,
+          handlers: [{ name: route.action, arity: 2 }],
+          path: [
+            ...(route.member ? resource.record : resource.collection),
+            ...(route.tail ? [{ kind: 'literal' as const, value: route.tail }] : []),
+          ],
+        }),
+      ),
+    )
   const inner = body(statement)
   return [...own, ...(inner ? routes(inner, { ...scope, prefix: resource.nested }) : [])]
 }
@@ -223,16 +263,21 @@ const scopeRoutes: Reader = (statement, scope) => {
   const inner = body(statement)
   const own = written ? routeSegments(stringLiteral(written)) : []
   const module = config ? scopeModule(alias ?? config.get('alias'), scope) : undefined
-  const supported = [...config?.keys() ?? []].every(key => scopeOptions.has(key))
+  const supported = [...(config?.keys() ?? [])].every(key => scopeOptions.has(key))
   // One blocker stands in for every route of a scope whose path, alias or options the scanner cannot read.
-  if (!inner || !own || hasGlob(own) || module === undefined || !supported || extra.length > 0) return [unreadable(scope, written)]
+  if (!inner || !own || hasGlob(own) || module === undefined || !supported || extra.length > 0)
+    return [unreadable(scope, written)]
   return routes(inner, { ...scope, prefix: [...scope.prefix, ...own], module })
 }
 
 const verbs = ['get', 'post', 'put', 'patch', 'delete', 'options', 'connect', 'trace', 'head']
 
 const documentedForms = new Map<string, Reader>([
-  ['scope', scopeRoutes], ['resources', resourceRoutes], ['forward', forwardRoute], ['live', liveRoute], ['match', matchRoute],
+  ['scope', scopeRoutes],
+  ['resources', resourceRoutes],
+  ['forward', forwardRoute],
+  ['live', liveRoute],
+  ['match', matchRoute],
   ...verbs.map((verb): [string, Reader] => [verb, verbRoute]),
 ])
 
@@ -280,10 +325,19 @@ const liveSession = 'live_session'
  * The routes of a module that declares itself a Phoenix router; undefined for any other module.
  * `wrappers` names further block forms that are known to keep their child routes' paths.
  */
-export function routerCandidate(scope: ModuleScope, file: string, wrappers: readonly string[]): RouterCandidate | undefined {
+export function routerCandidate(
+  scope: ModuleScope,
+  file: string,
+  wrappers: readonly string[],
+): RouterCandidate | undefined {
   const declared = routerUse(scope)
   if (!declared) return undefined
-  const start: RoutingScope = { prefix: [], module: '', aliases: scope.aliases, wrappers: new Set([liveSession, ...wrappers]) }
+  const start: RoutingScope = {
+    prefix: [],
+    module: '',
+    aliases: scope.aliases,
+    wrappers: new Set([liveSession, ...wrappers]),
+  }
   return { file, module: scope.name, ...declared, routes: routes(scope.statements, start) }
 }
 
@@ -306,8 +360,12 @@ export function providesRouter(scope: ModuleScope): boolean {
  * A module that states `use Web, :router` is one when `Web` is a provider (see `providesRouter`)
  * and exactly one selected file declares a module of that name.
  */
-export function provenRouters(candidates: readonly RouterCandidate[], providers: ReadonlySet<string>,
-  moduleNamed: ModuleLookup): RouterDeclaration[] {
-  return candidates.filter(({ via }) => via === undefined || (providers.has(via) && moduleNamed(via) !== undefined))
+export function provenRouters(
+  candidates: readonly RouterCandidate[],
+  providers: ReadonlySet<string>,
+  moduleNamed: ModuleLookup,
+): RouterDeclaration[] {
+  return candidates
+    .filter(({ via }) => via === undefined || (providers.has(via) && moduleNamed(via) !== undefined))
     .map(({ file, module, routes }) => ({ file, module, routes }))
 }

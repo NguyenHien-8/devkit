@@ -1,8 +1,8 @@
+import type { GitRevision } from '../../history/revisions.ts'
+import type { AnnotatedArchitectureModel, WorkSnapshot } from '../../model/types.ts'
 import type { PluginSettings } from '../../settings/plugins/settings-model.ts'
 import type { ProjectProfile } from '../../workspaces/project-profile.ts'
 import type { Placement } from '../layout/types.ts'
-import type { AnnotatedArchitectureModel, WorkSnapshot } from '../../model/types.ts'
-import type { GitRevision } from '../../history/revisions.ts'
 
 /**
  * Architecture meaning plus where Core places it on the shared sheet, used as input to the terminal layout. The routes

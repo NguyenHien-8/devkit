@@ -1,4 +1,3 @@
-import { approveLiveScan } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -6,14 +5,15 @@ import path from 'node:path'
 import type { CodeSymbol, ScannerPlugin } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/php/build.ts'
 import manifest from '../../plugins/scanners/php/package.json'
+import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
+import { editArchitecture } from '../../src/features/authoring/edit.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { discoverScanners } from '../../src/features/scanning/runtime/modules/discovery.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
-import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { editArchitecture } from '../../src/features/authoring/edit.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { approveLiveScan } from './scan-review.ts'
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
 
@@ -22,7 +22,8 @@ const phpFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
 
 async function setup(fixture = 'php-source') {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-php-test-'))
-  const root = path.join(temporary, 'project'), artifact = path.join(temporary, 'scanner')
+  const root = path.join(temporary, 'project')
+  const artifact = path.join(temporary, 'scanner')
   await cp(path.join(fixtures, 'empty-project'), root, { recursive: true })
   await cp(path.join(fixtures, fixture), root, { recursive: true })
   const git = Bun.spawn(['git', 'init', '--quiet', root], { stdout: 'ignore', stderr: 'pipe' })
@@ -41,14 +42,18 @@ test.concurrent('packaged PHP discovers source without Composer and reports exac
     const scan = (await scanner.scan(root, {}, files))!
     expect(await scanner.scan(root, {}, files)).toEqual(scan)
     expect(scan.files.map(file => file.file)).toEqual(['plugin.php', 'view.php'])
-    expect(scan.files.flatMap(file => file.symbols).some(symbol => symbol.name === 'Example\\ProposalService::send')).toBe(true)
+    expect(
+      scan.files.flatMap(file => file.symbols).some(symbol => symbol.name === 'Example\\ProposalService::send'),
+    ).toBe(true)
     const source = await readFile(path.join(root, 'plugin.php'), 'utf8')
     const normalize = scan.operations!.find(operation => operation.name === 'Example\\normalize')!
     expect(normalize.position).toBe(source.indexOf('function normalize'))
     // Small named bodies still carry tokens: core, not the scanner, applies the minimum sizes.
     expect(normalize.tokens?.length).toBeGreaterThan(0)
     const view = await readFile(path.join(root, 'view.php'), 'utf8')
-    const nested = scan.operations!.find(operation => operation.file === 'view.php' && operation.position === view.indexOf('fn('))!
+    const nested = scan.operations!.find(
+      operation => operation.file === 'view.php' && operation.position === view.indexOf('fn('),
+    )!
     const call = scan.invocations!.find(call => call.position === view.indexOf('strtoupper'))!
     expect(call.source).toBe(nested.id)
     expect(nested.tokens).toBeUndefined()
@@ -61,7 +66,9 @@ test.concurrent('packaged PHP discovers source without Composer and reports exac
     const curated = await loadAnnotatedArchitecture(root)
     expect((await reconcileScanObservations(root, [scan])).created).toBe(0)
     expect(await loadAnnotatedArchitecture(root)).toEqual(curated)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a PHP view alone discovers the scanner and keeps its embedded code at .phtml positions', async () => {
@@ -80,8 +87,10 @@ test.concurrent('a PHP view alone discovers the scanner and keeps its embedded c
     expect(scan.operations!.find(operation => operation.id === call.source)?.file).toBe(file)
     expect(scan.entryPoints ?? []).toHaveLength(0)
     const outline = await scanner.readCodeStructure!(root, [{ file, symbols: [] }])
-    expect(outline[0]!.declarations).toMatchObject([{ name: 'renderItems', line: 3 }])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(outline[0].declarations).toMatchObject([{ name: 'renderItems', line: 3 }])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('PHP reads the Composer commands its include list names, with and without a PHP extension', async () => {
@@ -92,40 +101,67 @@ test.concurrent('PHP reads the Composer commands its include list names, with an
     await writeFile(path.join(root, 'bin/console'), '#!/usr/bin/env php\n<?php function runConsole(): void {}\n')
     await mkdir(path.join(root, 'tools'))
     await writeFile(path.join(root, 'tools/console'), '<?php function runTool(): void {}\n')
-    await writeFile(path.join(root, 'composer.json'), JSON.stringify({ name: 'sample/tool',
-      bin: ['bin/command.php', 'bin/console'], scripts: { inspect: '@php tools/console' } }))
+    await writeFile(
+      path.join(root, 'composer.json'),
+      JSON.stringify({
+        name: 'sample/tool',
+        bin: ['bin/command.php', 'bin/console'],
+        scripts: { inspect: '@php tools/console' },
+      }),
+    )
     const scan = (await scanner.scan(root, {}, await phpFiles(root)))!
     expect(scan.files.some(file => file.file === 'bin/command.php')).toBe(true)
     expect(scan.entryPoints).toContainEqual({
-      file: 'bin/command.php', declaration: 'composer.json', name: 'command', files: ['bin/command.php'],
+      file: 'bin/command.php',
+      declaration: 'composer.json',
+      name: 'command',
+      files: ['bin/command.php'],
     })
     expect(scan.files.some(file => file.file === 'bin/console')).toBe(true)
     expect(scan.entryPoints).toContainEqual({
-      file: 'bin/console', declaration: 'composer.json', name: 'console', files: ['bin/console'],
+      file: 'bin/console',
+      declaration: 'composer.json',
+      name: 'console',
+      files: ['bin/console'],
     })
     // A command outside the default include list is read only once its path is added to the list.
     expect(scan.files.some(file => file.file === 'tools/console')).toBe(false)
     const { include, exclude } = manifest.groma.scanner
     const added = await scannerFiles(root, { include: [...include, 'tools/console'], exclude })
     expect((await scanner.scan(root, {}, added))!.entryPoints).toContainEqual({
-      file: 'tools/console', declaration: 'composer.json', name: 'console', files: ['tools/console'],
+      file: 'tools/console',
+      declaration: 'composer.json',
+      name: 'console',
+      files: ['tools/console'],
     })
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('lint finds identical and near-duplicate PHP functions and methods but never closures', async () => {
   const { temporary, root, artifact } = await setup('php-duplicates')
   try {
     await addScanner(root, artifact)
-    const lint = Bun.spawn([process.execPath, path.resolve(import.meta.dir, '../../../../src/app/cli.ts'), 'architecture', 'lint'],
-      { cwd: root, stdout: 'pipe', stderr: 'pipe' })
-    const [code, out, error] = await Promise.all([lint.exited, new Response(lint.stdout).text(), new Response(lint.stderr).text()])
+    const lint = Bun.spawn(
+      [process.execPath, path.resolve(import.meta.dir, '../../../../src/app/cli.ts'), 'architecture', 'lint'],
+      { cwd: root, stdout: 'pipe', stderr: 'pipe' },
+    )
+    const [code, out, error] = await Promise.all([
+      lint.exited,
+      new Response(lint.stdout).text(),
+      new Response(lint.stderr).text(),
+    ])
     expect(code, error).toBe(1)
     // Each finding starts on an unindented line; similar copies are marked as not identical.
-    const findings = out.trim().split(/\n(?=\S)/).map(finding => ({
-      at: [...finding.matchAll(/\S+\.php:\d+/g)].map(match => match[0]).sort(),
-      identical: !finding.includes('not identical'),
-    })).sort((left, right) => left.at[0]!.localeCompare(right.at[0]!))
+    const findings = out
+      .trim()
+      .split(/\n(?=\S)/)
+      .map(finding => ({
+        at: [...finding.matchAll(/\S+\.php:\d+/g)].map(match => match[0]).sort(),
+        identical: !finding.includes('not identical'),
+      }))
+      .sort((left, right) => left.at[0].localeCompare(right.at[0]))
     // The method with renamed locals matches the function exactly; the constructor nearly matches the function.
     // The identical closures assigned to variables and arrow functions in arrays are absent, and so are the
     // functions that differ only in a by-reference loop variable, in which closure import is by reference,
@@ -134,7 +170,9 @@ test.concurrent('lint finds identical and near-duplicate PHP functions and metho
       { at: ['invoice.php:4', 'quote.php:8'], identical: false },
       { at: ['readiness.php:4', 'scheduling.php:6'], identical: true },
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a component outlines its PHP files beside a TypeScript file under the PHP declaration rules', async () => {
@@ -145,16 +183,26 @@ test.concurrent('a component outlines its PHP files beside a TypeScript file und
     const world = await loadAnnotatedArchitecture(root)
     const component = world.elements.find(element => element.kind === 'component')!
     // The fixture's Code symbols are names the scan reports, so entries follow the scan's naming.
-    const scanned = (await scanner.scan(root, {}, await phpFiles(root)))!.files.flatMap(file => file.symbols.map(symbol => symbol.name))
-    const named = component.code.flatMap(reference => reference.scanner === 'php' && reference.symbol ? [reference.symbol] : [])
+    const scanned = (await scanner.scan(root, {}, await phpFiles(root)))!.files.flatMap(file =>
+      file.symbols.map(symbol => symbol.name),
+    )
+    const named = component.code.flatMap(reference =>
+      reference.scanner === 'php' && reference.symbol ? [reference.symbol] : [],
+    )
     expect(named).toHaveLength(3)
     expect(scanned).toEqual(expect.arrayContaining(named))
-    const files = await readCodeStructure(root, world, null, component.representationId) ?? []
+    const files = (await readCodeStructure(root, world, null, component.representationId)) ?? []
     expect(files.map(file => file.file)).toEqual([...new Set(component.code.map(reference => reference.file))])
     const symbol = ({ name, line, visibility, entry }: CodeSymbol) => [name, line, visibility, entry]
-    const php = files.filter(file => file.file.endsWith('.php')).map(file => file.declarations.map(declaration => [
-      declaration.kind, ...symbol(declaration), declaration.kind === 'type' ? declaration.members.map(symbol) : [],
-    ]))
+    const php = files
+      .filter(file => file.file.endsWith('.php'))
+      .map(file =>
+        file.declarations.map(declaration => [
+          declaration.kind,
+          ...symbol(declaration),
+          declaration.kind === 'type' ? declaration.members.map(symbol) : [],
+        ]),
+      )
     // Nested closures, closures in arrays, functions under other conditions, constants, properties
     // and enum cases are absent; a function its function_exists guard names by its qualified name is listed.
     // A bare guard name inside a namespace names a global function, so item_label is absent.
@@ -167,17 +215,26 @@ test.concurrent('a component outlines its PHP files beside a TypeScript file und
       ],
       [
         ['type', 'Priced', 6, 'public', false, [['total', 8, 'public', false]]],
-        ['type', 'OrderService', 11, 'public', true, [
-          ['__construct', 16, 'public', false],
-          ['store', 20, 'protected', true],
-          ['limit', 22, 'private', false],
-          ['total', 28, 'public', false],
-        ]],
+        [
+          'type',
+          'OrderService',
+          11,
+          'public',
+          true,
+          [
+            ['__construct', 16, 'public', false],
+            ['store', 20, 'protected', true],
+            ['limit', 22, 'private', false],
+            ['total', 28, 'public', false],
+          ],
+        ],
         ['type', 'Audited', 34, 'public', false, [['audit', 36, 'public', false]]],
         ['type', 'Status', 41, 'public', false, [['label', 45, 'public', false]]],
       ],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('PHP syntax failures cannot publish a partial observation and ignored source is not scanned', async () => {
@@ -192,7 +249,9 @@ test.concurrent('PHP syntax failures cannot publish a partial observation and ig
     await writeFile(path.join(root, 'view.php'), '<?php function broken(')
     await expect(scanner.scan(root, {}, await phpFiles(root))).rejects.toThrow()
     expect(await loadArchitecture(root)).toEqual(saved)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('PHP accepts named arguments after unpacking but rejects positional ones', async () => {
@@ -200,10 +259,14 @@ test.concurrent('PHP accepts named arguments after unpacking but rejects positio
   try {
     const file = path.join(root, 'unpacked.php')
     await writeFile(file, '<?php function send($call, $args) { return $call(...$args, named: true); }')
-    expect((await scanner.scan(root, {}, await phpFiles(root)))!.files.some(source => source.file === 'unpacked.php')).toBe(true)
+    expect(
+      (await scanner.scan(root, {}, await phpFiles(root)))!.files.some(source => source.file === 'unpacked.php'),
+    ).toBe(true)
     await writeFile(file, '<?php function send($call, $args) { return $call(...$args, true); }')
     await expect(scanner.scan(root, {}, await phpFiles(root))).rejects.toThrow()
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('the PHP scan reads nothing the default exclusions name', async () => {
@@ -216,15 +279,23 @@ test.concurrent('the PHP scan reads nothing the default exclusions name', async 
     // The host lists before exclusions, so the listing names the vendored source instead of failing on its manifest.
     const candidates = await scannerFiles(root, { include: manifest.groma.scanner.include })
     expect(await scanner.listSourceFiles!(root, {}, candidates)).toContain('vendor/acme/tool/broken.php')
-    expect((await scanner.scan(root, {}, await phpFiles(root)))!.files.map(file => file.file))
-      .toEqual(['plugin.php', 'view.php'])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect((await scanner.scan(root, {}, await phpFiles(root)))!.files.map(file => file.file)).toEqual([
+      'plugin.php',
+      'view.php',
+    ])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('PHP source edits and new files refresh through the installed live scanner session', async () => {
   const { temporary, root, artifact } = await setup()
   let completed: (() => void) | undefined
-  const session = await createScannerSession(root, { onFold() { completed?.() } })
+  const session = await createScannerSession(root, {
+    onFold() {
+      completed?.()
+    },
+  })
   try {
     await session.change({ action: 'add', source: artifact })
     expect(session.state.plugins.find(scanner => scanner.id === 'php')?.status).toBe('ready')
@@ -234,8 +305,10 @@ test.concurrent('PHP source edits and new files refresh through the installed li
     for (const file of ['plugin.php', 'new.php']) {
       const changed = Promise.withResolvers<void>()
       completed = () => changed.resolve()
-      const source = file === 'new.php' ? '<?php function added() { return true; }' :
-        (await readFile(path.join(root, file), 'utf8')).replace('normalize', 'prepare')
+      const source =
+        file === 'new.php'
+          ? '<?php function added() { return true; }'
+          : (await readFile(path.join(root, file), 'utf8')).replace('normalize', 'prepare')
       await writeFile(path.join(root, file), source)
       await changed.promise
       await approveLiveScan(session, file)
@@ -243,5 +316,8 @@ test.concurrent('PHP source edits and new files refresh through the installed li
       expect(model.elements.filter(element => element.code.some(code => code.file === file))).toHaveLength(1)
       expect(model.elements.find(element => element.code.some(code => code.file === 'plugin.php'))!.id).toBe(id)
     }
-  } finally { await session.close(); await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await session.close()
+    await rm(temporary, { recursive: true, force: true })
+  }
 })

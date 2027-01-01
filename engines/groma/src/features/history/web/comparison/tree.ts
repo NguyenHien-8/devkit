@@ -1,9 +1,9 @@
-import type { Comparison, ChangeStatus } from '../../comparison.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 import { ancestorsOf, semanticTreeRows } from '../../../visualization/tui/tree.ts'
+import type { ChangeStatus, Comparison } from '../../comparison.ts'
 
 export const changeStatuses = ['added', 'modified', 'removed'] as const
-export type VisibleStatus = typeof changeStatuses[number]
+export type VisibleStatus = (typeof changeStatuses)[number]
 export type ChangeCounts = Record<VisibleStatus, number>
 export const changeMarks = { added: '+', modified: '~', removed: '−' } as const
 export const changeLabels = { added: 'Added', modified: 'Modified', removed: 'Removed' } as const
@@ -12,8 +12,11 @@ export function isChange(status: ChangeStatus | undefined): status is VisibleSta
 }
 
 /** The comparison list and its navigation share one semantic order, independent of collapsed branches. */
-export function comparisonTree(world: ArchitectureGraph, comparison: Comparison,
-  enabled: ReadonlySet<VisibleStatus> = new Set(changeStatuses)) {
+export function comparisonTree(
+  world: ArchitectureGraph,
+  comparison: Comparison,
+  enabled: ReadonlySet<VisibleStatus> = new Set(changeStatuses),
+) {
   const byId = new Map(world.elements.map(element => [element.representationId, element]))
   const counts = new Map<string, ChangeCounts>()
   const changed = new Set<string>()
@@ -33,7 +36,8 @@ export function comparisonTree(world: ArchitectureGraph, comparison: Comparison,
     }
   }
   const included = new Set([...changed, ...counts.keys()])
-  const elements = world.elements.filter(element => included.has(element.representationId))
+  const elements = world.elements
+    .filter(element => included.has(element.representationId))
     .map(element => ({ ...element, children: element.children.filter(id => included.has(id)) }))
   const filtered = { ...world, elements }
   const rows = semanticTreeRows(filtered, [], { expanded: included, collapsed: new Set() })
@@ -42,13 +46,24 @@ export function comparisonTree(world: ArchitectureGraph, comparison: Comparison,
     return isChange(status) && enabled.has(status)
   })
   const order = [...rows.filter(row => changed.has(row.id)).map(row => row.id), ...relationships.map(item => item.id)]
-  return { world: filtered, elements: world.elements, rows, counts, relationships, order,
-    former: new Set([...former].filter(id => !current.has(id))) }
+  return {
+    world: filtered,
+    elements: world.elements,
+    rows,
+    counts,
+    relationships,
+    order,
+    former: new Set([...former].filter(id => !current.has(id))),
+  }
 }
 
 /** Keyboard and button navigation wrap in the same visible list. */
-export function nextChange(order: readonly string[], selected: string | undefined, direction: number): string | undefined {
+export function nextChange(
+  order: readonly string[],
+  selected: string | undefined,
+  direction: number,
+): string | undefined {
   if (order.length === 0) return undefined
   const index = selected === undefined ? -1 : order.indexOf(selected)
-  return order[index < 0 ? direction > 0 ? 0 : order.length - 1 : (index + direction + order.length) % order.length]
+  return order[index < 0 ? (direction > 0 ? 0 : order.length - 1) : (index + direction + order.length) % order.length]
 }

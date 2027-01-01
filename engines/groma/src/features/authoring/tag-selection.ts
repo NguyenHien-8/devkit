@@ -1,7 +1,13 @@
 import { namedPartIds } from '../drafts/part-ids.ts'
 import { knownTags } from '../model/tags.ts'
-import { ancestorIds, parentOfElements, type ParentOf } from '../visualization/shared/relationship-text.ts'
-import type { AnnotatedArchitectureModel, AnnotatedElement, AnnotatedRelationship, ArchitectureFlow, ArchitectureGraph } from '../model/types.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  AnnotatedRelationship,
+  ArchitectureFlow,
+  ArchitectureGraph,
+} from '../model/types.ts'
+import { ancestorIds, type ParentOf, parentOfElements } from '../visualization/shared/relationship-text.ts'
 
 /** The tags to focus or exclude on the map and in a filtered export. */
 export interface TagFocus {
@@ -48,12 +54,18 @@ function matchesFocusedTags(tags: readonly string[], focus: TagFocus): boolean {
  * of each of its steps. A step names its ends by element id; the relationship it names carries their
  * representation ids, which differ from element ids in a comparison.
  */
-function tagsFromFlows(flows: readonly ArchitectureFlow[], relationships: readonly AnnotatedRelationship[]): Map<string, string[]> {
-  const endsOf = new Map(relationships.map(relationship => [relationship.id, [relationship.source, relationship.target]]))
+function tagsFromFlows(
+  flows: readonly ArchitectureFlow[],
+  relationships: readonly AnnotatedRelationship[],
+): Map<string, string[]> {
+  const endsOf = new Map(
+    relationships.map(relationship => [relationship.id, [relationship.source, relationship.target]]),
+  )
   const tagsOfEnd = new Map<string, string[]>()
   for (const flow of flows) {
     for (const step of flow.steps) {
-      for (const end of endsOf.get(step.relationshipId) ?? []) tagsOfEnd.set(end, [...(tagsOfEnd.get(end) ?? []), ...(flow.tags ?? [])])
+      for (const end of endsOf.get(step.relationshipId) ?? [])
+        tagsOfEnd.set(end, [...(tagsOfEnd.get(end) ?? []), ...(flow.tags ?? [])])
     }
   }
   return tagsOfEnd
@@ -64,7 +76,12 @@ function tagsFromFlows(flows: readonly ArchitectureFlow[], relationships: readon
  * the tags it carries, those of its system, container and group, and those `flowTags` gives it from the
  * flows whose steps end at it.
  */
-function litElements(world: ArchitectureGraph, focus: TagFocus, flowTags: ReadonlyMap<string, readonly string[]>, parentOf: ParentOf): Set<string> {
+function litElements(
+  world: ArchitectureGraph,
+  focus: TagFocus,
+  flowTags: ReadonlyMap<string, readonly string[]>,
+  parentOf: ParentOf,
+): Set<string> {
   const ownTags = new Map(world.elements.map(element => [element.representationId, element.tags ?? []]))
   const groupTags = new Map(world.groups.map(group => [group.id, group.tags ?? []]))
 
@@ -106,7 +123,11 @@ export function selectByTags(world: ArchitectureGraph, focus: TagFocus): TagSele
   const lit = litElements(world, focus, tagsFromFlows(flows, world.relationships), parentOf)
   // A flow matches on the tags it carries. Nothing reaches a flow from the elements it passes through.
   const matchingFlows = flows.filter(flow => matchesFocusedTags(flow.tags ?? [], focus))
-  return { lit, parents: parentsOfLitElements(lit, parentOf), matchingFlows: new Set(matchingFlows.map(flow => flow.id)) }
+  return {
+    lit,
+    parents: parentsOfLitElements(lit, parentOf),
+    matchingFlows: new Set(matchingFlows.map(flow => flow.id)),
+  }
 }
 
 /**
@@ -119,15 +140,19 @@ export function selectByTags(world: ArchitectureGraph, focus: TagFocus): TagSele
 export function subsetByTags(world: AnnotatedArchitectureModel, focus: TagFocus): AnnotatedArchitectureModel {
   const { lit, parents } = selectByTags(world, focus)
   const kept = new Set([...lit, ...parents])
-  const relationships = world.relationships.filter(relationship => kept.has(relationship.source) && kept.has(relationship.target))
+  const relationships = world.relationships.filter(
+    relationship => kept.has(relationship.source) && kept.has(relationship.target),
+  )
   const relationshipIds = new Set(relationships.map(relationship => relationship.id))
   const elements = world.elements.filter(element => kept.has(element.representationId))
   const groupsWithMembers = new Set(elements.map(element => element.group))
   const groups = world.groups.filter(group => groupsWithMembers.has(group.id))
   const nameable = new Set([...kept, ...groups.map(group => group.id)])
   return {
-    flows: world.flows.filter(flow => !hasExcludedTag(flow.tags ?? [], focus)
-      && flow.steps.every(step => relationshipIds.has(step.relationshipId))),
+    flows: world.flows.filter(
+      flow =>
+        !hasExcludedTag(flow.tags ?? [], focus) && flow.steps.every(step => relationshipIds.has(step.relationshipId)),
+    ),
     // The members of a group with an excluded tag are all left out, so that group goes with them.
     groups,
     drafts: world.drafts.filter(draft => {

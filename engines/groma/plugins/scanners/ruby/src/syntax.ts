@@ -4,17 +4,22 @@ import type { Node } from 'web-tree-sitter'
 export function literal(node: Node | null | undefined): string | undefined {
   if (!node) return undefined
   if (node.type === 'simple_symbol') return node.text.slice(1)
-  if (node.type === 'bare_symbol') return node.namedChildren.every(child => child.type === 'string_content') ? node.text : undefined
+  if (node.type === 'bare_symbol')
+    return node.namedChildren.every(child => child.type === 'string_content') ? node.text : undefined
   if (node.type !== 'string' || node.namedChildren.some(child => child.type === 'interpolation')) return undefined
   const raw = node.text.slice(1, -1)
   if (node.text.startsWith("'")) return raw.replace(/\\([\\'])/g, '$1')
   if (!raw.includes('\\')) return raw
-  try { return JSON.parse(`"${raw}"`) as string } catch { return undefined }
+  try {
+    return JSON.parse(`"${raw}"`) as string
+  } catch {
+    return undefined
+  }
 }
 
 export function literalList(node: Node | null | undefined): string[] | undefined {
   if (!node || !['array', 'symbol_array', 'string_array'].includes(node.type)) return undefined
-  const values = node.namedChildren.map(child => child.type === 'bare_string' ? child.text : literal(child))
+  const values = node.namedChildren.map(child => (child.type === 'bare_string' ? child.text : literal(child)))
   return values.every((value): value is string => value !== undefined) ? values : undefined
 }
 
@@ -34,4 +39,3 @@ export function parameterNames(node: Node | null): string[] {
     return name?.type === 'identifier' ? [name.text] : []
   })
 }
-

@@ -1,8 +1,8 @@
 import type { ArchitectureFlow } from '../../model/types.ts'
+import { closeWork } from '../../work/tui/work/model.ts'
 import type { TerminalViewModel } from './model.ts'
 import type { ViewerAction, ViewerState } from './navigation.ts'
 import { elementsById, goToChoice, shownFlow } from './navigation-selection.ts'
-import { closeWork } from '../../work/tui/work/model.ts'
 
 /** Puts out the lit flow or relationship. With no element chosen the details have nothing else to show, so the map gets the keys. */
 export function clearFlow(current: ViewerState): ViewerState {
@@ -27,13 +27,24 @@ export function toggleFlow(current: ViewerState, id: string): ViewerState {
 /** Opening a flow lights its routes and opens its reader, never the zoom or the place of the map. */
 export function openFlow(current: ViewerState, id: string): ViewerState {
   return {
-    ...closeWork(current), activeActionId: id, actionStep: undefined, flowReading: true, focus: 'details',
-    overlay: undefined, sourceView: undefined, taskRecord: undefined, detailsScroll: 0,
+    ...closeWork(current),
+    activeActionId: id,
+    actionStep: undefined,
+    flowReading: true,
+    focus: 'details',
+    overlay: undefined,
+    sourceView: undefined,
+    taskRecord: undefined,
+    detailsScroll: 0,
   }
 }
 
 /** Flow reading is separate from endpoint inspection; returning keeps the same step. Both have the keys of the details. */
-export function reduceFlowReading(world: TerminalViewModel, state: ViewerState, action: ViewerAction): ViewerState | undefined {
+export function reduceFlowReading(
+  world: TerminalViewModel,
+  state: ViewerState,
+  action: ViewerAction,
+): ViewerState | undefined {
   if (action === 'clear-action') return clearFlow(state)
   const flow = shownFlow(world, state)
   if (action === 'step-action') {
@@ -44,12 +55,18 @@ export function reduceFlowReading(world: TerminalViewModel, state: ViewerState, 
   if (flow === undefined || state.work !== undefined || state.focus !== 'details') return undefined
   if (!state.flowReading) return action === 'dismiss' ? { ...state, flowReading: true, detailsScroll: 0 } : undefined
   switch (action) {
-    case 'up': return moveStep(state, flow.steps.length, -1)
-    case 'down': return moveStep(state, flow.steps.length, 1)
-    case 'dismiss': return { ...state, flowReading: false, focus: 'architecture' }
-    case 'enter': return inspectEndpoint(world, state, flow, 'target')
-    case 'left': return inspectEndpoint(world, state, flow, 'source')
-    default: return undefined
+    case 'up':
+      return moveStep(state, flow.steps.length, -1)
+    case 'down':
+      return moveStep(state, flow.steps.length, 1)
+    case 'dismiss':
+      return { ...state, flowReading: false, focus: 'architecture' }
+    case 'enter':
+      return inspectEndpoint(world, state, flow, 'target')
+    case 'left':
+      return inspectEndpoint(world, state, flow, 'source')
+    default:
+      return undefined
   }
 }
 
@@ -58,7 +75,12 @@ function moveStep(state: ViewerState, count: number, direction: number): ViewerS
   return { ...state, actionStep: next < 0 ? undefined : Math.min(next, count - 1), detailsScroll: 0 }
 }
 
-function inspectEndpoint(world: TerminalViewModel, state: ViewerState, flow: ArchitectureFlow, endpointSide: 'source' | 'target'): ViewerState {
+function inspectEndpoint(
+  world: TerminalViewModel,
+  state: ViewerState,
+  flow: ArchitectureFlow,
+  endpointSide: 'source' | 'target',
+): ViewerState {
   const actionStep = state.actionStep ?? 0
   const endpoint = elementsById(world).get(flow.steps[actionStep]![endpointSide])!
   return goToChoice(world, state, endpoint, { actionStep, actionCursor: undefined })

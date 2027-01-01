@@ -1,21 +1,16 @@
-import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
-import { deepFreeze, compareStrings } from '../../shared/values.ts'
 import path from 'node:path'
-import { elementOverview } from '../okf/architecture-markdown.ts'
+import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
 import { isExternalPath } from '../../infrastructure/architecture-path.ts'
-import { codeReferencesOf } from './code-reference.ts'
 import { COLOR_NAMES, isColorName } from '../../shared/colors.ts'
 import { isIconName } from '../../shared/icons.ts'
 import { isArchitectureId } from '../../shared/naming.ts'
+import { compareStrings, deepFreeze } from '../../shared/values.ts'
+import { elementOverview } from '../okf/architecture-markdown.ts'
 import { c4Kind, requireGromaMapping } from '../okf/okf-profile.ts'
 import { storedConnections } from '../relationships/relationship-markdown.ts'
 import { sourceRelationships } from '../scanning/reconciliation/source-relationships.ts'
-import type {
-  ArchitectureDocument,
-  ArchitectureElement,
-  ArchitectureModel,
-  C4Kind,
-} from './types.ts'
+import { codeReferencesOf } from './code-reference.ts'
+import type { ArchitectureDocument, ArchitectureElement, ArchitectureModel, C4Kind } from './types.ts'
 
 export const expectedParentKinds = new Map<C4Kind, C4Kind>([
   ['container', 'system'],
@@ -60,9 +55,7 @@ function optionalText(
   if (typeof value !== 'string' || (!permitsEmpty && value.trim().length === 0)) {
     invalidElement(
       sourceFilename,
-      permitsEmpty
-        ? `${field} must be a string when present`
-        : `${field} must be a non-empty string when present`,
+      permitsEmpty ? `${field} must be a string when present` : `${field} must be a non-empty string when present`,
     )
   }
   return value as string
@@ -85,11 +78,13 @@ export function tagsOf(value: unknown, sourceFilename: string): string[] | undef
 
 /** Reads the optional map color and icon of an element or a group. `invalid` refuses an unknown name in the words of the calling reader. */
 export function appearanceOf(
-  groma: Record<string, unknown>, invalid: (message: string) => never,
+  groma: Record<string, unknown>,
+  invalid: (message: string) => never,
 ): Pick<ArchitectureElement, 'color' | 'icon'> {
   const { color, icon } = groma
   if (color !== undefined && !isColorName(color)) invalid(`color must be one of ${COLOR_NAMES.join(', ')}`)
-  if (icon !== undefined && !isIconName(icon)) invalid('icon must be one of the names devkit architecture edit --help lists')
+  if (icon !== undefined && !isIconName(icon))
+    invalid('icon must be one of the names devkit architecture edit --help lists')
   return {
     ...(color === undefined ? {} : { color }),
     ...(icon === undefined ? {} : { icon }),
@@ -144,7 +139,12 @@ function externalProjectOf(
     invalidElement(sourceFilename, 'project must be a non-empty relative path when present')
   }
   const [folder = '', targetId, extra] = groma.project.trim().split('#')
-  if (folder === '' || path.isAbsolute(folder) || extra !== undefined || (targetId !== undefined && !isArchitectureId(targetId))) {
+  if (
+    folder === '' ||
+    path.isAbsolute(folder) ||
+    extra !== undefined ||
+    (targetId !== undefined && !isArchitectureId(targetId))
+  ) {
     invalidElement(sourceFilename, 'project must be a relative folder path, optionally followed by #<system-id>')
   }
   return groma.project.trim()
@@ -202,9 +202,7 @@ export function resolveParent(
   const parent = elements.find(element => element.id === parentId)
   if (parent === undefined) throw new Error(`unknown parent "${parentId}"`)
   if (parent.kind !== expectedParentKind) {
-    throw new Error(
-      `${kind} requires a ${expectedParentKind} parent, but "${parentId}" is a ${parent.kind}`,
-    )
+    throw new Error(`${kind} requires a ${expectedParentKind} parent, but "${parentId}" is a ${parent.kind}`)
   }
   if (parent.external) throw new Error(`"${parentId}" is external and has no containers`)
   return parent
@@ -212,14 +210,12 @@ export function resolveParent(
 
 function acceptsParent(element: ArchitectureElement, parent: ArchitectureElement): boolean {
   // A system parent records known system ownership while the component's container is unidentified.
-  return parent.kind === expectedParentKinds.get(element.kind)
-    || (element.kind === 'component' && parent.kind === 'system')
+  return (
+    parent.kind === expectedParentKinds.get(element.kind) || (element.kind === 'component' && parent.kind === 'system')
+  )
 }
 
-function validateContainment(
-  elements: ArchitectureElement[],
-  elementsById: Map<string, ArchitectureElement>,
-): void {
+function validateContainment(elements: ArchitectureElement[], elementsById: Map<string, ArchitectureElement>): void {
   for (const element of elements) {
     if (rootKinds.has(element.kind)) {
       if (element.parentId !== null) {
@@ -253,8 +249,8 @@ function validateContainment(
       throw new ArchitectureModelError(
         'INVALID_PARENT',
         element.sourceFilename,
-        `${element.kind} "${element.id}" requires a ${expectedParentKind} parent, `
-        + `but "${element.parentId}" has kind "${parent.kind}"`,
+        `${element.kind} "${element.id}" requires a ${expectedParentKind} parent, ` +
+          `but "${element.parentId}" has kind "${parent.kind}"`,
       )
     }
     if (parent.external) {
@@ -284,11 +280,10 @@ function validateElementLocation(element: ArchitectureElement): void {
   }
 }
 
-export function buildArchitectureModel(
-  sourceDocuments: readonly ArchitectureDocument[],
-): ArchitectureModel {
-  const documents = [...sourceDocuments]
-    .sort((left, right) => compareStrings(left.sourceFilename, right.sourceFilename))
+export function buildArchitectureModel(sourceDocuments: readonly ArchitectureDocument[]): ArchitectureModel {
+  const documents = [...sourceDocuments].sort((left, right) =>
+    compareStrings(left.sourceFilename, right.sourceFilename),
+  )
   const elements: ArchitectureElement[] = []
   const elementsById = new Map<string, ArchitectureElement>()
 
@@ -314,12 +309,11 @@ export function buildArchitectureModel(
 
   return deepFreeze({
     elements,
-    relationships: sourceRelationships(elements, storedConnections(
-      documents,
+    relationships: sourceRelationships(
       elements,
-      (code, filename, message) => {
+      storedConnections(documents, elements, (code, filename, message) => {
         throw new ArchitectureModelError(code, filename, message)
-      },
-    )),
+      }),
+    ),
   })
 }

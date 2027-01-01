@@ -54,7 +54,9 @@ export const writeFormCss = `
 export function oneWriteAtATime(onWriting: (writing: boolean) => void) {
   let writing = false
   return {
-    get writing(): boolean { return writing },
+    get writing(): boolean {
+      return writing
+    },
     async run(write: () => Promise<unknown>): Promise<'done' | 'ignored'> {
       if (writing) return 'ignored'
       writing = true
@@ -118,13 +120,17 @@ export function approvalBar(approveLabel: string, onWriting: (writing: boolean) 
     bar,
     cancel,
     approveButton: approve,
-    get writing(): boolean { return writes.writing },
-    clear(): void { error.textContent = '' },
+    get writing(): boolean {
+      return writes.writing
+    },
+    clear(): void {
+      error.textContent = ''
+    },
     async approve(write): Promise<'stored' | 'failed' | 'ignored'> {
       const focused = document.activeElement
       error.textContent = ''
       try {
-        return await writes.run(write) === 'done' ? 'stored' : 'ignored'
+        return (await writes.run(write)) === 'done' ? 'stored' : 'ignored'
       } catch (cause) {
         error.textContent = cause instanceof Error ? cause.message : String(cause)
         if (focused instanceof HTMLElement) focused.focus()

@@ -1,4 +1,4 @@
-import { EPSILON, visibleObstacle, type Endpoint, type Point, type PortSide } from './geometry.ts'
+import { type Endpoint, EPSILON, type Point, type PortSide, visibleObstacle } from './geometry.ts'
 import type { PortChoices } from './ports.ts'
 import { BUNDLE_SPACING, ROUTE_CLEARANCE, ROUTE_SPACING, USABLE_CLEARANCE } from './space.ts'
 
@@ -52,19 +52,21 @@ export interface RouteGraph {
   /** The straight line each edge lies on, by the same index, so routes sharing a line can be compared along it. */
   line: Int32Array
   /** Guard node of every port choice of each request, in the order of its choices. */
-  ends: { source: number[], target: number[] }[]
+  ends: { source: number[]; target: number[] }[]
   boxes: readonly Box[]
 }
 
 export const exitDirection: Record<PortSide, number> = { east: EAST, south: SOUTH, west: WEST, north: NORTH }
 
 function clearanceBoxes(endpoints: ReadonlyMap<string, Endpoint>): Box[] {
-  return [...endpoints.values()].filter(endpoint => endpoint.kind === 'building').map(endpoint => {
-    const polygon = visibleObstacle(endpoint, ROUTE_CLEARANCE)
-    const xs = polygon.map(point => point.x)
-    const ys = polygon.map(point => point.y)
-    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), key: endpoint.key }
-  })
+  return [...endpoints.values()]
+    .filter(endpoint => endpoint.kind === 'building')
+    .map(endpoint => {
+      const polygon = visibleObstacle(endpoint, ROUTE_CLEARANCE)
+      const xs = polygon.map(point => point.x)
+      const ys = polygon.map(point => point.y)
+      return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), key: endpoint.key }
+    })
 }
 
 function transposed(box: Box): Box {
@@ -92,8 +94,13 @@ function freeIntervals(boxes: readonly Box[], x0: number, x1: number, bounds: Bo
  * The narrowest vertical channels beside `box` on one side: empty rectangles whose sides touch this box and the nearest
  * facing box (or the bounds) along a common stretch.
  */
-function sideChannels(box: Box, facing: readonly Box[], bounds: Box, rightward: boolean,
-  freeBetween: (x0: number, x1: number) => [number, number][]): Box[] {
+function sideChannels(
+  box: Box,
+  facing: readonly Box[],
+  bounds: Box,
+  rightward: boolean,
+  freeBetween: (x0: number, x1: number) => [number, number][],
+): Box[] {
   const edge: Box = rightward
     ? { x0: bounds.x1, x1: bounds.x1, y0: bounds.y0, y1: bounds.y1 }
     : { x0: bounds.x0, x1: bounds.x0, y0: bounds.y0, y1: bounds.y1 }
@@ -133,7 +140,10 @@ function channelLines(boxes: readonly Box[], bounds: Box): Line[] {
     }
   }
   return [...channels.values()].map(channel => ({
-    horizontal: false, at: (channel.x0 + channel.x1) / 2, from: channel.y0, to: channel.y1,
+    horizontal: false,
+    at: (channel.x0 + channel.x1) / 2,
+    from: channel.y0,
+    to: channel.y1,
   }))
 }
 
@@ -159,7 +169,13 @@ function portRay(guard: Point, direction: number, boxes: readonly Box[], bounds:
   const frame = horizontal ? bounds : transposed(bounds)
   const along = horizontal ? guard.x : guard.y
   const across = horizontal ? guard.y : guard.x
-  const end = reachAlong(along, across, forward, horizontal ? boxes : boxes.map(transposed), forward ? frame.x1 : frame.x0)
+  const end = reachAlong(
+    along,
+    across,
+    forward,
+    horizontal ? boxes : boxes.map(transposed),
+    forward ? frame.x1 : frame.x0,
+  )
   return { horizontal, at: across, from: Math.min(along, end), to: Math.max(along, end), owners }
 }
 
@@ -176,8 +192,10 @@ function crossLine(point: Point, horizontal: boolean, boxes: readonly Box[], bou
   const along = horizontal ? point.x : point.y
   const across = horizontal ? point.y : point.x
   return {
-    horizontal, at: across,
-    from: reachAlong(along, across, false, view, frame.x0), to: reachAlong(along, across, true, view, frame.x1),
+    horizontal,
+    at: across,
+    from: reachAlong(along, across, false, view, frame.x0),
+    to: reachAlong(along, across, true, view, frame.x1),
   }
 }
 
@@ -262,11 +280,15 @@ interface Edge {
 /** For every edge in a narrow channel, the edges on other lines of the same channel that run beside it. */
 function besideEdges(edges: readonly Edge[], slots: number): (number[] | undefined)[] {
   const beside: (number[] | undefined)[] = new Array(slots).fill(undefined)
-  const channels = Map.groupBy(edges.filter(edge => lanes(edge.free) < NARROW),
-    edge => `${edge.horizontal}:${stable(edge.free[0])}:${stable(edge.free[1])}`)
+  const channels = Map.groupBy(
+    edges.filter(edge => lanes(edge.free) < NARROW),
+    edge => `${edge.horizontal}:${stable(edge.free[0])}:${stable(edge.free[1])}`,
+  )
   for (const channel of channels.values()) {
     for (const edge of channel) {
-      const others = channel.filter(other => other !== edge && overlap(edge.from, edge.to, other.from, other.to) > EPSILON)
+      const others = channel.filter(
+        other => other !== edge && overlap(edge.from, edge.to, other.from, other.to) > EPSILON,
+      )
       if (others.length > 0) beside[edge.slot] = others.map(other => other.slot)
     }
   }
@@ -303,7 +325,8 @@ function guardsOf(choices: readonly PortChoices[]): Guard[] {
  * track. A route enters a guard only along that guard's own track, and here it would come from the side.
  */
 function stopOnTrack(ray: Line, guard: Guard, choices: readonly PortChoices[]): Point | undefined {
-  return guard.owners.flatMap(owner => [...choices[owner]!.source, ...choices[owner]!.target])
+  return guard.owners
+    .flatMap(owner => [...choices[owner]!.source, ...choices[owner]!.target])
     .filter(({ port }) => isHorizontal(exitDirection[port.side]) !== ray.horizontal && contains(ray, port.guard))
     .map(({ port }) => port.guard)
     .sort((one, other) => distance(guard.point, one) - distance(guard.point, other))[0]
@@ -313,18 +336,27 @@ function stopOnTrack(ray: Line, guard: Guard, choices: readonly PortChoices[]): 
  * The public line that joins the track of `guard` to the lines around it. A track needs none when a route can turn onto
  * a channel line on its way: not at the guard itself, which it leaves straight, and not behind a guard that stops it.
  */
-function trackConnector(ray: Line, guard: Guard, choices: readonly PortChoices[], channels: readonly Line[], boxes: readonly Box[],
-  bounds: Box): Line | undefined {
+function trackConnector(
+  ray: Line,
+  guard: Guard,
+  choices: readonly PortChoices[],
+  channels: readonly Line[],
+  boxes: readonly Box[],
+  bounds: Box,
+): Line | undefined {
   const start = guard.point
   const stop = stopOnTrack(ray, guard, choices)
-  const free = stop === undefined ? Infinity : distance(start, stop) - EPSILON
+  const free = stop === undefined ? Number.POSITIVE_INFINITY : distance(start, stop) - EPSILON
   const canTurn = channels.some(channel => {
     if (channel.horizontal === ray.horizontal || !crosses(ray, channel)) return false
     const along = Math.abs(channel.at - (ray.horizontal ? start.x : start.y))
     return along > EPSILON && along < free
   })
   if (canTurn) return undefined
-  const joint = stop === undefined ? trackEnd(ray, exitDirection[guard.side]) : { x: (start.x + stop.x) / 2, y: (start.y + stop.y) / 2 }
+  const joint =
+    stop === undefined
+      ? trackEnd(ray, exitDirection[guard.side])
+      : { x: (start.x + stop.x) / 2, y: (start.y + stop.y) / 2 }
   return crossLine(joint, !ray.horizontal, boxes, bounds)
 }
 
@@ -335,17 +367,28 @@ export function routeGraph(endpoints: ReadonlyMap<string, Endpoint>, choices: re
   const xs = [...boxes.flatMap(box => [box.x0, box.x1]), ...guards.map(guard => guard.point.x)]
   const ys = [...boxes.flatMap(box => [box.y0, box.y1]), ...guards.map(guard => guard.point.y)]
   const bounds: Box = {
-    x0: Math.min(...xs) - MARGIN, x1: Math.max(...xs) + MARGIN,
-    y0: Math.min(...ys) - MARGIN, y1: Math.max(...ys) + MARGIN,
+    x0: Math.min(...xs) - MARGIN,
+    x1: Math.max(...xs) + MARGIN,
+    y0: Math.min(...ys) - MARGIN,
+    y1: Math.max(...ys) + MARGIN,
   }
   const vertical = channelLines(boxes, bounds)
-  const horizontal = channelLines(boxes.map(transposed), transposed(bounds)).map(line => ({ ...line, horizontal: true }))
+  const horizontal = channelLines(boxes.map(transposed), transposed(bounds)).map(line => ({
+    ...line,
+    horizontal: true,
+  }))
   const channels = [...vertical, ...horizontal]
   const rays = guards.map(guard => portRay(guard.point, exitDirection[guard.side], boxes, bounds, guard.owners))
-  const connectors = rays.flatMap((ray, index) => trackConnector(ray, guards[index]!, choices, channels, boxes, bounds) ?? [])
+  const connectors = rays.flatMap(
+    (ray, index) => trackConnector(ray, guards[index]!, choices, channels, boxes, bounds) ?? [],
+  )
   const lines = merged([...channels, ...rays, ...connectors])
   const nodes = new Nodes()
-  const stops = lineStops(lines, guards.map(guard => guard.point), nodes)
+  const stops = lineStops(
+    lines,
+    guards.map(guard => guard.point),
+    nodes,
+  )
   const guardNodes = (end: PortChoices['source']) => end.map(({ port }) => nodes.at(port.guard.x, port.guard.y))
   const ends = choices.map(request => ({ source: guardNodes(request.source), target: guardNodes(request.target) }))
   return { x: nodes.x, y: nodes.y, ...linkLines(stops, nodes, boxes, bounds), ends, boxes }
@@ -407,7 +450,12 @@ function lineStops(lines: readonly Line[], guards: readonly Point[], nodes: Node
 type Links = Pick<RouteGraph, 'next' | 'capacity' | 'comfort' | 'owners' | 'line'>
 
 /** Links consecutive stops along every line and measures the channel around each edge. */
-function linkLines(stops: Map<Line, number[]>, nodes: Nodes, boxes: readonly Box[], bounds: Box): Omit<RouteGraph, 'x' | 'y' | 'ends' | 'boxes'> {
+function linkLines(
+  stops: Map<Line, number[]>,
+  nodes: Nodes,
+  boxes: readonly Box[],
+  bounds: Box,
+): Omit<RouteGraph, 'x' | 'y' | 'ends' | 'boxes'> {
   const slots = nodes.x.length * 2
   const links: Links = {
     next: new Int32Array(nodes.x.length * 4).fill(-1),
@@ -422,7 +470,14 @@ function linkLines(stops: Map<Line, number[]>, nodes: Nodes, boxes: readonly Box
 }
 
 /** Links the consecutive stops of line `number` and measures the room across each of its edges. */
-function linkLine(line: Line, number: number, ids: readonly number[], nodes: Nodes, strips: readonly Strips[], links: Links): Edge[] {
+function linkLine(
+  line: Line,
+  number: number,
+  ids: readonly number[],
+  nodes: Nodes,
+  strips: readonly Strips[],
+  links: Links,
+): Edge[] {
   const along = line.horizontal ? nodes.x : nodes.y
   const [ahead, back, axis] = line.horizontal ? [EAST, WEST, 0] : [SOUTH, NORTH, 1]
   // Each straight run keeps one position through all its edges. Walls at opposite ends

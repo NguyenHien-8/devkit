@@ -12,12 +12,17 @@ export interface PinArea {
   bottom: number
 }
 
-const UNBOUNDED: PinArea = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
+const UNBOUNDED: PinArea = {
+  left: Number.NEGATIVE_INFINITY,
+  top: Number.NEGATIVE_INFINITY,
+  right: Number.POSITIVE_INFINITY,
+  bottom: Number.POSITIVE_INFINITY,
+}
 
 /** Try the gaps in one row from left to right. Occupied boxes are ordered by left edge. */
 function gapInRow(boxes: PinArea[], center: number, half: number, row: PinArea): number {
   let start = row.left + half
-  let nearest = Infinity
+  let nearest = Number.POSITIVE_INFINITY
   function consider(end: number) {
     if (end < start) return
     const x = Math.max(start, Math.min(center, end))
@@ -36,7 +41,7 @@ function gapInRow(boxes: PinArea[], center: number, half: number, row: PinArea):
 /** Prefer a short upright stem. Use the rows below the anchor when the map above it is crowded. */
 function closestHead(boxes: PinArea[], anchor: Point, half: number, pitch: number, area: PinArea): Point | undefined {
   let best: Point | undefined
-  let distance = Infinity
+  let distance = Number.POSITIVE_INFINITY
   function consider(rise: number) {
     const bottom = anchor.y - rise + (rise < 0 ? pitch : 0)
     const top = bottom - pitch

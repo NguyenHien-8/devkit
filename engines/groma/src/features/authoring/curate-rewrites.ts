@@ -1,8 +1,8 @@
 import { architectureElementPath } from '../../infrastructure/architecture-path.ts'
 import type { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
+import type { ArchitectureElement } from '../model/types.ts'
 import { readDocument, withGromaField } from '../okf/markdown-emitter.ts'
 import type { GroupContext } from './group.ts'
-import type { ArchitectureElement } from '../model/types.ts'
 
 /** One architecture document a curation writes, at its current or its new path. */
 export interface DocumentWrite {
@@ -22,10 +22,7 @@ export interface CurationContext extends GroupContext {
   byId: Map<string, ArchitectureElement>
 }
 
-export function requireElement(
-  byId: Map<string, ArchitectureElement>,
-  id: string,
-): ArchitectureElement {
+export function requireElement(byId: Map<string, ArchitectureElement>, id: string): ArchitectureElement {
   const element = byId.get(id)
   if (element === undefined) throw new Error(`unknown id "${id}"`)
   return element
@@ -45,14 +42,16 @@ export async function relocated(
     parentSourceFilename,
   })
   const stored = await readDocument(context.repositoryRoot, element.sourceFilename)
-  const rewrites: Rewrite[] = [{
-    id: element.id,
-    sourceFilename: element.sourceFilename,
-    destinationFilename,
-    source: newParentId === undefined ? stored : withGromaField(stored, 'parent', newParentId),
-  }]
+  const rewrites: Rewrite[] = [
+    {
+      id: element.id,
+      sourceFilename: element.sourceFilename,
+      destinationFilename,
+      source: newParentId === undefined ? stored : withGromaField(stored, 'parent', newParentId),
+    },
+  ]
   for (const child of context.model.elements.filter(item => item.parentId === element.id)) {
-    rewrites.push(...await relocated(context, child, destinationFilename))
+    rewrites.push(...(await relocated(context, child, destinationFilename)))
   }
   return rewrites
 }

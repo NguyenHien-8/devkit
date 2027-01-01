@@ -1,5 +1,5 @@
-import type { CardLines } from './text.ts'
 import type { Zoom } from '../zoom.ts'
+import type { CardLines } from './text.ts'
 
 export interface Gap {
   x: number
@@ -74,7 +74,14 @@ export const ZOOM_LAYOUTS: Readonly<Record<Zoom, ZoomLayout>> = {
     inset: { x: 4, top: 2, bottom: 2 },
     densities: [
       { gap: { x: 12, y: 4 }, widths: [40, 34], lines: { description: 6, names: 5 }, aside: 4, about: 0, loss: 0 },
-      { gap: { x: 8, y: 3 }, widths: [32, 27, 24], lines: { description: 6, names: 5 }, aside: 4, about: 0, loss: 0.05 },
+      {
+        gap: { x: 8, y: 3 },
+        widths: [32, 27, 24],
+        lines: { description: 6, names: 5 },
+        aside: 4,
+        about: 0,
+        loss: 0.05,
+      },
       { gap: { x: 5, y: 2 }, widths: [26, 22], lines: { description: 5, names: 0 }, aside: 3, about: 0, loss: 0.2 },
       { gap: { x: 4, y: 1 }, widths: [24, 20], lines: { description: 2, names: 0 }, aside: 1, about: 0, loss: 0.3 },
       { gap: { x: 3, y: 1 }, widths: [18], lines: { description: 0, names: 0 }, aside: 0, about: 0, loss: 0.4 },
@@ -99,6 +106,8 @@ export const ZOOM_LAYOUTS: Readonly<Record<Zoom, ZoomLayout>> = {
     fitsRoom: false,
     folds: false,
     inset: { x: 4, top: 2, bottom: 2 },
-    densities: [{ gap: { x: 6, y: 2 }, widths: [28], lines: { description: 3, names: 0 }, aside: 3, about: 0, loss: 0 }],
+    densities: [
+      { gap: { x: 6, y: 2 }, widths: [28], lines: { description: 3, names: 0 }, aside: 3, about: 0, loss: 0 },
+    ],
   },
 }

@@ -1,4 +1,4 @@
-import { RGBA, TextAttributes, type OptimizedBuffer } from '@opentui/core'
+import { type OptimizedBuffer, RGBA, TextAttributes } from '@opentui/core'
 
 import type { Point } from '../../../../model/types.ts'
 import type { MapColors } from '../../atoms/colors.ts'
@@ -26,7 +26,8 @@ export class CellGrid implements Size {
     this.colors = colors
     const { ink, paper } = colors
     this.rows = Array.from({ length: height }, () =>
-      Array.from({ length: width }, () => ({ character: ' ', ink, ground: paper, bold: false })))
+      Array.from({ length: width }, () => ({ character: ' ', ink, ground: paper, bold: false })),
+    )
   }
 
   at({ x, y }: Point): Cell | undefined {
@@ -44,7 +45,14 @@ export class CellGrid implements Size {
         let x = start
         for (; x < row.length && looksLike(row[x]!, first); x += 1) text += row[x]!.character
         const ground = first.ground === paper ? open : screenColor(first.ground)
-        buffer.drawText(text, start, y, screenColor(first.ink), ground, first.bold ? TextAttributes.BOLD : TextAttributes.NONE)
+        buffer.drawText(
+          text,
+          start,
+          y,
+          screenColor(first.ink),
+          ground,
+          first.bold ? TextAttributes.BOLD : TextAttributes.NONE,
+        )
         start = x
       }
     }

@@ -25,7 +25,8 @@ function slotOf(name: string, scope: Scope | undefined): string | undefined {
 }
 
 /** The operator of a unary expression, such as `&`, `^` or `@`. */
-const prefix = (node: Node | null) => node?.type === 'unary_operator' ? node.childForFieldName('operator')?.text : undefined
+const prefix = (node: Node | null) =>
+  node?.type === 'unary_operator' ? node.childForFieldName('operator')?.text : undefined
 
 const isField = (node: Node, parent: Node, field: string) => parent.childForFieldName(field)?.id === node.id
 
@@ -58,10 +59,12 @@ const quoted = new Set(['string', 'charlist', 'sigil', 'quoted_atom', 'quoted_ke
 const isLiteral = (node: Node) => quoted.has(node.type) && node.descendantsOfType('interpolation').length === 0
 
 /** `cond` writes conditions and `after` a timeout, not patterns, before their arrows. */
-const declaresVariables = (clause: Node) => clause.parent!.type !== 'after_block' && callName(clause.parent!.parent!) !== 'cond'
+const declaresVariables = (clause: Node) =>
+  clause.parent!.type !== 'after_block' && callName(clause.parent!.parent!) !== 'cond'
 
 /** Inside a pattern, `^name` and what follows `::`, as the `n` of `size(n)`, read existing variables. */
-const readsVariables = (node: Node, child: Node) => prefix(node) === '^' || (operator(node) === '::' && isField(child, node, 'right'))
+const readsVariables = (node: Node, child: Node) =>
+  prefix(node) === '^' || (operator(node) === '::' && isField(child, node, 'right'))
 
 /** In a pattern a name is a new variable of its clause, whatever an enclosing clause calls the same. */
 function slotFor(name: string, scope: Scope, pattern: boolean, reading: Reading): string {
@@ -127,12 +130,16 @@ function functionClause(clause: Node, statements: readonly Node[], reading: Read
  * The declaration line range and tokens of one function, or nothing when no clause has a body, as
  * for `defdelegate`. A clause without a body supplies no tokens. The function's name is left out, because a copy usually has another name.
  */
-export function comparedFunction(clauses: readonly Node[]): { startLine?: number; endLine?: number; tokens?: string[] } {
+export function comparedFunction(clauses: readonly Node[]): {
+  startLine?: number
+  endLine?: number
+  tokens?: string[]
+} {
   const reading: Reading = { tokens: [], variables: 0 }
   for (const clause of clauses) {
     const statements = body(clause)
     if (statements) functionClause(clause, statements, reading)
   }
   if (reading.tokens.length === 0) return {}
-  return { startLine: lineOf(clauses[0]!), endLine: clauses.at(-1)!.endPosition.row + 1, tokens: reading.tokens }
+  return { startLine: lineOf(clauses[0]), endLine: clauses.at(-1)!.endPosition.row + 1, tokens: reading.tokens }
 }

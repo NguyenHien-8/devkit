@@ -1,7 +1,6 @@
-import { clamp as within } from '../grid.ts'
-import { MARGIN, unionRects } from '../grid.ts'
+import { MARGIN, unionRects, clamp as within } from '../grid.ts'
 import type { CellRect, RoutePoint } from '../types.ts'
-import { shadeBehind, type Box } from './boxes.ts'
+import { type Box, shadeBehind } from './boxes.ts'
 import { isColumn, ROOM } from './seam.ts'
 import { innerGround } from './surface.ts'
 

@@ -1,14 +1,8 @@
 import path from 'node:path'
 import type { Command } from 'commander'
-
-import {
-  findGromaRoot,
-  resolveProjectTree,
-  selectMountedProject,
-  type MountedProject,
-} from './project-discovery.ts'
-import { superprojectTreeIfConfigured } from './supergraph.ts'
 import { hasDraftPage } from '../drafts/store.ts'
+import { findGromaRoot, type MountedProject, resolveProjectTree, selectMountedProject } from './project-discovery.ts'
+import { superprojectTreeIfConfigured } from './supergraph.ts'
 import { hasSuperprojectFlow } from './supergraph-flows.ts'
 
 /** Resolves the active Groma repository root from CWD (respecting `.git` boundaries) and optional `--in <project>`. */
@@ -36,7 +30,9 @@ export async function resolveWriteCommandRoot(
   const superTree = await superprojectTreeIfConfigured(target)
   if (superTree !== undefined && !superTree.hasBundle) {
     const keys = superTree.allProjects.map(project => project.key).join(', ')
-    throw new Error(`This superproject mounts multiple repositories (${keys}). Pass --in <project> to select where to write.`)
+    throw new Error(
+      `This superproject mounts multiple repositories (${keys}). Pass --in <project> to select where to write.`,
+    )
   }
   return target
 }
@@ -48,9 +44,7 @@ function formatProjectNode(node: MountedProject, indent = ''): string[] {
 }
 
 export function registerProjectCommands(program: Command): void {
-  const project = program
-    .command('project')
-    .description('Inspect projects registered in the DevKit workspace')
+  const project = program.command('project').description('Inspect projects registered in the DevKit workspace')
 
   project
     .command('list')
@@ -61,20 +55,26 @@ export function registerProjectCommands(program: Command): void {
         const root = await resolveCommandRoot(process.cwd(), program.opts().in)
         const tree = await resolveProjectTree(root)
         if (options.json) {
-          console.log(JSON.stringify({
-            root: tree.root,
-            title: tree.title,
-            projects: tree.allProjects.map(item => ({
-              key: item.key,
-              treePath: item.treePath,
-              title: item.title,
-              path: item.relativePath,
-              root: item.root,
-              found: item.found,
-              ...(item.domainTitle === undefined ? {} : { domainTitle: item.domainTitle }),
-              ...(item.error === undefined ? {} : { error: item.error }),
-            })),
-          }, null, 2))
+          console.log(
+            JSON.stringify(
+              {
+                root: tree.root,
+                title: tree.title,
+                projects: tree.allProjects.map(item => ({
+                  key: item.key,
+                  treePath: item.treePath,
+                  title: item.title,
+                  path: item.relativePath,
+                  root: item.root,
+                  found: item.found,
+                  ...(item.domainTitle === undefined ? {} : { domainTitle: item.domainTitle }),
+                  ...(item.error === undefined ? {} : { error: item.error }),
+                })),
+              },
+              null,
+              2,
+            ),
+          )
           return
         }
         if (tree.children.length === 0) {

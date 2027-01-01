@@ -1,6 +1,6 @@
-import { lazyLanguage } from '../../tree-sitter.ts'
-import { Parser, type Node, type Tree } from 'web-tree-sitter'
+import { type Node, Parser, type Tree } from 'web-tree-sitter'
 import runtime from 'web-tree-sitter/web-tree-sitter.wasm' with { type: 'file' }
+import { lazyLanguage } from '../../tree-sitter.ts'
 import grammar from '../grammar/tree-sitter-cpp.wasm' with { type: 'file' }
 
 export type Syntax = Node
@@ -15,7 +15,9 @@ export async function cppTree(source: string): Promise<Tree> {
     const tree = parser.parse(source)
     if (!tree) throw new Error('cpp: Parser returned no syntax tree.')
     return tree
-  } finally { parser.delete() }
+  } finally {
+    parser.delete()
+  }
 }
 
 export async function parseCpp(file: string, source: string): Promise<Tree> {
@@ -45,17 +47,33 @@ export function functionName(node: Syntax): Syntax | undefined {
     if (current.type === 'qualified_identifier') return functionName(field(current, 'name')!) ? current : undefined
     const next: Syntax | null | undefined = field(current, 'declarator') ?? current.namedChildren[0]
     if (current.type === 'function_declarator' && next && named(next)) return next
-    if (!['function_declarator', 'pointer_declarator', 'reference_declarator', 'parenthesized_declarator'].includes(current.type)) return undefined
+    if (
+      !['function_declarator', 'pointer_declarator', 'reference_declarator', 'parenthesized_declarator'].includes(
+        current.type,
+      )
+    )
+      return undefined
     current = next ?? undefined
   }
 }
 
 function named(node: Syntax): boolean {
-  return ['identifier', 'field_identifier', 'qualified_identifier', 'destructor_name', 'operator_name', 'template_function'].includes(node.type)
+  return [
+    'identifier',
+    'field_identifier',
+    'qualified_identifier',
+    'destructor_name',
+    'operator_name',
+    'template_function',
+  ].includes(node.type)
 }
 
 function operatorName(node: Syntax): string {
-  const tokens = node.children.filter(child => child.type !== 'comment').slice(1).map(child => child.text).join('')
+  const tokens = node.children
+    .filter(child => child.type !== 'comment')
+    .slice(1)
+    .map(child => child.text)
+    .join('')
   return `operator${/^[a-z_]/.test(tokens) ? ' ' : ''}${tokens}`
 }
 
@@ -65,10 +83,12 @@ function targetTokens(node: Syntax, end: number): string[] {
 }
 
 function conversionName(node: Syntax): string {
-  const parameters = field(node, 'declarator')!.descendantsOfType('parameter_list')[0]!
+  const parameters = field(node, 'declarator')!.descendantsOfType('parameter_list')[0]
   const tokens = targetTokens(node, parameters.startIndex).slice(1)
-  const target = tokens.reduce((text, token) => text
-    + (/[\p{ID_Continue}]$/u.test(text) && /^[\p{ID_Continue}]/u.test(token) ? ' ' : '') + token, '')
+  const target = tokens.reduce(
+    (text, token) => text + (/[\p{ID_Continue}]$/u.test(text) && /^[\p{ID_Continue}]/u.test(token) ? ' ' : '') + token,
+    '',
+  )
   return `operator ${target}`
 }
 
@@ -79,18 +99,44 @@ export function nameParts(node: Syntax): { name: string; qualifier: string[]; li
     const scope = field(node, 'scope')
     return { ...nested, qualifier: [...(scope ? [scope.text] : []), ...nested.qualifier] }
   }
-  const name = node.type === 'operator_cast' ? conversionName(node) : node.type === 'operator_name' ? operatorName(node) : node.text
+  const name =
+    node.type === 'operator_cast'
+      ? conversionName(node)
+      : node.type === 'operator_name'
+        ? operatorName(node)
+        : node.text
   return { name, qualifier: [], line: node.startPosition.row + 1 }
 }
 
 export const typeKinds = new Set(['class_specifier', 'struct_specifier', 'union_specifier', 'enum_specifier'])
 export const conditionalKinds = new Set([
-  'preproc_if', 'preproc_ifdef', 'preproc_elif', 'preproc_else',
-  'preproc_if_binary_tail', 'preproc_else_binary_tail', 'preproc_if_function_header', 'preproc_else_function_header',
-  'preproc_if_expression', 'preproc_else_expression', 'preproc_if_initializer', 'preproc_else_initializer',
-  'preproc_if_attribute', 'preproc_else_attribute', 'preproc_if_empty', 'preproc_else_empty',
-  'preproc_if_list', 'preproc_else_list', 'preproc_if_string', 'preproc_else_string',
-  'preproc_if_constructor', 'preproc_else_constructor', 'preproc_if_type', 'preproc_else_type',
-  'preproc_if_call_tail', 'preproc_else_call_tail', 'conditional_if_statement',
-  'conditional_try_statement', 'conditional_linkage_specification',
+  'preproc_if',
+  'preproc_ifdef',
+  'preproc_elif',
+  'preproc_else',
+  'preproc_if_binary_tail',
+  'preproc_else_binary_tail',
+  'preproc_if_function_header',
+  'preproc_else_function_header',
+  'preproc_if_expression',
+  'preproc_else_expression',
+  'preproc_if_initializer',
+  'preproc_else_initializer',
+  'preproc_if_attribute',
+  'preproc_else_attribute',
+  'preproc_if_empty',
+  'preproc_else_empty',
+  'preproc_if_list',
+  'preproc_else_list',
+  'preproc_if_string',
+  'preproc_else_string',
+  'preproc_if_constructor',
+  'preproc_else_constructor',
+  'preproc_if_type',
+  'preproc_else_type',
+  'preproc_if_call_tail',
+  'preproc_else_call_tail',
+  'conditional_if_statement',
+  'conditional_try_statement',
+  'conditional_linkage_specification',
 ])

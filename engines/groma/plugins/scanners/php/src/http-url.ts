@@ -1,5 +1,5 @@
 import type { HttpRequestSegment } from '@groma/scanner'
-import { calledFunction, field, list, type Fields } from './syntax.ts'
+import { calledFunction, type Fields, field, list } from './syntax.ts'
 
 /**
  * Text the source proves, a computed value it does not, or a base the application reads from
@@ -15,7 +15,14 @@ export type Constants = (reference: Fields) => string | undefined
 
 /** Calls that answer with this site's own root, which the scanner cannot resolve to text. */
 const baseCalls = new Set([
-  'rest_url', 'get_rest_url', 'home_url', 'get_home_url', 'site_url', 'get_site_url', 'admin_url', 'get_admin_url',
+  'rest_url',
+  'get_rest_url',
+  'home_url',
+  'get_home_url',
+  'site_url',
+  'get_site_url',
+  'admin_url',
+  'get_admin_url',
 ])
 
 /**
@@ -34,7 +41,8 @@ function baseCallParts(node: Fields, constants: Constants): TextPart[] | undefin
 export function textParts(node: Fields | undefined, constants: Constants): TextPart[] {
   if (node === undefined) return [{ kind: 'computed' }]
   if (node.kind === 'string' || node.kind === 'nowdoc') return [{ kind: 'literal', value: String(node.value) }]
-  if (node.kind === 'encapsed') return list(node, 'value').flatMap(part => textParts(field(part, 'expression'), constants))
+  if (node.kind === 'encapsed')
+    return list(node, 'value').flatMap(part => textParts(field(part, 'expression'), constants))
   if (node.kind === 'bin' && node.type === '.') {
     return [...textParts(field(node, 'left'), constants), ...textParts(field(node, 'right'), constants)]
   }
@@ -130,16 +138,26 @@ export const unresolvedRoute: RouteText = { text: '', resolved: false }
 export function routeText(node: Fields | undefined, constants: Constants): RouteText {
   const parts = textParts(node, constants)
   const unresolved = parts.findIndex(part => part.kind !== 'literal')
-  const literal = parts.slice(0, unresolved < 0 ? parts.length : unresolved)
-    .map(part => (part as { value: string }).value).join('')
-  return unresolved < 0 ? { text: literal, resolved: true } : { text: literal.slice(0, literal.lastIndexOf('/') + 1), resolved: false }
+  const literal = parts
+    .slice(0, unresolved < 0 ? parts.length : unresolved)
+    .map(part => (part as { value: string }).value)
+    .join('')
+  return unresolved < 0
+    ? { text: literal, resolved: true }
+    : { text: literal.slice(0, literal.lastIndexOf('/') + 1), resolved: false }
 }
 
 /** One route from its parts in order; the first unresolved part ends it. */
 export function joinRoutes(...parts: RouteText[]): RouteText {
   const end = parts.findIndex(part => !part.resolved)
   const stated = end < 0 ? parts : parts.slice(0, end + 1)
-  return { text: stated.map(part => part.text).filter(text => text !== '').join('/'), resolved: end < 0 }
+  return {
+    text: stated
+      .map(part => part.text)
+      .filter(text => text !== '')
+      .join('/'),
+    resolved: end < 0,
+  }
 }
 
 /** Characters the fact format accepts in literal text; other text cannot be reported as a literal. */

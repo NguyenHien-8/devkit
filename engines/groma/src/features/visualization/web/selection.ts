@@ -1,5 +1,12 @@
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  AnnotatedGroup,
+  ArchitectureDraft,
+  ArchitectureGraph,
+  WorkItem,
+} from '../../model/types.ts'
 import type { Zone } from '../layout/types.ts'
-import type { AnnotatedArchitectureModel, AnnotatedElement, AnnotatedGroup, ArchitectureDraft, ArchitectureGraph, WorkItem } from '../../model/types.ts'
 
 export type Selection =
   | { kind: 'none' }
@@ -40,7 +47,12 @@ export function selectOne(id: string): Selection {
 }
 
 /** A plain pick selects one target. An additive pick toggles it in order, except that a group is always selected alone. */
-export function selectArchitecture(selection: Selection, id: string, additive: boolean, groups: readonly AnnotatedGroup[]): Selection {
+export function selectArchitecture(
+  selection: Selection,
+  id: string,
+  additive: boolean,
+  groups: readonly AnnotatedGroup[],
+): Selection {
   const selected = selectedArchitecture(selection)
   const picksGroup = groups.some(group => group.id === id)
   const groupIsSelected = groups.some(group => selected.includes(group.id))
@@ -65,18 +77,29 @@ export function selectedDraft(selection: Selection, world: AnnotatedArchitecture
 
 /** True when the id names something the map can select: stored architecture or the derived placement group. */
 export function isKnownArchitecture(id: string, world: ArchitectureGraph, zones: readonly Zone[]): boolean {
-  return world.elements.some(element => element.representationId === id)
-    || world.groups.some(group => group.id === id)
-    || world.relationships.some(relationship => relationship.id === id)
-    || zones.some(zone => zone.unidentifiedContainer && zone.key === id)
+  return (
+    world.elements.some(element => element.representationId === id) ||
+    world.groups.some(group => group.id === id) ||
+    world.relationships.some(relationship => relationship.id === id) ||
+    zones.some(zone => zone.unidentifiedContainer && zone.key === id)
+  )
 }
 
 /** System surfaces first release a component selection so large islands offer room to deselect. */
-export function selectMapArchitecture(selection: Selection, id: string, additive: boolean, world: ArchitectureGraph): Selection {
+export function selectMapArchitecture(
+  selection: Selection,
+  id: string,
+  additive: boolean,
+  world: ArchitectureGraph,
+): Selection {
   const target = world.elements.find(element => element.representationId === id)
   const selected = selectedArchitecture(selection)
-  if (!additive && target?.kind === 'system' && !target.external
-    && world.elements.some(element => element.kind === 'component' && selected.includes(element.representationId))) {
+  if (
+    !additive &&
+    target?.kind === 'system' &&
+    !target.external &&
+    world.elements.some(element => element.kind === 'component' && selected.includes(element.representationId))
+  ) {
     return noSelection
   }
   return selectArchitecture(selection, id, additive, world.groups)
@@ -92,12 +115,22 @@ export function retainSelection(selection: Selection, known: (id: string) => boo
 
 /** Another revision keeps a selected element, group or draft. A relationship's id is its position in that revision, so it is dropped. */
 export function retainAcrossRevisions(selection: Selection, world: AnnotatedArchitectureModel): Selection {
-  return retainSelection(selection, id => world.elements.some(element => element.representationId === id)
-    || world.groups.some(group => group.id === id) || draftWithId(id, world) !== undefined)
+  return retainSelection(
+    selection,
+    id =>
+      world.elements.some(element => element.representationId === id) ||
+      world.groups.some(group => group.id === id) ||
+      draftWithId(id, world) !== undefined,
+  )
 }
 
 /** Keep only targets that still exist in the updated architecture or work list. */
-export function retainLiveSelection(selection: Selection, world: AnnotatedArchitectureModel, zones: readonly Zone[], work: readonly WorkItem[]): Selection {
+export function retainLiveSelection(
+  selection: Selection,
+  world: AnnotatedArchitectureModel,
+  zones: readonly Zone[],
+  work: readonly WorkItem[],
+): Selection {
   if (selection.kind === 'task') return retainSelection(selection, id => work.some(task => task.id === id))
   if (selection.kind === 'flow') return retainSelection(selection, id => world.flows.some(flow => flow.id === id))
   if (selection.kind === 'draft') return retainSelection(selection, id => draftWithId(id, world) !== undefined)

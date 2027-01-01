@@ -33,19 +33,26 @@ export function paintSelection(
   // An open write view stays across repaints while the pane may write. On another revision it gives way to reading.
   if (writes !== undefined && isWriteViewOpen(host, key)) return true
   host.querySelector('.meta')!.textContent = 'Selection'
-  host.querySelector('h1')!.textContent = `${members.length} ${nounOf(members.map(member => kindLabel(member.kind, member.external)))}`
+  host.querySelector('h1')!.textContent =
+    `${members.length} ${nounOf(members.map(member => kindLabel(member.kind, member.external)))}`
   host.querySelector('.tabs')!.replaceChildren()
   const body = host.querySelector('.body')!
   const groupOf = new Map(world.groups.map(group => [group.id, group]))
-  body.replaceChildren(elementLinks(members.map(member => ({
-    ...inspectedChild(member),
-    group: groupOf.get(member.group ?? ''),
-  })), onSelect))
+  body.replaceChildren(
+    elementLinks(
+      members.map(member => ({
+        ...inspectedChild(member),
+        group: groupOf.get(member.group ?? ''),
+      })),
+      onSelect,
+    ),
+  )
   if (writes === undefined) return true
   const fields = sharedElementFields(members, knownTags(world))
   const entries = [editEntry(fields, writes.onEdit)]
   const components = writes.components
-  if (components !== undefined) entries.push(groupEntry(components.onGroup), combineEntry(members, components.onCombine))
+  if (components !== undefined)
+    entries.push(groupEntry(components.onGroup), combineEntry(members, components.onCombine))
   paintWriteEntries(host, key, entries, writes.onRead)
   return true
 }

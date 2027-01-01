@@ -10,7 +10,12 @@ export const settingsDialogCss = `
   @media (max-width: 640px) { .settings-dialog { width: calc(100vw - 16px); padding: 16px; } }
 `
 
-export function createSettingsDialog(id: string, title: string, content: string, options: { onClose?: () => void } = {}) {
+export function createSettingsDialog(
+  id: string,
+  title: string,
+  content: string,
+  options: { onClose?: () => void } = {},
+) {
   const dialog = document.createElement('dialog')
   dialog.id = id
   dialog.className = 'settings-dialog'
@@ -26,8 +31,19 @@ export function createSettingsDialog(id: string, title: string, content: string,
     if (opener && opener.getClientRects().length > 0) opener.focus()
     else document.getElementById('settings-toggle')?.focus()
   }
-  dialog.addEventListener('cancel', event => { event.preventDefault(); close() })
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault()
+    close()
+  })
   dialog.addEventListener('keydown', event => event.stopPropagation())
   dialog.querySelector('[data-close]')!.addEventListener('click', close)
-  return { dialog, close, open(button: HTMLElement) { opener = button; dialog.showModal(); if (button.tagName === 'BUTTON') button.setAttribute('aria-expanded', 'true') } }
+  return {
+    dialog,
+    close,
+    open(button: HTMLElement) {
+      opener = button
+      dialog.showModal()
+      if (button.tagName === 'BUTTON') button.setAttribute('aria-expanded', 'true')
+    },
+  }
 }

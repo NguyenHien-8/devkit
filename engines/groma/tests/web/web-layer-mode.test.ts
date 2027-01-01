@@ -1,30 +1,31 @@
-import { createMapMotion } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
-import assert from 'node:assert/strict'
-
 import { test } from 'bun:test'
-
+import assert from 'node:assert/strict'
 import { projectScene } from '../../src/features/visualization/web/iso/projection/project.ts'
 import { sceneAtSeparation } from '../../src/features/visualization/web/iso/projection/separation.ts'
 import {
   EXPLODED_POSE,
   NESTED_POSE,
-  OVERHEAD_POSE,
   ORBIT_DURATION_MS,
+  OVERHEAD_POSE,
   PLAN_DURATION_MS,
 } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
+import { createMapMotion } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 import { box, uses, worldOf } from '../support/helpers.ts'
 
 function sourceScene() {
   const bounds = { x: 0, y: 0, width: 1, height: 1 }
-  const world = worldOf([
-    box('person', 'actor', bounds),
-    box('product', 'system', bounds, { children: ['observed:service'] }),
-    box('service', 'container', bounds, {
-      parent: 'observed:product',
-      children: ['observed:part'],
-    }),
-    box('part', 'component', bounds, { parent: 'observed:service' }),
-  ], [uses('starts', 'person', 'part')])
+  const world = worldOf(
+    [
+      box('person', 'actor', bounds),
+      box('product', 'system', bounds, { children: ['observed:service'] }),
+      box('service', 'container', bounds, {
+        parent: 'observed:product',
+        children: ['observed:part'],
+      }),
+      box('part', 'component', bounds, { parent: 'observed:service' }),
+    ],
+    [uses('starts', 'person', 'part')],
+  )
   return projectScene(world.sheet)
 }
 
@@ -38,11 +39,10 @@ test.concurrent('F2 motion reaches both mode poses and drives the displayed sepa
   assert.ok(motion.pose.separation > 0 && motion.pose.separation < 1)
   assert.equal(motion.step(ORBIT_DURATION_MS), false)
   assert.deepEqual(motion.pose, EXPLODED_POSE)
-  assert.deepEqual(sceneAtSeparation(sourceScene(), motion.pose.separation).layerPlanes.map(plane => plane.layer), [
-    'system',
-    'container',
-    'component',
-  ])
+  assert.deepEqual(
+    sceneAtSeparation(sourceScene(), motion.pose.separation).layerPlanes.map(plane => plane.layer),
+    ['system', 'container', 'component'],
+  )
 
   motion.toggleLayers(ORBIT_DURATION_MS, false)
   assert.equal(motion.view, 'iso')
@@ -87,7 +87,11 @@ test.concurrent('changing destination preserves the displayed pose and reduced m
   assert.deepEqual(motion.pose, flattening)
   motion.step(ORBIT_DURATION_MS / 2 + PLAN_DURATION_MS * 1.5)
   assert.deepEqual(motion.pose, NESTED_POSE)
-  for (const [view, pose] of [['2d', OVERHEAD_POSE], ['layers', EXPLODED_POSE], ['iso', NESTED_POSE]] as const) {
+  for (const [view, pose] of [
+    ['2d', OVERHEAD_POSE],
+    ['layers', EXPLODED_POSE],
+    ['iso', NESTED_POSE],
+  ] as const) {
     assert.equal(motion.choose(view, 5000, false), false)
     assert.deepEqual(motion.pose, pose)
     assert.equal(motion.step(6000), false)
@@ -100,14 +104,14 @@ test.concurrent('exploded projection separates the three levels without changing
   const exploded = sceneAtSeparation(source, 1)
   const sourceIsland = source.islands.find(item => item.island.kind === 'system')!
   const liftedIsland = exploded.islands.find(item => item.island.kind === 'system')!
-  const sourceSlab = source.slabs[0]!
-  const liftedSlab = exploded.slabs[0]!
+  const sourceSlab = source.slabs[0]
+  const liftedSlab = exploded.slabs[0]
   const sourceComponent = source.buildings.find(item => item.building.kind === 'component')!
   const liftedComponent = exploded.buildings.find(item => item.building.kind === 'component')!
-  const slabPoint = sourceSlab.faces[0]!.points[0]!
-  const liftedSlabPoint = liftedSlab.faces[0]!.points[0]!
-  const componentPoint = sourceComponent.floors[0]![0]!.points[0]!
-  const liftedComponentPoint = liftedComponent.floors[0]![0]!.points[0]!
+  const slabPoint = sourceSlab.faces[0].points[0]
+  const liftedSlabPoint = liftedSlab.faces[0].points[0]
+  const componentPoint = sourceComponent.floors[0][0].points[0]
+  const liftedComponentPoint = liftedComponent.floors[0][0].points[0]
 
   assert.deepEqual(liftedIsland.polygon, sourceIsland.polygon)
   assert.equal(liftedSlabPoint.x, slabPoint.x)
@@ -129,12 +133,12 @@ test.concurrent('exploded projection separates the three levels without changing
 test.concurrent('a relationship joins endpoints that live on different planes', () => {
   const source = sourceScene()
   const exploded = sceneAtSeparation(source, 1)
-  const sourceRoute = source.routes[0]!
-  const route = exploded.routes[0]!
+  const sourceRoute = source.routes[0]
+  const route = exploded.routes[0]
 
   assert.equal(route.lifts.length, 1)
-  assert.deepEqual(route.lifts[0]!.from, sourceRoute.points[0])
-  assert.deepEqual(route.lifts[0]!.to, route.points[0])
-  assert.equal(route.lifts[0]!.from.x, route.lifts[0]!.to.x)
-  assert.ok(route.lifts[0]!.to.y < route.lifts[0]!.from.y)
+  assert.deepEqual(route.lifts[0].from, sourceRoute.points[0])
+  assert.deepEqual(route.lifts[0].to, route.points[0])
+  assert.equal(route.lifts[0].from.x, route.lifts[0].to.x)
+  assert.ok(route.lifts[0].to.y < route.lifts[0].from.y)
 })

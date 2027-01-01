@@ -1,9 +1,15 @@
 import { resolveGroups } from '../model/group-model.ts'
+import type {
+  ArchitectureDraft,
+  ArchitectureGroup,
+  ArchitectureModel,
+  ArchitectureRecords,
+  DraftRecord,
+} from '../model/types.ts'
 import { requireGromaMapping } from '../okf/okf-profile.ts'
-import type { ArchitectureDraft, ArchitectureGroup, ArchitectureModel, ArchitectureRecords, DraftRecord } from '../model/types.ts'
-import { currentParts, type CurrentParts } from './names.ts'
+import { type CurrentParts, currentParts } from './names.ts'
 import type { PageProblem } from './page.ts'
-import { draftIdOf, HELD_BY_DRAFT, resolvePage, type ResolvedPage } from './resolve.ts'
+import { draftIdOf, HELD_BY_DRAFT, type ResolvedPage, resolvePage } from './resolve.ts'
 import { draftPlanText } from './write-page.ts'
 
 /** The draft pages of a project and what they are read against. */
@@ -16,9 +22,15 @@ export interface StoredDrafts {
   holders: ReadonlyMap<string, string>
 }
 
-export function recordHolders(records: ArchitectureRecords, elements: ArchitectureModel['elements']): Map<string, string> {
+export function recordHolders(
+  records: ArchitectureRecords,
+  elements: ArchitectureModel['elements'],
+): Map<string, string> {
   const holders = new Map(elements.map(element => [element.id, 'an element']))
-  for (const [holder, documents] of [['a flow', records.flows], ['a group', records.groups]] as const) {
+  for (const [holder, documents] of [
+    ['a flow', records.flows],
+    ['a group', records.groups],
+  ] as const) {
     for (const document of documents) {
       const { id } = requireGromaMapping(document.frontmatter, document.sourceFilename)
       if (typeof id === 'string') holders.set(id, holder)
@@ -32,9 +44,15 @@ export function recordHolders(records: ArchitectureRecords, elements: Architectu
 }
 
 export function storedDrafts(
-  records: ArchitectureRecords, model: ArchitectureModel, groups: readonly ArchitectureGroup[] = resolveGroups(records.groups, model),
+  records: ArchitectureRecords,
+  model: ArchitectureModel,
+  groups: readonly ArchitectureGroup[] = resolveGroups(records.groups, model),
 ): StoredDrafts {
-  return { records: records.drafts, current: currentParts({ ...model, groups }), holders: recordHolders(records, model.elements) }
+  return {
+    records: records.drafts,
+    current: currentParts({ ...model, groups }),
+    holders: recordHolders(records, model.elements),
+  }
 }
 
 /** The lines at fault, each with its number and the form that works. */
@@ -72,7 +90,8 @@ export function resolvePages(stored: StoredDrafts): ResolvedPage[] {
 export function draftsIn(stored: StoredDrafts): ArchitectureDraft[] {
   return resolvePages(stored).map(({ draft, problems }) => {
     const atFault = problems.filter(problem => !problem.tolerated)
-    if (atFault.length > 0) return { ...draft, parts: [], connections: [], flows: [], places: {}, problem: problemText(atFault) }
+    if (atFault.length > 0)
+      return { ...draft, parts: [], connections: [], flows: [], places: {}, problem: problemText(atFault) }
     return { ...draft, plan: draftPlanText(draft, stored.current) }
   })
 }

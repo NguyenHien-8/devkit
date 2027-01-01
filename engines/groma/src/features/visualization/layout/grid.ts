@@ -25,10 +25,7 @@ export function translate(rect: CellRect, dx: number, dy: number): CellRect {
 }
 
 /** Centres a footprint on the same vertical axis as its complete building envelope. */
-export function centredRect(
-  envelope: CellRect,
-  footprint: Pick<CellRect, 'w' | 'd'>,
-): CellRect {
+export function centredRect(envelope: CellRect, footprint: Pick<CellRect, 'w' | 'd'>): CellRect {
   return {
     gx: envelope.gx + (envelope.w - footprint.w) / 2,
     gy: envelope.gy + (envelope.d - footprint.d) / 2,
@@ -37,10 +34,12 @@ export function centredRect(
 }
 
 export function contains(outer: CellRect, inner: CellRect): boolean {
-  return inner.gx >= outer.gx
-    && inner.gy >= outer.gy
-    && inner.gx + inner.w <= outer.gx + outer.w
-    && inner.gy + inner.d <= outer.gy + outer.d
+  return (
+    inner.gx >= outer.gx &&
+    inner.gy >= outer.gy &&
+    inner.gx + inner.w <= outer.gx + outer.w &&
+    inner.gy + inner.d <= outer.gy + outer.d
+  )
 }
 
 export function overlaps(a: CellRect, b: CellRect): boolean {
@@ -49,10 +48,10 @@ export function overlaps(a: CellRect, b: CellRect): boolean {
 
 export function unionRects(rects: readonly CellRect[]): CellRect | null {
   if (rects.length === 0) return null
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
   for (const rect of rects) {
     minX = Math.min(minX, rect.gx)
     minY = Math.min(minY, rect.gy)

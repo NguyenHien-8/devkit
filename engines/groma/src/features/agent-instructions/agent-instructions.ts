@@ -23,18 +23,21 @@ This map covers the project's parts, files, connections, and flows. It can be in
 <!-- groma:end -->`
 
 /** Printed above the guide index while the stored architecture is still an uncurated first scan. */
-export const firstScanAgentNote = 'This architecture is still its first scan: no element has a description or an overview yet. '
-  + 'Ask the user whether they want you to curate it.'
+export const firstScanAgentNote =
+  'This architecture is still its first scan: no element has a description or an overview yet. ' +
+  'Ask the user whether they want you to curate it.'
 
 /** Guides printed by name; running the command without a name prints the index that routes to them. */
 export const agentGuideNames = ['draft', 'inspect', 'structure', 'describe', 'relationships', 'devkit'] as const
 
 // Source runs and the engine build read the same guides, independently of the caller's working directory.
-export const agentGuideSourceDirectory = path.resolve(import.meta.dir, '../../../../../docs/architecture/agent-instructions')
+export const agentGuideSourceDirectory = path.resolve(
+  import.meta.dir,
+  '../../../../../docs/architecture/agent-instructions',
+)
 
 function guideSource(name: string): string {
-  return compiledAsset('docs', 'agent-instructions', `${name}.md`)
-    ?? path.join(agentGuideSourceDirectory, `${name}.md`)
+  return compiledAsset('docs', 'agent-instructions', `${name}.md`) ?? path.join(agentGuideSourceDirectory, `${name}.md`)
 }
 
 /** The index when no guide is named, a named guide's Markdown, or undefined for an unknown name. */
@@ -48,15 +51,17 @@ function missingFile(error: unknown): boolean {
 }
 
 async function existingInstructionFiles(repositoryRoot: string): Promise<string[]> {
-  const files = await Promise.all(instructionFiles.map(async name => {
-    const file = path.join(repositoryRoot, name)
-    try {
-      return { file, target: await realpath(file) }
-    } catch (error) {
-      if (missingFile(error)) return undefined
-      throw error
-    }
-  }))
+  const files = await Promise.all(
+    instructionFiles.map(async name => {
+      const file = path.join(repositoryRoot, name)
+      try {
+        return { file, target: await realpath(file) }
+      } catch (error) {
+        if (missingFile(error)) return undefined
+        throw error
+      }
+    }),
+  )
   const targets = new Set<string>()
   return files.flatMap(candidate => {
     if (candidate === undefined || targets.has(candidate.target)) return []
@@ -101,15 +106,15 @@ export async function refreshAgentInstructions(repositoryRoot: string): Promise<
 
 export async function initializeAgentInstructions(repositoryRoot: string): Promise<void> {
   const existing = await existingInstructionFiles(repositoryRoot)
-  const files = existing.length > 0
-    ? existing
-    : [path.join(repositoryRoot, 'AGENTS.md')]
-  await Promise.all(files.map(async file => {
-    const content = await readFile(file, 'utf8').catch(error => {
-      if (missingFile(error)) return ''
-      throw error
-    })
-    const reconciled = reconcileManagedBlock(content)
-    if (reconciled !== content) await writeFile(file, reconciled)
-  }))
+  const files = existing.length > 0 ? existing : [path.join(repositoryRoot, 'AGENTS.md')]
+  await Promise.all(
+    files.map(async file => {
+      const content = await readFile(file, 'utf8').catch(error => {
+        if (missingFile(error)) return ''
+        throw error
+      })
+      const reconciled = reconcileManagedBlock(content)
+      if (reconciled !== content) await writeFile(file, reconciled)
+    }),
+  )
 }

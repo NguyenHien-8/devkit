@@ -37,15 +37,22 @@ test.concurrent('Phoenix routes become endpoints with their scope prefixes, hand
       // A second Phoenix router serves under the path that forwards to it, so its own routes are not reported at the root.
       [18, '*', blocked('/backoffice'), '(module)'],
     ])
-    expect(observation.httpEndpoints!.every(endpoint => endpoint.order!.application === 'lib/portal_web/router.ex')).toBeTrue()
+    expect(
+      observation.httpEndpoints!.every(endpoint => endpoint.order!.application === 'lib/portal_web/router.ex'),
+    ).toBeTrue()
   })
 }, 60000)
 
 test.concurrent('discovery reports Elixir from the Mix project and Phoenix from its router file', async () => {
   await withFixture('elixir-phoenix', {}, async root => {
-    const discovery = await discoverScanners(root, {}, officialScannerCatalog.filter(item => item.id === 'elixir'))
+    const discovery = await discoverScanners(
+      root,
+      {},
+      officialScannerCatalog.filter(item => item.id === 'elixir'),
+    )
     expect(discovery.findings.map(finding => [finding.technology, finding.file, finding.version])).toEqual([
-      ['phoenix', 'lib/portal_web/router.ex', undefined], ['elixir', 'mix.exs', '~> 1.17'],
+      ['phoenix', 'lib/portal_web/router.ex', undefined],
+      ['elixir', 'mix.exs', '~> 1.17'],
     ])
   })
 }, 60000)

@@ -21,10 +21,14 @@ async function runPackageManager(directory: string, args: string[], registry?: s
     // Bun ignores certificates installed in the operating system unless NODE_USE_SYSTEM_CA is 1. A company often
     // installs the certificate of its proxy only there. The user's own value follows, so it wins.
     env: { NODE_USE_SYSTEM_CA: '1', ...process.env, BUN_BE_BUN: '1' },
-    stdout: 'pipe', stderr: 'pipe', signal,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    signal,
   })
   const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited, new Response(child.stdout).text(), new Response(child.stderr).text(),
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
   ])
   return { exitCode, stdout, stderr }
 }
@@ -50,21 +54,40 @@ export async function readPublishedRelease<Manifest>(
   try {
     await writeFile(path.join(project, 'package.json'), '{}\n')
     const specifier = version === undefined ? name : `${name}@${version}`
-    const { exitCode, stdout, stderr } = await runPackageManager(project, ['pm', 'view', specifier, '--json'], registry, signal)
+    const { exitCode, stdout, stderr } = await runPackageManager(
+      project,
+      ['pm', 'view', specifier, '--json'],
+      registry,
+      signal,
+    )
     if (exitCode === 0) return JSON.parse(stdout)
     // Bun prints the unlisted-version answer as JSON on stdout; registry and network errors are text on stderr.
     if (stdout.includes('No matching version found')) return undefined
-    throw new Error(`${name}: could not read its published releases. Check the package name, your connection and registry access, then retry.\n${stderr.trim() || `exit ${exitCode}`}`)
+    throw new Error(
+      `${name}: could not read its published releases. Check the package name, your connection and registry access, then retry.\n${stderr.trim() || `exit ${exitCode}`}`,
+    )
   } finally {
     await rm(project, { recursive: true, force: true })
   }
 }
 
 /** Download the dependencies of the package.json in `directory`. `source` names them in the error. */
-export async function installDependencies(directory: string, source: string, registry?: string, signal?: AbortSignal): Promise<void> {
+export async function installDependencies(
+  directory: string,
+  source: string,
+  registry?: string,
+  signal?: AbortSignal,
+): Promise<void> {
   // A release selected by pm view can be newer than install's cached registry manifest.
-  const { exitCode, stderr } = await runPackageManager(directory, ['install', '--ignore-scripts', '--no-cache'], registry, signal)
+  const { exitCode, stderr } = await runPackageManager(
+    directory,
+    ['install', '--ignore-scripts', '--no-cache'],
+    registry,
+    signal,
+  )
   if (exitCode !== 0) {
-    throw new Error(`Could not download ${source}. Check your connection and registry access, then retry.\n${stderr.trim() || `exit ${exitCode}`}`)
+    throw new Error(
+      `Could not download ${source}. Check your connection and registry access, then retry.\n${stderr.trim() || `exit ${exitCode}`}`,
+    )
   }
 }

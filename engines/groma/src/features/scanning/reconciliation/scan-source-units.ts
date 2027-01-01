@@ -12,7 +12,8 @@ export function sourceUnitGroups<Owner extends { id: string }>(
   observations: readonly ScanObservation[],
   ownerByFile: ReadonlyMap<string, Owner>,
 ): { units: { unit: ScanSourceUnit; owner?: Owner }[]; diagnostics: ScanDiagnostic[] } {
-  const proposed = observations.flatMap(observation => observation.sourceUnits ?? [])
+  const proposed = observations
+    .flatMap(observation => observation.sourceUnits ?? [])
     .filter(unit => unit.files.length > 1)
     .sort((a, b) => a.primary.localeCompare(b.primary))
   const unique = new Map(proposed.map(unit => [JSON.stringify([...unit.files].sort()), unit]))
@@ -24,14 +25,24 @@ export function sourceUnitGroups<Owner extends { id: string }>(
   const units: { unit: ScanSourceUnit; owner?: Owner }[] = []
   for (const unit of unique.values()) {
     if (unit.files.some(file => memberships.get(file)! > 1)) {
-      diagnostics.push(conflict('shared-source-unit-file', unit.primary,
-        `Overlapping source units need review; ownership retained: ${unit.files.join(', ')}`))
+      diagnostics.push(
+        conflict(
+          'shared-source-unit-file',
+          unit.primary,
+          `Overlapping source units need review; ownership retained: ${unit.files.join(', ')}`,
+        ),
+      )
       continue
     }
     const owners = unit.files.flatMap(file => ownerByFile.get(file) ?? [])
     if (new Set(owners.map(owner => owner.id)).size > 1) {
-      diagnostics.push(conflict('conflicting-source-unit-owners', unit.primary,
-        `Source unit has different existing owners; ownership retained: ${unit.files.join(', ')}`))
+      diagnostics.push(
+        conflict(
+          'conflicting-source-unit-owners',
+          unit.primary,
+          `Source unit has different existing owners; ownership retained: ${unit.files.join(', ')}`,
+        ),
+      )
       continue
     }
     units.push({ unit, owner: owners[0] })

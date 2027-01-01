@@ -21,7 +21,9 @@ function segment(text: string, last: boolean): HttpEndpointSegment | undefined {
   }
   // A glob takes the remaining segments, also none. Phoenix allows it only at the end and without a suffix.
   if (!last || after) return undefined
-  return before ? { kind: 'catch-all', name, optional: true, constrained: true } : { kind: 'catch-all', name, optional: true }
+  return before
+    ? { kind: 'catch-all', name, optional: true, constrained: true }
+    : { kind: 'catch-all', name, optional: true }
 }
 
 /** The segments a literal path pattern states; undefined when the text is not a pattern Phoenix accepts. */
@@ -29,7 +31,7 @@ export function routeSegments(pattern: string | undefined): HttpEndpointSegment[
   if (pattern === undefined) return undefined
   const parts = pattern.split('/').filter(part => part !== '')
   const segments = parts.map((part, index) => segment(part, index === parts.length - 1))
-  return segments.every(found => found !== undefined) ? segments as HttpEndpointSegment[] : undefined
+  return segments.every(found => found !== undefined) ? (segments as HttpEndpointSegment[]) : undefined
 }
 
 /**
@@ -40,7 +42,8 @@ export function readablePrefix(pattern: Node | undefined): HttpEndpointSegment[]
   const first = pattern?.type === 'string' ? pattern.namedChildren[0] : undefined
   const complete = stringLiteral(pattern)
   // Text before an interpolation may stop inside a segment, so only what precedes its last slash counts.
-  const known = complete ?? (first?.type === 'quoted_content' ? first.text.slice(0, first.text.lastIndexOf('/') + 1) : '')
+  const known =
+    complete ?? (first?.type === 'quoted_content' ? first.text.slice(0, first.text.lastIndexOf('/') + 1) : '')
   const literals: HttpEndpointSegment[] = []
   for (const part of known.split('/').filter(text => text !== '')) {
     const found = segment(part, false)
@@ -56,6 +59,8 @@ export function readablePrefix(pattern: Node | undefined): HttpEndpointSegment[]
  */
 export function blockerPath(known: readonly HttpEndpointSegment[]): HttpEndpointSegment[] {
   const firstOther = known.findIndex(found => found.kind !== 'literal')
-  return [...(firstOther < 0 ? known : known.slice(0, firstOther)),
-    { kind: 'catch-all', name: 'unresolved', optional: true, constrained: true }]
+  return [
+    ...(firstOther < 0 ? known : known.slice(0, firstOther)),
+    { kind: 'catch-all', name: 'unresolved', optional: true, constrained: true },
+  ]
 }

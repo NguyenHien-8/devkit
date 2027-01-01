@@ -1,33 +1,40 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
-
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
+import type { AnnotatedArchitectureModel, WorldElement } from '../../src/features/model/types.ts'
 import { GAP, ISLAND_GAP, NESTED_CONTENT_PAD } from '../../src/features/visualization/layout/forces.ts'
-import { EMPTY, MARGIN, PAD, ROOF_SHADOW, contains, overlaps, shadeOf } from '../../src/features/visualization/layout/grid.ts'
 import {
-  ISLAND_FONT,
-  ISLAND_SPACING,
-  PLANE,
-  SURFACE_PAD,
+  contains,
+  EMPTY,
+  MARGIN,
+  overlaps,
+  PAD,
+  ROOF_SHADOW,
+  shadeOf,
+} from '../../src/features/visualization/layout/grid.ts'
+import {
+  areaUnitsOf,
   CONTAINER_FONT,
   GROUP_FONT,
-  labelBand,
-  textPadding,
-  areaUnitsOf,
   heightUnitsOf,
+  ISLAND_FONT,
+  ISLAND_SPACING,
+  labelBand,
+  PLANE,
+  SURFACE_PAD,
+  textPadding,
   textWidth,
 } from '../../src/features/visualization/layout/measure.ts'
 import type { CellRect, SheetScene } from '../../src/features/visualization/layout/types.ts'
-import type { AnnotatedArchitectureModel, WorldElement } from '../../src/features/model/types.ts'
 import { box, sheetScene, uses, viewerFixtureRoot, worldOf } from '../../tests/support/helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }
 
 /** One actor, one system with three containers (0, 2 and 5 components), one external system. */
 function shopWorld(): AnnotatedArchitectureModel {
-  const components = (container: string, names: string[]): WorldElement[] => names.map(name =>
-    box(name, 'component', unit, { parent: `observed:${container}` }))
+  const components = (container: string, names: string[]): WorldElement[] =>
+    names.map(name => box(name, 'component', unit, { parent: `observed:${container}` }))
   return worldOf([
     box('buyer', 'actor', unit),
     box('shop', 'system', unit, { children: ['observed:api', 'observed:web', 'observed:jobs'] }),
@@ -50,8 +57,7 @@ function footprints(scene: SheetScene): CellRect[] {
 }
 
 function apart(a: CellRect, b: CellRect, gap: number): boolean {
-  return a.gx + a.w + gap <= b.gx || b.gx + b.w + gap <= a.gx
-    || a.gy + a.d + gap <= b.gy || b.gy + b.d + gap <= a.gy
+  return a.gx + a.w + gap <= b.gx || b.gx + b.w + gap <= a.gx || a.gy + a.d + gap <= b.gy || b.gy + b.d + gap <= a.gy
 }
 
 function siblings(scene: SheetScene): CellRect[][] {
@@ -85,19 +91,27 @@ test.concurrent('siblings never overlap and keep the gap on one axis', () => {
 })
 
 test.concurrent('a building keeps the ground its roof hides clear of its north and west neighbours', () => {
-  const scene = sheetScene(worldOf([
-    box('shop', 'system', unit),
-    box('api', 'container', unit, { parent: 'observed:shop' }),
-    box('tall', 'component', unit, {
-      parent: 'observed:api', code: [{ scanner: 'fixture', file: 'tall.ts', lines: 4000 }],
-    }),
-    box('short', 'component', unit, {
-      parent: 'observed:api', code: [{ scanner: 'fixture', file: 'short.ts', lines: 0 }],
-    }),
-    box('middling', 'component', unit, {
-      parent: 'observed:api', code: [{ scanner: 'fixture', file: 'middling.ts', lines: 1200 }],
-    }),
-  ], [uses('relationship:0', 'tall', 'short'), uses('relationship:1', 'middling', 'tall')]))
+  const scene = sheetScene(
+    worldOf(
+      [
+        box('shop', 'system', unit),
+        box('api', 'container', unit, { parent: 'observed:shop' }),
+        box('tall', 'component', unit, {
+          parent: 'observed:api',
+          code: [{ scanner: 'fixture', file: 'tall.ts', lines: 4000 }],
+        }),
+        box('short', 'component', unit, {
+          parent: 'observed:api',
+          code: [{ scanner: 'fixture', file: 'short.ts', lines: 0 }],
+        }),
+        box('middling', 'component', unit, {
+          parent: 'observed:api',
+          code: [{ scanner: 'fixture', file: 'middling.ts', lines: 1200 }],
+        }),
+      ],
+      [uses('relationship:0', 'tall', 'short'), uses('relationship:1', 'middling', 'tall')],
+    ),
+  )
   assert.ok(shadeOf(scene.buildings.find(building => building.id === 'tall')!.heightUnits) > 0)
   let pairs = 0
   for (const near of scene.buildings.filter(building => shadeOf(building.heightUnits) > 0)) {
@@ -112,7 +126,10 @@ test.concurrent('a building keeps the ground its roof hides clear of its north a
         alongY ? near.rect.gx - (far.rect.gx + far.rect.w) : -1,
       ].filter(gap => gap >= 0)
       pairs += gaps.length
-      assert.ok(gaps.every(gap => gap >= room), `${far.id} stands in ${near.id}'s roof shadow`)
+      assert.ok(
+        gaps.every(gap => gap >= room),
+        `${far.id} stands in ${near.id}'s roof shadow`,
+      )
     }
   }
   assert.ok(pairs > 0)
@@ -146,19 +163,24 @@ test.concurrent('system islands and slabs reserve content padding before their t
 })
 
 test.concurrent('islands stay west-to-east: actors first and externals last', () => {
-  const scene = sheetScene(worldOf([
-    box('ann', 'actor', unit),
-    box('bob', 'actor', unit),
-    box('shop', 'system', unit),
-    box('warehouse', 'system', unit),
-    box('bank', 'system', unit, { external: true }),
-    box('carrier', 'system', unit, { external: true }),
-    box('tax', 'system', unit, { external: true }),
-  ]))
-  assert.deepEqual(scene.islands.map(island => island.kind), ['actors', 'system', 'system', 'external'])
+  const scene = sheetScene(
+    worldOf([
+      box('ann', 'actor', unit),
+      box('bob', 'actor', unit),
+      box('shop', 'system', unit),
+      box('warehouse', 'system', unit),
+      box('bank', 'system', unit, { external: true }),
+      box('carrier', 'system', unit, { external: true }),
+      box('tax', 'system', unit, { external: true }),
+    ]),
+  )
+  assert.deepEqual(
+    scene.islands.map(island => island.kind),
+    ['actors', 'system', 'system', 'external'],
+  )
   const rects = scene.islands.map(island => island.rect)
   for (let index = 1; index < rects.length; index += 1) {
-    assert.ok(rects[index]!.gx - (rects[index - 1]!.gx + rects[index - 1]!.w) >= ISLAND_GAP)
+    assert.ok(rects[index].gx - (rects[index - 1].gx + rects[index - 1].w) >= ISLAND_GAP)
   }
   for (const [index, island] of scene.islands.entries()) {
     for (const other of scene.islands.slice(index + 1)) assert.equal(overlaps(island.rect, other.rect), false)
@@ -166,12 +188,14 @@ test.concurrent('islands stay west-to-east: actors first and externals last', ()
 })
 
 test.concurrent('actors and external islands centre their buildings above their title band', () => {
-  const scene = sheetScene(worldOf([
-    box('ann', 'actor', unit),
-    box('bob', 'actor', unit),
-    box('shop', 'system', unit),
-    box('bank', 'system', unit, { external: true }),
-  ]))
+  const scene = sheetScene(
+    worldOf([
+      box('ann', 'actor', unit),
+      box('bob', 'actor', unit),
+      box('shop', 'system', unit),
+      box('bank', 'system', unit, { external: true }),
+    ]),
+  )
   for (const kind of ['actors', 'external'] as const) {
     const island = scene.islands.find(item => item.kind === kind)!
     assert.notEqual(island.rect.w, island.rect.d)
@@ -179,7 +203,8 @@ test.concurrent('actors and external islands centre their buildings above their 
     const west = Math.min(...rects.map(rect => rect.gx)) - island.rect.gx
     const east = island.rect.gx + island.rect.w - Math.max(...rects.map(rect => rect.gx + rect.w))
     const north = Math.min(...rects.map(rect => rect.gy)) - island.rect.gy
-    const south = island.rect.gy + island.rect.d - labelBand(ISLAND_FONT) - Math.max(...rects.map(rect => rect.gy + rect.d))
+    const south =
+      island.rect.gy + island.rect.d - labelBand(ISLAND_FONT) - Math.max(...rects.map(rect => rect.gy + rect.d))
     assert.equal(west, east)
     assert.ok(Math.abs(north - south) <= 1)
     assert.ok(west >= PAD && north >= PAD && south >= PAD)
@@ -187,8 +212,9 @@ test.concurrent('actors and external islands centre their buildings above their 
 })
 
 test.concurrent('adding actors grows the column depth without widening its island', () => {
-  const actors = (count: number) => sheetScene(worldOf(Array.from({ length: count }, (_, index) =>
-    box(`actor-${index}`, 'actor', unit)))).islands[0]!.rect
+  const actors = (count: number) =>
+    sheetScene(worldOf(Array.from({ length: count }, (_, index) => box(`actor-${index}`, 'actor', unit)))).islands[0]
+      .rect
   const short = actors(2)
   const tall = actors(8)
   assert.equal(tall.w, short.w)
@@ -196,16 +222,18 @@ test.concurrent('adding actors grows the column depth without widening its islan
 })
 
 test.concurrent('a group becomes a zone around its members on the parent surface', () => {
-  const scene = sheetScene(worldOf([
-    box('shop', 'system', unit),
-    box('api', 'container', unit, { parent: 'observed:shop' }),
-    ...['orders', 'pricing', 'stock', 'mailer', 'audit'].map(name => ({
-      ...box(name, 'component', unit, { parent: 'observed:api' }),
-      ...(name === 'orders' || name === 'pricing' ? { group: 'Commerce' } : {}),
-    })),
-  ]))
+  const scene = sheetScene(
+    worldOf([
+      box('shop', 'system', unit),
+      box('api', 'container', unit, { parent: 'observed:shop' }),
+      ...['orders', 'pricing', 'stock', 'mailer', 'audit'].map(name => ({
+        ...box(name, 'component', unit, { parent: 'observed:api' }),
+        ...(name === 'orders' || name === 'pricing' ? { group: 'Commerce' } : {}),
+      })),
+    ]),
+  )
   assert.equal(scene.zones.length, 1)
-  const zone = scene.zones[0]!
+  const zone = scene.zones[0]
   assert.equal(zone.parent, 'observed:api')
   assert.deepEqual([...zone.members].sort(), ['observed:orders', 'observed:pricing'])
   for (const building of scene.buildings) {
@@ -215,7 +243,9 @@ test.concurrent('a group becomes a zone around its members on the parent surface
       assert.ok(building.rect.gx >= zone.rect.gx + NESTED_CONTENT_PAD)
       assert.ok(building.rect.gy >= zone.rect.gy + NESTED_CONTENT_PAD)
       assert.ok(building.rect.gx + building.rect.w <= zone.rect.gx + zone.rect.w - NESTED_CONTENT_PAD)
-      assert.ok(building.rect.gy + building.rect.d <= zone.rect.gy + zone.rect.d - NESTED_CONTENT_PAD - labelBand(GROUP_FONT))
+      assert.ok(
+        building.rect.gy + building.rect.d <= zone.rect.gy + zone.rect.d - NESTED_CONTENT_PAD - labelBand(GROUP_FONT),
+      )
     } else {
       assert.equal(apart(zone.rect, building.rect, GAP), true)
     }
@@ -229,13 +259,18 @@ test.concurrent("a zone carries its group's color and icon, and the icon widens 
     box('stock', 'component', unit, { parent: 'observed:api', group: 'checks' }),
   ])
   // A long name sets the width of this zone even before the icon needs room.
-  const group = { id: 'checks', title: 'Availability checks before placing an order', overview: '', color: 'blue' as const }
+  const group = {
+    id: 'checks',
+    title: 'Availability checks before placing an order',
+    overview: '',
+    color: 'blue' as const,
+  }
   const withoutIcon = sheetScene({ ...world, groups: [group] })
   const scene = sheetScene({ ...world, groups: [{ ...group, icon: 'board' }] })
-  const zone = scene.zones[0]!
+  const zone = scene.zones[0]
   assert.equal(zone.color, 'blue')
   assert.equal(zone.icon, 'board')
-  assert.ok(zone.rect.w > withoutIcon.zones[0]!.rect.w)
+  assert.ok(zone.rect.w > withoutIcon.zones[0].rect.w)
 })
 
 test.concurrent('the same world gives the same sheet and the world is untouched', async () => {
@@ -264,9 +299,10 @@ test.concurrent('adding a sibling that sorts last keeps the earlier buildings in
     ...['a', 'b', 'c'].map(name => box(name, 'component', unit, { parent: 'observed:api' })),
   ]
   const offsets = (scene: SheetScene): Map<string, [number, number]> => {
-    const slab = scene.slabs[0]!.rect
-    return new Map(scene.buildings.map(building =>
-      [building.id, [building.rect.gx - slab.gx, building.rect.gy - slab.gy]]))
+    const slab = scene.slabs[0].rect
+    return new Map(
+      scene.buildings.map(building => [building.id, [building.rect.gx - slab.gx, building.rect.gy - slab.gy]]),
+    )
   }
   const before = offsets(sheetScene(worldOf(base)))
   const after = offsets(sheetScene(worldOf([...base, box('d', 'component', unit, { parent: 'observed:api' })])))
@@ -282,10 +318,12 @@ test.concurrent('file measurements control building height and area while actor 
   assert.equal(areaUnitsOf(0, { min: 0, max: 9 }), 0)
   assert.equal(areaUnitsOf(9, { min: 0, max: 9 }), 3)
 
-  const scene = sheetScene(worldOf([
-    box('ann', 'actor', unit, { title: 'Ann the architect' }),
-    { ...box('bank', 'system', unit, { external: true }), codeLines: 900 },
-  ]))
+  const scene = sheetScene(
+    worldOf([
+      box('ann', 'actor', unit, { title: 'Ann the architect' }),
+      { ...box('bank', 'system', unit, { external: true }), codeLines: 900 },
+    ]),
+  )
   for (const building of scene.buildings) assert.equal(building.heightUnits, 1)
   const ann = scene.buildings.find(building => building.id === 'ann')!
   assert.equal(ann.shape.kind, 'round')
@@ -304,23 +342,25 @@ test.concurrent('source files compress into nested project-relative floors witho
     dependencies: index,
     dependents: 7 - index,
   }))
-  const scene = sheetScene(worldOf([
-    box('shop', 'system', unit),
-    box('api', 'container', unit, { parent: 'observed:shop' }),
-    box('single', 'component', unit, {
-      parent: 'observed:api',
-      code: [{ scanner: 'fixture', file: 'src/single.ts', lines: 0, dependencies: 0, dependents: 0 }],
-    }),
-    box('review', 'component', unit, { parent: 'observed:api', origin: 'virtual' }),
-    box('middle', 'component', unit, {
-      parent: 'observed:api',
-      code: code.slice(0, 4).map((reference, index) => ({ ...reference, file: `src/middle-${index}.ts` })),
-    }),
-    box('tower', 'component', unit, {
-      parent: 'observed:api',
-      code: [...code, { ...code[0]!, symbol: 'duplicate reference' }],
-    }),
-  ]))
+  const scene = sheetScene(
+    worldOf([
+      box('shop', 'system', unit),
+      box('api', 'container', unit, { parent: 'observed:shop' }),
+      box('single', 'component', unit, {
+        parent: 'observed:api',
+        code: [{ scanner: 'fixture', file: 'src/single.ts', lines: 0, dependencies: 0, dependents: 0 }],
+      }),
+      box('review', 'component', unit, { parent: 'observed:api', origin: 'virtual' }),
+      box('middle', 'component', unit, {
+        parent: 'observed:api',
+        code: code.slice(0, 4).map((reference, index) => ({ ...reference, file: `src/middle-${index}.ts` })),
+      }),
+      box('tower', 'component', unit, {
+        parent: 'observed:api',
+        code: [...code, { ...code[0], symbol: 'duplicate reference' }],
+      }),
+    ]),
+  )
   const single = scene.buildings.find(building => building.id === 'single')!
   const plate = scene.buildings.find(building => building.id === 'review')!
   assert.ok(plate.heightUnits > 0 && plate.heightUnits < single.heightUnits)
@@ -333,24 +373,29 @@ test.concurrent('source files compress into nested project-relative floors witho
   assert.equal(tower.floors.length, 5)
   assert.deepEqual(tower.floors.flatMap(floor => floor.files).sort(), code.map(reference => reference.file).sort())
   for (let index = 1; index < tower.floors.length; index += 1) {
-    const below = tower.floors[index - 1]!.footprint
-    const above = tower.floors[index]!.footprint
+    const below = tower.floors[index - 1].footprint
+    const above = tower.floors[index].footprint
     assert.ok(above.w <= below.w && above.d <= below.d)
   }
-  assert.equal(tower.heightUnits, tower.floors.reduce((total, floor) => total + floor.heightUnits, 0))
+  assert.equal(
+    tower.heightUnits,
+    tower.floors.reduce((total, floor) => total + floor.heightUnits, 0),
+  )
 })
 
 test.concurrent('a surface is at least as wide as its own name', () => {
-  const scene = sheetScene(worldOf([
-    box('bank', 'system', unit, { external: true, title: 'Ab' }),
-    box('shop', 'system', unit, { title: 'A shop with a remarkably long name' }),
-    box('api', 'container', unit, { parent: 'observed:shop', title: 'An application programming interface' }),
-  ]))
+  const scene = sheetScene(
+    worldOf([
+      box('bank', 'system', unit, { external: true, title: 'Ab' }),
+      box('shop', 'system', unit, { title: 'A shop with a remarkably long name' }),
+      box('api', 'container', unit, { parent: 'observed:shop', title: 'An application programming interface' }),
+    ]),
+  )
   const external = scene.islands.find(island => island.kind === 'external')!
   assert.ok(external.rect.w * PLANE >= textWidth('EXTERNAL SYSTEMS', ISLAND_FONT, ISLAND_SPACING) + 2 * SURFACE_PAD)
   const shop = scene.islands.find(island => island.kind === 'system')!
   assert.ok(shop.rect.w * PLANE >= textWidth(shop.name.toUpperCase(), ISLAND_FONT, ISLAND_SPACING) + 2 * SURFACE_PAD)
-  const api = scene.slabs[0]!
+  const api = scene.slabs[0]
   assert.ok(api.rect.w * PLANE >= textWidth(api.title, CONTAINER_FONT) + 2 * SURFACE_PAD)
 })
 
@@ -366,10 +411,9 @@ test.concurrent('the sheet is the islands plus the margin, starting at the margi
 })
 
 test.concurrent('empty containers retain at least the nested-surface padding', async () => {
-  const scene = sheetScene(worldOf([
-    box('system', 'system', unit),
-    box('empty', 'container', unit, { parent: 'observed:system' }),
-  ]))
+  const scene = sheetScene(
+    worldOf([box('system', 'system', unit), box('empty', 'container', unit, { parent: 'observed:system' })]),
+  )
   assert.equal(scene.slabs.length, 1)
   for (const slab of scene.slabs) {
     const side = EMPTY + 2 * (NESTED_CONTENT_PAD - PAD)
@@ -379,10 +423,12 @@ test.concurrent('empty containers retain at least the nested-surface padding', a
 })
 
 test.concurrent('children no relationship touches keep the square-ish shelf', () => {
-  const scene = sheetScene(worldOf([
-    box('shop', 'system', unit),
-    ...['a', 'b', 'c', 'd', 'e', 'f'].map(name => box(name, 'container', unit, { parent: 'observed:shop' })),
-  ]))
+  const scene = sheetScene(
+    worldOf([
+      box('shop', 'system', unit),
+      ...['a', 'b', 'c', 'd', 'e', 'f'].map(name => box(name, 'container', unit, { parent: 'observed:shop' })),
+    ]),
+  )
   const rows = new Map<number, number>()
   for (const slab of scene.slabs) rows.set(slab.rect.gy, (rows.get(slab.rect.gy) ?? 0) + 1)
   assert.deepEqual([...rows.values()], [3, 3])

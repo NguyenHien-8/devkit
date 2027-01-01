@@ -13,7 +13,11 @@ export interface ThemeControl {
 
 type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-export function savedTheme(storage: Pick<Storage, 'getItem'>, themes: readonly ThemeDefinition[], embedded: boolean): string | undefined {
+export function savedTheme(
+  storage: Pick<Storage, 'getItem'>,
+  themes: readonly ThemeDefinition[],
+  embedded: boolean,
+): string | undefined {
   const saved = storage.getItem(embedded ? embeddedThemeKey : THEME_STORAGE_KEY)
   return isThemeMode(saved, themes) ? saved : undefined
 }
@@ -38,7 +42,8 @@ export function bindThemeControl(
   const applyTheme = (): void => {
     const theme = shownTheme(mode, themes, preference.matches)
     control.dataset.themeMode = mode
-    const selected = mode === 'devkit-dark' && !control.querySelector('.theme-option[data-theme-mode="devkit-dark"]') ? 'dark' : mode
+    const selected =
+      mode === 'devkit-dark' && !control.querySelector('.theme-option[data-theme-mode="devkit-dark"]') ? 'dark' : mode
     for (const option of control.querySelectorAll<HTMLElement>('.theme-option')) {
       const current = option.dataset.themeMode === selected
       if (current) label.textContent = option.textContent
@@ -66,9 +71,8 @@ export function bindThemeControl(
   }
 
   control.addEventListener('click', event => {
-    const option = event.target instanceof Element
-      ? event.target.closest<HTMLButtonElement>('.theme-option[data-theme-mode]')
-      : null
+    const option =
+      event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.theme-option[data-theme-mode]') : null
     if (option === null || !control.contains(option)) return
     control.removeAttribute('open')
     control.querySelector('summary')!.focus()

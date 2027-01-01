@@ -5,8 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { createScanObservation, type ScannerPlugin, type ScanObservation } from '@groma/scanner'
 import { bindAbortTeardown, terminateChildProcess } from '../../plugins/scanners/worker-process.ts'
-import { createScannerRegistry, type ScanEvent } from '../../src/features/scanning/runtime/registry.ts'
 import { scannerSelection } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { createScannerRegistry, type ScanEvent } from '../../src/features/scanning/runtime/registry.ts'
 import { watchObservations } from '../../src/features/scanning/runtime/source-watch.ts'
 import { startupUpdate } from '../../src/features/visualization/web/startup/progress.ts'
 
@@ -26,17 +26,35 @@ function scanner(id: string) {
           { id: 'root', kind: 'package', name: id, file: 'package.json' },
           { kind: 'project', parent: 'root', id: 'scope', name: 'Scope' },
         ],
-        files: [{ roots: ['scope'], file: `source.${id}`, symbols: [{ id: 'revision', name: String(calls), kind: 'function' }] }],
-         diagnostics: [],
+        files: [
+          {
+            roots: ['scope'],
+            file: `source.${id}`,
+            symbols: [{ id: 'revision', name: String(calls), kind: 'function' }],
+          },
+        ],
+        diagnostics: [],
       })
     },
   }
-  return { plugin, calls: () => calls, fail: (value: boolean) => { failure = value }, unsupported: () => { supported = false } }
+  return {
+    plugin,
+    calls: () => calls,
+    fail: (value: boolean) => {
+      failure = value
+    },
+    unsupported: () => {
+      supported = false
+    },
+  }
 }
 
 /** Plugins as the host runs them: each reads its own extension and the shared config, less one exclusion list. */
 function configured(exclude: string[], ...plugins: ScannerPlugin[]) {
-  return plugins.map(plugin => ({ plugin, ...scannerSelection({ include: [`**/*.${plugin.id}`, 'shared.config'], exclude }) }))
+  return plugins.map(plugin => ({
+    plugin,
+    ...scannerSelection({ include: [`**/*.${plugin.id}`, 'shared.config'], exclude }),
+  }))
 }
 
 function revision(observations: ScanObservation[], id: string) {
@@ -44,7 +62,8 @@ function revision(observations: ScanObservation[], id: string) {
 }
 
 test.concurrent('a source session runs matching subscriptions and keeps unaffected evidence', async () => {
-  const first = scanner('first'), second = scanner('second')
+  const first = scanner('first')
+  const second = scanner('second')
   const registry = createScannerRegistry(configured(['/excluded/'], first.plugin, second.plugin))
   const baseline = (await registry.collectObservations('.')).observations
   const changed = (await registry.collectObservations('.', ['new.first'])).observations
@@ -59,7 +78,8 @@ test.concurrent('a source session runs matching subscriptions and keeps unaffect
 })
 
 test.concurrent('a failed scanner leaves healthy evidence available and recovers on a later scan', async () => {
-  const first = scanner('first'), second = scanner('second')
+  const first = scanner('first')
+  const second = scanner('second')
   const registry = createScannerRegistry(configured([], first.plugin, second.plugin))
   await registry.collectObservations('.')
   second.fail(true)
@@ -78,7 +98,8 @@ test.concurrent('a failed scanner leaves healthy evidence available and recovers
 })
 
 test.concurrent('a scanner that stops supporting a project removes its previous observation', async () => {
-  const first = scanner('first'), second = scanner('second')
+  const first = scanner('first')
+  const second = scanner('second')
   const registry = createScannerRegistry(configured([], first.plugin, second.plugin))
   await registry.collectObservations('.')
   first.unsupported()
@@ -101,13 +122,21 @@ test.concurrent('a mixed batch waits for every invocation and emits its start an
   let completed = false
   const slow: ScannerPlugin = {
     id: 'slow',
-    async scan() { started.resolve(); await finish.promise; completed = true; return undefined },
+    async scan() {
+      started.resolve()
+      await finish.promise
+      completed = true
+      return undefined
+    },
   }
   const registry = createScannerRegistry(configured(['/excluded/'], failed.plugin, slow, skipped.plugin))
-  const result = registry.collectObservations(root, undefined, event => events.push(event)).then(batch => {
-    expect(completed).toBe(true)
-    return batch
-  }).finally(() => rm(root, { recursive: true, force: true }))
+  const result = registry
+    .collectObservations(root, undefined, event => events.push(event))
+    .then(batch => {
+      expect(completed).toBe(true)
+      return batch
+    })
+    .finally(() => rm(root, { recursive: true, force: true }))
   await started.promise
   const beforeFinish = events.filter(event => event.scanner === 'slow')
   finish.resolve()
@@ -156,11 +185,13 @@ test('scanners report progress breadcrumbs to startup updates and abort stubborn
   }
 
   try {
-    expect(startupUpdate({
-      phase: 'scanning',
-      scanners: ['typescript', 'rust'],
-      details: { typescript: 'packages/api/tsconfig.json' },
-    }).scannerNames).toEqual(['TypeScript (packages/api/tsconfig.json)', 'Rust'])
+    expect(
+      startupUpdate({
+        phase: 'scanning',
+        scanners: ['typescript', 'rust'],
+        details: { typescript: 'packages/api/tsconfig.json' },
+      }).scannerNames,
+    ).toEqual(['TypeScript (packages/api/tsconfig.json)', 'Rust'])
 
     const registry = createScannerRegistry(configured([], stubborn))
     const watcher = await watchObservations(root, registry, {

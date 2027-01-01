@@ -1,10 +1,17 @@
 /** Local motion and DOM updates for the task summary, never the whole details pane. */
 function animateChange(node: HTMLElement, added: boolean, offset = 0, changed = true): void {
   for (const animation of node.getAnimations()) animation.cancel()
-  node.animate([
-    { opacity: added ? 0 : 1, transform: `translateY(${offset || (added ? 6 : 0)}px)`, backgroundColor: changed ? 'color-mix(in srgb, var(--highlight) 14%, transparent)' : 'transparent' },
-    { opacity: 1, transform: 'translateY(0)', backgroundColor: 'transparent' },
-  ], { duration: 360, easing: 'ease-out' })
+  node.animate(
+    [
+      {
+        opacity: added ? 0 : 1,
+        transform: `translateY(${offset || (added ? 6 : 0)}px)`,
+        backgroundColor: changed ? 'color-mix(in srgb, var(--highlight) 14%, transparent)' : 'transparent',
+      },
+      { opacity: 1, transform: 'translateY(0)', backgroundColor: 'transparent' },
+    ],
+    { duration: 360, easing: 'ease-out' },
+  )
 }
 
 export function updateTaskText(node: HTMLElement, text: string, animate: boolean): void {
@@ -15,7 +22,8 @@ export function updateTaskText(node: HTMLElement, text: string, animate: boolean
 
 function nodeKey(node: Node, index: number): string {
   return node instanceof HTMLElement && node.dataset.taskKey !== undefined
-    ? node.dataset.taskKey : `${node.nodeName}:${index}`
+    ? node.dataset.taskKey
+    : `${node.nodeName}:${index}`
 }
 
 function updateNode(current: Node, next: Node): Node {
@@ -61,9 +69,16 @@ export function updateTaskSummary(host: HTMLElement, next: HTMLElement): void {
   const scrollTop = host.scrollTop
   const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches
   const selector = 'h2, p, li, .task-diff-source'
-  const before = new Map([...current.querySelectorAll<HTMLElement>(selector)].map(node => [node, {
-    html: node.innerHTML, top: node.offsetTop, checked: node.dataset.checked,
-  }]))
+  const before = new Map(
+    [...current.querySelectorAll<HTMLElement>(selector)].map(node => [
+      node,
+      {
+        html: node.innerHTML,
+        top: node.offsetTop,
+        checked: node.dataset.checked,
+      },
+    ]),
+  )
   updateChildren(current, next)
   host.scrollTop = scrollTop
   if (!animate) {
@@ -76,9 +91,12 @@ export function updateTaskSummary(host: HTMLElement, next: HTMLElement): void {
     const changed = old?.html !== node.innerHTML
     if (changed || offset !== 0) animateChange(node, old === undefined, offset, changed)
     if (old !== undefined && old.checked !== node.dataset.checked) {
-      node.querySelector('.criterion-mark')?.animate([
-        { transform: 'scale(0.6)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' },
-      ], { duration: 320, easing: 'ease-out' })
+      node
+        .querySelector('.criterion-mark')
+        ?.animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], {
+          duration: 320,
+          easing: 'ease-out',
+        })
     }
   }
 }

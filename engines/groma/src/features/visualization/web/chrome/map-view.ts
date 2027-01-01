@@ -1,5 +1,5 @@
 import type { MapView } from '../iso/view-motion/presentation.ts'
-import { readHiddenFilters, type MapFilter } from './c4-filter.ts'
+import { type MapFilter, readHiddenFilters } from './c4-filter.ts'
 
 export interface MapControls {
   mapView: MapView
@@ -9,9 +9,24 @@ export interface MapControls {
 const MAP_CONTROLS_STORAGE_KEY = 'groma.mapControls'
 
 const views: { value: MapView; label: string; title: string; icon: string }[] = [
-  { value: 'iso', label: 'Iso', title: 'Isometric', icon: '<path d="m12 3 9 5v8l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v8M12 3v10"/>' },
-  { value: '2d', label: '2D', title: '2D overhead', icon: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 11h16m-9 0v9"/>' },
-  { value: 'layers', label: 'Layers', title: 'Layers (F2)', icon: '<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>' },
+  {
+    value: 'iso',
+    label: 'Iso',
+    title: 'Isometric',
+    icon: '<path d="m12 3 9 5v8l-9 5-9-5V8l9-5ZM3 8l9 5 9-5m-9 5v8M12 3v10"/>',
+  },
+  {
+    value: '2d',
+    label: '2D',
+    title: '2D overhead',
+    icon: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 11h16m-9 0v9"/>',
+  },
+  {
+    value: 'layers',
+    label: 'Layers',
+    title: 'Layers (F2)',
+    icon: '<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+  },
 ]
 
 /** Each explicit URL value wins; omitted controls retain the supplied saved or current choice. */
@@ -25,7 +40,10 @@ export function readMapControls(params: URLSearchParams, defaults?: MapControls)
 
 /** Defaults are explicit so a shared all-visible Iso view overrides the recipient's preferences. */
 export function mapControlEntries(controls: MapControls): [string, string][] {
-  return [['view', controls.mapView], ['hide', [...controls.hiddenFilters].join(',')]]
+  return [
+    ['view', controls.mapView],
+    ['hide', [...controls.hiddenFilters].join(',')],
+  ]
 }
 
 /** Browser preferences use the URL representation, keeping one parser for both entry points. */
@@ -38,9 +56,12 @@ export function saveMapControls(controls: MapControls, storage: Pick<Storage, 's
 }
 
 export function mapViewControl(): string {
-  return `<div id="map-view" class="floating-map-bar" role="tablist" aria-label="Map view"><span class="view-indicator" aria-hidden="true"></span>${views.map(view =>
-    `<button type="button" role="tab" data-view="${view.value}" title="${view.title}" aria-label="${view.title}" aria-controls="map" aria-selected="${view.value === 'iso'}" tabindex="${view.value === 'iso' ? 0 : -1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${view.icon}</svg><span>${view.label}</span></button>`,
-  ).join('')}</div>`
+  return `<div id="map-view" class="floating-map-bar" role="tablist" aria-label="Map view"><span class="view-indicator" aria-hidden="true"></span>${views
+    .map(
+      view =>
+        `<button type="button" role="tab" data-view="${view.value}" title="${view.title}" aria-label="${view.title}" aria-controls="map" aria-selected="${view.value === 'iso'}" tabindex="${view.value === 'iso' ? 0 : -1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${view.icon}</svg><span>${view.label}</span></button>`,
+    )
+    .join('')}</div>`
 }
 
 /** Clicks and arrow keys use the same presentation action as F2. */
@@ -58,7 +79,12 @@ export function bindMapView(host: HTMLElement, choose: (view: MapView) => void):
   for (const [index, tab] of tabs.entries()) {
     tab.addEventListener('click', () => choose(tab.dataset.view as MapView))
     tab.addEventListener('keydown', event => {
-      const next = { ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key]
+      const next = {
+        ArrowRight: (index + 1) % tabs.length,
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      }[event.key]
       if (next === undefined) return
       event.preventDefault()
       event.stopPropagation()

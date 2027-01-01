@@ -5,13 +5,14 @@ export interface DiscoveryRuleBase {
   kind: 'language' | 'framework'
 }
 
-export type ScannerDiscoveryRule = DiscoveryRuleBase & (
-  | { type: 'file'; declaration: string }
-  | { type: 'dependency'; package: string }
-  | { type: 'xml'; versionTags: string[]; declaration: string; when?: { tag: string; equals: string } }
-  | { type: 'toml'; tables: string[]; versionPath: string[]; declaration: string }
-  | { type: 'text'; versionPattern: string; declaration: string }
-)
+export type ScannerDiscoveryRule = DiscoveryRuleBase &
+  (
+    | { type: 'file'; declaration: string }
+    | { type: 'dependency'; package: string }
+    | { type: 'xml'; versionTags: string[]; declaration: string; when?: { tag: string; equals: string } }
+    | { type: 'toml'; tables: string[]; versionPath: string[]; declaration: string }
+    | { type: 'text'; versionPattern: string; declaration: string }
+  )
 
 export interface ScannerDiscoveryMetadata {
   /** Technologies actually covered; rules may also report unsupported framework clues. */
@@ -29,7 +30,8 @@ function object(value: unknown): Record<string, unknown> {
 }
 
 function string(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0) throw new Error('scanner discovery metadata requires non-empty strings')
+  if (typeof value !== 'string' || value.length === 0)
+    throw new Error('scanner discovery metadata requires non-empty strings')
   return value
 }
 
@@ -44,25 +46,35 @@ function rule(value: unknown): ScannerDiscoveryRule {
   if (kind !== 'language' && kind !== 'framework') throw new Error('discovery kind must be language or framework')
   const base: DiscoveryRuleBase = { files: strings(input.files), technology: string(input.technology), kind }
   switch (input.type) {
-    case 'dependency': return { ...base, type: input.type, package: string(input.package) }
-    case 'file': return { ...base, type: input.type, declaration: string(input.declaration) }
+    case 'dependency':
+      return { ...base, type: input.type, package: string(input.package) }
+    case 'file':
+      return { ...base, type: input.type, declaration: string(input.declaration) }
     case 'xml': {
       const when = input.when === undefined ? undefined : object(input.when)
       return {
-        ...base, type: input.type, versionTags: strings(input.versionTags), declaration: string(input.declaration),
+        ...base,
+        type: input.type,
+        versionTags: strings(input.versionTags),
+        declaration: string(input.declaration),
         ...(when === undefined ? {} : { when: { tag: string(when.tag), equals: string(when.equals) } }),
       }
     }
-    case 'toml': return {
-      ...base, type: input.type, tables: strings(input.tables), versionPath: strings(input.versionPath),
-      declaration: string(input.declaration),
-    }
+    case 'toml':
+      return {
+        ...base,
+        type: input.type,
+        tables: strings(input.tables),
+        versionPath: strings(input.versionPath),
+        declaration: string(input.declaration),
+      }
     case 'text': {
       const versionPattern = string(input.versionPattern)
       new RegExp(versionPattern, 'm')
       return { ...base, type: input.type, versionPattern, declaration: string(input.declaration) }
     }
-    default: throw new Error('unsupported scanner discovery rule type')
+    default:
+      throw new Error('unsupported scanner discovery rule type')
   }
 }
 

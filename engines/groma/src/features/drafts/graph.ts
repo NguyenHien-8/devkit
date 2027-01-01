@@ -1,6 +1,5 @@
-import { withDirectChildren } from '../model/element-children.ts'
 import { firstFreeId, kebabCase } from '../../shared/naming.ts'
-import { sliceQualifiedId, splitSupergraphId } from '../workspaces/supergraph-id.ts'
+import { withDirectChildren } from '../model/element-children.ts'
 import type {
   AnnotatedArchitectureModel,
   AnnotatedElement,
@@ -12,6 +11,7 @@ import type {
   PlannedGroup,
   PlannedPart,
 } from '../model/types.ts'
+import { sliceQualifiedId, splitSupergraphId } from '../workspaces/supergraph-id.ts'
 import { pairOf } from './names.ts'
 
 /*
@@ -19,18 +19,38 @@ import { pairOf } from './names.ts'
  * `draft` or names its draft, and it has no record of its own. What exists by now is left as it is.
  */
 
-function plannedElement({ state, parentId, ...part }: PlannedElement, { id, approved, project }: ArchitectureDraft): AnnotatedElement {
+function plannedElement(
+  { state, parentId, ...part }: PlannedElement,
+  { id, approved, project }: ArchitectureDraft,
+): AnnotatedElement {
   return {
-    ...part, ...project, representationId: part.id, parent: parentId,
-    children: [], code: [], movable: false, origin: 'draft', draft: id, approved,
+    ...part,
+    ...project,
+    representationId: part.id,
+    parent: parentId,
+    children: [],
+    code: [],
+    movable: false,
+    origin: 'draft',
+    draft: id,
+    approved,
   }
 }
 
-function plannedGroup({ id, title, description, overview, color, icon, tags }: PlannedGroup, draft: ArchitectureDraft): AnnotatedGroup {
+function plannedGroup(
+  { id, title, description, overview, color, icon, tags }: PlannedGroup,
+  draft: ArchitectureDraft,
+): AnnotatedGroup {
   return {
-    id, title, ...(description === undefined ? {} : { description }), overview,
-    ...(color === undefined ? {} : { color }), ...(icon === undefined ? {} : { icon }), ...(tags === undefined ? {} : { tags }),
-    draft: draft.id, approved: draft.approved,
+    id,
+    title,
+    ...(description === undefined ? {} : { description }),
+    overview,
+    ...(color === undefined ? {} : { color }),
+    ...(icon === undefined ? {} : { icon }),
+    ...(tags === undefined ? {} : { tags }),
+    draft: draft.id,
+    approved: draft.approved,
   }
 }
 
@@ -68,7 +88,10 @@ class PlannedMap {
   }
 
   private addPart(part: PlannedPart, draft: ArchitectureDraft): void {
-    if (part.kind === 'group') { this.groups.push(plannedGroup(part, draft)); return }
+    if (part.kind === 'group') {
+      this.groups.push(plannedGroup(part, draft))
+      return
+    }
     // On a combined map a person is one part, whichever projects name them.
     if (this.elementIds.has(part.id)) return
     this.elementIds.add(part.id)
@@ -76,7 +99,10 @@ class PlannedMap {
   }
 
   /** A connection that exists by now, or that has an end this map hides, is not planned here. */
-  private addConnection({ source, target, description, technology }: ArchitectureDraft['connections'][number], draft: string): void {
+  private addConnection(
+    { source, target, description, technology }: ArchitectureDraft['connections'][number],
+    draft: string,
+  ): void {
     const pair = pairOf(source, target)
     if (this.relationshipIds.has(pair) || !this.elementIds.has(source) || !this.elementIds.has(target)) return
     const id = `relationship:${this.relationships.length}`
@@ -120,8 +146,10 @@ export function withDraft(map: AnnotatedArchitectureModel, draft: ArchitectureDr
   const known = map.drafts.findIndex(({ id }) => id === draft.id)
   return withPlannedParts({
     ...map,
-    elements: map.elements.filter(exists), groups: map.groups.filter(exists),
-    relationships: map.relationships.filter(exists), flows: map.flows.filter(exists),
+    elements: map.elements.filter(exists),
+    groups: map.groups.filter(exists),
+    relationships: map.relationships.filter(exists),
+    flows: map.flows.filter(exists),
     drafts: known === -1 ? [...map.drafts, draft] : map.drafts.with(known, draft),
   })
 }

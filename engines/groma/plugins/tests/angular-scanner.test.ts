@@ -1,4 +1,3 @@
-import { approveLiveScan } from './scan-review.ts'
 import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -9,16 +8,17 @@ import manifest from '../../plugins/scanners/angular/package.json'
 import typescriptManifest from '../../plugins/scanners/typescript/package.json'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
 import { readCodeStructure as readReferenceOutline } from '../../plugins/scanners/typescript/src/structure.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
+import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
+import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles, scannerSelection } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { createScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
-import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
+import { approveLiveScan } from './scan-review.ts'
 
 /** The files Groma hands each scanner with its package defaults, and the Angular candidates a listing selects from. */
 const angularFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -42,26 +42,29 @@ async function repository(fill: (root: string) => Promise<unknown>) {
   return { temporary, root, artifact, scanner }
 }
 
-const setup = () => repository(async root => {
-  await cp(path.resolve(import.meta.dir, '../../test/fixtures/empty-project'), root, { recursive: true })
-  await cp(fixture, root, { recursive: true })
-  for (const name of ['emitter', 'host']) await rename(path.join(root, `${name}.ts.fixture`), path.join(root, `${name}.ts`))
-})
+const setup = () =>
+  repository(async root => {
+    await cp(path.resolve(import.meta.dir, '../../test/fixtures/empty-project'), root, { recursive: true })
+    await cp(fixture, root, { recursive: true })
+    for (const name of ['emitter', 'host'])
+      await rename(path.join(root, `${name}.ts.fixture`), path.join(root, `${name}.ts`))
+  })
 
 const outlineSetup = () => repository(root => cp(outlineFixture, root, { recursive: true }))
 
 /** A repository of the given sources. */
-const workspace = (files: Record<string, string>) => repository(async root => {
-  for (const [file, text] of Object.entries(files)) {
-    await mkdir(path.dirname(path.join(root, file)), { recursive: true })
-    await writeFile(path.join(root, file), text)
-  }
-})
+const workspace = (files: Record<string, string>) =>
+  repository(async root => {
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true })
+      await writeFile(path.join(root, file), text)
+    }
+  })
 
 function owner(model: AnnotatedArchitectureModel, file: string) {
   const matches = model.elements.filter(element => element.code.some(reference => reference.file === file))
   expect(matches).toHaveLength(1)
-  return matches[0]!
+  return matches[0]
 }
 
 async function storedArchitecture(root: string) {
@@ -79,7 +82,7 @@ test.concurrent('Angular resolves an output callback beyond TypeScript and prese
     expect(inferRelationships([typescript, angular], owners)).toEqual([
       expect.objectContaining({ source: 'emitter.ts', target: 'host.ts', technology: 'angular' }),
     ])
-    const invocation = angular.invocations![0]!
+    const invocation = angular.invocations![0]
     const source = await readFile(path.join(root, 'emitter.ts'), 'utf8')
     const host = await readFile(path.join(root, 'host.ts'), 'utf8')
     const template = await readFile(path.join(root, 'host.html'), 'utf8')
@@ -89,13 +92,23 @@ test.concurrent('Angular resolves an output callback beyond TypeScript and prese
     expect(target.position).toBe(host.indexOf('receive(value: string)'))
     expect(invocation.position).toBe(source.indexOf('this.saved.emit'))
     expect(invocation.binding).toEqual({ file: 'host.html', line: 1, position: template.indexOf('(saved)') })
-    expect(typescript.operations!.some(operation => operation.file === caller.file && operation.position === caller.position)).toBe(true)
+    expect(
+      typescript.operations!.some(
+        operation => operation.file === caller.file && operation.position === caller.position,
+      ),
+    ).toBe(true)
     expect(angular.diagnostics.some(item => item.code === 'unsupported-angular-binding')).toBe(true)
     await writeFile(path.join(root, 'host.html'), '<sample-editor (saved)="receive($event); receive($event)" />\n')
     const unsupported = (await scanner.scan(root, {}, await angularFiles(root)))!
     expect(unsupported.invocations).toEqual([])
-    expect(unsupported.diagnostics.some(item => item.code === 'unsupported-angular-binding' && item.file === 'host.html' && Number.isInteger(item.line))).toBe(true)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(
+      unsupported.diagnostics.some(
+        item => item.code === 'unsupported-angular-binding' && item.file === 'host.html' && Number.isInteger(item.line),
+      ),
+    ).toBe(true)
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular omits imported output providers outside its include list', async () => {
@@ -107,16 +120,18 @@ test.concurrent('Angular omits imported output providers outside its include lis
       const registry = createScannerRegistry([{ plugin: scanner, ...scannerSelection({ include }) }])
       const batch = await registry.collectObservations(root)
       expect(batch.failures).toEqual([])
-      const observation = batch.observations[0]!
+      const observation = batch.observations[0]
       expect(registry.watchesFile('emitter.ts')).toBe(included)
       expect(observation.files.some(file => file.file === 'emitter.ts')).toBe(included)
       expect(observation.operations?.some(operation => operation.file === 'emitter.ts')).toBe(included)
       const owners = new Map(observation.files.map(file => [file.file, file.file]))
-      expect(inferRelationships([observation], owners)).toEqual(included ? [
-        expect.objectContaining({ source: 'emitter.ts', target: 'host.ts', technology: 'angular' }),
-      ] : [])
+      expect(inferRelationships([observation], owners)).toEqual(
+        included ? [expect.objectContaining({ source: 'emitter.ts', target: 'host.ts', technology: 'angular' })] : [],
+      )
     }
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular overlap and repeat scans retain a curated source owner', async () => {
@@ -134,8 +149,12 @@ test.concurrent('Angular overlap and repeat scans retain a curated source owner'
     expect(await storedArchitecture(root)).toEqual(snapshot)
     const after = await loadAnnotatedArchitecture(root)
     expect(owner(after, 'emitter.ts').id).toBe(source.id)
-    expect(new Set(owner(after, 'emitter.ts').code.map(reference => reference.scanner))).toEqual(new Set(['typescript', 'angular']))
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(new Set(owner(after, 'emitter.ts').code.map(reference => reference.scanner))).toEqual(
+      new Set(['typescript', 'angular']),
+    )
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular preserves external parent bindings to an output provider with an inline template', async () => {
@@ -146,15 +165,18 @@ test.concurrent('Angular preserves external parent bindings to an output provide
     await writeFile(file, (await readFile(file, 'utf8')).replace("templateUrl: './emitter.html'", "template: ''"))
     await rm(path.join(root, 'emitter.html'))
     const after = (await scanner.scan(root, {}, await angularFiles(root)))!
-    const targets = (observation: typeof before) => observation.invocations!.map(call => ({
-      member: call.member,
-      files: call.targets.map(id => observation.operations!.find(operation => operation.id === id)!.file),
-      unresolved: call.unresolved,
-    }))
+    const targets = (observation: typeof before) =>
+      observation.invocations!.map(call => ({
+        member: call.member,
+        files: call.targets.map(id => observation.operations!.find(operation => operation.id === id)!.file),
+        unresolved: call.unresolved,
+      }))
     expect(targets(after)).toEqual(targets(before))
     expect(after.invocations).toHaveLength(1)
     expect(after.files.some(file => file.file === 'emitter.html')).toBe(false)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular packages class, template and declared styles as one source unit without dependencies', async () => {
@@ -165,7 +187,10 @@ test.concurrent('Angular packages class, template and declared styles as one sou
     expect(angular.files.some(file => file.file === 'shared.css')).toBe(false)
     await reconcileScanObservations(root, [typescript, angular])
     const model = await loadAnnotatedArchitecture(root)
-    for (const [primary, companions] of [['host.ts', ['host.html', 'host.scss']], ['emitter.ts', ['emitter.html', 'emitter.css']]] as const) {
+    for (const [primary, companions] of [
+      ['host.ts', ['host.html', 'host.scss']],
+      ['emitter.ts', ['emitter.html', 'emitter.css']],
+    ] as const) {
       for (const file of companions) expect(owner(model, file).id).toBe(owner(model, primary).id)
     }
     expect(owner(model, 'emitter.ts').id).not.toBe(owner(model, 'host.ts').id)
@@ -174,13 +199,19 @@ test.concurrent('Angular packages class, template and declared styles as one sou
     const before = await storedArchitecture(root)
     expect((await reconcileScanObservations(root, [angular, typescript])).created).toBe(0)
     expect(await storedArchitecture(root)).toEqual(before)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('the live scanner session refreshes a component when its external stylesheet changes', async () => {
   const { temporary, root, artifact } = await setup()
   let complete: (() => void) | undefined
-  const session = await createScannerSession(root, { onFold() { complete?.() } })
+  const session = await createScannerSession(root, {
+    onFold() {
+      complete?.()
+    },
+  })
   try {
     await session.change({ action: 'add', source: artifact })
     expect(session.state.plugins.find(scanner => scanner.id === 'angular')?.status).toBe('ready')
@@ -192,34 +223,68 @@ test.concurrent('the live scanner session refreshes a component when its externa
     await changed.promise
     await approveLiveScan(session)
     expect(await storedArchitecture(root)).toEqual(before)
-  } finally { await session.close(); await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await session.close()
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('the built Angular package outlines component sources', async () => {
   const { temporary, root, scanner } = await outlineSetup()
   try {
-    const files = await scanner.readCodeStructure!(root, [{ file: 'profile.component.ts', symbols: ['ProfileComponent'] }])
-    const summary = files.map(file => [file.file, file.declarations.map(declaration => [
-      declaration.kind, declaration.name, declaration.line, declaration.visibility, declaration.entry,
-      declaration.kind === 'type' ? declaration.members.map(member => [member.name, member.line, member.visibility]) : [],
-    ])])
+    const files = await scanner.readCodeStructure!(root, [
+      { file: 'profile.component.ts', symbols: ['ProfileComponent'] },
+    ])
+    const summary = files.map(file => [
+      file.file,
+      file.declarations.map(declaration => [
+        declaration.kind,
+        declaration.name,
+        declaration.line,
+        declaration.visibility,
+        declaration.entry,
+        declaration.kind === 'type'
+          ? declaration.members.map(member => [member.name, member.line, member.visibility])
+          : [],
+      ]),
+    ])
 
     // Decorated declarations report the line of their name.
-    expect(summary).toEqual([['profile.component.ts', [
-      ['function', 'initials', 3, 'private', false, []],
-      ['function', 'greeting', 7, 'public', false, []],
-      ['type', 'ProfileComponent', 13, 'public', true, [
-        ['constructor', 16, 'public'], ['save', 21, 'public'], ['label', 26, 'protected'], ['#reset', 30, 'private'],
-      ]],
-    ]]])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(summary).toEqual([
+      [
+        'profile.component.ts',
+        [
+          ['function', 'initials', 3, 'private', false, []],
+          ['function', 'greeting', 7, 'public', false, []],
+          [
+            'type',
+            'ProfileComponent',
+            13,
+            'public',
+            true,
+            [
+              ['constructor', 16, 'public'],
+              ['save', 21, 'public'],
+              ['label', 26, 'protected'],
+              ['#reset', 30, 'private'],
+            ],
+          ],
+        ],
+      ],
+    ])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('the built Angular package and the TypeScript scanner outline a source alike', async () => {
   const { temporary, root, scanner } = await outlineSetup()
   try {
     const sources: [string, SourceReference][] = [
-      [path.resolve(import.meta.dir, '../../test/fixtures/typescript-outline'), { file: 'outline.ts', symbols: ['listed'] }],
+      [
+        path.resolve(import.meta.dir, '../../test/fixtures/typescript-outline'),
+        { file: 'outline.ts', symbols: ['listed'] },
+      ],
       [root, { file: 'profile.component.ts', symbols: ['ProfileComponent'] }],
     ]
     for (const [sourceRoot, reference] of sources) {
@@ -227,24 +292,39 @@ test.concurrent('the built Angular package and the TypeScript scanner outline a 
       expect(outline).toHaveLength(1)
       expect(outline).toEqual(await readReferenceOutline(sourceRoot, [reference]))
     }
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a file Angular and TypeScript both own shows one outline', async () => {
   const { temporary, root, artifact, scanner } = await outlineSetup()
   try {
-    await writeFile(path.join(root, 'groma/config.json'), JSON.stringify({ scanners: [
-      { id: 'typescript', source: path.resolve(import.meta.dir, '../../plugins/scanners/typescript'), include: typescriptManifest.groma.scanner.include },
-      { id: 'angular', source: artifact, include: manifest.groma.scanner.include },
-    ] }))
+    await writeFile(
+      path.join(root, 'groma/config.json'),
+      JSON.stringify({
+        scanners: [
+          {
+            id: 'typescript',
+            source: path.resolve(import.meta.dir, '../../plugins/scanners/typescript'),
+            include: typescriptManifest.groma.scanner.include,
+          },
+          { id: 'angular', source: artifact, include: manifest.groma.scanner.include },
+        ],
+      }),
+    )
     const world = await loadAnnotatedArchitecture(root)
     const component = world.elements.find(element => element.kind === 'component')!
     const files = await readCodeStructure(root, world, null, component.representationId)
 
     // The component's Code lists this source under both scanners; only the TypeScript link names ProfileComponent.
-    expect(files).toEqual(await scanner.readCodeStructure!(root, [{ file: 'profile.component.ts', symbols: ['ProfileComponent'] }]))
+    expect(files).toEqual(
+      await scanner.readCodeStructure!(root, [{ file: 'profile.component.ts', symbols: ['ProfileComponent'] }]),
+    )
     expect(files?.[0]?.declarations.find(declaration => declaration.name === 'ProfileComponent')?.entry).toBe(true)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular scans an Nx application through its solution config without specs or unreadable settings', async () => {
@@ -253,20 +333,34 @@ test.concurrent('Angular scans an Nx application through its solution config wit
     // Nx declares Angular once at the workspace root and keeps each project's configs beside it.
     'package.json': JSON.stringify({ dependencies: { '@angular/core': '21.2.17' } }),
     'nx.json': '{}',
-    'tsconfig.base.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true, resolveJsonModule: true } }),
-    'apps/shop/project.json': JSON.stringify({ name: 'shop', targets: { build: {
-      options: { browser: `${shop}/main.ts`, polyfills: ['zone.js', `${shop}/polyfills.ts`] },
-      configurations: { production: { fileReplacements: [{ replace: `${shop}/env.ts`, with: `${shop}/env.prod.ts` }] } },
-    } } }),
+    'tsconfig.base.json': JSON.stringify({
+      compilerOptions: { experimentalDecorators: true, resolveJsonModule: true },
+    }),
+    'apps/shop/project.json': JSON.stringify({
+      name: 'shop',
+      targets: {
+        build: {
+          options: { browser: `${shop}/main.ts`, polyfills: ['zone.js', `${shop}/polyfills.ts`] },
+          configurations: {
+            production: { fileReplacements: [{ replace: `${shop}/env.ts`, with: `${shop}/env.prod.ts` }] },
+          },
+        },
+      },
+    }),
     'apps/shop/tsconfig.json': JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }),
     // A TypeScript 7 option the scanner's compiler does not know.
-    'apps/shop/tsconfig.app.json': JSON.stringify({ extends: '../../tsconfig.base.json', compilerOptions: { singleThreaded: true }, include: ['src/**/*.ts'] }),
+    'apps/shop/tsconfig.app.json': JSON.stringify({
+      extends: '../../tsconfig.base.json',
+      compilerOptions: { singleThreaded: true },
+      include: ['src/**/*.ts'],
+    }),
     [`${shop}/main.ts`]: "import { Shop } from './shop'\nimport { env } from './env'\nexport const app = [Shop, env]\n",
     [`${shop}/polyfills.ts`]: 'export {}\n',
     [`${shop}/env.ts`]: 'export const env = {}\n',
     [`${shop}/env.prod.ts`]: 'export const env = {}\n',
-    [`${shop}/shop.ts`]: "import { Component } from '@angular/core'\nimport data from './data.json'\n\n"
-      + "@Component({ templateUrl: './shop.html', styleUrl: './missing.css' })\nexport class Shop { data = data }\n",
+    [`${shop}/shop.ts`]:
+      "import { Component } from '@angular/core'\nimport data from './data.json'\n\n" +
+      "@Component({ templateUrl: './shop.html', styleUrl: './missing.css' })\nexport class Shop { data = data }\n",
     [`${shop}/shop.html`]: '<p>Shop</p>\n',
     [`${shop}/data.json`]: '{}\n',
     [`${shop}/shop.spec.ts`]: "import { Shop } from './shop'\nexport const spec = Shop\n",
@@ -277,14 +371,26 @@ test.concurrent('Angular scans an Nx application through its solution config wit
     const observation = (await scanner.scan(root, {}, files))!
     const observed = observation.files.map(file => file.file)
     // The absent stylesheet is left out of the component's source unit.
-    expect(observation.sourceUnits?.find(unit => unit.primary === `${shop}/shop.ts`)?.files.toSorted()).toEqual([`${shop}/shop.html`, `${shop}/shop.ts`])
+    expect(observation.sourceUnits?.find(unit => unit.primary === `${shop}/shop.ts`)?.files.toSorted()).toEqual([
+      `${shop}/shop.html`,
+      `${shop}/shop.ts`,
+    ])
     for (const file of [`${shop}/shop.spec.ts`, `${shop}/data.json`]) expect(observed).not.toContain(file)
     // The listing comes before exclusions, so it names the spec the defaults leave out.
     expect(await scanner.listSourceFiles!(root, {}, await angularCandidates(root))).toContain(`${shop}/shop.spec.ts`)
-    expect(observation.diagnostics.map(item => item.code)).toEqual(expect.arrayContaining(['angular-unreadable-config', 'angular-missing-resource']))
-    expect(observation.entryPoints).toEqual([expect.objectContaining({ name: 'shop', file: `${shop}/main.ts`,
-      files: expect.arrayContaining([`${shop}/polyfills.ts`, `${shop}/env.prod.ts`, `${shop}/shop.html`]) })])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(observation.diagnostics.map(item => item.code)).toEqual(
+      expect.arrayContaining(['angular-unreadable-config', 'angular-missing-resource']),
+    )
+    expect(observation.entryPoints).toEqual([
+      expect.objectContaining({
+        name: 'shop',
+        file: `${shop}/main.ts`,
+        files: expect.arrayContaining([`${shop}/polyfills.ts`, `${shop}/env.prod.ts`, `${shop}/shop.html`]),
+      }),
+    ])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular names a package whose manifest has no name after its directory', async () => {
@@ -292,12 +398,15 @@ test.concurrent('Angular names a package whose manifest has no name after its di
     // An application's package.json may omit the name, which only publishing requires.
     'package.json': JSON.stringify({ dependencies: { '@angular/core': '21.2.17' } }),
     'tsconfig.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true }, include: ['*.ts'] }),
-    'app.ts': "import { Component } from '@angular/core'\n\n@Component({ template: '<p>App</p>' })\nexport class App {}\n",
+    'app.ts':
+      "import { Component } from '@angular/core'\n\n@Component({ template: '<p>App</p>' })\nexport class App {}\n",
   })
   try {
     const observation = (await scanner.scan(root, {}, await angularFiles(root)))!
     expect(observation.roots.map(item => item.name)).toEqual([path.basename(root)])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular binds directive outputs and template emits from inline templates to the parent method', async () => {
@@ -305,30 +414,43 @@ test.concurrent('Angular binds directive outputs and template emits from inline 
     'package.json': JSON.stringify({ dependencies: { '@angular/core': '21.2.17' } }),
     'tsconfig.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true }, include: ['*.ts'] }),
     // The directive emits, with an EventEmitter's next, an output its base class declares.
-    'sort.ts': "import { Directive, EventEmitter, HostListener, Output } from '@angular/core'\n\n"
-      + 'export class Sortable {\n  @Output() sorted = new EventEmitter<string>()\n}\n\n'
-      + "@Directive({ selector: '[appSort]' })\nexport class Sort extends Sortable {\n"
-      + "  @HostListener('click') click() { this.sorted.next('name') }\n}\n",
-    'remove.ts': "import { Component, output } from '@angular/core'\n\n"
-      + "@Component({ selector: 'app-remove', template: `<button (click)=\"removed.emit(true)\">Remove</button>` })\n"
-      + 'export class Remove { removed = output<boolean>() }\n',
-    'list.ts': "import { Component } from '@angular/core'\nimport { Sort } from './sort'\nimport { Remove } from './remove'\n\n"
-      + 'const TABLE = [Sort, Remove] as const\n\n'
-      + "@Component({ selector: 'app-list', imports: [TABLE], template: `<th appSort (sorted)=\"sort($event)\"></th>\n"
-      + '  <app-remove (removed)="remove()" />` })\nexport class List {\n  sort(key: string) { return key }\n  remove() { return true }\n}\n',
+    'sort.ts':
+      "import { Directive, EventEmitter, HostListener, Output } from '@angular/core'\n\n" +
+      'export class Sortable {\n  @Output() sorted = new EventEmitter<string>()\n}\n\n' +
+      "@Directive({ selector: '[appSort]' })\nexport class Sort extends Sortable {\n" +
+      "  @HostListener('click') click() { this.sorted.next('name') }\n}\n",
+    'remove.ts':
+      "import { Component, output } from '@angular/core'\n\n" +
+      '@Component({ selector: \'app-remove\', template: `<button (click)="removed.emit(true)">Remove</button>` })\n' +
+      'export class Remove { removed = output<boolean>() }\n',
+    'list.ts':
+      "import { Component } from '@angular/core'\nimport { Sort } from './sort'\nimport { Remove } from './remove'\n\n" +
+      'const TABLE = [Sort, Remove] as const\n\n' +
+      '@Component({ selector: \'app-list\', imports: [TABLE], template: `<th appSort (sorted)="sort($event)"></th>\n' +
+      '  <app-remove (removed)="remove()" />` })\nexport class List {\n  sort(key: string) { return key }\n  remove() { return true }\n}\n',
   })
   try {
     const observation = (await scanner.scan(root, {}, await angularFiles(root)))!
     const owners = new Map(observation.files.map(file => [file.file, file.file]))
-    expect(inferRelationships([observation], owners).map(row => [row.source, row.target]).sort()).toEqual([
+    expect(
+      inferRelationships([observation], owners)
+        .map(row => [row.source, row.target])
+        .sort(),
+    ).toEqual([
       ['remove.ts', 'list.ts'],
       ['sort.ts', 'list.ts'],
     ])
     // An inline template's binding keeps its position in the class file.
     const list = await readFile(path.join(root, 'list.ts'), 'utf8')
     const position = list.indexOf('(removed)')
-    expect(observation.invocations!.map(call => call.binding)).toContainEqual({ file: 'list.ts', line: list.slice(0, position).split('\n').length, position })
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(observation.invocations!.map(call => call.binding)).toContainEqual({
+      file: 'list.ts',
+      line: list.slice(0, position).split('\n').length,
+      position,
+    })
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular reports a source once when the listing names it by two paths', async () => {
@@ -339,11 +461,13 @@ test.concurrent('Angular reports a source once when the listing names it by two 
     // first only because `apps/` sorts before `libs/`: with the directories renamed the other way round, the library's
     // own program would read the second spelling first, and the test would stop covering a source another program owns.
     'apps/shop/tsconfig.json': config,
-    'apps/shop/src/shop.ts': "import { Component } from '@angular/core'\nimport { Item } from '../../../libs/ui/src/Item'\n\n"
-      + "@Component({ imports: [Item], template: `<ui-item (removed)=\"forget()\" />` })\nexport class Shop {\n  forget() { return true }\n}\n",
+    'apps/shop/src/shop.ts':
+      "import { Component } from '@angular/core'\nimport { Item } from '../../../libs/ui/src/Item'\n\n" +
+      '@Component({ imports: [Item], template: `<ui-item (removed)="forget()" />` })\nexport class Shop {\n  forget() { return true }\n}\n',
     'libs/ui/tsconfig.json': config,
-    'libs/ui/src/Item.ts': "import { Component, output } from '@angular/core'\n\n"
-      + "@Component({ selector: 'ui-item', template: '' })\nexport class Item {\n  removed = output<boolean>()\n  remove() { this.removed.emit(true) }\n}\n",
+    'libs/ui/src/Item.ts':
+      "import { Component, output } from '@angular/core'\n\n" +
+      "@Component({ selector: 'ui-item', template: '' })\nexport class Item {\n  removed = output<boolean>()\n  remove() { this.removed.emit(true) }\n}\n",
     // No config includes this source.
     'tools/Seed.ts': 'export function seed() { return 1 }\n',
   })
@@ -353,21 +477,31 @@ test.concurrent('Angular reports a source once when the listing names it by two 
     // so the entries carry Git's empty blob id. On a case-sensitive disk the listing drops the absent second
     // spellings, so there this test compares a scan with itself.
     const second = ['libs/ui/src/item.ts', 'tools/seed.ts']
-    const entries = ['libs/ui/src/Item.ts', 'tools/Seed.ts', ...second].flatMap(file => ['--cacheinfo', `100644,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391,${file}`])
+    const entries = ['libs/ui/src/Item.ts', 'tools/Seed.ts', ...second].flatMap(file => [
+      '--cacheinfo',
+      `100644,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391,${file}`,
+    ])
     const git = Bun.spawn(['git', 'update-index', '--add', ...entries], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
     expect(await git.exited, await new Response(git.stderr).text()).toBe(0)
     const files = await angularFiles(root)
-    const named = (await scanner.scan(root, {}, files.filter(file => !second.includes(file))))!
+    const named = (await scanner.scan(
+      root,
+      {},
+      files.filter(file => !second.includes(file)),
+    ))!
     expect(named.invocations).toHaveLength(1)
     expect(await scanner.scan(root, {}, files)).toEqual(named)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Angular reads no project, config, source or entry declaration its exclusions name, and a ! pattern restores a spec', async () => {
   const { temporary, root, scanner } = await workspace({
     'package.json': JSON.stringify({ dependencies: { '@angular/core': '21.2.17' } }),
     'tsconfig.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true }, include: ['src/**/*.ts'] }),
-    'src/app.ts': "import { Component } from '@angular/core'\n\n@Component({ template: '<p>App</p>' })\nexport class App {}\n",
+    'src/app.ts':
+      "import { Component } from '@angular/core'\n\n@Component({ template: '<p>App</p>' })\nexport class App {}\n",
     'src/app.spec.ts': "import { App } from './app'\nexport const spec = App\n",
     // Each excluded input fails the readiness check or the scan if read: an installed Angular package with an invalid
     // config and source, and an invalid workspace file in the application's own package.
@@ -380,9 +514,19 @@ test.concurrent('Angular reads no project, config, source or entry declaration i
   })
   try {
     // The listing comes before exclusions: it names installed source, and a package.json that is not JSON names no project.
-    expect(await scanner.listSourceFiles!(root, {}, await angularCandidates(root))).toContain('node_modules/lib/broken.ts')
-    const files = await scannerFiles(root, { include: manifest.groma.scanner.include, exclude: [...manifest.groma.scanner.exclude, '!src/app.spec.ts'] })
+    expect(await scanner.listSourceFiles!(root, {}, await angularCandidates(root))).toContain(
+      'node_modules/lib/broken.ts',
+    )
+    const files = await scannerFiles(root, {
+      include: manifest.groma.scanner.include,
+      exclude: [...manifest.groma.scanner.exclude, '!src/app.spec.ts'],
+    })
     await scanner.checkReadiness!(root, {}, files)
-    expect((await scanner.scan(root, {}, files))!.files.map(file => file.file).toSorted()).toEqual(['src/app.spec.ts', 'src/app.ts'])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect((await scanner.scan(root, {}, files))!.files.map(file => file.file).toSorted()).toEqual([
+      'src/app.spec.ts',
+      'src/app.ts',
+    ])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })

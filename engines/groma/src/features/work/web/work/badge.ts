@@ -1,6 +1,6 @@
-import { monogram } from '../../pins.ts'
-import type { WorkPin } from '../../pins.ts'
 import { MARKS } from '../../../visualization/web/atoms/marks.ts'
+import type { WorkPin } from '../../pins.ts'
+import { monogram } from '../../pins.ts'
 import { DEVKIT_MARK } from './devkit-mark.ts'
 
 /** The ring's radius in the badge's 40 px box. */
@@ -31,7 +31,7 @@ export const workBadgeCss = `
   .work-finishing .badge .card { animation: work-badge-finish ${WORK_BADGE_FLIP_MS}ms ease var(--work-finish-delay, 0ms) both; }
   .work-disappearing { animation: work-badge-disappear ${WORK_BADGE_FINISH_MS}ms linear var(--work-finish-delay, 0ms) both; }
   @keyframes work-badge-disappear {
-    0%, ${(WORK_BADGE_FLIP_MS + WORK_BADGE_HOLD_MS) / WORK_BADGE_FINISH_MS * 100}% { opacity: 1; }
+    0%, ${((WORK_BADGE_FLIP_MS + WORK_BADGE_HOLD_MS) / WORK_BADGE_FINISH_MS) * 100}% { opacity: 1; }
     100% { opacity: 0; }
   }
   @keyframes work-badge-finish {
@@ -41,15 +41,14 @@ export const workBadgeCss = `
 `
 
 /** A ringed work badge with a mark on the front and a checkmark on the back. */
-export const WORK_BADGE = `<div class="badge"><svg class="ring" viewBox="0 0 40 40"><circle class="track" cx="20" cy="20" r="${RING_RADIUS}"/><circle class="done" cx="20" cy="20" r="${RING_RADIUS}"/></svg>`
-  + '<div class="card"><div class="face front"></div><div class="face back">✓</div></div></div>'
+export const WORK_BADGE =
+  `<div class="badge"><svg class="ring" viewBox="0 0 40 40"><circle class="track" cx="20" cy="20" r="${RING_RADIUS}"/><circle class="done" cx="20" cy="20" r="${RING_RADIUS}"/></svg>` +
+  '<div class="card"><div class="face front"></div><div class="face back">✓</div></div></div>'
 
 /** Keys whose existing work changed from running to Done in this update. */
 export function finishingWorkKeys(previous: readonly WorkPin[], next: readonly WorkPin[]): Set<string> {
   const wasDone = new Map(previous.map(pin => [pin.key, pin.terminal]))
-  return new Set(next
-    .filter(pin => pin.terminal && wasDone.get(pin.key) === false)
-    .map(pin => pin.key))
+  return new Set(next.filter(pin => pin.terminal && wasDone.get(pin.key) === false).map(pin => pin.key))
 }
 
 /** Fills a work badge with its state, assignee mark and acceptance-criteria progress. */
@@ -60,9 +59,8 @@ export function fillWorkBadge(host: HTMLElement, pin: WorkPin, finishingAt?: num
   }
   host.classList.toggle('work-done', pin.terminal)
   host.classList.toggle('work-finishing', finishing)
-  host.querySelector<HTMLElement>('.face.front')!.innerHTML = pin.assignee === null
-    ? DEVKIT_MARK
-    : MARKS[pin.assignee.replace(/^@/, '')] ?? monogram(pin.assignee)
+  host.querySelector<HTMLElement>('.face.front')!.innerHTML =
+    pin.assignee === null ? DEVKIT_MARK : (MARKS[pin.assignee.replace(/^@/, '')] ?? monogram(pin.assignee))
   host.querySelector<SVGCircleElement>('.ring .done')!.style.strokeDasharray =
     `${(pin.total === 0 ? 0 : pin.done / pin.total) * RING_LENGTH} ${RING_LENGTH}`
 }

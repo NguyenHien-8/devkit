@@ -4,7 +4,10 @@ import type { GroupMeaning } from '../../../authoring/group.ts'
 import type { ReadPane } from './write-view.ts'
 
 /** The fields Edit can change from an element's pane. */
-export type MeaningEdit = Pick<EditArchitectureInput, 'title' | 'description' | 'overview' | 'technology' | 'parent' | 'addTags' | 'removeTags' | 'color' | 'icon'>
+export type MeaningEdit = Pick<
+  EditArchitectureInput,
+  'title' | 'description' | 'overview' | 'technology' | 'parent' | 'addTags' | 'removeTags' | 'color' | 'icon'
+>
 
 export interface ParentOption {
   id: string

@@ -1,78 +1,82 @@
-import { scanCss, scanDialog } from './scan-review.ts'
-import { resolve as resolveAsset } from 'node:path'
-import { fontCss } from './atoms/fonts/index.ts'
-import { floatingBarCss } from './atoms/floating-bar.ts'
-import { settingsControl, settingsCss } from '../../settings/web/settings/control.ts'
-import { settingsDialogCss } from './atoms/settings-dialog.ts'
-import { duplicatesCss } from '../../validation/web/duplicates/view.ts'
-import { pluginSettingsCss } from '../../settings/web/settings/plugins.ts'
-import { projectReviewControl, projectReviewCss } from '../../validation/web/review/control.ts'
 import { readFileSync } from 'node:fs'
-
-import { lockup } from './atoms/brand.ts'
+import { resolve as resolveAsset } from 'node:path'
 import devkitMarkFile from '../../../../../../shared/favicon.png' with { type: 'file' }
-
-import type { C4Kind } from '../../model/types.ts'
-import { chromeCss, chromeFrame, controlIcon, controlIconCss, historyIcon, mapHeaderCss } from './atoms/chrome.ts'
-import { escaped } from './atoms/escape.ts'
-import { anchoredPopoverCss } from './atoms/popover.ts'
-import { kindGlyph, kindLabel } from '../shared/atoms/kind.ts'
-import { AUTO_THEME, type ThemeDefinition } from '../../settings/themes/definition.ts'
-import { defaultTheme, themeCss, themeScript, webFontFamily } from './atoms/theme.ts'
-import { addDialogCss } from './chrome/add.ts'
-import { creditsControl, creditsCss } from './chrome/credits.ts'
-import { emptyState, emptyStateCss } from './chrome/empty.ts'
-import { mapDebugCss } from './chrome/map-debug.ts'
-import { mapViewControl, mapViewCss } from './chrome/map-view.ts'
-import { c4FilterControl, c4FilterCss } from './chrome/c4-filter.ts'
+import { tagFocusCss } from '../../authoring/web/tags/tag-focus.ts'
+import { tagListCss } from '../../authoring/web/tags/tag-list.ts'
+import { tagsFieldCss } from '../../authoring/web/tags/tags-field.ts'
 import { draftListCss } from '../../drafts/web/draft/list.ts'
 import { miniatureCss } from '../../drafts/web/draft/miniature.ts'
 import { draftPaneCss } from '../../drafts/web/draft/pane.ts'
 import { draftTreeCss } from '../../drafts/web/draft/tree.ts'
 import { drawingCss } from '../../drafts/web/drawing/control.ts'
 import { TOOLS } from '../../drafts/web/drawing/tools.ts'
-import { tagFocusCss } from '../../authoring/web/tags/tag-focus.ts'
-import { tagListCss } from '../../authoring/web/tags/tag-list.ts'
-import { choiceFieldCss } from './organisms/choice-field.ts'
-import { colorSwatchesCss } from './organisms/color-swatches.ts'
-import { iconPickerCss } from './organisms/icon-picker.ts'
-import { glyphCss } from './icons/glyph-element.ts'
-import { motionCss } from './chrome/motion.ts'
-import { detailsPanelCss, mobileMapCss } from './chrome/shell.ts'
-import { flowRowCss } from '../../relationships/web/flow/row.ts'
-import { mapCss } from './iso/painting/style.ts'
-import { factRowCss } from './atoms/fact-row.ts'
-import { writeFormCss } from './atoms/write-form.ts'
-import { writeViewCss } from './organisms/write-view.ts'
-import { tagsFieldCss } from '../../authoring/web/tags/tags-field.ts'
-import { selectionDetailsCss } from './organisms/selection-details.ts'
-import { relationshipCardCss } from './organisms/relationship-card.ts'
-import { tipCss } from './organisms/tip.ts'
-import type { WebBootPayload } from './payload.ts'
-import { projectEditorCss } from '../../workspaces/web/project/editor.ts'
-import { fileDiffCss } from './source/diff-view.ts'
+import { sharingMetadata } from '../../export/web/sharing/metadata.ts'
 import { comparisonControlCss } from '../../history/web/comparison/control.ts'
-import { hierarchyComparisonCss } from './organisms/hierarchy.ts'
 import { comparisonDetailsCss } from '../../history/web/comparison/details.ts'
 import { revisionControl, revisionCss } from '../../history/web/revision/view.ts'
+import type { C4Kind } from '../../model/types.ts'
+import { flowRowCss } from '../../relationships/web/flow/row.ts'
 import { searchControl, searchCss } from '../../search/web/search/view.ts'
-import { highlightCss } from './source/highlight.ts'
-import { sourceCss } from './source/view.ts'
-import { sharingMetadata } from '../../export/web/sharing/metadata.ts'
-import { devkitOwnsSearch, readTheme } from './url.ts'
+import { AUTO_THEME, type ThemeDefinition } from '../../settings/themes/definition.ts'
+import { settingsControl, settingsCss } from '../../settings/web/settings/control.ts'
+import { pluginSettingsCss } from '../../settings/web/settings/plugins.ts'
+import { duplicatesCss } from '../../validation/web/duplicates/view.ts'
+import { projectReviewControl, projectReviewCss } from '../../validation/web/review/control.ts'
 import { taskDiffCss } from '../../work/web/task-diff/view.ts'
-import { devkitMarkCss } from '../../work/web/work/devkit-mark.ts'
 import { workBadgeCss } from '../../work/web/work/badge.ts'
 import { workDetailsCss } from '../../work/web/work/component-tasks.ts'
+import { devkitMarkCss } from '../../work/web/work/devkit-mark.ts'
 import { workCss } from '../../work/web/work/island.ts'
 import { pinsCss } from '../../work/web/work/pins.ts'
+import { projectEditorCss } from '../../workspaces/web/project/editor.ts'
+import { kindGlyph, kindLabel } from '../shared/atoms/kind.ts'
+import { lockup } from './atoms/brand.ts'
+import { chromeCss, chromeFrame, controlIcon, controlIconCss, historyIcon, mapHeaderCss } from './atoms/chrome.ts'
+import { escaped } from './atoms/escape.ts'
+import { factRowCss } from './atoms/fact-row.ts'
+import { floatingBarCss } from './atoms/floating-bar.ts'
+import { fontCss } from './atoms/fonts/index.ts'
+import { anchoredPopoverCss } from './atoms/popover.ts'
+import { settingsDialogCss } from './atoms/settings-dialog.ts'
+import { defaultTheme, themeCss, themeScript, webFontFamily } from './atoms/theme.ts'
+import { writeFormCss } from './atoms/write-form.ts'
+import { addDialogCss } from './chrome/add.ts'
+import { c4FilterControl, c4FilterCss } from './chrome/c4-filter.ts'
+import { creditsControl, creditsCss } from './chrome/credits.ts'
+import { emptyState, emptyStateCss } from './chrome/empty.ts'
+import { mapDebugCss } from './chrome/map-debug.ts'
+import { mapViewControl, mapViewCss } from './chrome/map-view.ts'
+import { motionCss } from './chrome/motion.ts'
+import { detailsPanelCss, mobileMapCss } from './chrome/shell.ts'
+import { glyphCss } from './icons/glyph-element.ts'
+import { mapCss } from './iso/painting/style.ts'
+import { choiceFieldCss } from './organisms/choice-field.ts'
+import { colorSwatchesCss } from './organisms/color-swatches.ts'
+import { hierarchyComparisonCss } from './organisms/hierarchy.ts'
+import { iconPickerCss } from './organisms/icon-picker.ts'
+import { relationshipCardCss } from './organisms/relationship-card.ts'
+import { selectionDetailsCss } from './organisms/selection-details.ts'
+import { tipCss } from './organisms/tip.ts'
+import { writeViewCss } from './organisms/write-view.ts'
+import type { WebBootPayload } from './payload.ts'
+import { scanCss, scanDialog } from './scan-review.ts'
+import { fileDiffCss } from './source/diff-view.ts'
+import { highlightCss } from './source/highlight.ts'
+import { sourceCss } from './source/view.ts'
+import { devkitOwnsSearch, readTheme } from './url.ts'
 
 const devkitMark = readFileSync(resolveAsset(import.meta.dir, devkitMarkFile)).toString('base64')
 
-const fitIcon = controlIcon('<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>')
+const fitIcon = controlIcon(
+  '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+)
 const moonIcon = controlIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>')
-const sunIcon = controlIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/>')
-const blueprintIcon = controlIcon('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>')
+const sunIcon = controlIcon(
+  '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/>',
+)
+const blueprintIcon = controlIcon(
+  '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+)
 const autoIcon = controlIcon('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>')
 const searchIcon = controlIcon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')
 const revisionLoader = controlIcon('<path d="M21 12a9 9 0 1 1-9-9"/>', 'revision-loader')
@@ -81,7 +85,9 @@ const expandIcon = controlIcon('<path d="M10 12H3m4-4-4 4 4 4M14 12h7m-4-4 4 4-4
 const collapseIcon = controlIcon('<path d="M3 12h7m-4-4 4 4-4 4M21 12h-7m4-4-4 4 4 4"/>', 'collapse-arrows')
 const hierarchyIcon = controlIcon('<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>', 'hierarchy-chevron')
 const infoIcon = controlIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>')
-const helpIcon = controlIcon('<circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>')
+const helpIcon = controlIcon(
+  '<circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
+)
 
 const legendKinds: C4Kind[][] = [
   ['actor', 'system'],
@@ -325,12 +331,16 @@ ${addDialogCss}
 ${relationshipCardCss}${selectionDetailsCss}${writeFormCss}${writeViewCss}${factRowCss}${tagsFieldCss}${mapDebugCss}${detailsPanelCss}${draftListCss}${miniatureCss}${draftPaneCss}${draftTreeCss}${drawingCss}${tagFocusCss}${tagListCss}${mapViewCss}${c4FilterCss}${choiceFieldCss}${colorSwatchesCss}${iconPickerCss}${glyphCss}${mobileMapCss}`
 
 function legend(): string {
-  return legendKinds.map(line => {
-    const marks = line.map(kind => {
-      return `<span><span class="mark">${kindGlyph(kind)}</span>${kindLabel(kind)}</span>`
-    }).join('')
-    return `<div>${marks}</div>`
-  }).join('')
+  return legendKinds
+    .map(line => {
+      const marks = line
+        .map(kind => {
+          return `<span><span class="mark">${kindGlyph(kind)}</span>${kindLabel(kind)}</span>`
+        })
+        .join('')
+      return `<div>${marks}</div>`
+    })
+    .join('')
 }
 
 function themeIcon(theme: ThemeDefinition): string {
@@ -345,47 +355,79 @@ function themeControl(themes: readonly ThemeDefinition[]): string {
   // Keep both URL ids, but don't offer the exact same palette twice. A session override is a separate palette.
   const dark = themes.find(theme => theme.id === 'dark')
   const choices = themes.filter(theme => theme.id !== 'devkit-dark' || theme.palette !== dark?.palette)
-  const options = [option(AUTO_THEME, autoIcon, 'Auto'), ...choices.map(theme => option(theme.id, themeIcon(theme), theme.title))].join('')
+  const options = [
+    option(AUTO_THEME, autoIcon, 'Auto'),
+    ...choices.map(theme => option(theme.id, themeIcon(theme), theme.title)),
+  ].join('')
   return `<details id="theme" data-theme-mode="auto"><summary class="anchored-option" aria-label="Theme"><span>Theme</span><span class="label">Auto</span><span class="theme-chevron"></span></summary><div class="anchored-popover theme-menu">${options}</div></details>`
 }
 
 /** When DevKit owns Cmd/Ctrl+K (devkitOwnsSearch), the map's search lists only `/`. */
 function helpControl(devkitSearch: boolean): string {
-  const guide = '<div><section><h2>Reading the map</h2>'
-    + '<p>Islands are systems, slabs are containers, and buildings are components. Round buildings are actors; pills are external systems. Hatched zones group components.</p>'
-    + '<p>Solid means existing; dashed means draft. An approved draft stands on a solid foundation. Arrows show relationships from source to target.</p></section>'
-    + '<section><h2>Building sizes</h2>'
-    + '<p><strong>Floors:</strong> source files, grouped into 1–5 floors.<br><strong>Height:</strong> lines of code.<br><strong>Width:</strong> files that depend on it.<br><strong>Depth:</strong> files it depends on.<br><strong>Patterns:</strong> file extensions.</p>'
-    + '<p>Sizes are relative to the project. Shared floors use the largest measurements; lower floors widen to support those above.</p></section>'
-    + '<section><h2>How DevKit Architecture works</h2>'
-    + '<p>Architecture lives in Markdown. Scans update code evidence; people and agents curate its meaning. Select a component → How it’s built to inspect its files.</p></section></div>'
+  const guide =
+    '<div><section><h2>Reading the map</h2>' +
+    '<p>Islands are systems, slabs are containers, and buildings are components. Round buildings are actors; pills are external systems. Hatched zones group components.</p>' +
+    '<p>Solid means existing; dashed means draft. An approved draft stands on a solid foundation. Arrows show relationships from source to target.</p></section>' +
+    '<section><h2>Building sizes</h2>' +
+    '<p><strong>Floors:</strong> source files, grouped into 1–5 floors.<br><strong>Height:</strong> lines of code.<br><strong>Width:</strong> files that depend on it.<br><strong>Depth:</strong> files it depends on.<br><strong>Patterns:</strong> file extensions.</p>' +
+    '<p>Sizes are relative to the project. Shared floors use the largest measurements; lower floors widen to support those above.</p></section>' +
+    '<section><h2>How DevKit Architecture works</h2>' +
+    '<p>Architecture lives in Markdown. Scans update code evidence; people and agents curate its meaning. Select a component → How it’s built to inspect its files.</p></section></div>'
   const key = (label: string) => `<kbd>${label}</kbd>`
   const sections: [string, [string, string][]][] = [
-    ['Map', [
-      ['Pan', 'Drag or scroll'],
-      ['Zoom', `Pinch or ${key('Cmd/Ctrl')} + scroll`],
-      ['Zoom in or out', `${key('+')} ${key('−')}`],
-      ['Fit map', `${key('0')}`],
-      ['Clear selection', key('Esc')],
-    ]],
-    ['Search', [
-      ['Open search', devkitSearch ? key('/') : `${key('/')} or ${key('Cmd/Ctrl')} ${key('K')}`],
-      ['Preview result', `${key('↑')} ${key('↓')}`],
-      ['Open result', key('Enter')],
-      ['Cancel search', key('Esc')],
-    ]],
-    ['Draw', [
-      ...TOOLS.map(({ label, key: letter }): [string, string] => [label, key(letter)]),
-      ['Delete selection', key('Delete')],
-      ['Undo', `${key('Cmd/Ctrl')} ${key('Z')}`],
-      ['Redo', `${key('Cmd/Ctrl')} ${key('Shift')} ${key('Z')}`],
-    ]],
-    ['View', [['Tags', key('T')], ['Map only', key('F1')], ['Layers', key('F2')], ['Map debug', key('F3')]]],
-    ['In layers', [['Orbit', 'Drag'], ['Pan', `${key('Shift')} + drag`]]],
+    [
+      'Map',
+      [
+        ['Pan', 'Drag or scroll'],
+        ['Zoom', `Pinch or ${key('Cmd/Ctrl')} + scroll`],
+        ['Zoom in or out', `${key('+')} ${key('−')}`],
+        ['Fit map', `${key('0')}`],
+        ['Clear selection', key('Esc')],
+      ],
+    ],
+    [
+      'Search',
+      [
+        ['Open search', devkitSearch ? key('/') : `${key('/')} or ${key('Cmd/Ctrl')} ${key('K')}`],
+        ['Preview result', `${key('↑')} ${key('↓')}`],
+        ['Open result', key('Enter')],
+        ['Cancel search', key('Esc')],
+      ],
+    ],
+    [
+      'Draw',
+      [
+        ...TOOLS.map(({ label, key: letter }): [string, string] => [label, key(letter)]),
+        ['Delete selection', key('Delete')],
+        ['Undo', `${key('Cmd/Ctrl')} ${key('Z')}`],
+        ['Redo', `${key('Cmd/Ctrl')} ${key('Shift')} ${key('Z')}`],
+      ],
+    ],
+    [
+      'View',
+      [
+        ['Tags', key('T')],
+        ['Map only', key('F1')],
+        ['Layers', key('F2')],
+        ['Map debug', key('F3')],
+      ],
+    ],
+    [
+      'In layers',
+      [
+        ['Orbit', 'Drag'],
+        ['Pan', `${key('Shift')} + drag`],
+      ],
+    ],
   ]
-  const body = sections.map(([title, rows]) => `<section><h2>${title}</h2><dl>`
-    + rows.map(([action, shortcut]) => `<div><dt>${action}</dt><dd>${shortcut}</dd></div>`).join('')
-    + '</dl></section>').join('')
+  const body = sections
+    .map(
+      ([title, rows]) =>
+        `<section><h2>${title}</h2><dl>` +
+        rows.map(([action, shortcut]) => `<div><dt>${action}</dt><dd>${shortcut}</dd></div>`).join('') +
+        '</dl></section>',
+    )
+    .join('')
   return `<details id="help"><summary class="chrome-button" aria-label="Help">${helpIcon}<span>Help</span></summary><div class="anchored-popover help-panel" role="region" aria-label="Help">${guide}<div class="help-shortcuts">${body}</div></div></details>`
 }
 
@@ -420,25 +462,31 @@ function projectSwitcher(payload: WebBootPayload, url: URL | undefined): string 
   const items = payload.delivery.workspaceProjects
   const active = items.find(item => item.active)
   const currentLabel = escaped(active?.title ?? 'All projects')
-  const label = active?.key === '' && payload.project
-    ? `<span class="switcher-full">${currentLabel}</span><span class="switcher-short">${escaped(payload.project.title)}</span>`
-    : currentLabel
-  const rows = items.map(item => {
-    const domain = item.domainTitle ? `<span class="domain-tag">${escaped(item.domainTitle)}</span>` : ''
-    if (!item.found) return `<span class="anchored-option"><span>${escaped(item.title)}</span>${domain}</span>`
-    const current = item.active ? ' aria-current="page"' : ''
-    return `<a class="anchored-option" href="${escaped(item.href)}${suffix}"${current}><span>${escaped(item.title)}</span>${domain}</a>`
-  }).join('')
+  const label =
+    active?.key === '' && payload.project
+      ? `<span class="switcher-full">${currentLabel}</span><span class="switcher-short">${escaped(payload.project.title)}</span>`
+      : currentLabel
+  const rows = items
+    .map(item => {
+      const domain = item.domainTitle ? `<span class="domain-tag">${escaped(item.domainTitle)}</span>` : ''
+      if (!item.found) return `<span class="anchored-option"><span>${escaped(item.title)}</span>${domain}</span>`
+      const current = item.active ? ' aria-current="page"' : ''
+      return `<a class="anchored-option" href="${escaped(item.href)}${suffix}"${current}><span>${escaped(item.title)}</span>${domain}</a>`
+    })
+    .join('')
   return `<details id="project-switcher"><summary aria-label="Switch project" title="${currentLabel}"><span>${label}</span><span class="switcher-chevron"></span></summary><div class="anchored-popover">${rows}</div></details>`
 }
 
 export function renderPage(payload: WebBootPayload, url?: URL): string {
   const json = JSON.stringify(payload).replace(/</g, '\\u003c')
-  const published = payload.delivery.kind === 'published' && payload.revision ? encodeURIComponent(payload.revision.id) : ''
+  const published =
+    payload.delivery.kind === 'published' && payload.revision ? encodeURIComponent(payload.revision.id) : ''
   const canScan = payload.delivery.kind === 'live' && payload.delivery.hasScan && !payload.delivery.readOnly
   const writable = payload.delivery.kind === 'live' && !payload.delivery.readOnly
-  const readOnly = payload.delivery.kind === 'live' && payload.delivery.readOnly
-    ? '<span id="read-only" title="Run devkit browser again to restore the missing plugins.">Read-only: plugins missing</span>' : ''
+  const readOnly =
+    payload.delivery.kind === 'live' && payload.delivery.readOnly
+      ? '<span id="read-only" title="Run devkit browser again to restore the missing plugins.">Read-only: plugins missing</span>'
+      : ''
   const suffix = embedQuerySuffix(url)
   const inDevKit = url?.searchParams.get('embed') === 'devkit'
   const fallback = defaultTheme(payload.themes).id
@@ -449,20 +497,27 @@ export function renderPage(payload: WebBootPayload, url?: URL): string {
   const homeLabel = payload.delivery.kind === 'live' ? (payload.delivery.workspaceLabel ?? 'Projects') : 'Projects'
   // Only a project opened from another project's map links back to it. A workspace project reaches the others through
   // the switcher, or inside DevKit through DevKit's sidebar.
-  const brand = payload.delivery.kind === 'live' && payload.delivery.workspaceUrl !== undefined && !payload.delivery.workspaceProjects?.length
-    ? `<a class="header-home" href="${escaped(payload.delivery.workspaceUrl)}${suffix}" title="${escaped(homeLabel)}">${lockup}<span class="header-label">${escaped(homeLabel)}</span></a>` : lockup
-  return `<!doctype html><html${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(payload.project?.title ?? 'DevKit Architecture')}</title>`
-    + sharingMetadata(payload.project, payload.themes, url)
-    + `<style>${canScan ? scanCss : ''}${style}${themeCss(payload.themes)}</style><script>${themeScript(payload.themes)}</script></head><body data-delivery="${payload.delivery.kind}"${published ? ` data-published="${published}"` : ''}${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>`
-    + `<header id="header"><div class="header-context">${brand}${switcher}<span id="stats"></span>${readOnly}${revisionControl(payload, { history: historyIcon, loader: revisionLoader })}</div>`
-    + searchControl({ search: searchIcon, close: closeIcon })
-    + `<div class="header-actions">${canScan ? '<button class="chrome-button" id="scan-open" title="Preview Changes">Scan</button>' : ''}${projectReviewControl}<div id="map-controls" class="controls" aria-label="Map controls"><button id="fit" aria-label="Fit map">${fitIcon}<span>Fit</span></button><button id="zoom-out" aria-label="Zoom out"><span class="control-glyph">−</span></button><span id="zoom" aria-live="polite"></span><button id="zoom-in" aria-label="Zoom in"><span class="control-glyph">+</span></button></div><div class="header-utilities">${settingsControl(themeControl(payload.themes))}${helpControl(url !== undefined && devkitOwnsSearch(url))}${creditsControl(infoIcon, lockup)}</div></div>`
-    + '</header>' + (canScan ? scanDialog : '')
-    + `<nav id="hierarchy" aria-label="Hierarchy"><div id="hierarchy-title"><span class="pane-label">Hierarchy</span>${writable ? '<button id="add" type="button" aria-label="Add">+</button>' : ''}<button id="hierarchy-toggle" type="button" aria-controls="hierarchy-content">${hierarchyIcon}</button></div><div id="hierarchy-content"><div id="flows"></div><div id="tree"></div><div id="legend">${legend()}</div></div></nav>`
-    + `<div id="map" role="tabpanel" aria-label="Architecture map"></div><div id="map-toolbar">${mapViewControl()}<div id="draft-control" role="group" aria-label="Drafts" hidden></div><div id="tag-control" role="group" aria-label="Tag focus" hidden></div></div>${c4FilterControl()}`
-    + emptyState(payload)
-    + `<div id="details-dock"><aside id="details" aria-label="Details"><div class="details-controls"><button id="details-expand" aria-label="Expand details" title="Expand details" aria-expanded="false">${expandIcon}${collapseIcon}</button><button id="details-close" aria-label="Close details">${closeIcon}</button></div><p class="meta"></p><h1></h1><nav class="controls tabs"></nav><div class="body"></div></aside></div>`
-    + `<script type="application/json" id="world">${json}</script>`
-    + `<script src="./render.js${published ? `?published=${published}` : ''}"></script>`
-    + '</body></html>'
+  const brand =
+    payload.delivery.kind === 'live' &&
+    payload.delivery.workspaceUrl !== undefined &&
+    !payload.delivery.workspaceProjects?.length
+      ? `<a class="header-home" href="${escaped(payload.delivery.workspaceUrl)}${suffix}" title="${escaped(homeLabel)}">${lockup}<span class="header-label">${escaped(homeLabel)}</span></a>`
+      : lockup
+  return (
+    `<!doctype html><html${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(payload.project?.title ?? 'DevKit Architecture')}</title>` +
+    sharingMetadata(payload.project, payload.themes, url) +
+    `<style>${canScan ? scanCss : ''}${style}${themeCss(payload.themes)}</style><script>${themeScript(payload.themes)}</script></head><body data-delivery="${payload.delivery.kind}"${published ? ` data-published="${published}"` : ''}${inDevKit ? ' data-embed="devkit"' : ''}${chromeInset(url)}>` +
+    `<header id="header"><div class="header-context">${brand}${switcher}<span id="stats"></span>${readOnly}${revisionControl(payload, { history: historyIcon, loader: revisionLoader })}</div>` +
+    searchControl({ search: searchIcon, close: closeIcon }) +
+    `<div class="header-actions">${canScan ? '<button class="chrome-button" id="scan-open" title="Preview Changes">Scan</button>' : ''}${projectReviewControl}<div id="map-controls" class="controls" aria-label="Map controls"><button id="fit" aria-label="Fit map">${fitIcon}<span>Fit</span></button><button id="zoom-out" aria-label="Zoom out"><span class="control-glyph">−</span></button><span id="zoom" aria-live="polite"></span><button id="zoom-in" aria-label="Zoom in"><span class="control-glyph">+</span></button></div><div class="header-utilities">${settingsControl(themeControl(payload.themes))}${helpControl(url !== undefined && devkitOwnsSearch(url))}${creditsControl(infoIcon, lockup)}</div></div>` +
+    '</header>' +
+    (canScan ? scanDialog : '') +
+    `<nav id="hierarchy" aria-label="Hierarchy"><div id="hierarchy-title"><span class="pane-label">Hierarchy</span>${writable ? '<button id="add" type="button" aria-label="Add">+</button>' : ''}<button id="hierarchy-toggle" type="button" aria-controls="hierarchy-content">${hierarchyIcon}</button></div><div id="hierarchy-content"><div id="flows"></div><div id="tree"></div><div id="legend">${legend()}</div></div></nav>` +
+    `<div id="map" role="tabpanel" aria-label="Architecture map"></div><div id="map-toolbar">${mapViewControl()}<div id="draft-control" role="group" aria-label="Drafts" hidden></div><div id="tag-control" role="group" aria-label="Tag focus" hidden></div></div>${c4FilterControl()}` +
+    emptyState(payload) +
+    `<div id="details-dock"><aside id="details" aria-label="Details"><div class="details-controls"><button id="details-expand" aria-label="Expand details" title="Expand details" aria-expanded="false">${expandIcon}${collapseIcon}</button><button id="details-close" aria-label="Close details">${closeIcon}</button></div><p class="meta"></p><h1></h1><nav class="controls tabs"></nav><div class="body"></div></aside></div>` +
+    `<script type="application/json" id="world">${json}</script>` +
+    `<script src="./render.js${published ? `?published=${published}` : ''}"></script>` +
+    '</body></html>'
+  )
 }

@@ -91,7 +91,8 @@ export function createCameraLayer(painter: LayerPainter, userAgent = navigator.u
     settleTimer = undefined
     moving = false
     stale = false
-    if (shown !== undefined && (shown.camera.k !== drawn?.camera.k || shown.zoomRatio !== drawn?.zoomRatio)) drawCamera(shown)
+    if (shown !== undefined && (shown.camera.k !== drawn?.camera.k || shown.zoomRatio !== drawn?.zoomRatio))
+      drawCamera(shown)
     if (scaled) {
       scaled = false
       requestAnimationFrame(rebuild)
@@ -115,10 +116,16 @@ export function createCameraLayer(painter: LayerPainter, userAgent = navigator.u
   return {
     element,
     /** The camera the SVG was last drawn for. */
-    get drawn(): Camera | undefined { return drawn?.camera },
+    get drawn(): Camera | undefined {
+      return drawn?.camera
+    },
     /** The camera shown now, once one has been shown. */
-    get shown(): Camera | undefined { return shown?.camera },
-    get moving(): boolean { return moving },
+    get shown(): Camera | undefined {
+      return shown?.camera
+    },
+    get moving(): boolean {
+      return moving
+    },
     /** Shows `view` and reports whether its scale changed. */
     move(view: CameraView): boolean {
       const scaleChanged = view.camera.k !== shown?.camera.k || view.zoomRatio !== shown?.zoomRatio

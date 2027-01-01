@@ -2,9 +2,8 @@ import { expect, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
-
-import { writes } from '../../src/features/authoring/authoring.ts'
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { okfFixtureRoot, repositoryRoot, withFixture } from '../support/helpers.ts'
@@ -42,7 +41,7 @@ function observation(files: string[]) {
 }
 
 async function store(root: string, page: string): Promise<string> {
-  return (await writes.draft(root, page) as StructuralResult).id
+  return ((await writes.draft(root, page)) as StructuralResult).id
 }
 
 function part(world: AnnotatedArchitectureModel, id: string) {
@@ -71,18 +70,40 @@ test.concurrent('an accepted component takes the found files and keeps the id, t
     await reconcileScanObservations(root, [observation(['src/core.ts', 'src/reviews.ts', 'src/stars.ts'])])
     const found = ownerOf(await loadAnnotatedArchitecture(root), 'src/stars.ts')!
     // The scan saw a call into one of the found parts, and it stays a connection of the accepted one.
-    await writes.add(root, { thing: 'relation', name: 'src/core.ts', relation: 'src/reviews.ts', description: 'Reads stars', technology: 'Function call' })
+    await writes.add(root, {
+      thing: 'relation',
+      name: 'src/core.ts',
+      relation: 'src/reviews.ts',
+      description: 'Reads stars',
+      technology: 'Function call',
+    })
 
     await writes.accept(root, { id: 'reviews', found: ['src/reviews.ts', found.id] })
     const world = await loadAnnotatedArchitecture(root)
     expect(part(world, 'reviews')).toMatchObject({
-      origin: 'observed', parent: 'api', group: 'api-commerce', title: 'Reviews', technology: 'TypeScript',
-      description: 'Stores what customers say', overview: 'A review needs a rating.', icon: 'star', tags: ['community'],
+      origin: 'observed',
+      parent: 'api',
+      group: 'api-commerce',
+      title: 'Reviews',
+      technology: 'TypeScript',
+      description: 'Stores what customers say',
+      overview: 'A review needs a rating.',
+      icon: 'star',
+      tags: ['community'],
     })
-    expect(part(world, 'reviews')!.code.map(code => code.file).sort()).toEqual(['src/reviews.ts', 'src/stars.ts'])
+    expect(
+      part(world, 'reviews')!
+        .code.map(code => code.file)
+        .sort(),
+    ).toEqual(['src/reviews.ts', 'src/stars.ts'])
     expect(part(world, found.id)).toBeUndefined()
-    expect(world.relationships.filter(row => row.target === 'reviews').map(row => [row.source, row.origin])).toEqual([['orders', 'observed']])
-    expect(world.drafts.find(candidate => candidate.id === draft)?.parts).toContainEqual({ state: 'built', id: 'reviews' })
+    expect(world.relationships.filter(row => row.target === 'reviews').map(row => [row.source, row.origin])).toEqual([
+      ['orders', 'observed'],
+    ])
+    expect(world.drafts.find(candidate => candidate.id === draft)?.parts).toContainEqual({
+      state: 'built',
+      id: 'reviews',
+    })
 
     // The same page still asks for the part, and the next scan finds nothing new.
     const page = await readFile(path.join(root, `groma/drafts/${draft}.md`), 'utf8')
@@ -101,8 +122,13 @@ test.concurrent('accepting a part builds the planned surfaces below it, and a pe
     await expect(writes.accept(root, { id: 'editor', found: ['src/core.ts'] })).rejects.toThrow('person')
     await writes.accept(root, { id: 'editor' })
     const world = await loadAnnotatedArchitecture(root)
-    expect(['depot', 'worker', 'report', 'editor'].map(id => [id, part(world, id)?.parent, part(world, id)?.origin])).toEqual([
-      ['depot', null, 'observed'], ['worker', 'depot', 'observed'], ['report', 'worker', 'observed'], ['editor', null, 'observed'],
+    expect(
+      ['depot', 'worker', 'report', 'editor'].map(id => [id, part(world, id)?.parent, part(world, id)?.origin]),
+    ).toEqual([
+      ['depot', null, 'observed'],
+      ['worker', 'depot', 'observed'],
+      ['report', 'worker', 'observed'],
+      ['editor', null, 'observed'],
     ])
     expect(part(world, 'worker')?.description).toBe('Moves them')
   })
@@ -127,7 +153,8 @@ test.concurrent('a planned system is built only from parts with code, so not fro
     await writes.accept(root, { id: 'bank' })
     await writes.add(root, { thing: 'component', name: 'Shelf', parent: 'api', overview: 'Stands in the hall.' })
     const before = await loadAnnotatedArchitecture(root)
-    for (const id of ['bank', 'shelf']) await expect(writes.accept(root, { id: 'depot', found: [id] })).rejects.toThrow(id)
+    for (const id of ['bank', 'shelf'])
+      await expect(writes.accept(root, { id: 'depot', found: [id] })).rejects.toThrow(id)
     expect(await loadAnnotatedArchitecture(root)).toEqual(before)
   })
 })

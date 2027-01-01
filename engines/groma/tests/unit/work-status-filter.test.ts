@@ -1,6 +1,5 @@
-import assert from 'node:assert/strict'
-
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 
 import {
   preservedWorkStatuses,
@@ -13,12 +12,7 @@ const statuses = ['To Do', 'In Progress', 'Done']
 
 test.concurrent('an unconfigured cold start cannot become an empty user filter choice', () => {
   const boot = workStatusFilters([], '', [])
-  const arrived = workStatusFilters(
-    statuses,
-    'To Do',
-    ['In Progress'],
-    preservedWorkStatuses([], boot.enabled),
-  )
+  const arrived = workStatusFilters(statuses, 'To Do', ['In Progress'], preservedWorkStatuses([], boot.enabled))
 
   assert.deepEqual(arrived, { available: ['In Progress'], enabled: ['To Do', 'In Progress'] })
 })

@@ -17,7 +17,12 @@ function replacementFiles(world: ArchitectureGraph, projectKey?: string): string
   return files.sort()
 }
 
-function replacement(form: HTMLFormElement, label: string, original: string, files: readonly string[]): HTMLInputElement {
+function replacement(
+  form: HTMLFormElement,
+  label: string,
+  original: string,
+  files: readonly string[],
+): HTMLInputElement {
   const field = node('label', label)
   const input = node('input')
   input.setAttribute('list', 'replacement-files')
@@ -25,7 +30,9 @@ function replacement(form: HTMLFormElement, label: string, original: string, fil
   input.required = true
   input.spellcheck = false
   input.addEventListener('input', () => {
-    input.setCustomValidity(files.includes(input.value.trim()) ? '' : 'Choose a source file that has an owner on this map.')
+    input.setCustomValidity(
+      files.includes(input.value.trim()) ? '' : 'Choose a source file that has an owner on this map.',
+    )
   })
   field.append(input)
   form.append(field)
@@ -59,9 +66,11 @@ export function openLinkRepair(world: ArchitectureGraph, row: StaleRelationship,
   form.addEventListener('submit', async event => {
     event.preventDefault()
     const pair = { id: row.source, relation: row.target, relationProject: row.projectKey ?? null }
-    const result = await approval.approve(() => remove
-      ? writers.remove(pair)
-      : writers.edit({ ...pair, newSource: source?.value.trim(), newTarget: target?.value.trim() }))
+    const result = await approval.approve(() =>
+      remove
+        ? writers.remove(pair)
+        : writers.edit({ ...pair, newSource: source?.value.trim(), newTarget: target?.value.trim() }),
+    )
     if (result === 'stored') dialog.close()
   })
 

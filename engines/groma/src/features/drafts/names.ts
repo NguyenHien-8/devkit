@@ -1,6 +1,12 @@
-import { relationshipTargetFilename } from '../okf/architecture-markdown.ts'
 import { kebabCase } from '../../shared/naming.ts'
-import type { ArchitectureElement, ArchitectureGroup, ArchitectureRelationship, DraftPart, PartKind } from '../model/types.ts'
+import type {
+  ArchitectureElement,
+  ArchitectureGroup,
+  ArchitectureRelationship,
+  DraftPart,
+  PartKind,
+} from '../model/types.ts'
+import { relationshipTargetFilename } from '../okf/architecture-markdown.ts'
 import type { PartName } from './page.ts'
 
 /** A part that a line can name: one that exists, or one its page plans. */
@@ -42,7 +48,11 @@ export interface PageNames {
 }
 
 const kindNames: Record<PartKind, string> = {
-  actor: 'a person', system: 'a system', container: 'a container', component: 'a component', group: 'a group',
+  actor: 'a person',
+  system: 'a system',
+  container: 'a container',
+  component: 'a component',
+  group: 'a group',
 }
 
 export function kindName({ kind, external }: Pick<NamedPart, 'kind' | 'external'>): string {
@@ -65,9 +75,14 @@ export function currentParts({ elements, groups, relationships }: CurrentArchite
       const group = groupOf.get(id)
       return { id, title, kind, external, parentId, ...(group === undefined ? {} : { group }), sourceFilename }
     }),
-    ...groups.map(({ id, title, memberIds, sourceFilename }) => (
-      { id, title, kind: 'group' as const, external: false, parentId: containerOf.get(memberIds[0] ?? '') ?? null, sourceFilename }
-    )),
+    ...groups.map(({ id, title, memberIds, sourceFilename }) => ({
+      id,
+      title,
+      kind: 'group' as const,
+      external: false,
+      parentId: containerOf.get(memberIds[0] ?? '') ?? null,
+      sourceFilename,
+    })),
   ]
   const connected = new Set(relationships.map(({ sourceId, targetId }) => pairOf(sourceId, targetId)))
   // On a combined map a person can have a record in several projects. The first one is the one links lead to.
@@ -82,13 +97,21 @@ export function currentParts({ elements, groups, relationships }: CurrentArchite
 
 /** The id or file a link leads to, as a person reads it. */
 function linkTarget(href: string): string {
-  try { return decodeURIComponent(href) } catch { return href }
+  try {
+    return decodeURIComponent(href)
+  } catch {
+    return href
+  }
 }
 
 /** The part a link leads to, by its id or by the file of its record. */
 function linkedPart({ sourceFilename, current, asked }: PageNames, href: string): NamedPart | undefined {
   const target = linkTarget(href)
-  return asked.get(target) ?? current.byId.get(target) ?? current.byFilename.get(relationshipTargetFilename(sourceFilename, href) ?? '')
+  return (
+    asked.get(target) ??
+    current.byId.get(target) ??
+    current.byFilename.get(relationshipTargetFilename(sourceFilename, href) ?? '')
+  )
 }
 
 function existingNamed({ current, asked }: PageNames, title: string): NamedPart[] {
@@ -99,7 +122,7 @@ function existingNamed({ current, asked }: PageNames, title: string): NamedPart[
 export function partsNamed(names: PageNames, { form, text, href }: PartName): NamedPart[] {
   const asked = [...names.asked.values()].filter(part => sameName(part.title, text))
   if (form === 'bold') return asked
-  const one = form === 'link' ? linkedPart(names, href!) : names.asked.get(text) ?? names.current.byId.get(text)
+  const one = form === 'link' ? linkedPart(names, href!) : (names.asked.get(text) ?? names.current.byId.get(text))
   if (one !== undefined) return [one]
   return form === 'plain' ? [...asked, ...existingNamed(names, text)] : []
 }

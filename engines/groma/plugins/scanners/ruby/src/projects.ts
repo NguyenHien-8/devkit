@@ -31,9 +31,15 @@ function readGemSpec(block: Node, result: ProjectDeclaration): void {
     if (left?.childForFieldName('receiver')?.text !== receiver) continue
     const value = statement.childForFieldName('right')
     switch (left?.childForFieldName('method')?.text) {
-      case 'name': result.name = literal(value); break
-      case 'bindir': bindir = literal(value) ?? ''; break
-      case 'executables': executables = literalList(value) ?? []; break
+      case 'name':
+        result.name = literal(value)
+        break
+      case 'bindir':
+        bindir = literal(value) ?? ''
+        break
+      case 'executables':
+        executables = literalList(value) ?? []
+        break
     }
   }
   if (bindir) result.commands = executables.map(name => path.posix.join(path.posix.dirname(result.file), bindir, name))
@@ -44,13 +50,17 @@ export function rubyProjects(repositoryRoot: string, declarations: ProjectDeclar
   for (const declaration of declarations) {
     const directory = path.posix.dirname(declaration.file)
     if (roots.has(directory) && !declaration.name) continue
-    roots.set(directory, { id: directory, kind: 'project',
+    roots.set(directory, {
+      id: directory,
+      kind: 'project',
       name: declaration.name ?? (directory === '.' ? path.basename(repositoryRoot) : path.posix.basename(directory)),
-      file: declaration.file })
+      file: declaration.file,
+    })
   }
-  const nearest = (file: string, excluded?: string) => [...roots.keys()]
-    .filter(directory => directory !== excluded && (directory === '.' || file.startsWith(`${directory}/`)))
-    .sort((a, b) => (b === '.' ? 0 : b.length) - (a === '.' ? 0 : a.length))[0]
+  const nearest = (file: string, excluded?: string) =>
+    [...roots.keys()]
+      .filter(directory => directory !== excluded && (directory === '.' || file.startsWith(`${directory}/`)))
+      .sort((a, b) => (b === '.' ? 0 : b.length) - (a === '.' ? 0 : a.length))[0]
   const memberships = new Map<string, string>()
   for (const file of files) {
     const owner = nearest(file) ?? '.'
@@ -71,4 +81,3 @@ export function requiredLiteral(node: Node): { target: string; relative: boolean
   const target = literal(argumentsOf(node)[0])
   return target === undefined ? undefined : { target, relative: name === 'require_relative' }
 }
-

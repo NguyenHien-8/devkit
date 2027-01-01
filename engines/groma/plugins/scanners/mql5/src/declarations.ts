@@ -1,6 +1,6 @@
 import type { CodeDeclaration, CodeSymbol, CodeVisibility, ScanDiagnostic, ScanSymbol } from '@groma/scanner'
-import { children, field, typeKinds, touches, type Source, type Syntax } from './syntax.ts'
 import type { ScopeChange } from './preprocessing.ts'
+import { children, field, type Source, type Syntax, touches, typeKinds } from './syntax.ts'
 
 export interface Callable {
   node: Syntax
@@ -10,8 +10,18 @@ export interface Callable {
   visibility?: CodeVisibility
   body?: Syntax
 }
-interface TypeDeclaration { name: Syntax; members: Callable[] }
-export interface Declarations { source: Source; types: TypeDeclaration[]; functions: Callable[]; methods: Callable[]; symbols: ScanSymbol[]; diagnostics: ScanDiagnostic[] }
+interface TypeDeclaration {
+  name: Syntax
+  members: Callable[]
+}
+export interface Declarations {
+  source: Source
+  types: TypeDeclaration[]
+  functions: Callable[]
+  methods: Callable[]
+  symbols: ScanSymbol[]
+  diagnostics: ScanDiagnostic[]
+}
 
 /** Declarator wrappers are syntax, not return types or nested parameter declarations. */
 function functionDeclarator(node: Syntax | undefined): Syntax | undefined {
@@ -30,7 +40,8 @@ function callable(node: Syntax, owner?: string, visibility?: CodeVisibility): Ca
     if (!name) return undefined
     return { node, declarator, name, owner: field(declaredName, 'scope')?.text, body: field(node, 'body') }
   }
-  if (!['identifier', 'field_identifier', 'destructor_name', 'operator_name'].includes(declaredName.type)) return undefined
+  if (!['identifier', 'field_identifier', 'destructor_name', 'operator_name'].includes(declaredName.type))
+    return undefined
   return { node, declarator, name: declaredName, owner, visibility, body: field(node, 'body') }
 }
 
@@ -68,8 +79,13 @@ function opaqueHeader(node: Syntax, source: Source): boolean {
 /** Selected macros can replace a name even when its unexpanded spelling parses normally. */
 function literalName(name: Syntax, file: Declarations): boolean {
   if (!file.source.macros.has(name.text)) return true
-  file.diagnostics.push({ severity: 'info', code: 'MQL5_OPAQUE_MACRO', file: file.source.file,
-    line: name.startPosition.row + 1, message: `${name.text}: a selected macro can replace this declaration name. Its declaration and body evidence are omitted.` })
+  file.diagnostics.push({
+    severity: 'info',
+    code: 'MQL5_OPAQUE_MACRO',
+    file: file.source.file,
+    line: name.startPosition.row + 1,
+    message: `${name.text}: a selected macro can replace this declaration name. Its declaration and body evidence are omitted.`,
+  })
   return false
 }
 
@@ -77,10 +93,14 @@ function literalName(name: Syntax, file: Declarations): boolean {
 function memberBoundary(node: Syntax, source: Source, depth: number): ScopeChange | undefined {
   const enclosing = depth + (['compound_statement', 'field_declaration_list'].includes(node.type) ? 1 : 0)
   if (node.childCount === 0) {
-    return source.uncertainCallers.find(use => node.startIndex <= use.start && use.start < node.endIndex && use.escapeDepth > enclosing)
+    return source.uncertainCallers.find(
+      use => node.startIndex <= use.start && use.start < node.endIndex && use.escapeDepth > enclosing,
+    )
   }
-  return node.children.filter((child): child is Syntax => child !== null)
-    .map(child => memberBoundary(child, source, enclosing)).find(Boolean)
+  return node.children
+    .filter((child): child is Syntax => child !== null)
+    .map(child => memberBoundary(child, source, enclosing))
+    .find(Boolean)
 }
 
 function typeMembers(node: Syntax, name: string, file: Declarations): Callable[] {
@@ -90,21 +110,32 @@ function typeMembers(node: Syntax, name: string, file: Declarations): Callable[]
   const source = file.source
   const boundary = body && memberBoundary(body, source, -1)
   // An opaque member becomes an unnamed semicolon; namedChildren would lose its access uncertainty.
-  const end = boundary?.start ?? Infinity
+  const end = boundary?.start ?? Number.POSITIVE_INFINITY
   const members = body?.children.filter((child): child is Syntax => child !== null && child.startIndex < end) ?? []
   for (const child of members) {
-    if (child.type === 'access_specifier') { visibility = access(child); continue }
+    if (child.type === 'access_specifier') {
+      visibility = access(child)
+      continue
+    }
     if (containsAccess(child, source)) visibility = undefined
     if (opaqueHeader(child, source)) continue
     const member = callable(child, name, visibility)
     if (member && literalName(member.name, file)) result.push(member)
   }
-  if (boundary) file.diagnostics.push({ severity: 'info', code: 'MQL5_UNCERTAIN_OWNER', file: source.file, line: boundary.line,
-    message: `${boundary.name}: selected macro tokens may change the enclosing type. Later member declarations, operations and calls are omitted; a written access label cannot prove their owner.` })
+  if (boundary)
+    file.diagnostics.push({
+      severity: 'info',
+      code: 'MQL5_UNCERTAIN_OWNER',
+      file: source.file,
+      line: boundary.line,
+      message: `${boundary.name}: selected macro tokens may change the enclosing type. Later member declarations, operations and calls are omitted; a written access label cannot prove their owner.`,
+    })
   return result
 }
 
-export function id(file: string, node: Syntax): string { return `${file}:${node.startIndex}` }
+export function id(file: string, node: Syntax): string {
+  return `${file}:${node.startIndex}`
+}
 
 function sourceSymbol(file: string, node: Syntax, name: string, kind: string): ScanSymbol {
   return { id: id(file, node), name, kind }
@@ -123,9 +154,15 @@ function recordType(node: Syntax, file: Declarations): void {
 export function declarations(source: Source): Declarations {
   const result: Declarations = { source, types: [], functions: [], methods: [], symbols: [], diagnostics: [] }
   function visit(node: Syntax): void {
-    if (node.type === 'template_declaration') { children(node).forEach(visit); return }
+    if (node.type === 'template_declaration') {
+      children(node).forEach(visit)
+      return
+    }
     if (opaqueHeader(node, source)) return
-    if (typeKinds.has(node.type)) { recordType(node, result); return }
+    if (typeKinds.has(node.type)) {
+      recordType(node, result)
+      return
+    }
     const fn = callable(node, undefined, 'public')
     if (!fn || !literalName(fn.name, result)) return
     const destination = fn.owner ? result.methods : result.functions
@@ -133,7 +170,14 @@ export function declarations(source: Source): Declarations {
   }
   for (const node of topLevel(source)) visit(node)
   for (const fn of [...result.functions, ...result.methods]) {
-    result.symbols.push(sourceSymbol(source.file, fn.node, fn.owner ? `${fn.owner}::${fn.name.text}` : fn.name.text, fn.owner ? 'method' : 'function'))
+    result.symbols.push(
+      sourceSymbol(
+        source.file,
+        fn.node,
+        fn.owner ? `${fn.owner}::${fn.name.text}` : fn.name.text,
+        fn.owner ? 'method' : 'function',
+      ),
+    )
   }
   return result
 }
@@ -141,14 +185,22 @@ export function declarations(source: Source): Declarations {
 /** An out-of-class definition inherits access only when every selected declaration with that name agrees. */
 function methodVisibility(method: Callable, context: Declarations[]): CodeVisibility | undefined {
   if (method.visibility) return method.visibility
-  const candidates = context.flatMap(file => file.types).filter(type => type.name.text === method.owner)
-    .flatMap(type => type.members).filter(member => member.name.text === method.name.text)
+  const candidates = context
+    .flatMap(file => file.types)
+    .filter(type => type.name.text === method.owner)
+    .flatMap(type => type.members)
+    .filter(member => member.name.text === method.name.text)
   const access = new Set(candidates.map(candidate => candidate.visibility))
   return access.size === 1 ? [...access][0] : undefined
 }
 
 function symbol(fn: Callable, visibility: CodeVisibility, selected: readonly string[]): CodeSymbol {
-  return { name: fn.name.text, line: fn.name.startPosition.row + 1, visibility, entry: selected.includes(fn.owner ? `${fn.owner}::${fn.name.text}` : fn.name.text) }
+  return {
+    name: fn.name.text,
+    line: fn.name.startPosition.row + 1,
+    visibility,
+    entry: selected.includes(fn.owner ? `${fn.owner}::${fn.name.text}` : fn.name.text),
+  }
 }
 
 /** Every row points to its physical declaration, including separate method definitions. */
@@ -159,13 +211,21 @@ export function outline(file: Declarations, context: Declarations[], selected: r
     const declarations = file.types.filter(type => type.name.text === owner)
     const declared = declarations.find(type => type.name.parent && field(type.name.parent, 'body')) ?? declarations[0]
     const methods = file.methods.filter(method => method.owner === owner)
-    const members = methods.flatMap(method => {
-      const visibility = methodVisibility(method, context)
-      return visibility ? [symbol(method, visibility, selected)] : []
-    }).sort((a, b) => a.line - b.line)
+    const members = methods
+      .flatMap(method => {
+        const visibility = methodVisibility(method, context)
+        return visibility ? [symbol(method, visibility, selected)] : []
+      })
+      .sort((a, b) => a.line - b.line)
     if (!declared && !members.length) continue
-    result.push({ kind: 'type', name: owner, line: declared ? declared.name.startPosition.row + 1 : members[0]!.line,
-      visibility: 'public', entry: selected.includes(owner), members })
+    result.push({
+      kind: 'type',
+      name: owner,
+      line: declared ? declared.name.startPosition.row + 1 : members[0].line,
+      visibility: 'public',
+      entry: selected.includes(owner),
+      members,
+    })
   }
   return result.sort((a, b) => a.line - b.line)
 }

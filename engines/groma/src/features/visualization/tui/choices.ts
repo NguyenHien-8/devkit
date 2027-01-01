@@ -1,13 +1,14 @@
 import type { AnnotatedElement } from '../../model/types.ts'
 import { unidentifiedContainerOverview } from '../shared/atoms/kind.ts'
-import { parentOfElements, type ParentOf } from '../shared/relationship-text.ts'
+import { type ParentOf, parentOfElements } from '../shared/relationship-text.ts'
 import type { TerminalViewModel } from './model.ts'
 
 /**
  * A group as something the reader can choose. It is no element of the architecture and no level of C4, but the map draws
  * it like one: inside its container, around its components.
  */
-export interface GroupChoice extends Pick<AnnotatedElement, 'title' | 'description' | 'overview' | 'tags' | 'children'> {
+export interface GroupChoice
+  extends Pick<AnnotatedElement, 'title' | 'description' | 'overview' | 'tags' | 'children'> {
   kind: 'group'
   /** The key of its zone on the sheet, which no element has. */
   representationId: string
@@ -25,8 +26,15 @@ export function groupChoices({ sheet, groups }: TerminalViewModel): GroupChoice[
   return sheet.zones.map(({ key, name, groupId, parent, members }) => {
     const record = groups.find(({ id }) => id === groupId)
     return {
-      kind: 'group', representationId: key, groupId, title: name, parent, children: members,
-      description: record?.description, overview: record?.overview ?? unidentifiedContainerOverview, tags: record?.tags,
+      kind: 'group',
+      representationId: key,
+      groupId,
+      title: name,
+      parent,
+      children: members,
+      description: record?.description,
+      overview: record?.overview ?? unidentifiedContainerOverview,
+      tags: record?.tags,
     }
   })
 }
@@ -53,5 +61,5 @@ export function parentsFor(world: TerminalViewModel, chosen: string): ParentOf {
   if (group === undefined) return parentOfElements(world.elements)
   const members = new Set(group.children)
   const parentOf = parentOfElements([...world.elements, group])
-  return id => members.has(id) ? chosen : parentOf(id)
+  return id => (members.has(id) ? chosen : parentOf(id))
 }

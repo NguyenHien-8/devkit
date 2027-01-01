@@ -2,19 +2,21 @@ import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { parseScanObservation, type HttpEndpointSegment, type HttpRequestSegment } from '@groma/scanner'
+import { type HttpEndpointSegment, type HttpRequestSegment, parseScanObservation } from '@groma/scanner'
 import { buildWorker } from '../../plugins/scanners/java/build.ts'
 import { javaCommand, run } from '../../plugins/scanners/java/src/process.ts'
 import { httpRelationships } from '../../src/features/relationships/http-relationships.ts'
 
 function route(segments: readonly (HttpEndpointSegment | HttpRequestSegment)[]): string {
-  return segments.map(segment => {
-    if (segment.kind === 'literal') return segment.value
-    const constrained = 'constrained' in segment && segment.constrained ? '(constrained)' : ''
-    if (segment.kind === 'parameter') return `:${segment.name}${segment.optional ? '?' : ''}${constrained}`
-    if (segment.kind === 'catch-all') return `:${segment.name}${segment.optional ? '*' : '+'}${constrained}`
-    return segment.kind
-  }).join('/')
+  return segments
+    .map(segment => {
+      if (segment.kind === 'literal') return segment.value
+      const constrained = 'constrained' in segment && segment.constrained ? '(constrained)' : ''
+      if (segment.kind === 'parameter') return `:${segment.name}${segment.optional ? '?' : ''}${constrained}`
+      if (segment.kind === 'catch-all') return `:${segment.name}${segment.optional ? '*' : '+'}${constrained}`
+      return segment.kind
+    })
+    .join('/')
 }
 
 test.concurrent('Java reports the endpoints its controllers serve and the requests its clients send', async () => {
@@ -24,11 +26,16 @@ test.concurrent('Java reports the endpoints its controllers serve and the reques
     const worker = path.join(root, 'worker.jar')
     await buildWorker(worker)
     const sources = (await readdir(path.join(root, 'src/main/java/http')))
-      .map(file => `src/main/java/http/${file}`).sort()
-    const scan = parseScanObservation(await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, `${sources.join('\n')}\n`))
+      .map(file => `src/main/java/http/${file}`)
+      .sort()
+    const scan = parseScanObservation(
+      await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, `${sources.join('\n')}\n`),
+    )
     const operations = new Map(scan.operations!.map(operation => [operation.id, operation]))
     const owner = (id: string) => path.posix.basename(operations.get(id)!.file)
-    expect(scan.httpEndpoints!.map(endpoint => `${endpoint.method} /${route(endpoint.path)} ${owner(endpoint.operation)}`)).toEqual([
+    expect(
+      scan.httpEndpoints!.map(endpoint => `${endpoint.method} /${route(endpoint.path)} ${owner(endpoint.operation)}`),
+    ).toEqual([
       'POST /admin/talks AdminController.java',
       'POST /staff/talks AdminController.java',
       'POST /admin/stats AdminController.java',
@@ -64,9 +71,15 @@ test.concurrent('Java reports the endpoints its controllers serve and the reques
       'GET /api/files/:**(constrained) TalksController.java',
       'GET /api/:version(constrained)/archive TalksController.java',
     ])
-    expect(scan.httpRequests!.map(request => [
-      request.method ?? '(none)', `${request.configured ? '{base}' : ''}/${route(request.path)}`, owner(request.operation),
-    ].join(' '))).toEqual([
+    expect(
+      scan.httpRequests!.map(request =>
+        [
+          request.method ?? '(none)',
+          `${request.configured ? '{base}' : ''}/${route(request.path)}`,
+          owner(request.operation),
+        ].join(' '),
+      ),
+    ).toEqual([
       'GET {base}/api/talks/dynamic Clients.java',
       'PUT {base}/api/talks Clients.java',
       'POST {base}/api/talks Clients.java',
@@ -96,66 +109,85 @@ test.concurrent('Java reports the endpoints its controllers serve and the reques
     ])
     // A GET reaches no POST-only admin route, and a literal only possibly satisfies a constrained segment.
     const owners = new Map(scan.files.map(file => [file.file, file.file]))
-    expect(httpRelationships([scan], owners).map(row => [
-      path.posix.basename(row.source), path.posix.basename(row.target), row.description,
-    ].join(' | '))).toEqual([
+    expect(
+      httpRelationships([scan], owners).map(row =>
+        [path.posix.basename(row.source), path.posix.basename(row.target), row.description].join(' | '),
+      ),
+    ).toEqual([
       'Clients.java | TalksController.java | Calls HTTP endpoints: GET /api/talks/:id, POST /api/talks, PUT /api/talks',
       'Clients.java | ReviewsResource.java | Calls HTTP endpoints: GET /reviews, GET /reviews/:id',
       'Clients.java | StreamController.java | Calls HTTP endpoint: GET /api/stream/talks',
       'ReviewsClient.java | ReviewsResource.java | Calls HTTP endpoint: GET /reviews/:id',
       'TalksClient.java | TalksController.java | Calls HTTP endpoint: GET /api/talks/:id',
     ])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }, 60000)
 
 test.concurrent('MicroProfile REST interfaces declare configured HTTP requests', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-java-microprofile-'))
   try {
     await mkdir(path.join(root, 'src/main/java'), { recursive: true })
-    await writeFile(path.join(root, 'src/main/java/ExtensionsService.java'), `
+    await writeFile(
+      path.join(root, 'src/main/java/ExtensionsService.java'),
+      `
 @Path("/extensions")
 @RegisterRestClient
 interface ExtensionsService {
   @GET String list();
   @POST @Path("/{id}") String update();
-}`)
+}`,
+    )
     const worker = path.join(root, 'worker.jar')
     await buildWorker(worker)
-    const scan = parseScanObservation(await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root,
-      'src/main/java/ExtensionsService.java\n'))
+    const scan = parseScanObservation(
+      await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/ExtensionsService.java\n'),
+    )
     expect(scan.httpEndpoints).toEqual([])
     expect(scan.httpRequests!.map(request => [request.method, route(request.path), request.configured])).toEqual([
-      ['GET', 'extensions', true], ['POST', 'extensions/dynamic', true],
+      ['GET', 'extensions', true],
+      ['POST', 'extensions/dynamic', true],
     ])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }, 60000)
 
 test.concurrent('a typed WebClient builder supplies the client for a fluent request', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-java-webclient-builder-'))
   try {
     await mkdir(path.join(root, 'src/main/java'), { recursive: true })
-    await writeFile(path.join(root, 'src/main/java/Gateway.java'), `
+    await writeFile(
+      path.join(root, 'src/main/java/Gateway.java'),
+      `
 class Gateway {
   WebClient.Builder webClientBuilder;
   Other.Builder other;
   void owner() { webClientBuilder.build().get().uri("http://service/owners/{id}", 7); }
   void unrelated() { other.build().get().uri("http://service/ignore"); }
-}`)
+}`,
+    )
     const worker = path.join(root, 'worker.jar')
     await buildWorker(worker)
-    const scan = parseScanObservation(await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root,
-      'src/main/java/Gateway.java\n'))
+    const scan = parseScanObservation(
+      await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/Gateway.java\n'),
+    )
     expect(scan.httpRequests!.map(request => [request.method, route(request.path)])).toEqual([
       ['GET', 'unknown/owners/dynamic'],
     ])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }, 60000)
 
 test.concurrent('an imported Retrofit route declares a request without treating JAX-RS as Retrofit', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-java-retrofit-'))
   try {
     await mkdir(path.join(root, 'src/main/java'), { recursive: true })
-    await writeFile(path.join(root, 'src/main/java/Services.java'), `
+    await writeFile(
+      path.join(root, 'src/main/java/Services.java'),
+      `
 import retrofit2.http.GET;
 class Services {
   interface GitHub {
@@ -164,22 +196,28 @@ class Services {
   interface Resource {
     @jakarta.ws.rs.GET String local();
   }
-}`)
+}`,
+    )
     const worker = path.join(root, 'worker.jar')
     await buildWorker(worker)
-    const scan = parseScanObservation(await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root,
-      'src/main/java/Services.java\n'))
+    const scan = parseScanObservation(
+      await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/Services.java\n'),
+    )
     expect(scan.httpRequests!.map(request => [request.method, route(request.path), request.configured])).toEqual([
       ['GET', 'repos/dynamic/dynamic/contributors', true],
     ])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }, 60000)
 
 test.concurrent('a Java client method with a body is one operation and reports a request only where its client is known to send one', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-java-client-bodies-'))
   try {
     await mkdir(path.join(root, 'src/main/java'), { recursive: true })
-    await writeFile(path.join(root, 'src/main/java/Clients.java'), `
+    await writeFile(
+      path.join(root, 'src/main/java/Clients.java'),
+      `
 @FeignClient
 interface Feign {
   @GetMapping("/a") String sent();
@@ -202,25 +240,35 @@ interface Retrofit {
   @retrofit2.http.GET("/a") String sent();
   @retrofit2.http.GET("/b") default String defaulted() { return ""; }
   @retrofit2.http.GET("/c") static String helper() { return ""; }
-}`)
+}`,
+    )
     const worker = path.join(root, 'worker.jar')
     await buildWorker(worker)
-    const scan = parseScanObservation(await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root,
-      'src/main/java/Clients.java\n'))
+    const scan = parseScanObservation(
+      await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/Clients.java\n'),
+    )
     const operations = new Map(scan.operations!.map(operation => [operation.id, operation.name]))
     // Only Spring is known to send the request of an annotated default method. MicroProfile is not established,
     // so it reports none, and no client receives a static call.
     expect(scan.httpRequests!.map(request => operations.get(request.operation)).sort()).toEqual([
-      'Exchange#defaulted()', 'Exchange#sent()', 'Feign#sent()', 'MicroProfile#sent()', 'Retrofit#sent()',
+      'Exchange#defaulted()',
+      'Exchange#sent()',
+      'Feign#sent()',
+      'MicroProfile#sent()',
+      'Retrofit#sent()',
     ])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }, 60000)
 
 test.concurrent('OkHttp reports only sent requests from source-proven builders', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-java-okhttp-'))
   try {
     await mkdir(path.join(root, 'src/main/java'), { recursive: true })
-    await writeFile(path.join(root, 'src/main/java/Client.java'), `
+    await writeFile(
+      path.join(root, 'src/main/java/Client.java'),
+      `
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 class Client {
@@ -250,13 +298,19 @@ class Client {
     request = new Request.Builder().url("https://example.com/new").build();
     client.newCall(request).execute();
   }
-}`)
+}`,
+    )
     const worker = path.join(root, 'worker.jar')
     await buildWorker(worker)
-    const scan = parseScanObservation(await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root,
-      'src/main/java/Client.java\n'))
+    const scan = parseScanObservation(
+      await run(javaCommand(), ['-jar', worker, root, '21', 'UTF-8'], root, 'src/main/java/Client.java\n'),
+    )
     expect(scan.httpRequests!.map(request => [request.method, route(request.path)])).toEqual([
-      ['GET', 'unknown/owners/7'], ['POST', 'unknown/owners'], ['PATCH', 'unknown/owners/7'],
+      ['GET', 'unknown/owners/7'],
+      ['POST', 'unknown/owners'],
+      ['PATCH', 'unknown/owners/7'],
     ])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }, 60000)

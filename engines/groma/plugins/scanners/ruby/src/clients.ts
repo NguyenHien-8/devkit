@@ -1,6 +1,16 @@
 import type { ScanHttpRequest, ScanOperation } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
-import { hostBase, methodBindings, requestBindings, requestPath, resolveValue, urlValue, walk, type Bindings, type UrlPart } from './http-values.ts'
+import {
+  type Bindings,
+  hostBase,
+  methodBindings,
+  requestBindings,
+  requestPath,
+  resolveValue,
+  type UrlPart,
+  urlValue,
+  walk,
+} from './http-values.ts'
 import { requiredLiteral } from './projects.ts'
 import { argumentsOf, literal, parameterNames } from './syntax.ts'
 
@@ -10,7 +20,9 @@ interface Client {
 }
 
 const verbs = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options'])
-const requestClasses = new Map(['Get', 'Post', 'Put', 'Patch', 'Delete', 'Head', 'Options'].map(name => [`Net::HTTP::${name}`, name.toUpperCase()]))
+const requestClasses = new Map(
+  ['Get', 'Post', 'Put', 'Patch', 'Delete', 'Head', 'Options'].map(name => [`Net::HTTP::${name}`, name.toUpperCase()]),
+)
 
 function directClient(receiver: Node, imports: Set<string>, bindings: Bindings): Client | undefined {
   const resolved = resolveValue(receiver, bindings)
@@ -33,7 +45,10 @@ function directClient(receiver: Node, imports: Set<string>, bindings: Bindings):
 function blockClient(receiver: Node, call: Node, imports: Set<string>, bindings: Bindings): Client | undefined | null {
   let parent = call.parent
   while (parent && !['method', 'singleton_method'].includes(parent.type)) {
-    if (['block', 'do_block'].includes(parent.type) && parameterNames(parent.childForFieldName('parameters')).includes(receiver.text)) {
+    if (
+      ['block', 'do_block'].includes(parent.type) &&
+      parameterNames(parent.childForFieldName('parameters')).includes(receiver.text)
+    ) {
       const producer = parent.parent
       if (producer?.type !== 'call' || producer.childForFieldName('method')?.text !== 'start') return null
       if (producer.childForFieldName('receiver')?.text !== 'Net::HTTP' || !imports.has('net/http')) return null
@@ -44,7 +59,12 @@ function blockClient(receiver: Node, call: Node, imports: Set<string>, bindings:
   return undefined
 }
 
-function requestConstructor(node: Node, operation: string, imports: Set<string>, bindings: Bindings): ScanHttpRequest | undefined {
+function requestConstructor(
+  node: Node,
+  operation: string,
+  imports: Set<string>,
+  bindings: Bindings,
+): ScanHttpRequest | undefined {
   if (!imports.has('net/http') || node.childForFieldName('method')?.text !== 'new') return undefined
   const receiver = node.childForFieldName('receiver')
   const method = receiver && requestClasses.get(receiver.text)
@@ -52,7 +72,12 @@ function requestConstructor(node: Node, operation: string, imports: Set<string>,
   return { operation, method, ...requestPath(urlValue(argumentsOf(node)[0], bindings)) }
 }
 
-function requestCall(node: Node, operation: string, imports: Set<string>, bindings: Bindings): ScanHttpRequest | undefined {
+function requestCall(
+  node: Node,
+  operation: string,
+  imports: Set<string>,
+  bindings: Bindings,
+): ScanHttpRequest | undefined {
   const constructed = requestConstructor(node, operation, imports, bindings)
   if (constructed) return constructed
   const receiver = node.childForFieldName('receiver')
@@ -70,37 +95,56 @@ function requestCall(node: Node, operation: string, imports: Set<string>, bindin
   return { operation, method, ...requestPath([...client.base, ...url]) }
 }
 
-function netClassRequest(name: string, args: Node[], operation: string, bindings: Bindings): ScanHttpRequest | undefined {
-  const method = ['get', 'get_response', 'get_print'].includes(name) ? 'GET'
-    : ['post', 'post_form'].includes(name) ? 'POST' : name === 'put' ? 'PUT' : undefined
+function netClassRequest(
+  name: string,
+  args: Node[],
+  operation: string,
+  bindings: Bindings,
+): ScanHttpRequest | undefined {
+  const method = ['get', 'get_response', 'get_print'].includes(name)
+    ? 'GET'
+    : ['post', 'post_form'].includes(name)
+      ? 'POST'
+      : name === 'put'
+        ? 'PUT'
+        : undefined
   if (!method) return undefined
-  const parts = method === 'GET' && args.length > 1
-    ? [...hostBase(urlValue(args[0], bindings)), ...urlValue(args[1], bindings)] : urlValue(args[0], bindings)
+  const parts =
+    method === 'GET' && args.length > 1
+      ? [...hostBase(urlValue(args[0], bindings)), ...urlValue(args[1], bindings)]
+      : urlValue(args[0], bindings)
   return { operation, method, ...requestPath(parts) }
 }
 
 /** Requests stay on the named operation supplying the URL; local helper arguments are not propagated. */
 export function rubyRequests(root: Node, operations: ScanOperation[]): ScanHttpRequest[] {
   const imports = new Set<string>()
-  walk(root, node => {
-    const required = requiredLiteral(node)
-    if (required && !required.relative) imports.add(required.target)
-  }, true)
+  walk(
+    root,
+    node => {
+      const required = requiredLiteral(node)
+      if (required && !required.relative) imports.add(required.target)
+    },
+    true,
+  )
   if (!['net/http', 'faraday', 'httparty'].some(library => imports.has(library))) return []
   const byPosition = new Map(operations.map(operation => [operation.position, operation.id]))
   const requests: ScanHttpRequest[] = []
-  walk(root, node => {
-    if (!['method', 'singleton_method'].includes(node.type)) return
-    const operation = byPosition.get(node.startIndex)
-    const body = node.childForFieldName('body')
-    if (!operation || !body) return
-    const bindings = methodBindings(root, node)
-    walk(body, call => {
-      if (call.type !== 'call') return
-      const fact = requestCall(call, operation, imports, requestBindings(call, bindings))
-      if (fact) requests.push(fact)
-    })
-  }, true)
+  walk(
+    root,
+    node => {
+      if (!['method', 'singleton_method'].includes(node.type)) return
+      const operation = byPosition.get(node.startIndex)
+      const body = node.childForFieldName('body')
+      if (!operation || !body) return
+      const bindings = methodBindings(root, node)
+      walk(body, call => {
+        if (call.type !== 'call') return
+        const fact = requestCall(call, operation, imports, requestBindings(call, bindings))
+        if (fact) requests.push(fact)
+      })
+    },
+    true,
+  )
   return requests
 }
-

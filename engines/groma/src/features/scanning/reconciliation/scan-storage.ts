@@ -6,8 +6,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { directoryIdentity, inside, scanSource } from '../../../../../../shared/external-storage.ts'
 import { GromaFileSystem, replaceFile } from '../../../infrastructure/groma-filesystem.ts'
 import { repositoryListing } from '../../../infrastructure/repository-listing.ts'
-import { currentGitRevision } from '../../history/revisions.ts'
 import { annotateArchitecture } from '../../authoring/annotate.ts'
+import { currentGitRevision } from '../../history/revisions.ts'
 import { loadArchitecture } from '../../okf/architecture-reader.ts'
 import type { ScannerRegistry } from '../runtime/registry.ts'
 
@@ -27,12 +27,16 @@ async function scanInputs(root: string, registry: ScannerRegistry) {
   const canonical = await realpath(source)
   const digest = createHash('sha256')
   for (let start = 0; start < files.length; start += 24) {
-    const hashes = await Promise.all(files.slice(start, start + 24).map(async file => {
-      const location = path.join(source, file)
-      if (!inside(canonical, await realpath(location))) throw new Error(`Unsafe scanner input: ${file}`)
-      if (!(await lstat(location)).isFile()) throw new Error(`Invalid scanner input: ${file}`)
-      return createHash('sha256').update(await readFile(location)).digest('hex')
-    }))
+    const hashes = await Promise.all(
+      files.slice(start, start + 24).map(async file => {
+        const location = path.join(source, file)
+        if (!inside(canonical, await realpath(location))) throw new Error(`Unsafe scanner input: ${file}`)
+        if (!(await lstat(location)).isFile()) throw new Error(`Invalid scanner input: ${file}`)
+        return createHash('sha256')
+          .update(await readFile(location))
+          .digest('hex')
+      }),
+    )
     digest.update(JSON.stringify(hashes))
   }
   return { listing, stamp: { source, identity, revision, files, digest: digest.digest('hex') } }
@@ -79,12 +83,17 @@ export async function stage(fs: GromaFileSystem, before: Snapshot, reconcile: (r
 
 export async function scanBase(root: string, registry: ScannerRegistry) {
   const fs = GromaFileSystem.open(root)
-  const [before, { listing, stamp: inputs }] = await Promise.all([fs.withRead(() => snapshot(fs)), scanInputs(root, registry)])
+  const [before, { listing, stamp: inputs }] = await Promise.all([
+    fs.withRead(() => snapshot(fs)),
+    scanInputs(root, registry),
+  ])
   const external = inputs.source !== root
   const provenance = path.join(root, proof)
   async function priorProof() {
     if (!external) return
-    const info = await lstat(provenance).catch(error => { if (error.code !== 'ENOENT') throw error })
+    const info = await lstat(provenance).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    })
     if (info && !info.isFile()) throw new Error('Invalid scan provenance file')
     return info ? await readFile(provenance) : undefined
   }
@@ -95,12 +104,19 @@ export async function scanBase(root: string, registry: ScannerRegistry) {
     const changes = [...paths].filter(file => !isDeepStrictEqual(before.get(file), after.get(file)))
     const metadata = { kind: 'working-tree', head: inputs.revision, scanners }
     const previous = prior && JSON.parse(prior.toString())
-    const updateProof = external && scanners.length > 0 && (changes.length || !isDeepStrictEqual(previous, { ...metadata, scannedAt: previous?.scannedAt }))
+    const updateProof =
+      external &&
+      scanners.length > 0 &&
+      (changes.length || !isDeepStrictEqual(previous, { ...metadata, scannedAt: previous?.scannedAt }))
     if (!changes.length && !updateProof) return
     const apply = async () => {
-      if (!isDeepStrictEqual(inputs, (await scanInputs(root, registry)).stamp) || !isDeepStrictEqual(before, await snapshot(fs))
-        || !isDeepStrictEqual(prior, await priorProof())) throw new Error(stale)
-      if (!await authorize()) throw new Error('Scan access denied')
+      if (
+        !isDeepStrictEqual(inputs, (await scanInputs(root, registry)).stamp) ||
+        !isDeepStrictEqual(before, await snapshot(fs)) ||
+        !isDeepStrictEqual(prior, await priorProof())
+      )
+        throw new Error(stale)
+      if (!(await authorize())) throw new Error('Scan access denied')
       const undo: (() => Promise<void>)[] = []
       try {
         for (const file of changes) {
@@ -118,7 +134,7 @@ export async function scanBase(root: string, registry: ScannerRegistry) {
             }
             await replaceFile(fs.absolute(file), next)
           } else await unlink(location)
-          undo.push(() => original ? replaceFile(fs.absolute(file), original) : unlink(fs.absolute(file)))
+          undo.push(() => (original ? replaceFile(fs.absolute(file), original) : unlink(fs.absolute(file))))
         }
         if (changes.length) await validate(root)
         if (updateProof) {

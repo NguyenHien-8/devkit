@@ -4,8 +4,8 @@ import {
   configuredScannerModules,
   removeScanner,
   restoreScanner,
-  updateScanner,
   type ScannerInstallOptions,
+  updateScanner,
 } from '../../scanning/runtime/modules/inventory.ts'
 import { themeEntries } from '../themes/configured.ts'
 import { disableTheme, enableTheme, themeEntry } from '../themes/management.ts'
@@ -30,7 +30,11 @@ export interface PluginPresence {
 /** Every plugin config.json lists, scanners first, with whether this computer has it. */
 export async function pluginPresence(root: string, options: ScannerInstallOptions = {}): Promise<PluginPresence[]> {
   const scanners = (await configuredScannerModules(root, options)).map(module => ({
-    kind: 'scanner' as const, id: module.id, name: module.id, selection: module.source, present: module.status === 'found',
+    kind: 'scanner' as const,
+    id: module.id,
+    name: module.id,
+    selection: module.source,
+    present: module.status === 'found',
     message: module.status === 'missing' ? `Package missing: ${module.source}` : '',
   }))
   return scanners
@@ -48,7 +52,11 @@ export function themeSelection(theme: { id: string; source?: string }): PluginSe
   return { kind: 'theme', id: theme.id, selection: theme.source ?? 'bundled' }
 }
 
-export async function addPlugin(root: string, input: string, options: ScannerInstallOptions = {}): Promise<PluginSelection> {
+export async function addPlugin(
+  root: string,
+  input: string,
+  options: ScannerInstallOptions = {},
+): Promise<PluginSelection> {
   const id = input.trim()
   const theme = themeEntry(id)
   if (theme !== undefined) return themeSelection(await enableTheme(root, theme))
@@ -76,14 +84,20 @@ export async function removePlugin(root: string, id: string): Promise<string> {
  * Moves a plugin to another release and records the selected source.
  * A scanner moves to its newest compatible release or the exact source given.
  */
-export async function updatePlugin(root: string, id: string, input?: string, options: ScannerInstallOptions = {}): Promise<PluginSelection> {
+export async function updatePlugin(
+  root: string,
+  id: string,
+  input?: string,
+  options: ScannerInstallOptions = {},
+): Promise<PluginSelection> {
   const config = await readGromaConfig(root)
   if (config.scanners.some(scanner => scanner.id === id)) {
     const updated = await updateScanner(root, id, input, options)
     return { kind: 'scanner', id, selection: updated.source }
   }
-  if (themeEntries(config).some(theme => theme.id === id)) throw new Error(`${id} is a theme and has no releases; edit its theme file instead`)
-  throw new Error('Only configured scanners can be updated: ' + id)
+  if (themeEntries(config).some(theme => theme.id === id))
+    throw new Error(`${id} is a theme and has no releases; edit its theme file instead`)
+  throw new Error(`Only configured scanners can be updated: ${id}`)
 }
 
 /** Restores one listed plugin; preserve the configured version. */

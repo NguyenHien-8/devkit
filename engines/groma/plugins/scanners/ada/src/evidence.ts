@@ -1,5 +1,5 @@
 import type { ScanInvocation, ScanOperation } from '@groma/scanner'
-import { nameNode, specification, type Node } from './syntax.ts'
+import { type Node, nameNode, specification } from './syntax.ts'
 
 const bodies = new Set(['subprogram_body', 'expression_function_declaration', 'null_procedure_declaration'])
 const boundaries = new Set(['package_body', 'package_declaration', 'task_body', 'protected_body', 'entry_body'])
@@ -20,9 +20,14 @@ export function operationEvidence(file: string, root: Node) {
     if (declared) operations.push(declared)
     const owner = declared?.id ?? (boundaries.has(node.type) ? undefined : caller)
     if (node.type === 'procedure_call_statement' && owner) {
-      invocations.push({ source: owner, targets: [], unresolved: true,
+      invocations.push({
+        source: owner,
+        targets: [],
+        unresolved: true,
         member: node.childForFieldName('name')?.text,
-        line: node.startPosition.row + 1, position: node.startIndex })
+        line: node.startPosition.row + 1,
+        position: node.startIndex,
+      })
     }
     // Contracts/default arguments are declarations, not work performed by the declaring operation.
     if (node.type.endsWith('_specification') || node.type === 'aspect_specification') return

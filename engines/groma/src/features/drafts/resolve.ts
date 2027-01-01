@@ -2,11 +2,29 @@ import { isArchitectureId, kebabCase } from '../../shared/naming.ts'
 import { EXTERNAL_ISLAND, PEOPLE_ISLAND } from '../model/shared-islands.ts'
 import type { ArchitectureDraft, DraftConnection, DraftFlow, DraftRecord, PlannedPart } from '../model/types.ts'
 import {
-  canConnect, kindName, linkForm, pairOf, partsNamed, reaches, sameName, unknownPart,
-  type CurrentParts, type NamedPart, type PageNames,
+  type CurrentParts,
+  canConnect,
+  kindName,
+  linkForm,
+  type NamedPart,
+  type PageNames,
+  pairOf,
+  partsNamed,
+  reaches,
+  sameName,
+  unknownPart,
 } from './names.ts'
 import { freePartId, looksOf, plannedOn, refusedId } from './new-parts.ts'
-import { LOOK_FIELDS, readDraftPage, type ArrowLine, type DraftPage, type FlowSection, type PageProblem, type PartLine, type PartName } from './page.ts'
+import {
+  type ArrowLine,
+  type DraftPage,
+  type FlowSection,
+  LOOK_FIELDS,
+  type PageProblem,
+  type PartLine,
+  type PartName,
+  readDraftPage,
+} from './page.ts'
 
 /*
  * What the lines of a page mean on the architecture as it is. page.ts took them apart; names.ts finds the parts
@@ -45,9 +63,14 @@ function readExisting(reading: Reading, line: PartLine, surface: Surface): Surfa
   const part = partsNamed(names, line.name)[0]
   if (part === undefined) return refuse(reading, line.line, unknownPart(names, line.name))
   const before = lineOf.get(part.id)
-  if (before !== undefined) return refuse(reading, line.line, `line ${before} already names ${part.title}; write one line for both`)
+  if (before !== undefined)
+    return refuse(reading, line.line, `line ${before} already names ${part.title}; write one line for both`)
   if (line.facts.length > 0 || line.id !== undefined) {
-    refuse(reading, line.line, `${part.title} exists; what changes about it follows a colon, as in ${linkForm(part)}: What changes`)
+    refuse(
+      reading,
+      line.line,
+      `${part.title} exists; what changes about it follows a colon, as in ${linkForm(part)}: What changes`,
+    )
   }
   if (typeof surface === 'object' && !reaches(part, surface.id, names.current)) {
     outdated(reading, line.line, `${part.title} does not stand on ${surface.title}; write its line at the top level`)
@@ -64,26 +87,39 @@ function readLeaving(reading: Reading, line: PartLine, surface: Surface): Surfac
   const { names, draft } = reading
   if (line.progress !== 'gone') {
     if (partsNamed(names, line.name).length === 1) return readExisting(reading, line, surface)
-    outdated(reading, line.line, `${unknownPart(names, line.name)}; for a part that is gone, write ~~${line.name.text}~~ (gone)`)
+    outdated(
+      reading,
+      line.line,
+      `${unknownPart(names, line.name)}; for a part that is gone, write ~~${line.name.text}~~ (gone)`,
+    )
   }
   draft.parts.push({ state: 'gone', title: line.name.text })
   return 'gone'
 }
 
 /** The part this line was in the stored version, so a page that is sent again keeps its ids and what is built. */
-function partBefore({ previous, names }: Reading, line: PartLine, parentId: string | null): { id: string; built?: NamedPart } | undefined {
+function partBefore(
+  { previous, names }: Reading,
+  line: PartLine,
+  parentId: string | null,
+): { id: string; built?: NamedPart } | undefined {
   const asked = (previous?.parts ?? []).flatMap(part => {
     if (part.state === 'planned') return { id: part.id, title: part.title, parentId: part.parentId }
     const built = part.state === 'built' ? names.current.byId.get(part.id) : undefined
     return built === undefined ? [] : { id: built.id, title: built.title, parentId: built.parentId, built }
   })
-  return asked.find(part => line.id === undefined
-    ? part.parentId === parentId && sameName(part.title, line.name.text)
-    : part.id === line.id)
+  return asked.find(part =>
+    line.id === undefined ? part.parentId === parentId && sameName(part.title, line.name.text) : part.id === line.id,
+  )
 }
 
 /** Gives a new part its id and its look and puts it on the page. */
-function addPlanned(reading: Reading, line: PartLine, planned: Omit<PlannedPart, 'id'>, idBefore: string | undefined): NamedPart {
+function addPlanned(
+  reading: Reading,
+  line: PartLine,
+  planned: Omit<PlannedPart, 'id'>,
+  idBefore: string | undefined,
+): NamedPart {
   const { page, names, lineOf, draft } = reading
   const refused = line.id === undefined ? undefined : refusedId(line.id, names.taken)
   if (refused !== undefined) refuse(reading, line.line, refused)
@@ -115,7 +151,8 @@ function readNew(reading: Reading, line: PartLine, surface: Surface): Surface {
     draft.parts.push({ state: 'built', id: before.id })
     return before.built
   }
-  if (line.progress === 'built') refuse(reading, line.line, `devkit architecture accept marks ${title} as built; remove (built)`)
+  if (line.progress === 'built')
+    refuse(reading, line.line, `devkit architecture accept marks ${title} as built; remove (built)`)
   return addPlanned(reading, line, planned.part, before?.id)
 }
 
@@ -150,14 +187,17 @@ function readEnd(reading: Reading, name: PartName, line: number): string | undef
   if (part === undefined) {
     if (!namesAtFault.has(kebabCase(name.text))) refuse(reading, line, unknownPart(names, name))
   } else if (parts.length > 1) {
-    const forms = parts.map(({ id, title }) => names.asked.has(id) ? `\`${id}\`` : linkForm({ id, title }))
+    const forms = parts.map(({ id, title }) => (names.asked.has(id) ? `\`${id}\`` : linkForm({ id, title })))
     refuse(reading, line, `${parts.length} parts are called ${name.text}; write ${forms.join(' or ')}`)
   } else if (canConnect(part)) return part.id
   else refuse(reading, line, `${part.title} is ${kindName(part)}; connect a component that stands on it`)
   return undefined
 }
 
-function readEnds(reading: Reading, { source, target, line }: ArrowLine): { source: string; target: string } | undefined {
+function readEnds(
+  reading: Reading,
+  { source, target, line }: ArrowLine,
+): { source: string; target: string } | undefined {
   const from = readEnd(reading, source, line)
   const to = readEnd(reading, target, line)
   if (from === undefined || to === undefined) return undefined
@@ -172,7 +212,8 @@ function readConnections(reading: Reading): DraftConnection[] {
     if (ends === undefined) return []
     const pair = pairOf(ends.source, ends.target)
     const before = lines.get(pair)
-    if (before !== undefined) refuse(reading, arrow.line, `line ${before} already connects these two; write one line for both`)
+    if (before !== undefined)
+      refuse(reading, arrow.line, `line ${before} already connects these two; write one line for both`)
     lines.set(pair, arrow.line)
     return [{ ...ends, description: arrow.text, technology: arrow.technology }]
   })
@@ -182,9 +223,18 @@ function readFlow(reading: Reading, flow: FlowSection, planned: ReadonlySet<stri
   const steps = flow.steps.flatMap(step => {
     const ends = readEnds(reading, step)
     if (ends === undefined) return []
-    if (step.technology !== '') refuse(reading, step.line, 'a step says only what happens; the technology stands in the line under ## Connections')
+    if (step.technology !== '')
+      refuse(
+        reading,
+        step.line,
+        'a step says only what happens; the technology stands in the line under ## Connections',
+      )
     if (!planned.has(pairOf(ends.source, ends.target)) && !reading.names.current.connects(ends.source, ends.target)) {
-      outdated(reading, step.line, `${step.source.text} and ${step.target.text} are not connected; add a line for them under ## Connections`)
+      outdated(
+        reading,
+        step.line,
+        `${step.source.text} and ${step.target.text} are not connected; add a line for them under ## Connections`,
+      )
     }
     return [{ ...ends, action: step.text }]
   })
@@ -195,7 +245,8 @@ function readFlows(reading: Reading): DraftFlow[] {
   const planned = new Set(reading.draft.connections.map(({ source, target }) => pairOf(source, target)))
   return reading.page.flows.map((flow, index, flows) => {
     const first = flows.findIndex(other => sameName(other.title, flow.title))
-    if (first !== index) refuse(reading, flow.line, `line ${flows[first]!.line} already starts a flow called ${flow.title}`)
+    if (first !== index)
+      refuse(reading, flow.line, `line ${flows[first]!.line} already starts a flow called ${flow.title}`)
     return readFlow(reading, flow, planned)
   })
 }
@@ -205,7 +256,8 @@ function checkLooks(reading: Reading): void {
   const { page, names } = reading
   for (const field of LOOK_FIELDS) {
     const strangers = Object.keys(page[field]).filter(id => !names.asked.has(id))
-    if (strangers.length > 0) outdated(reading, 1, `${field} names ${strangers.join(', ')}, which this page does not plan`)
+    if (strangers.length > 0)
+      outdated(reading, 1, `${field} names ${strangers.join(', ')}, which this page does not plan`)
   }
 }
 
@@ -216,7 +268,7 @@ function isPlace(value: unknown): value is [number, number] {
 /** What a new part stands on. A part that exists stands where its record says, whatever a page says. */
 function surfaceOf(id: string, draft: ArchitectureDraft | undefined): string | null | undefined {
   const part = draft?.parts.find(candidate => candidate.state === 'planned' && candidate.id === id)
-  return part?.state === 'planned' ? part.group ?? part.parentId : undefined
+  return part?.state === 'planned' ? (part.group ?? part.parentId) : undefined
 }
 
 /**
@@ -256,7 +308,8 @@ function checkId(reading: Reading, taken: ReadonlyMap<string, string>): void {
     refuse(reading, 1, 'a draft is stored in drafts/ under its id in lowercase words joined by hyphens')
     return
   }
-  if (page.id !== undefined && page.id !== draft.id) refuse(reading, 1, `the page says its id is ${page.id}, but it is stored as ${draft.id}.md`)
+  if (page.id !== undefined && page.id !== draft.id)
+    refuse(reading, 1, `the page says its id is ${page.id}, but it is stored as ${draft.id}.md`)
   const refused = taken.get(draft.id) === HELD_BY_DRAFT ? undefined : refusedId(draft.id, taken)
   if (refused !== undefined) refuse(reading, 1, refused)
 }
@@ -287,7 +340,18 @@ export function resolvePage(record: DraftRecord, { current, taken, previous }: P
     ...(previous === undefined ? {} : { previous }),
     lineOf: new Map(),
     namesAtFault: new Set(),
-    draft: { id, title, outcome, approved, parts: [], connections: [], flows: [], places: {}, otherFields, sourceFilename },
+    draft: {
+      id,
+      title,
+      outcome,
+      approved,
+      parts: [],
+      connections: [],
+      flows: [],
+      places: {},
+      otherFields,
+      sourceFilename,
+    },
     problems,
   }
   const { draft } = reading

@@ -40,7 +40,10 @@ export function comparedMethod(node: Node) {
       local = new Map(scope)
       bind(parameterNames(current.childForFieldName('parameters')), local)
     }
-    bind(assignmentNames(current).filter(name => !local.has(name)), local)
+    bind(
+      assignmentNames(current).filter(name => !local.has(name)),
+      local,
+    )
     if (current.childCount === 0) {
       tokens.push(leafToken(current, local))
       return
@@ -55,4 +58,3 @@ function leafToken(node: Node, scope: Map<string, string>): string {
   if (node.type !== 'identifier' || node.parent?.childForFieldName('method')?.id === node.id) return node.text
   return scope.get(node.text) ?? node.text
 }
-

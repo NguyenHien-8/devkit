@@ -6,8 +6,8 @@ import { createScanObservation } from '@groma/scanner'
 
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { loadProjectProfile } from '../../src/features/workspaces/project-profile.ts'
 import { reconcileScanObservations } from '../../src/features/scanning/reconciliation/scan-reconciler.ts'
+import { loadProjectProfile } from '../../src/features/workspaces/project-profile.ts'
 
 function observation() {
   return createScanObservation({
@@ -32,17 +32,25 @@ test.concurrent('roots reject a missing name, invalid parentage and duplicate id
   const value = observation()
   // An untyped manifest value reaches the contract unchecked, as the absent `name` of a parsed package.json does.
   const manifest = JSON.parse('{}')
-  expect(() => createScanObservation({ ...value,
-    roots: value.roots.map(root => root.id === 'tools' ? { ...root, name: manifest.name } : root),
-  })).toThrow('tools')
-  expect(() => createScanObservation({ ...value,
-    roots: [{ id: 'api', kind: 'project', name: 'Api', parent: 'missing' }],
-  })).toThrow()
-  expect(() => createScanObservation({ ...value,
-    roots: [{ id: 'api', kind: 'project', name: 'Api', parent: 'worker' },
-      { id: 'worker', kind: 'project', name: 'Worker', parent: 'api' }],
-  })).toThrow()
-  expect(() => createScanObservation({ ...value, roots: [...value.roots, value.roots[0]!] })).toThrow()
+  expect(() =>
+    createScanObservation({
+      ...value,
+      roots: value.roots.map(root => (root.id === 'tools' ? { ...root, name: manifest.name } : root)),
+    }),
+  ).toThrow('tools')
+  expect(() =>
+    createScanObservation({ ...value, roots: [{ id: 'api', kind: 'project', name: 'Api', parent: 'missing' }] }),
+  ).toThrow()
+  expect(() =>
+    createScanObservation({
+      ...value,
+      roots: [
+        { id: 'api', kind: 'project', name: 'Api', parent: 'worker' },
+        { id: 'worker', kind: 'project', name: 'Worker', parent: 'api' },
+      ],
+    }),
+  ).toThrow()
+  expect(() => createScanObservation({ ...value, roots: [...value.roots, value.roots[0]] })).toThrow()
 })
 
 test.concurrent('source roots do not invent containers and shared files retain their owner', async () => {
@@ -69,7 +77,8 @@ test.concurrent('source roots do not invent containers and shared files retain t
       .find(record => record?.id === shared.id)
     expect(stored?.code).toEqual([{ scanner: 'fixture', file: 'shared.cs' }])
 
-    const changed = createScanObservation({ ...scan,
+    const changed = createScanObservation({
+      ...scan,
       scanner: { ...scan.scanner, technology: 'another-technology', engineVersion: '2' },
       files: scan.files.map(file => ({ ...file, roots: file.file === 'shared.cs' ? ['tools'] : file.roots })),
     })
@@ -77,7 +86,9 @@ test.concurrent('source roots do not invent containers and shared files retain t
     const second = await loadAnnotatedArchitecture(root)
     expect(second.elements.find(element => element.id === shared.id)?.code).toEqual(shared.code)
     expect(second.elements.find(element => element.id === shared.id)?.parent).toBe(shared.parent)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 function sharedSourceGroups(separateRoots: boolean, separateScanners: boolean) {
@@ -90,15 +101,16 @@ function sharedSourceGroups(separateRoots: boolean, separateScanners: boolean) {
     { file: 'src/page.ts', roots: [separateRoots ? 'web' : 'api'], symbols: [] },
     { file: 'src/shared.ts', roots: separateRoots ? ['api', 'web'] : ['api'], symbols: [] },
   ]
-  const observation = (id: string, selectedRoots = roots) => createScanObservation({
-    scanner: { id, technology: 'fixture', engine: 'fixture', engineVersion: '1' },
-    roots: selectedRoots,
-    files: files.flatMap(file => {
-      const memberships = file.roots.filter(id => selectedRoots.some(root => root.id === id))
-      return memberships.length === 0 ? [] : [{ ...file, roots: memberships }]
-    }),
-    diagnostics: [],
-  })
+  const observation = (id: string, selectedRoots = roots) =>
+    createScanObservation({
+      scanner: { id, technology: 'fixture', engine: 'fixture', engineVersion: '1' },
+      roots: selectedRoots,
+      files: files.flatMap(file => {
+        const memberships = file.roots.filter(id => selectedRoots.some(root => root.id === id))
+        return memberships.length === 0 ? [] : [{ ...file, roots: memberships }]
+      }),
+      diagnostics: [],
+    })
   return separateScanners ? roots.map(root => observation(root.id, [root])) : [observation('fixture')]
 }
 
@@ -116,7 +128,9 @@ test.concurrent('an unmatched source root cannot add a system beside authored sy
     })
     await expect(reconcileScanObservations(root, [scan])).rejects.toThrow('shared.cs')
     expect((await loadAnnotatedArchitecture(root)).elements).toEqual(before.elements)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 for (const [label, separateRoots, separateScanners] of [
@@ -136,7 +150,9 @@ for (const [label, separateRoots, separateScanners] of [
       expect(shared.parent).toBe('shop')
       for (const known of before.elements) {
         expect(after.elements.find(element => element.id === known.id)).toMatchObject({
-          parent: known.parent, title: known.title, overview: known.overview,
+          parent: known.parent,
+          title: known.title,
+          overview: known.overview,
         })
       }
       expect(after.elements.filter(element => element.kind === 'container')).toHaveLength(2)
@@ -144,6 +160,8 @@ for (const [label, separateRoots, separateScanners] of [
       expect((await reconcileScanObservations(root, [...scans].reverse())).created).toBe(0)
       const repeated = await loadAnnotatedArchitecture(root)
       expect(repeated.elements.find(element => element.id === shared.id)?.parent).toBe('shop')
-    } finally { await rm(root, { recursive: true, force: true }) }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 }

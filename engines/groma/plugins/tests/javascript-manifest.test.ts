@@ -9,7 +9,10 @@ test.concurrent('one malformed manifest is skipped with a diagnostic while a sib
   const root = path.join(temporary, 'project')
   await mkdir(path.join(root, 'good/src'), { recursive: true })
   await mkdir(path.join(root, 'broken'), { recursive: true })
-  await writeFile(path.join(root, 'good/package.json'), JSON.stringify({ name: 'good', scripts: { start: 'node src/app.js' } }))
+  await writeFile(
+    path.join(root, 'good/package.json'),
+    JSON.stringify({ name: 'good', scripts: { start: 'node src/app.js' } }),
+  )
   await writeFile(path.join(root, 'good/src/app.js'), 'export const app = 1\n')
   await writeFile(path.join(root, 'broken/package.json'), '{"name": "broken",')
   await writeFile(path.join(root, 'broken/index.js'), 'export const index = 1\n')
@@ -22,5 +25,7 @@ test.concurrent('one malformed manifest is skipped with a diagnostic while a sib
     expect(scan.files.map(file => file.file).sort()).toEqual(['broken/index.js', 'good/src/app.js'])
     const invalid = scan.diagnostics.filter(diagnostic => diagnostic.code === 'JAVASCRIPT_MANIFEST_INVALID')
     expect(invalid).toEqual([expect.objectContaining({ file: 'broken/package.json' })])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })

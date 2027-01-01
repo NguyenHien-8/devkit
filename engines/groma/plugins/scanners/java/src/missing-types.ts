@@ -28,9 +28,13 @@ export function summarizeMissingTypes(observation: ScanObservation | undefined):
   }
   const frequent = [...packages]
     .sort(([leftName, left], [rightName, right]) => right - left || (leftName < rightName ? -1 : 1))
-    .slice(0, 5).map(([name]) => name)
+    .slice(0, 5)
+    .map(([name]) => name)
   const count = `${missing.length} symbol and package references are unresolved (project dependencies and generated sources are not loaded).`
   const message = frequent.length === 0 ? count : `${count} Most frequently missing packages: ${frequent.join(', ')}.`
-  const summary = { ...missing[0]!, severity: 'info', code: 'JAVA_MISSING_EXTERNAL_TYPES', message }
-  return { ...observation, diagnostics: normalizeScanDiagnostics([...observation.diagnostics.filter(item => !unresolvedName(item)), summary]) }
+  const summary = { ...missing[0], severity: 'info', code: 'JAVA_MISSING_EXTERNAL_TYPES', message }
+  return {
+    ...observation,
+    diagnostics: normalizeScanDiagnostics([...observation.diagnostics.filter(item => !unresolvedName(item)), summary]),
+  }
 }

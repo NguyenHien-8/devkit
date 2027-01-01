@@ -1,9 +1,11 @@
-import { connectionBetween, isBetween, plannedPart, withConnection, withFacts, withoutConnection, withoutPart, type Ends } from '../../edit.ts'
-import type { StoreDrawingInput } from '../../store.ts'
 import { givesId } from '../../../../shared/naming.ts'
-import type { AnnotatedArchitectureModel, AnnotatedRelationship, ArchitectureDraft, Point } from '../../../model/types.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedRelationship,
+  ArchitectureDraft,
+  Point,
+} from '../../../model/types.ts'
 import { isTextField } from '../../../visualization/web/chrome/shortcuts.ts'
-import type { DraftReading } from '../draft/pane.ts'
 import { fromPane, toPane } from '../../../visualization/web/iso/camera/camera.ts'
 import type { MapTool } from '../../../visualization/web/iso/camera/pointer.ts'
 import type { createCameraSession } from '../../../visualization/web/iso/camera/session.ts'
@@ -11,12 +13,31 @@ import { project } from '../../../visualization/web/iso/projection/project.ts'
 import { withPieces } from '../../../visualization/web/iso/view-motion/morph.ts'
 import type { MapAnimator, MapMotion } from '../../../visualization/web/iso/view-motion/presentation.ts'
 import type { WebPayload } from '../../../visualization/web/payload.ts'
-import { draftWithId, noSelection, retainLiveSelection, selectedArchitecture, selectOne, type Selection } from '../../../visualization/web/selection.ts'
+import {
+  draftWithId,
+  noSelection,
+  retainLiveSelection,
+  type Selection,
+  selectedArchitecture,
+  selectOne,
+} from '../../../visualization/web/selection.ts'
+import {
+  connectionBetween,
+  type Ends,
+  isBetween,
+  plannedPart,
+  withConnection,
+  withFacts,
+  withoutConnection,
+  withoutPart,
+} from '../../edit.ts'
+import type { StoreDrawingInput } from '../../store.ts'
+import type { DraftReading } from '../draft/pane.ts'
 import { createDrawBar, drawBarCss } from './bar.ts'
-import { createGestures, gesturesCss, type Canvas } from './gestures.ts'
+import { type Canvas, createGestures, gesturesCss } from './gestures.ts'
 import type { Hand, Landing } from './hand.ts'
-import { keyAction, type KeyAction } from './keys.ts'
-import { createNameTag, nameTagCss, NAMING_ROOM } from './name-tag.ts'
+import { type KeyAction, keyAction } from './keys.ts'
+import { createNameTag, NAMING_ROOM, nameTagCss } from './name-tag.ts'
 import { createDrawingPane, drawingPaneCss } from './pane.ts'
 import { difference, rectOf } from './pieces.ts'
 import { createDrawingSession, type DrawingSession, type Step } from './session.ts'
@@ -85,7 +106,10 @@ export function createDrawing(page: DrawingPage) {
     if (open !== undefined) return
     opener = document.querySelector(':focus-visible')
     const session = createDrawingSession(page.stored(), opened)
-    setOpen({ session, gestures: createGestures(session, page, { onTool: paintBar, onPutDown: putDown, onConnect: connect }) })
+    setOpen({
+      session,
+      gestures: createGestures(session, page, { onTool: paintBar, onPutDown: putDown, onConnect: connect }),
+    })
     bar.show(opener !== null)
     show(noSelection)
     if (isBlank()) page.camera.centre()
@@ -119,7 +143,10 @@ export function createDrawing(page: DrawingPage) {
     // A new draft asks for something. One that was opened can also lose its last part.
     const canBeStored = session.opened !== undefined || draft.parts.length + draft.connections.length > 0
     bar.paint({
-      tool: gestures.tool, title: draft.title, canUndo: session.canUndo, canRedo: session.canRedo,
+      tool: gestures.tool,
+      title: draft.title,
+      canUndo: session.canUndo,
+      canRedo: session.canRedo,
       canSave: session.canUndo && canBeStored,
     })
   }
@@ -171,7 +198,12 @@ export function createDrawing(page: DrawingPage) {
   }
 
   /** Asks for a few words about a thing on the map, beside it. The thing may still move until it is at `settled`. */
-  function ask(placeholder: string, pointOnMap: () => Point | undefined, settled: Point, answer: (text: string) => void): void {
+  function ask(
+    placeholder: string,
+    pointOnMap: () => Point | undefined,
+    settled: Point,
+    answer: (text: string) => void,
+  ): void {
     const inPane = (): Point | undefined => {
       const point = pointOnMap()
       return point && toPane(point, page.camera.current)
@@ -193,7 +225,13 @@ export function createDrawing(page: DrawingPage) {
     // The part moves on from where the person let go of it.
     page.motion.jump(withPieces(page.motion.sheet, pieces))
     show(page.isPhone() ? noSelection : selectOne(part.id))
-    if (isNew) ask(part.title, () => page.map.anchorOf(part.id), settledAnchor(part.id), title => rename(part.id, title))
+    if (isNew)
+      ask(
+        part.title,
+        () => page.map.anchorOf(part.id),
+        settledAnchor(part.id),
+        title => rename(part.id, title),
+      )
   }
 
   function connectionOnMap(ends: Ends): AnnotatedRelationship | undefined {
@@ -206,7 +244,12 @@ export function createDrawing(page: DrawingPage) {
     show(page.isPhone() ? noSelection : selectOne(connectionOnMap(ends)!.id))
     if (known !== undefined) return
     const point = fromPane(at, page.camera.current)
-    ask('What happens here?', () => point, point, description => take(draft => withConnection(draft, ends, { description })))
+    ask(
+      'What happens here?',
+      () => point,
+      point,
+      description => take(draft => withConnection(draft, ends, { description })),
+    )
   }
 
   /** Takes away what is selected, as far as this draft plans it. */
@@ -214,7 +257,9 @@ export function createDrawing(page: DrawingPage) {
     const { draft, world } = open!.session.now
     const ids = selectedArchitecture(page.selection())
     const parts = ids.filter(id => plannedPart(draft, id) !== undefined)
-    const connections = world.relationships.filter(ends => ids.includes(ends.id) && connectionBetween(draft, ends) !== undefined)
+    const connections = world.relationships.filter(
+      ends => ids.includes(ends.id) && connectionBetween(draft, ends) !== undefined,
+    )
     if (parts.length + connections.length === 0) return
     take(before => connections.reduce(withoutConnection, parts.reduce(withoutPart, before)))
   }
@@ -239,29 +284,42 @@ export function createDrawing(page: DrawingPage) {
   }
 
   // Caught before the page gets it: there Escape would also close the pane. An open dialog keeps its keys.
-  document.addEventListener('keydown', event => {
-    if (open === undefined || bar.isSaving || document.querySelector('dialog:modal') !== null) return
-    const action = keyAction(event)
-    if (action === undefined || !obey(action, event.target)) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-  }, true)
-  window.addEventListener('beforeunload', event => { if (open?.session.canUndo) event.preventDefault() })
+  document.addEventListener(
+    'keydown',
+    event => {
+      if (open === undefined || bar.isSaving || document.querySelector('dialog:modal') !== null) return
+      const action = keyAction(event)
+      if (action === undefined || !obey(action, event.target)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    true,
+  )
+  window.addEventListener('beforeunload', event => {
+    if (open?.session.canUndo) event.preventDefault()
+  })
 
   return {
-    get isOpen(): boolean { return open !== undefined },
+    get isOpen(): boolean {
+      return open !== undefined
+    },
     start,
     /** The tools take the pointer before the map does. */
-    get mapTool(): MapTool | undefined { return bar.isSaving ? undefined : open?.gestures.mapTool },
+    get mapTool(): MapTool | undefined {
+      return bar.isSaving ? undefined : open?.gestures.mapTool
+    },
     /** Keeps what hangs at the pointer, and the field on the map, in place while the camera moves. */
     follow(): void {
       open?.gestures.follow()
       nameTag.follow()
     },
     /** What a click beside everything selects. Undefined while nobody draws. */
-    get resting(): Selection | undefined { return open === undefined ? undefined : resting() },
+    get resting(): Selection | undefined {
+      return open === undefined ? undefined : resting()
+    },
     /** Paints the pane of what this draft plans. Answers false for everything else, which is only read. */
-    paintPane: (selection: Selection, reading: DraftReading): boolean => open !== undefined && pane.paint(selection, open.session, reading),
+    paintPane: (selection: Selection, reading: DraftReading): boolean =>
+      open !== undefined && pane.paint(selection, open.session, reading),
     /** What the address names meanwhile: the stored draft that was opened. The ids of a drawing are gone after Save. */
     get linked(): Selection | undefined {
       if (open === undefined) return undefined

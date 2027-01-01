@@ -2,16 +2,59 @@ import type { ScanHttpEndpoint, ScanHttpRequest, ScanOperation, ScanSymbol } fro
 import { clientRequests } from './http-clients.ts'
 import { curlRequests } from './http-curl.ts'
 import {
-  attributeEndpoints, attributeScope, builderEndpoints, globalPatterns, groupBlocker, groupCall, invokableEndpoints, registration,
-  restRouteEndpoints, whereRequirements, type FileScope, type Handler, type PendingEndpoint,
+  attributeEndpoints,
+  attributeScope,
+  builderEndpoints,
+  type FileScope,
+  globalPatterns,
+  groupBlocker,
+  groupCall,
+  type Handler,
+  invokableEndpoints,
+  type PendingEndpoint,
+  registration,
+  restRouteEndpoints,
+  whereRequirements,
 } from './http-endpoints.ts'
-import { laravelApplication, laravelRouting, loadOf, rootBase, routingLoads, type Base, type Load, type Loader } from './http-laravel.ts'
-import { blockerPath, routeSegments, type Requirements } from './http-routes.ts'
-import { joinRoutes, literalText, noRoute, routeText, unresolvedRoute, type Constants, type RouteText } from './http-url.ts'
-import { boundReceivers, callableReceivers, proved, setsBasePath, typeReceivers, type Receiver } from './receivers.ts'
 import {
-  calledFunction, callables, children, field, list, memberOf, moduleOperationId, nameOf, operationId, qualifiedName, receiverOf,
-  symbolName, typeKinds, typeName, type Fields, type NameScope, type Syntax,
+  type Base,
+  type Load,
+  type Loader,
+  laravelApplication,
+  laravelRouting,
+  loadOf,
+  rootBase,
+  routingLoads,
+} from './http-laravel.ts'
+import { blockerPath, type Requirements, routeSegments } from './http-routes.ts'
+import {
+  type Constants,
+  joinRoutes,
+  literalText,
+  noRoute,
+  type RouteText,
+  routeText,
+  unresolvedRoute,
+} from './http-url.ts'
+import { boundReceivers, callableReceivers, proved, type Receiver, setsBasePath, typeReceivers } from './receivers.ts'
+import {
+  callables,
+  calledFunction,
+  children,
+  type Fields,
+  field,
+  list,
+  memberOf,
+  moduleOperationId,
+  type NameScope,
+  nameOf,
+  operationId,
+  qualifiedName,
+  receiverOf,
+  type Syntax,
+  symbolName,
+  typeKinds,
+  typeName,
 } from './syntax.ts'
 
 /**
@@ -73,11 +116,12 @@ function collectConstants(tree: Syntax): ConstantTable {
   /** A `const` of the namespace, or of the enclosing type, whose name is null for an anonymous class. */
   function constant(node: Fields, namespace: string, type: string | null | undefined): void {
     const name = nameOf(field(node, 'name'))!
-    if (type !== null) declare(type === undefined ? symbolName(namespace, name) : `${type}::${name}`, field(node, 'value'))
+    if (type !== null)
+      declare(type === undefined ? symbolName(namespace, name) : `${type}::${name}`, field(node, 'value'))
   }
   function visit(node: Fields, namespace: string, type: string | null | undefined): void {
     const name = nameOf(field(node, 'name'))
-    const inner = node.kind === 'namespace' ? name ?? '' : namespace
+    const inner = node.kind === 'namespace' ? (name ?? '') : namespace
     const owner = typeKinds.has(node.kind) ? (name === undefined ? null : symbolName(namespace, name)) : type
     if (node.kind === 'constant') constant(node, inner, owner)
     if (calledFunction(node) === 'define') define(node)
@@ -126,7 +170,8 @@ export function phpHttpFacts(file: string, tree: Syntax): PhpHttpFacts {
     endpoints.push(...builderEndpoints(node, scope), ...restRouteEndpoints(node, scope))
     loads.push(...routingLoads(node, scope, loaderOf(scope)))
     for (const [name, pattern] of globalPatterns(node, scope) ?? []) patterns.set(name, pattern)
-    if (setsBasePath(node) && proved(receiverOf(node), scope)?.role === 'slim') basePaths.push(routeText(list(node, 'arguments')[0], scope.constants))
+    if (setsBasePath(node) && proved(receiverOf(node), scope)?.role === 'slim')
+      basePaths.push(routeText(list(node, 'arguments')[0], scope.constants))
     // A request belongs to the operation that supplies its URL, which is the file's top-level code outside every function.
     const operation = registration(scope).registrar
     for (const request of clientRequests(node, scope)) requests.push({ operation, ...request })
@@ -173,7 +218,13 @@ export function phpHttpFacts(file: string, tree: Syntax): PhpHttpFacts {
 
   /** Code that loads a routes file, with the prefix and patterns the loaded routes are served under. */
   function loaderOf(scope: FileScope, at: Pick<FileScope, 'prefix' | 'requirements'> = scope): Loader {
-    return { file, constants: scope.constants, prefix: at.prefix, requirements: at.requirements, registrar: registration(scope).registrar }
+    return {
+      file,
+      constants: scope.constants,
+      prefix: at.prefix,
+      requirements: at.requirements,
+      registrar: registration(scope).registrar,
+    }
   }
 
   /**
@@ -185,7 +236,15 @@ export function phpHttpFacts(file: string, tree: Syntax): PhpHttpFacts {
     const group = node.kind === 'call' ? groupCall(node, scope) : undefined
     if (group === undefined) return false
     const laravel = group.router === 'laravel'
-    const inner = laravel ? { ...scope, prefix: group.prefix, requirements: group.requirements, controller: group.controller, grouped: true } : scope
+    const inner = laravel
+      ? {
+          ...scope,
+          prefix: group.prefix,
+          requirements: group.requirements,
+          controller: group.controller,
+          grouped: true,
+        }
+      : scope
     if (group.routes === undefined && laravel) loads.push(loadOf(group.loaded, loaderOf(scope, group), false))
     else if (group.routes === undefined) endpoints.push(...groupBlocker(group, scope))
     else visitChildren(group.routes, declared(group.routes, inner, group.member)!)
@@ -199,14 +258,16 @@ export function phpHttpFacts(file: string, tree: Syntax): PhpHttpFacts {
    */
   function modified(node: Fields, scope: FileScope): FileScope {
     const member = node.kind === 'call' ? memberOf(node)?.toLowerCase() : undefined
-    if (member === 'group' || member === 'domain') return { ...scope, prefix: joinRoutes(scope.prefix, unresolvedRoute) }
+    if (member === 'group' || member === 'domain')
+      return { ...scope, prefix: joinRoutes(scope.prefix, unresolvedRoute) }
     const where = node.kind === 'call' ? whereRequirements(node, scope.constants) : undefined
     return where === undefined ? scope : { ...scope, requirements: new Map([...scope.requirements, ...where]) }
   }
 
   /** A class's own route, when Symfony reads its attribute as the route of `__invoke`, then its members. */
   function visitDeclaration(node: Fields, scope: FileScope, opened: FileScope): void {
-    if (typeKinds.has(node.kind)) endpoints.push(...invokableEndpoints(node, { ...opened, prefix: scope.prefix, requirements: scope.requirements }))
+    if (typeKinds.has(node.kind))
+      endpoints.push(...invokableEndpoints(node, { ...opened, prefix: scope.prefix, requirements: scope.requirements }))
     visitChildren(node, opened)
   }
 
@@ -214,7 +275,8 @@ export function phpHttpFacts(file: string, tree: Syntax): PhpHttpFacts {
   function statementFacts(node: Fields, scope: FileScope): void {
     if (node.kind === 'call') callFacts(node, scope)
     // A routes file required at the top level, or inside a Laravel group's closure, is served under that code.
-    if (node.kind === 'include' && (scope.grouped || scope.operation === undefined)) loads.push(loadOf(field(node, 'target'), loaderOf(scope), true))
+    if (node.kind === 'include' && (scope.grouped || scope.operation === undefined))
+      loads.push(loadOf(field(node, 'target'), loaderOf(scope), true))
     curl.record(registration(scope).registrar, node, scope.constants)
   }
 
@@ -229,11 +291,18 @@ export function phpHttpFacts(file: string, tree: Syntax): PhpHttpFacts {
   }
 
   const top: FileScope = {
-    file, namespace: '', imports: collectImports(tree), constants: noConstants, prefix: noRoute, requirements: new Map(), receivers: new Map(),
+    file,
+    namespace: '',
+    imports: collectImports(tree),
+    constants: noConstants,
+    prefix: noRoute,
+    requirements: new Map(),
+    receivers: new Map(),
   }
   const named = renamed(top, {})
   const globalReceivers = list(tree, 'children').some(child => child.kind === 'namespace')
-    ? new Map<string, Receiver>() : boundReceivers(tree as Fields, named)
+    ? new Map<string, Receiver>()
+    : boundReceivers(tree as Fields, named)
   visit(tree as Fields, { ...named, receivers: globalReceivers })
   return { endpoints, requests: [...requests, ...curl.requests()], declaredTypes, loads, patterns, basePaths }
 }
@@ -247,7 +316,8 @@ export function moduleOperation(file: string): ScanOperation {
 }
 
 /** One file's facts as the scan collects them, before handler symbols name operations. */
-export interface FileFacts extends Pick<PhpHttpFacts, 'endpoints' | 'declaredTypes' | 'loads' | 'patterns' | 'basePaths'> {
+export interface FileFacts
+  extends Pick<PhpHttpFacts, 'endpoints' | 'declaredTypes' | 'loads' | 'patterns' | 'basePaths'> {
   file: string
   symbols: ScanSymbol[]
 }
@@ -280,7 +350,7 @@ function parentsByType(files: readonly FileFacts[]): Map<string, string | undefi
 function slimBase(files: readonly FileFacts[]): RouteText {
   const paths = files.flatMap(file => file.basePaths)
   if (paths.length === 0) return noRoute
-  return paths.length === 1 && paths[0]!.resolved ? paths[0]! : unresolvedRoute
+  return paths.length === 1 && paths[0].resolved ? paths[0] : unresolvedRoute
 }
 
 /**
@@ -290,14 +360,27 @@ function slimBase(files: readonly FileFacts[]): RouteText {
  * prove the order files register their routes in, so every endpoint takes position 0 in its
  * application: the Laravel project's, or else the declaring file.
  */
-function served(entry: PendingEndpoint, operation: string | undefined, base: Base, context: { patterns: Requirements; application: string }): ScanHttpEndpoint {
+function served(
+  entry: PendingEndpoint,
+  operation: string | undefined,
+  base: Base,
+  context: { patterns: Requirements; application: string },
+): ScanHttpEndpoint {
   const path = joinRoutes(base.prefix, entry.route)
   // A Laravel route's own patterns, then those of the group that loads its file, override the global ones.
-  const requirements = entry.routing === 'laravel' ? new Map([...context.patterns, ...base.requirements, ...entry.requirements]) : entry.requirements
+  const requirements =
+    entry.routing === 'laravel'
+      ? new Map([...context.patterns, ...base.requirements, ...entry.requirements])
+      : entry.requirements
   const segments = routeSegments(path.text, requirements, entry.routing !== 'symfony')
   const known = operation !== undefined && path.resolved
   const order = { application: context.application, position: 0 }
-  return { operation: known ? operation : entry.registrar, method: entry.method, path: known ? segments : blockerPath(segments), order }
+  return {
+    operation: known ? operation : entry.registrar,
+    method: entry.method,
+    path: known ? segments : blockerPath(segments),
+    order,
+  }
 }
 
 /**
@@ -307,7 +390,9 @@ function served(entry: PendingEndpoint, operation: string | undefined, base: Bas
  * and a route a typed Slim application registers under the project's Slim base path.
  */
 export function resolveEndpoints(
-  files: readonly FileFacts[], operations: readonly ScanOperation[], manifests: readonly string[],
+  files: readonly FileFacts[],
+  operations: readonly ScanOperation[],
+  manifests: readonly string[],
 ): ScanHttpEndpoint[] {
   const declared = new Set(operations.map(operation => operation.id))
   const byName = operationsByName(files, declared)
@@ -331,14 +416,21 @@ export function resolveEndpoints(
     return undefined
   }
   const operationOf = (handler: Handler | undefined) => {
-    const found = handler === undefined ? undefined : 'operation' in handler ? handler.operation : inheritedOperation(handler.symbol)
+    const found =
+      handler === undefined
+        ? undefined
+        : 'operation' in handler
+          ? handler.operation
+          : inheritedOperation(handler.symbol)
     return found !== undefined && declared.has(found) ? found : undefined
   }
-  const endpoints = files.flatMap(({ file, endpoints }) => endpoints.flatMap(entry => {
-    const laravelRoute = entry.routing === 'laravel'
-    const context = { patterns: laravel.patterns, application: laravelRoute ? application(file) : file }
-    const bases = laravelRoute ? laravel.basesOf(file) : [entry.routing === 'slim' ? slim : rootBase]
-    return bases.map(base => served(entry, operationOf(entry.handler), base, context))
-  }))
+  const endpoints = files.flatMap(({ file, endpoints }) =>
+    endpoints.flatMap(entry => {
+      const laravelRoute = entry.routing === 'laravel'
+      const context = { patterns: laravel.patterns, application: laravelRoute ? application(file) : file }
+      const bases = laravelRoute ? laravel.basesOf(file) : [entry.routing === 'slim' ? slim : rootBase]
+      return bases.map(base => served(entry, operationOf(entry.handler), base, context))
+    }),
+  )
   return [...endpoints, ...laravel.blockers]
 }

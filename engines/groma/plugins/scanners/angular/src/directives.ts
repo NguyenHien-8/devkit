@@ -23,13 +23,18 @@ export function angularImport(node: ts.Node, checker: ts.TypeChecker, name: stri
   const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0]
   if (!declaration || !ts.isImportSpecifier(declaration)) return false
   const imported = declaration.parent.parent.parent
-  return ts.isImportDeclaration(imported) && ts.isStringLiteral(imported.moduleSpecifier)
-    && imported.moduleSpecifier.text === module && (declaration.propertyName ?? declaration.name).text === name
+  return (
+    ts.isImportDeclaration(imported) &&
+    ts.isStringLiteral(imported.moduleSpecifier) &&
+    imported.moduleSpecifier.text === module &&
+    (declaration.propertyName ?? declaration.name).text === name
+  )
 }
 
 export function property(object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
-  const properties = object.properties.filter(item => item.name &&
-    (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) && item.name.text === name)
+  const properties = object.properties.filter(
+    item => item.name && (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) && item.name.text === name,
+  )
   const found = properties.length === 1 ? properties[0] : undefined
   return found && ts.isPropertyAssignment(found) ? found.initializer : undefined
 }
@@ -42,13 +47,22 @@ function sourceView(metadata: ts.ObjectLiteralExpression): SourceView {
   const inline = property(metadata, 'template')
   const single = literal(property(metadata, 'styleUrl'))
   const multiple = property(metadata, 'styleUrls')
-  return { templateUrl: literal(property(metadata, 'templateUrl')),
+  return {
+    templateUrl: literal(property(metadata, 'templateUrl')),
     template: inline && ts.isStringLiteralLike(inline) ? inline : undefined,
-    styles: [...(single === undefined ? [] : [single]),
-      ...(multiple && ts.isArrayLiteralExpression(multiple) ? multiple.elements.flatMap(item => literal(item) ?? []) : [])] }
+    styles: [
+      ...(single === undefined ? [] : [single]),
+      ...(multiple && ts.isArrayLiteralExpression(multiple)
+        ? multiple.elements.flatMap(item => literal(item) ?? [])
+        : []),
+    ],
+  }
 }
 
-export function sourceDirective(declaration: ts.ClassDeclaration, checker: ts.TypeChecker): SourceDirective | undefined {
+export function sourceDirective(
+  declaration: ts.ClassDeclaration,
+  checker: ts.TypeChecker,
+): SourceDirective | undefined {
   for (const decorator of ts.getDecorators(declaration) ?? []) {
     const call = decorator.expression
     if (!ts.isCallExpression(call)) continue
@@ -56,14 +70,20 @@ export function sourceDirective(declaration: ts.ClassDeclaration, checker: ts.Ty
     if (!component && !angularImport(call.expression, checker, 'Directive')) continue
     const metadata = call.arguments[0]
     if (!metadata || !ts.isObjectLiteralExpression(metadata)) continue
-    return { declaration, metadata, selector: literal(property(metadata, 'selector')), view: component ? sourceView(metadata) : undefined }
+    return {
+      declaration,
+      metadata,
+      selector: literal(property(metadata, 'selector')),
+      view: component ? sourceView(metadata) : undefined,
+    }
   }
   return undefined
 }
 
 /** What one imports entry names: the elements of an array, a constant array's elements, or a class. */
 function importEntry(expression: ts.Expression, checker: ts.TypeChecker): ts.Expression[] | ts.Declaration | undefined {
-  if (ts.isArrayLiteralExpression(expression)) return expression.elements.map(element => ts.isSpreadElement(element) ? element.expression : element)
+  if (ts.isArrayLiteralExpression(expression))
+    return expression.elements.map(element => (ts.isSpreadElement(element) ? element.expression : element))
   let symbol = checker.getSymbolAtLocation(expression)
   if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
   const value = symbol?.valueDeclaration
@@ -94,7 +114,8 @@ function outputAlias(declaration: ts.PropertyDeclaration, checker: ts.TypeChecke
   }
   for (const decorator of ts.getDecorators(declaration) ?? []) {
     const call = decorator.expression
-    if (ts.isCallExpression(call) && angularImport(call.expression, checker, 'Output')) return literal(call.arguments[0])
+    if (ts.isCallExpression(call) && angularImport(call.expression, checker, 'Output'))
+      return literal(call.arguments[0])
   }
   return undefined
 }
@@ -102,13 +123,22 @@ function outputAlias(declaration: ts.PropertyDeclaration, checker: ts.TypeChecke
 function isOutput(declaration: ts.PropertyDeclaration, checker: ts.TypeChecker): boolean {
   const initial = declaration.initializer
   if (initial && ts.isCallExpression(initial) && angularImport(initial.expression, checker, 'output')) return true
-  return (ts.getDecorators(declaration) ?? []).some(decorator => ts.isCallExpression(decorator.expression)
-    && angularImport(decorator.expression.expression, checker, 'Output'))
+  return (ts.getDecorators(declaration) ?? []).some(
+    decorator =>
+      ts.isCallExpression(decorator.expression) && angularImport(decorator.expression.expression, checker, 'Output'),
+  )
 }
 
-export function sourceOutput(directive: SourceDirective, name: string, checker: ts.TypeChecker): ts.PropertyDeclaration | undefined {
-  const declarations = checker.getTypeAtLocation(directive.declaration).getProperties()
-    .map(symbol => symbol.valueDeclaration).filter((node): node is ts.PropertyDeclaration => !!node && ts.isPropertyDeclaration(node))
+export function sourceOutput(
+  directive: SourceDirective,
+  name: string,
+  checker: ts.TypeChecker,
+): ts.PropertyDeclaration | undefined {
+  const declarations = checker
+    .getTypeAtLocation(directive.declaration)
+    .getProperties()
+    .map(symbol => symbol.valueDeclaration)
+    .filter((node): node is ts.PropertyDeclaration => !!node && ts.isPropertyDeclaration(node))
     .filter(node => isOutput(node, checker) && (outputAlias(node, checker) ?? node.name.getText()) === name)
   return declarations.length === 1 ? declarations[0] : undefined
 }
@@ -120,10 +150,18 @@ export const EMITS = new Set(['emit', 'next'])
  * The calls that send this output's events, in the class that declares it or the matched directive that inherits it.
  * TypeScript binds local property access without Angular's declarations.
  */
-export function outputEmissions(declaration: ts.PropertyDeclaration, directive: SourceDirective, checker: ts.TypeChecker): ts.CallExpression[] {
+export function outputEmissions(
+  declaration: ts.PropertyDeclaration,
+  directive: SourceDirective,
+  checker: ts.TypeChecker,
+): ts.CallExpression[] {
   const calls: ts.CallExpression[] = []
   function visit(node: ts.Node): void {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && EMITS.has(node.expression.name.text)) {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      EMITS.has(node.expression.name.text)
+    ) {
       const receiver = checker.getSymbolAtLocation(node.expression.expression)
       if (receiver?.declarations?.includes(declaration)) calls.push(node)
     }

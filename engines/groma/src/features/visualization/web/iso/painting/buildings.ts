@@ -16,9 +16,13 @@ function classOf(projected: ProjectedBuilding): string {
 
 /** Each file type contributes its two facade tiles once, before any building references them. */
 export function facadeDefs(scene: ProjectedScene): SvgNode[] {
-  const fileTypes = new Set(scene.buildings.flatMap(({ building }) => building.floors.map(floor => floor.facadeFileType)))
-  return [...fileTypes].flatMap(fileType =>
-    [...facadePattern(fileType, 'left', scene.view), ...facadePattern(fileType, 'right', scene.view)])
+  const fileTypes = new Set(
+    scene.buildings.flatMap(({ building }) => building.floors.map(floor => floor.facadeFileType)),
+  )
+  return [...fileTypes].flatMap(fileType => [
+    ...facadePattern(fileType, 'left', scene.view),
+    ...facadePattern(fileType, 'right', scene.view),
+  ])
 }
 
 function floorPattern(
@@ -43,7 +47,8 @@ function floorSvg(
     const pattern = floorPattern(projected, floor, face.plane!)
     return [shape, node('polygon', { points, style: `fill:url(#${pattern})` }, `pattern ${face.side}`)]
   })
-  return floor === undefined ? body
+  return floor === undefined
+    ? body
     : [node('g', { 'data-files': floor.files.join('\n'), 'data-file-type': floor.facadeFileType }, 'floor', body)]
 }
 
@@ -54,9 +59,16 @@ function floorSvg(
 export function buildingsSvg(scene: ProjectedScene, still?: Still): SvgNode[] {
   return scene.buildings.map(projected => {
     const { building, floors, text } = projected
-    const attributes = { 'aria-label': building.title, 'data-id': building.representationId, ...colorAttribute(building), ...draftAttribute(building) }
+    const attributes = {
+      'aria-label': building.title,
+      'data-id': building.representationId,
+      ...colorAttribute(building),
+      ...draftAttribute(building),
+    }
     return node('g', attributes, classOf(projected), [
-      ...isPlanned(building.draftMark) ? [] : floors.flatMap((faces, index) => floorSvg(projected, faces, building.floors[index])),
+      ...(isPlanned(building.draftMark)
+        ? []
+        : floors.flatMap((faces, index) => floorSvg(projected, faces, building.floors[index]))),
       ...draftLines(projected, scene.view),
       ...roofName(text, buildingFont(building), scene.view, iconAbove(building.shape), building.icon, still),
     ])

@@ -1,11 +1,11 @@
-import type { PaneVisibility } from '../../../visualization/tui/layout.ts'
 import type { WorkItem, WorkSnapshot } from '../../../model/types.ts'
-import { stageOf, touchedElements, type WorkStage } from '../../pins.ts'
-import { toggleWorkStatus, workStatusFilters } from '../../status-filter.ts'
+import type { PaneVisibility } from '../../../visualization/tui/layout.ts'
 import type { TaskMark } from '../../../visualization/tui/map/drawing/marks.ts'
 import type { MapLayout } from '../../../visualization/tui/map/layout/layout.ts'
 import type { TerminalViewModel } from '../../../visualization/tui/model.ts'
 import type { ViewerState } from '../../../visualization/tui/navigation.ts'
+import { stageOf, touchedElements, type WorkStage } from '../../pins.ts'
+import { toggleWorkStatus, workStatusFilters } from '../../status-filter.ts'
 
 export interface WorkPresentationSnapshot {
   panes: PaneVisibility
@@ -65,10 +65,7 @@ export function workGroups(work: WorkSnapshot | undefined): WorkGroup[] {
   }))
 }
 
-export function selectedWorkItem(
-  work: WorkSnapshot | undefined,
-  focus: WorkFocus | undefined,
-): WorkItem | undefined {
+export function selectedWorkItem(work: WorkSnapshot | undefined, focus: WorkFocus | undefined): WorkItem | undefined {
   const taskId = selectedWorkId(focus)
   return taskId === undefined ? undefined : itemsOf(work).find(item => item.id === taskId)
 }
@@ -79,7 +76,11 @@ export function selectedWorkId(focus: WorkFocus | undefined): string | undefined
 
 /** The statuses with a task that touches an element: the ones worth a toggle. */
 export function mappedStatuses(model: TerminalViewModel): string[] {
-  const mapped = new Set(itemsOf(model.work).filter(item => touchedElements(item, model).length > 0).map(item => item.status))
+  const mapped = new Set(
+    itemsOf(model.work)
+      .filter(item => touchedElements(item, model).length > 0)
+      .map(item => item.status),
+  )
   return (model.work?.statuses ?? []).filter(status => mapped.has(status))
 }
 
@@ -100,7 +101,12 @@ export function initialWorkFocus(
   const groups = workGroups(work)
   const taskId = groups.filter(group => expanded.includes(group.status)).flatMap(group => group.items)[0]?.id
   return {
-    selection: taskId !== undefined ? { state: 'selected', taskId } : groups[0] === undefined ? { state: 'waiting' } : { state: 'status', status: groups[0].status },
+    selection:
+      taskId !== undefined
+        ? { state: 'selected', taskId }
+        : groups[0] === undefined
+          ? { state: 'waiting' }
+          : { state: 'status', status: groups[0].status },
     before,
     expanded,
     shown: settings?.shown ?? defaults,
@@ -127,17 +133,31 @@ export function closeWork(current: ViewerState): ViewerState {
 export function workRows(model: TerminalViewModel, settings?: WorkListSettings, elementId?: string): WorkRow[] {
   const toggles = new Set(mappedStatuses(model))
   const expanded = settings?.expanded ?? shownStatuses(model, undefined)
-  const work = model.work === undefined ? undefined : { ...model.work, items: model.work.items.filter(item => elementId === undefined || touchedElements(item, model).includes(elementId)) }
+  const work =
+    model.work === undefined
+      ? undefined
+      : {
+          ...model.work,
+          items: model.work.items.filter(
+            item => elementId === undefined || touchedElements(item, model).includes(elementId),
+          ),
+        }
   return workGroups(work).flatMap(group => {
     const open = expanded.includes(group.status)
     return [
-      { kind: 'status' as const, status: group.status, count: group.items.length, toggle: toggles.has(group.status), expanded: open },
+      {
+        kind: 'status' as const,
+        status: group.status,
+        count: group.items.length,
+        toggle: toggles.has(group.status),
+        expanded: open,
+      },
       ...(open ? group.items.map(item => ({ kind: 'task' as const, item })) : []),
     ]
   })
 }
 
-export const workRowId = (row: WorkRow): string => row.kind === 'task' ? row.item.id : `status:${row.status}`
+export const workRowId = (row: WorkRow): string => (row.kind === 'task' ? row.item.id : `status:${row.status}`)
 
 export function workRowSelection(row: WorkRow): WorkSelection {
   return row.kind === 'task' ? { state: 'selected', taskId: row.item.id } : { state: 'status', status: row.status }
@@ -149,13 +169,19 @@ export function foldWorkStatus(model: TerminalViewModel, focus: WorkFocus, statu
   if (open) expanded.add(status)
   else expanded.delete(status)
   const selected = selectedWorkItem(model.work, focus)
-  return { ...focus, expanded: [...expanded], selection: !open && selected?.status === status ? { state: 'status', status } : focus.selection }
+  return {
+    ...focus,
+    expanded: [...expanded],
+    selection: !open && selected?.status === status ? { state: 'status', status } : focus.selection,
+  }
 }
 
 function rowIndex(rows: readonly WorkRow[], selection: WorkSelection): number {
-  return rows.findIndex(row => selection.state === 'selected'
-    ? row.kind === 'task' && row.item.id === selection.taskId
-    : selection.state === 'status' && row.kind === 'status' && row.status === selection.status)
+  return rows.findIndex(row =>
+    selection.state === 'selected'
+      ? row.kind === 'task' && row.item.id === selection.taskId
+      : selection.state === 'status' && row.kind === 'status' && row.status === selection.status,
+  )
 }
 
 /** Up and Down walk the list, statuses and tasks alike. */
@@ -203,7 +229,9 @@ export function taskMarks(
   const selected = selectedWorkId(focus)
   const shown = new Set(shownStatuses(model, focus ?? settings))
   const byPlace = new Map<string, WorkItem[]>()
-  for (const item of workGroups(work).flatMap(group => group.items).filter(item => shown.has(item.status))) {
+  for (const item of workGroups(work)
+    .flatMap(group => group.items)
+    .filter(item => shown.has(item.status))) {
     for (const key of new Set(touchedElements(item, model).map(id => places.get(id)!.key))) {
       byPlace.set(key, [...(byPlace.get(key) ?? []), item])
     }
@@ -211,6 +239,12 @@ export function taskMarks(
   return [...byPlace].map(([key, items]) => {
     const byStage = items.toSorted((a, b) => STAGES.indexOf(stageOf(work, a)) - STAGES.indexOf(stageOf(work, b)))
     const item = items.find(({ id }) => id === selected) ?? byStage[0]!
-    return { key, taskId: item.id, others: items.length - 1, stage: stageOf(work, item), selected: item.id === selected }
+    return {
+      key,
+      taskId: item.id,
+      others: items.length - 1,
+      stage: stageOf(work, item),
+      selected: item.id === selected,
+    }
   })
 }

@@ -1,8 +1,12 @@
-import { isDrawnId } from '../../../drafts/edit.ts'
 import type { IconName } from '../../../../shared/icons.ts'
+import { isDrawnId } from '../../../drafts/edit.ts'
 import { glyphElement } from '../icons/glyph-element.ts'
 
-export function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
+export function node<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text = '',
+  className = '',
+): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag)
   element.textContent = text
   element.className = className

@@ -1,17 +1,20 @@
-import { markdownHref, withoutSections } from '../okf/architecture-markdown.ts'
 import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { elementLink, type LinkedElement } from '../model/element-links.ts'
 import { sourceIndex } from '../model/source-index.ts'
+import type { ArchitectureDocument, CodeReference } from '../model/types.ts'
+import { markdownHref, withoutSections } from '../okf/architecture-markdown.ts'
 import { parsedDocument, readDocument, writeDocument } from '../okf/markdown-emitter.ts'
 import type { StoredRelationship } from './relationship-markdown.ts'
-import type { ArchitectureDocument, CodeReference } from '../model/types.ts'
 
 interface Owner extends LinkedElement {
   code: readonly CodeReference[]
 }
 
 /** Outgoing rows follow their source owner; detached files wait in their current document. */
-export function placeRelationships(rows: readonly StoredRelationship[], elements: readonly Owner[]): StoredRelationship[] {
+export function placeRelationships(
+  rows: readonly StoredRelationship[],
+  elements: readonly Owner[],
+): StoredRelationship[] {
   const index = sourceIndex(elements)
   return rows.map(row => ({ ...row, document: index.resolve(row.source)?.sourceFilename ?? row.document }))
 }
@@ -47,10 +50,12 @@ export function changedRelationshipDocuments(
   before: readonly StoredRelationship[],
   after: readonly StoredRelationship[],
 ): Map<string, StoredRelationship[]> {
-  const previous = byDocument(before), next = byDocument(after)
+  const previous = byDocument(before)
+  const next = byDocument(after)
   const changed = new Map<string, StoredRelationship[]>()
   for (const filename of new Set([...previous.keys(), ...next.keys()])) {
-    const old = previous.get(filename) ?? [], rows = next.get(filename) ?? []
+    const old = previous.get(filename) ?? []
+    const rows = next.get(filename) ?? []
     const keys = new Set(old.map(rowKey))
     if (old.length !== rows.length || rows.some(row => !keys.has(rowKey(row)))) changed.set(filename, rows)
   }
@@ -77,11 +82,15 @@ export function withStoredRelationships(
   for (const row of rows) {
     const heading = row.authored ? AUTHORED : DERIVED
     const lines = sections.get(heading) ?? []
-    lines.push(`| ${link(row.source)} | ${link(row.target)} | ${cellText(row.description)} | ${cellText(row.technology)} |`)
+    lines.push(
+      `| ${link(row.source)} | ${link(row.target)} | ${cellText(row.description)} | ${cellText(row.technology)} |`,
+    )
     sections.set(heading, lines)
   }
-  const tables = [...sections].map(([heading, lines]) =>
-    `${heading}\n\n| Source | Target | Description | Technology |\n| --- | --- | --- | --- |\n${lines.join('\n')}`)
+  const tables = [...sections].map(
+    ([heading, lines]) =>
+      `${heading}\n\n| Source | Target | Description | Technology |\n| --- | --- | --- | --- |\n${lines.join('\n')}`,
+  )
   return `${[withoutRelationshipSections(source).trimEnd(), ...tables].join('\n\n')}\n`
 }
 

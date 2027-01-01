@@ -1,10 +1,7 @@
-import { initializeAgentInstructions } from '../../agent-instructions/agent-instructions.ts'
 import { mkdir } from 'node:fs/promises'
 import { readGromaConfig, recordDefaultWebHost, writeGromaConfig } from '../../../infrastructure/config.ts'
-import {
-  GromaFileSystem,
-  type GromaDirectory,
-} from '../../../infrastructure/groma-filesystem.ts'
+import { type GromaDirectory, GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
+import { initializeAgentInstructions } from '../../agent-instructions/agent-instructions.ts'
 import {
   type ProjectProfile,
   parseProjectProfile,
@@ -29,15 +26,10 @@ export interface GromaInitResult {
   status: 'initialized' | 'unchanged' | 'updated'
 }
 
-async function existingProjectProfile(
-  filesystem: GromaFileSystem | undefined,
-): Promise<ProjectProfile | undefined> {
+async function existingProjectProfile(filesystem: GromaFileSystem | undefined): Promise<ProjectProfile | undefined> {
   if (filesystem === undefined || !filesystem.exists('project.md')) return undefined
   const sourceFilename = filesystem.sourceFilename('project.md')
-  return parseProjectProfile(
-    await filesystem.read('project.md'),
-    sourceFilename,
-  )
+  return parseProjectProfile(await filesystem.read('project.md'), sourceFilename)
 }
 
 async function requiredProjectName(
@@ -45,9 +37,7 @@ async function requiredProjectName(
   current: string | undefined,
   prompts: GromaInitPrompts | undefined,
 ): Promise<string> {
-  const selected = supplied ?? (prompts === undefined
-    ? current
-    : await prompts.projectName(current))
+  const selected = supplied ?? (prompts === undefined ? current : await prompts.projectName(current))
   const projectName = selected?.trim()
   if (!projectName) {
     throw new Error('project name is required when DevKit Architecture is not initialized')
@@ -55,11 +45,8 @@ async function requiredProjectName(
   return projectName
 }
 
-async function requiredDirectory(
-  supplied: string | undefined,
-  prompts: GromaInitPrompts | undefined,
-): Promise<string> {
-  const directory = (supplied ?? await prompts?.directory())?.trim()
+async function requiredDirectory(supplied: string | undefined, prompts: GromaInitPrompts | undefined): Promise<string> {
+  const directory = (supplied ?? (await prompts?.directory()))?.trim()
   if (!directory) {
     throw new Error('--directory is required when DevKit Architecture is not initialized')
   }
@@ -76,13 +63,8 @@ export async function initializeGroma(
     GromaFileSystem.initialize(repositoryRoot, input.directory)
   }
   const storedProfile = await existingProjectProfile(existing)
-  const projectName = await requiredProjectName(
-    input.projectName,
-    storedProfile?.title,
-    prompts,
-  )
-  const requestedDirectory = existing?.directory
-    ?? await requiredDirectory(input.directory, prompts)
+  const projectName = await requiredProjectName(input.projectName, storedProfile?.title, prompts)
+  const requestedDirectory = existing?.directory ?? (await requiredDirectory(input.directory, prompts))
   const filesystem = GromaFileSystem.initialize(
     repositoryRoot,
     existing === undefined ? requestedDirectory : input.directory,
@@ -93,7 +75,10 @@ export async function initializeGroma(
     const current = await existingProjectProfile(filesystem)
     const renamed = current !== undefined && current.title !== projectName
     if (current === undefined) {
-      await filesystem.write('project.md', await renderProjectProfile({ title: projectName, overview: `Architecture for ${projectName}.` }))
+      await filesystem.write(
+        'project.md',
+        await renderProjectProfile({ title: projectName, overview: `Architecture for ${projectName}.` }),
+      )
       await recordDefaultWebHost(repositoryRoot)
     } else if (renamed) {
       await saveProjectProfile(repositoryRoot, { ...current, title: projectName })

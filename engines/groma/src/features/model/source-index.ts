@@ -27,7 +27,8 @@ export function sourceIndex<T extends SourceElement>(elements: readonly T[]): Re
   for (const element of elements) {
     for (const reference of element.code) {
       const owner = byFile.get(reference.file)
-      if (owner !== undefined && owner !== element.id) throw new Error(`source file "${reference.file}" has more than one owner`)
+      if (owner !== undefined && owner !== element.id)
+        throw new Error(`source file "${reference.file}" has more than one owner`)
       byFile.set(reference.file, element.id)
     }
   }

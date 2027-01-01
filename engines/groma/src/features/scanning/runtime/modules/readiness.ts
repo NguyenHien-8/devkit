@@ -1,10 +1,10 @@
 import { scanSource } from '../../../../../../../shared/external-storage.ts'
+import { type GromaConfig, readGromaConfig } from '../../../../infrastructure/config.ts'
 import { repositoryListing } from '../../../../infrastructure/repository-listing.ts'
-import { configuredScannerModules, type FoundScannerModule, type ScannerResolutionOptions } from './inventory.ts'
 import { importScanner } from '../import-scanner.ts'
 import { allExcluded } from '../registry.ts'
 import { discoverScanners } from './discovery.ts'
-import { readGromaConfig, type GromaConfig } from '../../../../infrastructure/config.ts'
+import { configuredScannerModules, type FoundScannerModule, type ScannerResolutionOptions } from './inventory.ts'
 import { configuredSelection, selectedFiles } from './selection.ts'
 
 export interface ProjectReadiness {
@@ -15,11 +15,14 @@ export interface ProjectReadiness {
 }
 
 async function sourceReadiness(
-  root: string, module: FoundScannerModule, config: GromaConfig, listing: readonly string[],
+  root: string,
+  module: FoundScannerModule,
+  config: GromaConfig,
+  listing: readonly string[],
 ): Promise<Pick<ProjectReadiness, 'project' | 'message'>> {
   const scanner = await importScanner(module.entry, module.id)
-  if (scanner.checkReadiness === undefined) return { project: 'unchecked',
-    message: 'No readiness check; project compatibility is established during scan.' }
+  if (scanner.checkReadiness === undefined)
+    return { project: 'unchecked', message: 'No readiness check; project compatibility is established during scan.' }
   const selection = configuredSelection(config, module.id)
   if (allExcluded(listing, selection)) {
     return { project: 'ready', message: 'All source files are excluded.' }
@@ -38,24 +41,38 @@ export async function checkScannerReadiness(
   const modules = await configuredScannerModules(root, options)
   const listing = modules.length ? await repositoryListing(root, config.useGitignore ?? true) : []
   const proposal = modules.some(module => module.status === 'found' && module.discovery?.compatibility)
-    ? await discoverScanners(root, options) : undefined
+    ? await discoverScanners(root, options)
+    : undefined
   for (const module of modules) {
     if (module.status === 'missing') {
-      results.push({ id: module.id, package: 'missing', project: 'blocked',
-        message: `Restore ${module.source} with devkit architecture plugin install, or restore its local path.` })
+      results.push({
+        id: module.id,
+        package: 'missing',
+        project: 'blocked',
+        message: `Restore ${module.source} with devkit architecture plugin install, or restore its local path.`,
+      })
       continue
     }
-    const compatibility = proposal?.recommendations.find(item => item.id === module.id && item.status === 'incompatible')
+    const compatibility = proposal?.recommendations.find(
+      item => item.id === module.id && item.status === 'incompatible',
+    )
     if (compatibility) {
       results.push({ id: module.id, package: 'found', project: 'blocked', message: compatibility.reason })
       continue
     }
     try {
-      results.push({ id: module.id, package: 'found',
-        ...await sourceReadiness(scanSource(root), module, config, listing) })
+      results.push({
+        id: module.id,
+        package: 'found',
+        ...(await sourceReadiness(scanSource(root), module, config, listing)),
+      })
     } catch (error) {
-      results.push({ id: module.id, package: 'found', project: 'blocked',
-        message: error instanceof Error ? error.message : String(error) })
+      results.push({
+        id: module.id,
+        package: 'found',
+        project: 'blocked',
+        message: error instanceof Error ? error.message : String(error),
+      })
     }
   }
   return results

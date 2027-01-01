@@ -1,7 +1,15 @@
-import { is } from './typescript-kinds.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { CodeDeclaration, CodeFile, CodeFunction, CodeSymbol, CodeType, CodeVisibility, SourceReference } from '@groma/scanner'
+import type {
+  CodeDeclaration,
+  CodeFile,
+  CodeFunction,
+  CodeSymbol,
+  CodeType,
+  CodeVisibility,
+  SourceReference,
+} from '@groma/scanner'
+import { is } from './typescript-kinds.ts'
 
 /*
  * The source outline of the TypeScript-family scanners. The TypeScript scanner parses only the requested files in one
@@ -12,11 +20,29 @@ import type { CodeDeclaration, CodeFile, CodeFunction, CodeSymbol, CodeType, Cod
  */
 
 type KindName =
-  | 'Identifier' | 'PrivateIdentifier' | 'StringLiteral' | 'NumericLiteral'
-  | 'FunctionDeclaration' | 'ArrowFunction' | 'FunctionExpression' | 'VariableStatement'
-  | 'ClassDeclaration' | 'ClassExpression' | 'InterfaceDeclaration' | 'EnumDeclaration' | 'Constructor' | 'MethodDeclaration' | 'MethodSignature'
-  | 'ModuleDeclaration' | 'ModuleBlock' | 'ExportAssignment' | 'ExportDeclaration' | 'NamedExports'
-  | 'ExportKeyword' | 'PrivateKeyword' | 'ProtectedKeyword'
+  | 'Identifier'
+  | 'PrivateIdentifier'
+  | 'StringLiteral'
+  | 'NumericLiteral'
+  | 'FunctionDeclaration'
+  | 'ArrowFunction'
+  | 'FunctionExpression'
+  | 'VariableStatement'
+  | 'ClassDeclaration'
+  | 'ClassExpression'
+  | 'InterfaceDeclaration'
+  | 'EnumDeclaration'
+  | 'Constructor'
+  | 'MethodDeclaration'
+  | 'MethodSignature'
+  | 'ModuleDeclaration'
+  | 'ModuleBlock'
+  | 'ExportAssignment'
+  | 'ExportDeclaration'
+  | 'NamedExports'
+  | 'ExportKeyword'
+  | 'PrivateKeyword'
+  | 'ProtectedKeyword'
 
 /** The syntax kinds of the compiler that parsed the source. */
 interface OutlineSyntax {
@@ -36,18 +62,37 @@ interface Node {
   readonly modifiers?: readonly Node[]
   getStart(): number
 }
-interface Text extends Node { readonly text: string }
-interface Named extends Node { readonly name?: Node }
-interface ClassLike extends Named { readonly members: readonly Node[] }
+interface Text extends Node {
+  readonly text: string
+}
+interface Named extends Node {
+  readonly name?: Node
+}
+interface ClassLike extends Named {
+  readonly members: readonly Node[]
+}
 interface VariableStatement extends Node {
   readonly declarationList: { readonly declarations: readonly (Named & { readonly initializer?: Node })[] }
 }
-interface ModuleDeclaration extends Node { readonly body?: Node }
-interface Statements extends Node { readonly statements: readonly Node[] }
-interface ExportAssignment extends Node { readonly expression: Node }
-interface ExportDeclaration extends Node { readonly moduleSpecifier?: Node; readonly exportClause?: Node }
-interface NamedExports extends Node { readonly elements: readonly { readonly name: Text; readonly propertyName?: Text }[] }
-interface SourceFile extends Statements { getLineAndCharacterOfPosition(position: number): { line: number } }
+interface ModuleDeclaration extends Node {
+  readonly body?: Node
+}
+interface Statements extends Node {
+  readonly statements: readonly Node[]
+}
+interface ExportAssignment extends Node {
+  readonly expression: Node
+}
+interface ExportDeclaration extends Node {
+  readonly moduleSpecifier?: Node
+  readonly exportClause?: Node
+}
+interface NamedExports extends Node {
+  readonly elements: readonly { readonly name: Text; readonly propertyName?: Text }[]
+}
+interface SourceFile extends Statements {
+  getLineAndCharacterOfPosition(position: number): { line: number }
+}
 
 /** What the caller knows about a source beyond its syntax. */
 interface OutlineContext {
@@ -141,8 +186,12 @@ function typeMember(scope: OutlineScope, member: Node): CodeSymbol[] {
 
 /** The members of a class or interface, none for an enum, and undefined for a statement that is not a type. */
 function typeMembers(k: Kinds, statement: Node): readonly Node[] | undefined {
-  if (is<ClassLike>(statement, k.ClassDeclaration) || is<ClassLike>(statement, k.ClassExpression)
-    || is<ClassLike>(statement, k.InterfaceDeclaration)) return statement.members
+  if (
+    is<ClassLike>(statement, k.ClassDeclaration) ||
+    is<ClassLike>(statement, k.ClassExpression) ||
+    is<ClassLike>(statement, k.InterfaceDeclaration)
+  )
+    return statement.members
   return statement.kind === k.EnumDeclaration ? [] : undefined
 }
 
@@ -151,11 +200,13 @@ function typeDeclaration(scope: OutlineScope, statement: Named): CodeType[] {
   const members = typeMembers(scope.k, statement)
   const { name } = statement
   if (members === undefined || !is<Text>(name, scope.k.Identifier)) return []
-  return [{
-    kind: 'type',
-    ...symbolAt(scope, name.text, name, topLevelVisibility(scope, name.text, statement)),
-    members: members.flatMap(member => typeMember(scope, member)),
-  }]
+  return [
+    {
+      kind: 'type',
+      ...symbolAt(scope, name.text, name, topLevelVisibility(scope, name.text, statement)),
+      members: members.flatMap(member => typeMember(scope, member)),
+    },
+  ]
 }
 
 /** A namespace or module block is transparent: its declarations are top-level too. */
@@ -182,16 +233,26 @@ export function listedExportNames(ts: OutlineSyntax, source: Statements): Set<st
 /** Outline one parsed source in source order. */
 export function outlineSource(ts: OutlineSyntax, source: SourceFile, context: OutlineContext): CodeDeclaration[] {
   const k = ts.SyntaxKind
-  const exported = new Set([...listedExportNames(ts, source), ...context.exported ?? []])
+  const exported = new Set([...listedExportNames(ts, source), ...(context.exported ?? [])])
   const scope = { k, source, symbols: context.symbols, exported, topLevelPrivate: context.topLevelPrivate ?? false }
   return declarationsIn(scope, source.statements)
 }
 
 /** A JavaScript module may publish a named class expression directly through CommonJS. */
-export function outlineClassExpression(ts: OutlineSyntax, source: SourceFile, value: Node, context: OutlineContext): CodeType[] {
+export function outlineClassExpression(
+  ts: OutlineSyntax,
+  source: SourceFile,
+  value: Node,
+  context: OutlineContext,
+): CodeType[] {
   if (value.kind !== ts.SyntaxKind.ClassExpression) return []
-  const scope = { k: ts.SyntaxKind, source, symbols: context.symbols,
-    exported: new Set(context.exported ?? []), topLevelPrivate: context.topLevelPrivate ?? false }
+  const scope = {
+    k: ts.SyntaxKind,
+    source,
+    symbols: context.symbols,
+    exported: new Set(context.exported ?? []),
+    topLevelPrivate: context.topLevelPrivate ?? false,
+  }
   return typeDeclaration(scope, value)
 }
 

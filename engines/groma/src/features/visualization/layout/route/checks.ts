@@ -1,5 +1,5 @@
-import { EPSILON, inside, visibleObstacle, type Endpoint, type FlatRoute, type Point } from './geometry.ts'
-import { runsOf, type Run } from './order.ts'
+import { type Endpoint, EPSILON, type FlatRoute, inside, type Point, visibleObstacle } from './geometry.ts'
+import { type Run, runsOf } from './order.ts'
 import { LANE_GAP, ROUTE_SPACING, ROUTE_UNIT } from './space.ts'
 
 /** Length along which two parallel runs lie closer than `spacing`. */
@@ -26,7 +26,8 @@ export function sharedPathMeasure(
     for (const a of changed) for (const b of unchanged) length += closeLength(a, b, spacing)
     for (let left = 0; left < changed.length; left += 1) {
       for (let right = left + 1; right < changed.length; right += 1) {
-        if (changed[left]!.route !== changed[right]!.route) length += closeLength(changed[left]!, changed[right]!, spacing)
+        if (changed[left]!.route !== changed[right]!.route)
+          length += closeLength(changed[left]!, changed[right]!, spacing)
       }
     }
     return length
@@ -34,9 +35,12 @@ export function sharedPathMeasure(
 }
 
 export function orthogonal(points: readonly Point[]): boolean {
-  return points.slice(1).every((point, index) =>
-    Math.abs(point.x - points[index]!.x) < EPSILON
-    || Math.abs(point.y - points[index]!.y) < EPSILON)
+  return points
+    .slice(1)
+    .every(
+      (point, index) =>
+        Math.abs(point.x - points[index]!.x) < EPSILON || Math.abs(point.y - points[index]!.y) < EPSILON,
+    )
 }
 
 /** Route ids containing a reversal, a tiny three-step staircase, or an overloaded endpoint fan. */
@@ -49,21 +53,28 @@ export function artifactRouteIds(routes: readonly FlatRoute[]): string[] {
       const dy = to.y - from.y
       const length = Math.abs(dx) + Math.abs(dy)
       if (length < EPSILON) return []
-      return [{ axis: Math.abs(dx) < EPSILON ? 'vertical' as const : 'horizontal' as const, dx, dy, length }]
+      return [{ axis: Math.abs(dx) < EPSILON ? ('vertical' as const) : ('horizontal' as const), dx, dy, length }]
     })
     const reverses = runs.some((run, index) => {
       const next = runs[index + 1]
-      return next !== undefined && run.axis === next.axis
-        && (run.axis === 'horizontal' ? run.dx * next.dx : run.dy * next.dy) < -EPSILON
+      return (
+        next !== undefined &&
+        run.axis === next.axis &&
+        (run.axis === 'horizontal' ? run.dx * next.dx : run.dy * next.dy) < -EPSILON
+      )
     })
     const staircase = runs.some((run, index) => {
       const second = runs[index + 1]
       const third = runs[index + 2]
-      return second !== undefined && third !== undefined
-        && run.axis !== second.axis && second.axis !== third.axis
-        && run.length < LANE_GAP - EPSILON
-        && second.length < LANE_GAP - EPSILON
-        && third.length < LANE_GAP - EPSILON
+      return (
+        second !== undefined &&
+        third !== undefined &&
+        run.axis !== second.axis &&
+        second.axis !== third.axis &&
+        run.length < LANE_GAP - EPSILON &&
+        second.length < LANE_GAP - EPSILON &&
+        third.length < LANE_GAP - EPSILON
+      )
     })
     if (reverses || staircase) artifacts.add(route.id)
   }
@@ -97,8 +108,8 @@ function segmentEnters(from: Point, to: Point, polygon: readonly Point[]): boole
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (ROUTE_UNIT / 8)))
   for (let step = 1; step < steps; step += 1) {
     const point = {
-      x: from.x + (to.x - from.x) * step / steps,
-      y: from.y + (to.y - from.y) * step / steps,
+      x: from.x + ((to.x - from.x) * step) / steps,
+      y: from.y + ((to.y - from.y) * step) / steps,
     }
     if (inside(point, polygon)) return true
   }
@@ -106,8 +117,12 @@ function segmentEnters(from: Point, to: Point, polygon: readonly Point[]): boole
 }
 
 function segmentMissesBounds(from: Point, to: Point, obstacle: RouteObstacle): boolean {
-  return Math.max(from.x, to.x) < obstacle.x[0] || Math.min(from.x, to.x) > obstacle.x[1]
-    || Math.max(from.y, to.y) < obstacle.y[0] || Math.min(from.y, to.y) > obstacle.y[1]
+  return (
+    Math.max(from.x, to.x) < obstacle.x[0] ||
+    Math.min(from.x, to.x) > obstacle.x[1] ||
+    Math.max(from.y, to.y) < obstacle.y[0] ||
+    Math.min(from.y, to.y) > obstacle.y[1]
+  )
 }
 
 function segmentCrossesObstacle(
@@ -139,8 +154,7 @@ function segmentsCross(a0: Point, a1: Point, b0: Point, b1: Point): boolean {
   const [vertical0, vertical1] = aHorizontal ? [b0, b1] : [a0, a1]
   const between = (value: number, from: number, to: number) =>
     value > Math.min(from, to) + EPSILON && value < Math.max(from, to) - EPSILON
-  return between(vertical0.x, horizontal0.x, horizontal1.x)
-    && between(horizontal0.y, vertical0.y, vertical1.y)
+  return between(vertical0.x, horizontal0.x, horizontal1.x) && between(horizontal0.y, vertical0.y, vertical1.y)
 }
 
 export function routesCross(a: FlatRoute, b: FlatRoute): boolean {

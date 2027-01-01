@@ -1,5 +1,5 @@
-import { localTaskId } from '../../workspaces/supergraph-id.ts'
 import type { WorkItem, WorkSnapshot } from '../../model/types.ts'
+import { localTaskId } from '../../workspaces/supergraph-id.ts'
 import type { Camera } from './iso/camera/camera.ts'
 import type { createCameraSession } from './iso/camera/session.ts'
 import { devkitOwnsSearch } from './url.ts'
@@ -70,8 +70,12 @@ function saveOnDevKitExit(page: Window, camera: MapCamera): void {
   const save = () => {
     const { x, y, k } = camera.current
     const view = new URLSearchParams({
-      address: parent.location.href, map: page.location.pathname, search: page.location.search,
-      x: String(x), y: String(y), k: String(k),
+      address: parent.location.href,
+      map: page.location.pathname,
+      search: page.location.search,
+      x: String(x),
+      y: String(y),
+      k: String(k),
     })
     sessionStorage.setItem(reloadKey, view.toString())
   }
@@ -101,7 +105,11 @@ export function bindEmbeddedHost(
 
   page.addEventListener('message', event => {
     if (event.source !== page.parent || event.origin !== page.location.origin) return
-    const data = event.data as { devkitPublishedWork?: WorkSnapshot; gromaTheme?: unknown; gromaClearTask?: unknown } | null
+    const data = event.data as {
+      devkitPublishedWork?: WorkSnapshot
+      gromaTheme?: unknown
+      gromaClearTask?: unknown
+    } | null
     if (data?.devkitPublishedWork) options.publishedWork?.(data.devkitPublishedWork)
     if (typeof data?.gromaTheme === 'string') {
       options.setTheme?.(data.gromaTheme)
@@ -121,12 +129,15 @@ export function bindEmbeddedHost(
         return true
       }
       const projectKey = items.find(item => item.id === taskId)?.projectKey
-      page.parent.postMessage({
-        gromaOpenTask: {
-          taskId: localTaskId(taskId, projectKey),
-          ...(projectKey === undefined ? {} : { projectKey }),
+      page.parent.postMessage(
+        {
+          gromaOpenTask: {
+            taskId: localTaskId(taskId, projectKey),
+            ...(projectKey === undefined ? {} : { projectKey }),
+          },
         },
-      }, page.location.origin)
+        page.location.origin,
+      )
       return true
     },
   }

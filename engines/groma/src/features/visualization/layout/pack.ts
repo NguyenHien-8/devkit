@@ -1,6 +1,5 @@
-import { centre } from './grid.ts'
 import { FOLD_ASPECT, GAP } from './forces.ts'
-import { EMPTY, PAD, unionRects } from './grid.ts'
+import { centre, EMPTY, PAD, unionRects } from './grid.ts'
 import { PackingPaths } from './pack-paths.ts'
 import type { CellRect } from './types.ts'
 
@@ -22,10 +21,7 @@ export interface Shelf {
  * GAP cells apart, PAD cells inside the parent's edge. Adding one item moves only
  * the items after it, and only the parent's size grows.
  */
-export function shelf(
-  items: readonly ShelfItem[],
-  cols = Math.ceil(Math.sqrt(items.length)),
-): Shelf {
+export function shelf(items: readonly ShelfItem[], cols = Math.ceil(Math.sqrt(items.length))): Shelf {
   const at = new Map<string, { gx: number; gy: number }>()
   if (items.length === 0) return { w: EMPTY, d: EMPTY, at }
   let gy = PAD
@@ -73,19 +69,35 @@ function alignment(partner: Partner): { x: number; y: number } {
 }
 
 /** Slide along a partner's edge to fit beside an already placed neighbour. */
-function slides(item: ShelfItem, spot: { gx: number; gy: number }, occupied: readonly CellRect[], alongX: boolean): { gx: number; gy: number }[] {
+function slides(
+  item: ShelfItem,
+  spot: { gx: number; gy: number },
+  occupied: readonly CellRect[],
+  alongX: boolean,
+): { gx: number; gy: number }[] {
   return occupied.flatMap(rect => {
     if (alongX) {
       if (spot.gy >= rect.gy + rect.d + GAP || spot.gy + item.d + GAP <= rect.gy) return []
-      return [{ ...spot, gx: rect.gx - GAP - item.w }, { ...spot, gx: rect.gx + rect.w + GAP }]
+      return [
+        { ...spot, gx: rect.gx - GAP - item.w },
+        { ...spot, gx: rect.gx + rect.w + GAP },
+      ]
     }
     if (spot.gx >= rect.gx + rect.w + GAP || spot.gx + item.w + GAP <= rect.gx) return []
-    return [{ ...spot, gy: rect.gy - GAP - item.d }, { ...spot, gy: rect.gy + rect.d + GAP }]
+    return [
+      { ...spot, gy: rect.gy - GAP - item.d },
+      { ...spot, gy: rect.gy + rect.d + GAP },
+    ]
   })
 }
 
 /** Candidate edges follow the actual endpoints; occupied slots can slide along the same edge. */
-function spots(item: ShelfItem, partners: readonly Partner[], all: CellRect, occupied: readonly CellRect[]): { gx: number; gy: number }[] {
+function spots(
+  item: ShelfItem,
+  partners: readonly Partner[],
+  all: CellRect,
+  occupied: readonly CellRect[],
+): { gx: number; gy: number }[] {
   const beside = (rect: CellRect, on: { x: number; y: number }) => {
     const edges = [
       { gx: rect.gx + rect.w + GAP, gy: Math.round(on.y - item.d / 2) },
@@ -117,7 +129,13 @@ function eastOfAll(rects: ReadonlyMap<string, CellRect>): { gx: number; gy: numb
 }
 
 /** Stop pricing once nonnegative remaining costs cannot improve the first best candidate. */
-function spotCost(rect: CellRect, partners: readonly Partner[], paths: PackingPaths, growth: number, bestCost: number): number {
+function spotCost(
+  rect: CellRect,
+  partners: readonly Partner[],
+  paths: PackingPaths,
+  growth: number,
+  bestCost: number,
+): number {
   let cost = growth
   for (const partner of partners) {
     cost += paths.arrowCost(rect, partner.rect, partner.links)
@@ -133,7 +151,7 @@ function chooseSpot(item: Partnered, state: PackingState): { gx: number; gy: num
   let best = eastOfAll(state.rects)
   if (partners.length === 0) return best
   const all = unionRects([...state.rects.values()])!
-  let bestCost = Infinity
+  let bestCost = Number.POSITIVE_INFINITY
   const seen = new Map<number, Set<number>>()
   for (const spot of spots(item, partners, all, [...state.rects.values()])) {
     const rect = { gx: Math.max(spot.gx, state.westEdge), gy: spot.gy, w: item.w, d: item.d }
@@ -186,7 +204,8 @@ function placeLoose(loose: readonly Partnered[], rects: Map<string, CellRect>): 
 export function grow(items: readonly Partnered[]): Shelf {
   const entries = items.filter(item => item.entry)
   const weights = new Map(items.map(item => [item.key, weightOf(item)]))
-  const connected = items.filter(item => !item.entry && item.partners.size > 0)
+  const connected = items
+    .filter(item => !item.entry && item.partners.size > 0)
     .sort((a, b) => weights.get(b.key)! - weights.get(a.key)!)
   const loose = items.filter(item => !item.entry && item.partners.size === 0)
   if (entries.length + connected.length === 0) return shelf(items)
@@ -196,7 +215,11 @@ export function grow(items: readonly Partnered[]): Shelf {
     entries.map(item => [item.key, { ...west.at.get(item.key)!, w: item.w, d: item.d }]),
   )
   // Keep entries on the west boundary; other candidates slide east to it before scoring.
-  const state = { rects, paths: new PackingPaths(items, rects), westEdge: entries.length > 0 ? PAD : -Infinity }
+  const state = {
+    rects,
+    paths: new PackingPaths(items, rects),
+    westEdge: entries.length > 0 ? PAD : Number.NEGATIVE_INFINITY,
+  }
   placeConnected(connected, state)
   placeLoose(loose, rects)
   return shelfAround(rects)

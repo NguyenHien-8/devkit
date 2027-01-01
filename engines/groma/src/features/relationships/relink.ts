@@ -1,14 +1,14 @@
-import { buildArchitectureModel } from '../model/architecture-model.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
+import { membersSection } from '../authoring/group.ts'
 import { openDrafts } from '../drafts/store.ts'
 import { draftsIn } from '../drafts/stored-drafts.ts'
 import { draftPageText } from '../drafts/write-page.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { withElementLinks } from '../model/element-links.ts'
-import { stepsSection } from './flow-authoring.ts'
-import { membersSection } from '../authoring/group.ts'
-import { readDocument, writeDocument } from '../okf/markdown-emitter.ts'
-import { relationshipSections } from './relationship-storage.ts'
 import type { ArchitectureDocument } from '../model/types.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
+import { readDocument, writeDocument } from '../okf/markdown-emitter.ts'
+import { stepsSection } from './flow-authoring.ts'
+import { relationshipSections } from './relationship-storage.ts'
 
 /** Each page that shows a title, an id or a surface that has changed, written again as Groma stores it now. */
 async function relinkDrafts(repositoryRoot: string): Promise<string[]> {
@@ -48,5 +48,5 @@ export async function relinkElement(repositoryRoot: string, elementId: string): 
       written.push(record.sourceFilename)
     }
   }
-  return records.drafts.length === 0 ? written : [...written, ...await relinkDrafts(repositoryRoot)]
+  return records.drafts.length === 0 ? written : [...written, ...(await relinkDrafts(repositoryRoot))]
 }

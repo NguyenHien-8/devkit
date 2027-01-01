@@ -1,9 +1,21 @@
-import type { WebDataSource } from '../../../visualization/web/data.ts'
+import { isNpmPackageName } from '../../../scanning/runtime/modules/package-name.ts'
+import { scannerName } from '../../../scanning/web/scanners/name.ts'
 import { escaped } from '../../../visualization/web/atoms/escape.ts'
 import { approvalBar } from '../../../visualization/web/atoms/write-form.ts'
-import { scannerName } from '../../../scanning/web/scanners/name.ts'
-import { isNpmPackageName } from '../../../scanning/runtime/modules/package-name.ts'
-import { pendingPlugin, pluginGroups, pluginProgress, pluginSettingAction, pluginUpgradeAction, scannerMatchReason, type PluginSetting, type ScannerSetting, type PluginSettings, type PluginSettingsAction, type RunningPluginAction } from '../../plugins/settings-model.ts'
+import type { WebDataSource } from '../../../visualization/web/data.ts'
+import {
+  type PluginSetting,
+  type PluginSettings,
+  type PluginSettingsAction,
+  pendingPlugin,
+  pluginGroups,
+  pluginProgress,
+  pluginSettingAction,
+  pluginUpgradeAction,
+  type RunningPluginAction,
+  type ScannerSetting,
+  scannerMatchReason,
+} from '../../plugins/settings-model.ts'
 
 export const pluginSettingsCss = `
   #scanner-settings { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -61,12 +73,20 @@ export const pluginSettingsCss = `
 
 function rowActions(plugin: PluginSetting, upgrades: PluginSettings['upgrades']) {
   const id = escaped(plugin.id)
-  const button = (action: string, title: string) => `<button class="chrome-button" type="button" data-action="${action}" data-id="${id}">${title}</button>`
+  const button = (action: string, title: string) =>
+    `<button class="chrome-button" type="button" data-action="${action}" data-id="${id}">${title}</button>`
   const action = pluginUpgradeAction(plugin, upgrades) ?? pluginSettingAction(plugin)
-  const primary = action ? button(action.action, action.action === 'update' ? 'Update' : action.action === 'retry' ? 'Retry' : 'Install') : ''
+  const primary = action
+    ? button(action.action, action.action === 'update' ? 'Update' : action.action === 'retry' ? 'Retry' : 'Install')
+    : ''
   const npm = plugin.source && isNpmPackageName(plugin.source.slice(0, plugin.source.lastIndexOf('@')))
   // A bundled work source updates its tool to the current release; a scanner asks for a version or source.
-  const update = plugin.kind === 'workSource' ? button('update', 'Update') : npm ? button('version', 'Choose version') : button('version', 'Update')
+  const update =
+    plugin.kind === 'workSource'
+      ? button('update', 'Update')
+      : npm
+        ? button('version', 'Choose version')
+        : button('version', 'Update')
   const retry = action?.action === 'update' && plugin.status === 'blocked' ? button('retry', 'Retry scan') : ''
   const more = plugin.listed ? retry + update + button('remove', 'Remove from project') : ''
   return { primary, more }
@@ -74,8 +94,10 @@ function rowActions(plugin: PluginSetting, upgrades: PluginSettings['upgrades'])
 
 function detectionDetails(scanner: ScannerSetting): string {
   if (!scanner.matches.length) return ''
-  return `<input type="search" data-evidence-search aria-label="Search ${escaped(scannerName(scanner.id))} detection details" placeholder="Filter by path…">`
-    + `<ul class="scanner-evidence">${scanner.matches.map(file => `<li>${escaped(file)}</li>`).join('')}</ul><p data-no-matches hidden>No matching paths</p>`
+  return (
+    `<input type="search" data-evidence-search aria-label="Search ${escaped(scannerName(scanner.id))} detection details" placeholder="Filter by path…">` +
+    `<ul class="scanner-evidence">${scanner.matches.map(file => `<li>${escaped(file)}</li>`).join('')}</ul><p data-no-matches hidden>No matching paths</p>`
+  )
 }
 
 function detailLabel(plugin: PluginSetting): string {
@@ -89,7 +111,13 @@ function detailLabel(plugin: PluginSetting): string {
 function statusBadge(plugin: PluginSetting, progress: string | undefined): string {
   if (progress !== undefined) return progressBadge(progress)
   const attention = plugin.status === 'blocked' || plugin.status === 'missing'
-  const status = { blocked: 'Needs attention', missing: 'Needs attention', ready: 'Installed', unchecked: 'Installed', available: '' }[plugin.status]
+  const status = {
+    blocked: 'Needs attention',
+    missing: 'Needs attention',
+    ready: 'Installed',
+    unchecked: 'Installed',
+    available: '',
+  }[plugin.status]
   return status ? `<span class="scanner-status${attention ? ' attention' : ''}">${status}</span>` : ''
 }
 
@@ -101,7 +129,9 @@ function progressBadge(progress: string): string {
 /** The frame of a row; one a running action acts on carries the class that draws its progress line. */
 function rowFrame(inProgress: boolean, id?: string): string {
   const scanner = id === undefined ? '' : ` data-scanner-id="${escaped(id)}"`
-  return inProgress ? `<section class="scanner-row running" aria-busy="true"${scanner}>` : `<section class="scanner-row"${scanner}>`
+  return inProgress
+    ? `<section class="scanner-row running" aria-busy="true"${scanner}>`
+    : `<section class="scanner-row"${scanner}>`
 }
 
 /** The row of the plugin Add is installing, until config.json lists it and its own row takes over. */
@@ -113,14 +143,17 @@ function pendingRow(pending: { source: string; progress: string }): string {
 function settingRow(plugin: PluginSetting, upgrades: PluginSettings['upgrades'], progress: string | undefined): string {
   const { primary, more } = rowActions(plugin, upgrades)
   const upgrade = plugin.source ? upgrades?.[plugin.source] : undefined
-  const reason = plugin.kind === 'workSource' || plugin.match === 'matched' ? '' : `<p>${escaped(scannerMatchReason(plugin))}</p>`
+  const reason =
+    plugin.kind === 'workSource' || plugin.match === 'matched' ? '' : `<p>${escaped(scannerMatchReason(plugin))}</p>`
   const version = [plugin.version, upgrade?.version].filter(Boolean).join(' → ')
   const metadata = [version, plugin.official ? 'Official' : 'Third-party'].filter(Boolean).join(' · ')
   const updateError = upgrade?.error ? `<p>Could not check for updates. ${escaped(upgrade.error)}</p>` : ''
   const details = detailLabel(plugin)
-  return `${rowFrame(progress !== undefined, plugin.id)}<div class="scanner-header"><div class="scanner-heading"><strong>${escaped(plugin.kind === 'scanner' ? scannerName(plugin.id) : plugin.name)}</strong><span class="scanner-version">${escaped(metadata)}</span></div>${statusBadge(plugin, progress)}<div class="scanner-primary">${progress === undefined ? primary : ''}</div></div>`
-    + `<details><summary>${details}</summary><div class="scanner-body"><code class="scanner-package">${escaped(plugin.source ?? plugin.installSource ?? plugin.name)}</code>`
-    + `${reason}${plugin.message ? `<p>${escaped(plugin.message)}</p>` : ''}${plugin.kind === 'scanner' ? detectionDetails(plugin) : ''}${updateError}<div class="scanner-actions">${more}</div></div></details></section>`
+  return (
+    `${rowFrame(progress !== undefined, plugin.id)}<div class="scanner-header"><div class="scanner-heading"><strong>${escaped(plugin.kind === 'scanner' ? scannerName(plugin.id) : plugin.name)}</strong><span class="scanner-version">${escaped(metadata)}</span></div>${statusBadge(plugin, progress)}<div class="scanner-primary">${progress === undefined ? primary : ''}</div></div>` +
+    `<details><summary>${details}</summary><div class="scanner-body"><code class="scanner-package">${escaped(plugin.source ?? plugin.installSource ?? plugin.name)}</code>` +
+    `${reason}${plugin.message ? `<p>${escaped(plugin.message)}</p>` : ''}${plugin.kind === 'scanner' ? detectionDetails(plugin) : ''}${updateError}<div class="scanner-actions">${more}</div></div></details></section>`
+  )
 }
 
 function filterEvidence(input: HTMLInputElement): void {
@@ -131,28 +164,46 @@ function filterEvidence(input: HTMLInputElement): void {
   body.querySelector<HTMLElement>('[data-no-matches]')!.hidden = items.some(item => !item.hidden)
 }
 
-function settingGroup(group: ReturnType<typeof pluginGroups>[number], showBulk: boolean, upgrades: PluginSettings['upgrades'], running: RunningPluginAction | undefined): string {
+function settingGroup(
+  group: ReturnType<typeof pluginGroups>[number],
+  showBulk: boolean,
+  upgrades: PluginSettings['upgrades'],
+  running: RunningPluginAction | undefined,
+): string {
   const missing = group.plugins.every(plugin => plugin.status === 'missing')
   const recommended = group.plugins.every(plugin => !plugin.listed)
   const action = missing ? 'install-missing' : recommended ? 'install-recommended' : undefined
   const installable = group.plugins.filter(plugin => plugin.status === 'missing' || plugin.installSource).length
-  const bulk = showBulk && action && installable > 1 ? `<button class="chrome-button" type="button" data-group="${action}">${missing ? 'Install missing' : 'Install all'}</button>` : ''
+  const bulk =
+    showBulk && action && installable > 1
+      ? `<button class="chrome-button" type="button" data-group="${action}">${missing ? 'Install missing' : 'Install all'}</button>`
+      : ''
   return `<section class="scanner-group"><div class="scanner-group-heading"><h2>${group.title}<span class="scanner-count">${group.plugins.length}</span></h2>${bulk}</div>${group.plugins.map(plugin => settingRow(plugin, upgrades, running && pluginProgress(running, plugin))).join('')}</section>`
 }
 
 /** The list: the plugin Add is installing while it has no row of its own, then the groups of rows that match the search. */
-function listHtml(plugins: readonly PluginSetting[], query: string, upgrades: PluginSettings['upgrades'], running: RunningPluginAction | undefined): string {
+function listHtml(
+  plugins: readonly PluginSetting[],
+  query: string,
+  upgrades: PluginSettings['upgrades'],
+  running: RunningPluginAction | undefined,
+): string {
   const groups = pluginGroups(plugins, query)
   const pending = running && pendingPlugin(running, plugins)
-  return (pending ? pendingRow(pending) : '')
-    + (groups.length ? groups.map(group => settingGroup(group, !query.trim(), upgrades, running)).join('') : '<p>No plugins match.</p>')
+  return (
+    (pending ? pendingRow(pending) : '') +
+    (groups.length
+      ? groups.map(group => settingGroup(group, !query.trim(), upgrades, running)).join('')
+      : '<p>No plugins match.</p>')
+  )
 }
 
 /** Plugin management uses the live data source inside Settings. */
 export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onState: (state: PluginSettings) => void) {
-  host.innerHTML = '<p class="scanner-notice" hidden></p><label class="scanner-updates"><input type="checkbox" data-automatic-updates>Automatic updates</label><div class="scanner-tools"><input type="search" aria-label="Search plugins" placeholder="Search plugins"><button class="chrome-button" type="button" data-add>Add plugin</button></div>'
-    + '<form class="write-form" hidden><label>Plugin source<input name="source" placeholder="package name, package@version, Git URL, or local path" required></label></form>'
-    + '<details class="scanner-error" hidden><summary></summary><pre></pre></details><button class="chrome-button" type="button" data-retry hidden>Retry installation</button><div data-rows></div>'
+  host.innerHTML =
+    '<p class="scanner-notice" hidden></p><label class="scanner-updates"><input type="checkbox" data-automatic-updates>Automatic updates</label><div class="scanner-tools"><input type="search" aria-label="Search plugins" placeholder="Search plugins"><button class="chrome-button" type="button" data-add>Add plugin</button></div>' +
+    '<form class="write-form" hidden><label>Plugin source<input name="source" placeholder="package name, package@version, Git URL, or local path" required></label></form>' +
+    '<details class="scanner-error" hidden><summary></summary><pre></pre></details><button class="chrome-button" type="button" data-retry hidden>Retry installation</button><div data-rows></div>'
   const rows = host.querySelector<HTMLElement>('[data-rows]')!
   const error = host.querySelector<HTMLDetailsElement>('.scanner-error')!
   const form = host.querySelector('form')!
@@ -179,17 +230,30 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
     error.querySelector('pre')!.textContent = message
   }
   function paintRows(next: PluginSettings): void {
-    const expanded = new Set([...rows.querySelectorAll<HTMLDetailsElement>('details[open]')].map(item => item.closest<HTMLElement>('[data-scanner-id]')?.dataset.scannerId))
+    const expanded = new Set(
+      [...rows.querySelectorAll<HTMLDetailsElement>('details[open]')].map(
+        item => item.closest<HTMLElement>('[data-scanner-id]')?.dataset.scannerId,
+      ),
+    )
     const focused = document.activeElement?.closest<HTMLElement>('[data-scanner-id]')?.dataset.scannerId
-    const focusedSelector = document.activeElement?.matches('[data-evidence-search]') ? '[data-evidence-search]' : 'button'
-    const filters = new Map([...rows.querySelectorAll<HTMLInputElement>('[data-evidence-search]')].map(input => [input.closest<HTMLElement>('[data-scanner-id]')!.dataset.scannerId, input.value]))
+    const focusedSelector = document.activeElement?.matches('[data-evidence-search]')
+      ? '[data-evidence-search]'
+      : 'button'
+    const filters = new Map(
+      [...rows.querySelectorAll<HTMLInputElement>('[data-evidence-search]')].map(input => [
+        input.closest<HTMLElement>('[data-scanner-id]')!.dataset.scannerId,
+        input.value,
+      ]),
+    )
     rows.innerHTML = listHtml(next.plugins, search.value, upgrades, running)
-    for (const detail of rows.querySelectorAll('details')) detail.open = expanded.has(detail.closest<HTMLElement>('[data-scanner-id]')?.dataset.scannerId)
+    for (const detail of rows.querySelectorAll('details'))
+      detail.open = expanded.has(detail.closest<HTMLElement>('[data-scanner-id]')?.dataset.scannerId)
     for (const input of rows.querySelectorAll<HTMLInputElement>('[data-evidence-search]')) {
       input.value = filters.get(input.closest<HTMLElement>('[data-scanner-id]')!.dataset.scannerId) ?? ''
       filterEvidence(input)
     }
-    if (focused) rows.querySelector<HTMLElement>(`[data-scanner-id="${CSS.escape(focused)}"] ${focusedSelector}`)?.focus()
+    if (focused)
+      rows.querySelector<HTMLElement>(`[data-scanner-id="${CSS.escape(focused)}"] ${focusedSelector}`)?.focus()
     // A row moves to another group when config.json lists or drops its plugin: the first row in progress stays in view.
     if (running) rows.querySelector('.scanner-row.running')?.scrollIntoView({ block: 'nearest' })
   }
@@ -204,38 +268,60 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
     onState(next)
     const tone = next.notice.tone
     notice.dataset.tone = tone
-    notice.textContent = tone === 'warning' ? 'Showing saved architecture. Install scanners to update it from code.'
-      : tone === 'error' ? 'Scanning needs attention. Showing saved architecture.' : next.notice.message
+    notice.textContent =
+      tone === 'warning'
+        ? 'Showing saved architecture. Install scanners to update it from code.'
+        : tone === 'error'
+          ? 'Scanning needs attention. Showing saved architecture.'
+          : next.notice.message
     notice.hidden = !notice.textContent
     paintRows(next)
     disableWhileRunning()
-    const diagnostic = tone === 'error' && !next.plugins.some(plugin => plugin.status === 'blocked') ? next.notice.message : next.limits.join('\n')
+    const diagnostic =
+      tone === 'error' && !next.plugins.some(plugin => plugin.status === 'blocked')
+        ? next.notice.message
+        : next.limits.join('\n')
     if (!failedAction) showError('Scanner details', diagnostic)
   }
   async function read(checkUpdates = false) {
     try {
       const next = await data.readPluginSettings!(checkUpdates)
       if (checkUpdates) upgrades = next.upgrades
-      paint(checkUpdates ? state ?? next : next)
-    }
-    catch (cause) {
+      paint(checkUpdates ? (state ?? next) : next)
+    } catch (cause) {
       showError('Could not load plugins', String(cause))
-      if (!checkUpdates) onState({ automaticUpdates: state?.automaticUpdates ?? false, plugins: [], notice: { tone: 'error', message: String(cause) }, limits: [] })
+      if (!checkUpdates)
+        onState({
+          automaticUpdates: state?.automaticUpdates ?? false,
+          plugins: [],
+          notice: { tone: 'error', message: String(cause) },
+          limits: [],
+        })
     }
   }
   function focusAction(action: PluginSettingsAction) {
-    if (action.action === 'automatic-updates') { automatic.focus(); return }
-    const next = 'id' in action ? rows.querySelector<HTMLElement>(`[data-scanner-id="${CSS.escape(action.id)}"] .scanner-primary button`) : undefined
+    if (action.action === 'automatic-updates') {
+      automatic.focus()
+      return
+    }
+    const next =
+      'id' in action
+        ? rows.querySelector<HTMLElement>(`[data-scanner-id="${CSS.escape(action.id)}"] .scanner-primary button`)
+        : undefined
     ;(next ?? search).focus()
   }
   async function change(action: PluginSettingsAction) {
     if (running) return
-    running = { action, before: state?.plugins ?? [] }; failedAction = undefined; retry.hidden = true
+    running = { action, before: state?.plugins ?? [] }
+    failedAction = undefined
+    retry.hidden = true
     if (state) paint(state)
-    try { paint(await data.changePluginSettings!(action)) }
-    catch (cause) {
+    try {
+      paint(await data.changePluginSettings!(action))
+    } catch (cause) {
       showError('Plugin action failed', cause instanceof Error ? cause.message : String(cause))
-      failedAction = action; retry.hidden = false
+      failedAction = action
+      retry.hidden = false
     } finally {
       running = undefined
       if (state) paintRows(state)
@@ -250,47 +336,84 @@ export function bindPluginSettings(data: WebDataSource, host: HTMLElement, onSta
     approval.approveButton.textContent = id ? 'Update' : 'Add'
     source.focus()
   }
-  automatic.addEventListener('change', () => { void change({ action: 'automatic-updates', enabled: automatic.checked }) })
+  automatic.addEventListener('change', () => {
+    void change({ action: 'automatic-updates', enabled: automatic.checked })
+  })
   host.querySelector('[data-add]')!.addEventListener('click', () => sourceForm())
-  approval.cancel.addEventListener('click', () => { form.hidden = true })
-  retry.addEventListener('click', () => { if (failedAction) void change(failedAction) })
-  search.addEventListener('input', () => { if (state) paintRows(state); disableWhileRunning(); rows.scrollTop = 0 })
+  approval.cancel.addEventListener('click', () => {
+    form.hidden = true
+  })
+  retry.addEventListener('click', () => {
+    if (failedAction) void change(failedAction)
+  })
+  search.addEventListener('input', () => {
+    if (state) paintRows(state)
+    disableWhileRunning()
+    rows.scrollTop = 0
+  })
   rows.addEventListener('input', event => {
-    if (event.target instanceof HTMLInputElement && event.target.matches('[data-evidence-search]')) filterEvidence(event.target)
+    if (event.target instanceof HTMLInputElement && event.target.matches('[data-evidence-search]'))
+      filterEvidence(event.target)
   })
   rows.addEventListener('click', event => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button') : null
     if (!button) return
-    if (button.dataset.group) { void change({ action: button.dataset.group as 'install-recommended' | 'install-missing' }); return }
-    const id = button.dataset.id!, action = button.dataset.action
+    if (button.dataset.group) {
+      void change({ action: button.dataset.group as 'install-recommended' | 'install-missing' })
+      return
+    }
+    const id = button.dataset.id!
+    const action = button.dataset.action
     switch (action) {
-      case 'retry': void change({ action }); break
+      case 'retry':
+        void change({ action })
+        break
       case 'update': {
         const plugin = state?.plugins.find(item => item.id === id)
-        const update = plugin?.kind === 'workSource' ? { action: 'update' as const, id } : plugin && pluginUpgradeAction(plugin, upgrades)
+        const update =
+          plugin?.kind === 'workSource'
+            ? { action: 'update' as const, id }
+            : plugin && pluginUpgradeAction(plugin, upgrades)
         if (update) void change(update)
         break
       }
-      case 'version': sourceForm(id); break
-      case 'install': case 'restore': case 'remove': void change({ action, id }); break
+      case 'version':
+        sourceForm(id)
+        break
+      case 'install':
+      case 'restore':
+      case 'remove':
+        void change({ action, id })
+        break
     }
   })
   form.addEventListener('submit', event => {
     event.preventDefault()
     form.hidden = true
-    void change(updateId ? { action: 'update', id: updateId, source: source.value } : { action: 'add', source: source.value })
+    void change(
+      updateId ? { action: 'update', id: updateId, source: source.value } : { action: 'add', source: source.value },
+    )
   })
   data.onPluginSettings = paint
   void read()
-  return { refresh: () => read(true), focus(id?: string) {
-    if (!id) { search.focus(); return }
-    search.value = ''
-    if (state) paintRows(state)
-    disableWhileRunning()
-    const row = rows.querySelector<HTMLElement>(`[data-scanner-id="${CSS.escape(id)}"]`)
-    if (!row) { search.focus(); return }
-    row.querySelector('details')!.open = true
-    row.scrollIntoView({ block: 'nearest' })
-    row.querySelector<HTMLElement>('summary')!.focus()
-  } }
+  return {
+    refresh: () => read(true),
+    focus(id?: string) {
+      if (!id) {
+        search.focus()
+        return
+      }
+      search.value = ''
+      if (state) paintRows(state)
+      disableWhileRunning()
+      const row = rows.querySelector<HTMLElement>(`[data-scanner-id="${CSS.escape(id)}"]`)
+      if (!row) {
+        search.focus()
+        return
+      }
+      row.querySelector('details')!.open = true
+      row.scrollIntoView({ block: 'nearest' })
+      row.querySelector<HTMLElement>('summary')!.focus()
+    },
+  }
 }

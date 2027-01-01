@@ -6,7 +6,10 @@ import type { ArchitectureGraph } from './types.ts'
 
 /** The tags named by comma-separated text, in the order written, without blanks or repeats. */
 export function parseTags(text: string): string[] {
-  const tags = text.split(',').map(tag => tag.trim()).filter(tag => tag !== '')
+  const tags = text
+    .split(',')
+    .map(tag => tag.trim())
+    .filter(tag => tag !== '')
   return [...new Set(tags)]
 }
 

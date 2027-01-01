@@ -2,14 +2,30 @@ import { COLOR_NAMES } from '../../../../../shared/colors.ts'
 import type { Palette } from '../../../../settings/themes/definition.ts'
 import { mixColour } from '../../../../settings/themes/mix.ts'
 import { webFontFamily } from '../../atoms/theme.ts'
-import { draftCss } from './drafts.ts'
-import { layerCss } from './layer-planes.ts'
-import { glowCss } from './glow.ts'
-import { DEFAULT_PROJECTION, planeMatrix } from '../projection/project.ts'
 import type { Plane, ProjectionView } from '../projection/project.ts'
+import { DEFAULT_PROJECTION, planeMatrix } from '../projection/project.ts'
+import { draftCss } from './drafts.ts'
+import { glowCss } from './glow.ts'
 import { ICON_STROKE_CSS } from './icon-camera.ts'
-import { COLOR_EDGE, COLOR_STRENGTH, FACADE_MARK, ICON_ACCENT_TONE, ICON_INK, ICON_TONE, SIDE, SURFACE_TILE, depthOf, emphasis, facadeDetailsVisible, paintTint, strokeAt, surfacePatternsVisible, tintAt } from './scale.ts'
+import { layerCss } from './layer-planes.ts'
 import type { Level } from './scale.ts'
+import {
+  COLOR_EDGE,
+  COLOR_STRENGTH,
+  depthOf,
+  emphasis,
+  FACADE_MARK,
+  facadeDetailsVisible,
+  ICON_ACCENT_TONE,
+  ICON_INK,
+  ICON_TONE,
+  paintTint,
+  SIDE,
+  SURFACE_TILE,
+  strokeAt,
+  surfacePatternsVisible,
+  tintAt,
+} from './scale.ts'
 import { mark, node, type SvgNode } from './svg.ts'
 
 const ink = { stroke: 'var(--map-hatch)', 'stroke-width': 0.75 }
@@ -19,9 +35,20 @@ const line = mark('path', { d: 'M0 3H6', ...ink })
 
 function tile(id: string, plane: Plane, size: number, body: SvgNode[], view: ProjectionView): SvgNode[] {
   if (view.pitch === 90 && plane !== 'ground') return []
-  return [node('pattern', {
-    id, width: size, height: size, patternUnits: 'userSpaceOnUse', patternTransform: planeMatrix(plane, undefined, view),
-  }, '', body)]
+  return [
+    node(
+      'pattern',
+      {
+        id,
+        width: size,
+        height: size,
+        patternUnits: 'userSpaceOnUse',
+        patternTransform: planeMatrix(plane, undefined, view),
+      },
+      '',
+      body,
+    ),
+  ]
 }
 
 function hash(value: string): number {
@@ -45,10 +72,17 @@ export function facadePattern(
 ): SvgNode[] {
   const value = hash(fileType)
   const bits = (value ^ (value >>> 9) ^ (value >>> 18)) & 0x1ff || 1
-  const windows = Array.from({ length: 9 }, (_, index) => index).filter(index => (bits & (1 << index)) !== 0)
-    .map(index => mark('rect', {
-      x: 1 + (index % 3) * 2.5, y: 1 + Math.floor(index / 3) * 2.5, width: FACADE_MARK, height: FACADE_MARK, fill: 'var(--map-hatch)',
-    }))
+  const windows = Array.from({ length: 9 }, (_, index) => index)
+    .filter(index => (bits & (1 << index)) !== 0)
+    .map(index =>
+      mark('rect', {
+        x: 1 + (index % 3) * 2.5,
+        y: 1 + Math.floor(index / 3) * 2.5,
+        width: FACADE_MARK,
+        height: FACADE_MARK,
+        fill: 'var(--map-hatch)',
+      }),
+    )
   return tile(facadePatternId(fileType, plane), plane, 8, windows, view)
 }
 
@@ -63,12 +97,21 @@ export function facadePattern(
 export function mapDefs(view: ProjectionView = DEFAULT_PROJECTION): SvgNode[] {
   return [
     ...tile('dots', 'ground', SURFACE_TILE, [dot], view),
-    ...tile('dots-left', 'left', 8, [dot], view), ...tile('dots-right', 'right', 8, [dot], view),
+    ...tile('dots-left', 'left', 8, [dot], view),
+    ...tile('dots-right', 'right', 8, [dot], view),
     ...tile('cross', 'ground', SURFACE_TILE, [cross], view),
-    ...tile('cross-left', 'left', 8, [cross], view), ...tile('cross-right', 'right', 8, [cross], view),
-    ...tile('lines-left', 'left', 6, [line], view), ...tile('lines-right', 'right', 6, [line], view),
+    ...tile('cross-left', 'left', 8, [cross], view),
+    ...tile('cross-right', 'right', 8, [cross], view),
+    ...tile('lines-left', 'left', 6, [line], view),
+    ...tile('lines-right', 'right', 6, [line], view),
     ...tile('grain', 'ground', 12, [mark('circle', { cx: 6, cy: 6, r: 0.6, fill: 'var(--map-hatch)' })], view),
-    ...tile('hatch-ground', 'ground', SURFACE_TILE, [mark('path', { d: `M0 ${SURFACE_TILE}L${SURFACE_TILE} 0`, ...ink })], view),
+    ...tile(
+      'hatch-ground',
+      'ground',
+      SURFACE_TILE,
+      [mark('path', { d: `M0 ${SURFACE_TILE}L${SURFACE_TILE} 0`, ...ink })],
+      view,
+    ),
   ]
 }
 
@@ -91,8 +134,8 @@ const SURFACE_DEPTH = {
 /** In the browser a surface takes its element's authored color when one is set (the --tint-* variables below), else the level's ink tint. */
 function surfaceColours(kind: keyof typeof SURFACE_DEPTH, palette?: Palette): string {
   const depth = SURFACE_DEPTH[kind]
-  const fill = (side: 'top' | 'right' | 'left', share: number) => palette === undefined
-    ? `var(--tint-${side}, ${paintTint(share)})` : paintTint(share, palette)
+  const fill = (side: 'top' | 'right' | 'left', share: number) =>
+    palette === undefined ? `var(--tint-${side}, ${paintTint(share)})` : paintTint(share, palette)
   return `#map .${kind} .ground, #map .${kind} .top { fill: ${fill('top', tintAt(depth))}; }
     #map .${kind} .right { fill: ${fill('right', tintAt(depth + SIDE.right))}; }
     #map .${kind} .left { fill: ${fill('left', tintAt(depth + SIDE.left))}; }`
@@ -121,23 +164,28 @@ const AUTHORED_COLOR = ['--tint-top', '--tint-right', '--tint-left', '--tint-edg
 const NO_AUTHORED_COLOR = AUTHORED_COLOR.map(name => `${name}: initial;`).join(' ')
 
 function authoredColours(palette?: Palette): string {
-  return COLOR_NAMES.flatMap(name => COLORED_LEVELS.map(({ kind, own, top }) => {
-    const element = `#map .${kind}[data-color="${name}"]`
-    const depth = SURFACE_DEPTH[kind]
-    const share = (side: number) => tintAt(depth + side) * COLOR_STRENGTH
-    if (palette === undefined) {
-      const mix = (amount: number, base: string) => `color-mix(in srgb, var(--color-${name}) ${(amount * 100).toFixed(1)}%, ${base})`
-      return `${element} { --tint-top: ${mix(share(0), 'var(--paper)')}; --tint-right: ${mix(share(SIDE.right), 'var(--paper)')}; `
-        + `--tint-left: ${mix(share(SIDE.left), 'var(--paper)')}; --tint-edge: ${mix(COLOR_EDGE, 'var(--map-line)')}; --icon-accent: var(--color-${name}); }`
-    }
-    const color = palette.colors[name]
-    const face = `${element}${own}`
-    return `${face}.${top} { fill: ${mixColour(palette.paper, color, share(0))}; }
+  return COLOR_NAMES.flatMap(name =>
+    COLORED_LEVELS.map(({ kind, own, top }) => {
+      const element = `#map .${kind}[data-color="${name}"]`
+      const depth = SURFACE_DEPTH[kind]
+      const share = (side: number) => tintAt(depth + side) * COLOR_STRENGTH
+      if (palette === undefined) {
+        const mix = (amount: number, base: string) =>
+          `color-mix(in srgb, var(--color-${name}) ${(amount * 100).toFixed(1)}%, ${base})`
+        return (
+          `${element} { --tint-top: ${mix(share(0), 'var(--paper)')}; --tint-right: ${mix(share(SIDE.right), 'var(--paper)')}; ` +
+          `--tint-left: ${mix(share(SIDE.left), 'var(--paper)')}; --tint-edge: ${mix(COLOR_EDGE, 'var(--map-line)')}; --icon-accent: var(--color-${name}); }`
+        )
+      }
+      const color = palette.colors[name]
+      const face = `${element}${own}`
+      return `${face}.${top} { fill: ${mixColour(palette.paper, color, share(0))}; }
     ${face}.right { fill: ${mixColour(palette.paper, color, share(SIDE.right))}; }
     ${face}.left { fill: ${mixColour(palette.paper, color, share(SIDE.left))}; }
     ${face}.${top}, ${face}.face { stroke: ${mixColour(palette.line, color, COLOR_EDGE)}; }
     ${accentRules(`${element} > .icon`, color, amount => mixColour(palette.paper, color, amount))}`
-  })).join('\n  ')
+    }),
+  ).join('\n  ')
 }
 
 /**
@@ -162,13 +210,15 @@ function accentRules(scope: string, color: string, tint: (share: number) => stri
  * does on the map.
  */
 export function iconCss(scope: string, palette?: Palette): string {
-  const line = palette === undefined
-    ? `color-mix(in srgb, var(--ink) ${ICON_INK * 100}%, var(--map-line))`
-    : mixColour(palette.line, palette.ink, ICON_INK)
+  const line =
+    palette === undefined
+      ? `color-mix(in srgb, var(--ink) ${ICON_INK * 100}%, var(--map-line))`
+      : mixColour(palette.line, palette.ink, ICON_INK)
   const accent = palette === undefined ? 'var(--icon-accent, var(--ink))' : palette.ink
-  const accentTint = (share: number) => palette === undefined
-    ? `color-mix(in srgb, ${accent} ${(share * 100).toFixed(1)}%, var(--paper))`
-    : mixColour(palette.paper, palette.ink, share)
+  const accentTint = (share: number) =>
+    palette === undefined
+      ? `color-mix(in srgb, ${accent} ${(share * 100).toFixed(1)}%, var(--paper))`
+      : mixColour(palette.paper, palette.ink, share)
   return `${scope} .icon-part {
     stroke: ${line}; stroke-linejoin: round; stroke-linecap: round;
     ${palette === undefined ? 'stroke-width: var(--icon-stroke);' : ''}
@@ -200,7 +250,8 @@ export function mapDrawingCss(palette?: Palette, zoom = 1): string {
   const line = palette?.line ?? 'var(--map-line)'
   const grid = palette === undefined ? 'var(--map-grid)' : mixColour(palette.paper, palette.line, 0.12)
   const gridMajor = palette === undefined ? 'var(--map-grid-major)' : mixColour(palette.paper, palette.line, 0.2)
-  const width = palette === undefined ? 'stroke-width: calc(var(--stroke) * var(--emphasis, 1) * var(--weight, 1));' : ''
+  const width =
+    palette === undefined ? 'stroke-width: calc(var(--stroke) * var(--emphasis, 1) * var(--weight, 1));' : ''
   return `
   #map .sheet { pointer-events: none; ${stroke('island', palette, zoom)} }
   #map .calibration-tick, #map .compass, #map .project-plate { ${stroke('building', palette, zoom)} }
@@ -222,9 +273,9 @@ export function mapDrawingCss(palette?: Palette, zoom = 1): string {
   #map .frame, #map .calibration-tick,
   #map .compass .ring, #map .compass .star,
   #map .project-plate .edit-frame, #map .project-plate .pencil path { fill: none; }
-  #map .frame { ${palette === undefined ? '--emphasis: 1.6;' : `stroke-width: ${strokeAt(0) * 1.6 / zoom};`} }
+  #map .frame { ${palette === undefined ? '--emphasis: 1.6;' : `stroke-width: ${(strokeAt(0) * 1.6) / zoom};`} }
   #map .calibration-tick { stroke-linecap: square; }
-  #map .compass { ${palette === undefined ? '--emphasis: 1.25;' : `stroke-width: ${strokeAt(2) * 1.25 / zoom};`} }
+  #map .compass { ${palette === undefined ? '--emphasis: 1.25;' : `stroke-width: ${(strokeAt(2) * 1.25) / zoom};`} }
   #map .compass .north { fill: ${line}; }
   #map .compass .text { fill: ${ink}; font-weight: 600; }
   #map .project-plate .plate { fill: ${paper}; fill-opacity: 0.72; }
@@ -252,9 +303,11 @@ export function mapDrawingCss(palette?: Palette, zoom = 1): string {
   ${surfaceColours('system', palette)}
   ${surfaceColours('slab', palette)}
   ${surfaceColours('building', palette)}
-  ${palette === undefined
-    ? `#map .actor .top { fill: var(--tint-top, ${paper}); } #map .actor .right { fill: var(--tint-right, ${paper}); } #map .actor .left { fill: var(--tint-left, ${paper}); }`
-    : `#map .actor .face { fill: ${paper}; }`}
+  ${
+    palette === undefined
+      ? `#map .actor .top { fill: var(--tint-top, ${paper}); } #map .actor .right { fill: var(--tint-right, ${paper}); } #map .actor .left { fill: var(--tint-left, ${paper}); }`
+      : `#map .actor .face { fill: ${paper}; }`
+  }
   ${authoredColours(palette)}
   ${iconCss('#map', palette)}
   #map .zone > .ground { fill: ${palette === undefined ? 'var(--tint-top, transparent)' : 'transparent'}; }

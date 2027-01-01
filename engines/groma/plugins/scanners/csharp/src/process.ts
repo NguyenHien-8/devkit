@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 
 export interface RunOptions {
   cwd: string
@@ -16,18 +16,32 @@ function stopTree(child: ChildProcess): void {
     killer.on('error', () => child.kill())
     return
   }
-  try { process.kill(-child.pid, 'SIGKILL') }
-  catch { child.kill('SIGKILL') }
+  try {
+    process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    child.kill('SIGKILL')
+  }
 }
 
 /** Captures a complete response or rejects; limits never turn truncated JSON into a successful scan. */
-export function run(command: string, args: readonly string[], options: RunOptions): Promise<{ stdout: string; stderr: string }> {
+export function run(
+  command: string,
+  args: readonly string[],
+  options: RunOptions,
+): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const script = /\.[cm]?js$/.test(command)
     const child = spawn(script ? process.execPath : command, script ? [command, ...args] : [...args], {
       cwd: options.cwd,
-      env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1', ...options.env },
-      stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true,
+      env: {
+        ...process.env,
+        DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+        DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1',
+        ...options.env,
+      },
+      stdio: ['pipe', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
+      windowsHide: true,
     })
     let stdout = ''
     let stderr = ''
@@ -38,9 +52,13 @@ export function run(command: string, args: readonly string[], options: RunOption
       failure = error
       stopTree(child)
     }
-    const timer = options.timeoutSeconds === undefined
-      ? undefined
-      : setTimeout(() => fail(new Error(`C# command exceeded ${options.timeoutSeconds} seconds`)), options.timeoutSeconds * 1000)
+    const timer =
+      options.timeoutSeconds === undefined
+        ? undefined
+        : setTimeout(
+            () => fail(new Error(`C# command exceeded ${options.timeoutSeconds} seconds`)),
+            options.timeoutSeconds * 1000,
+          )
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => {
@@ -49,11 +67,17 @@ export function run(command: string, args: readonly string[], options: RunOption
       else stdout += chunk
     })
     child.stderr.on('data', (chunk: string) => {
-      if (Buffer.byteLength(stderr) + Buffer.byteLength(chunk) > 1024 * 1024) fail(new Error('C# command exceeded the diagnostic output limit'))
+      if (Buffer.byteLength(stderr) + Buffer.byteLength(chunk) > 1024 * 1024)
+        fail(new Error('C# command exceeded the diagnostic output limit'))
       else stderr += chunk
     })
-    child.on('error', error => { clearTimeout(timer); reject(error) })
-    child.stdin.on('error', () => { /* A worker that exits before reading its input is reported on close. */ })
+    child.on('error', error => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.stdin.on('error', () => {
+      /* A worker that exits before reading its input is reported on close. */
+    })
     child.stdin.end(options.input)
     child.on('close', code => {
       clearTimeout(timer)

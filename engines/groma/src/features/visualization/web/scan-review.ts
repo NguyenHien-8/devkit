@@ -1,5 +1,5 @@
+import type { ScanAction, ScannerSession } from '../../scanning/runtime/session.ts'
 import { responseJson } from './data.ts'
-import type { ScannerSession, ScanAction } from '../../scanning/runtime/session.ts'
 
 type State = ReturnType<ScannerSession['scanState']>
 
@@ -39,7 +39,11 @@ export const scanCss = `
 #scan-apply { margin-left:auto; }
 `
 
-function assignmentControls(group: HTMLElement, preview: NonNullable<State['preview']>, submit: (input: ScanAction) => void) {
+function assignmentControls(
+  group: HTMLElement,
+  preview: NonNullable<State['preview']>,
+  submit: (input: ScanAction) => void,
+) {
   const document = group.ownerDocument
   const target = document.createElement('select')
   target.setAttribute('aria-label', 'Component or parent')
@@ -50,15 +54,23 @@ function assignmentControls(group: HTMLElement, preview: NonNullable<State['prev
   name.setAttribute('aria-label', name.placeholder)
   name.hidden = true
   for (const { id, title, kind } of preview.targets) {
-    target.add(new document.defaultView!.Option(`${kind === 'component' ? 'Assign to' : 'Create under'} ${title} (${id})`, id))
+    target.add(
+      new document.defaultView!.Option(`${kind === 'component' ? 'Assign to' : 'Create under'} ${title} (${id})`, id),
+    )
   }
-  target.onchange = () => { name.hidden = preview.targets.find(item => item.id === target.value)?.kind === 'component' }
+  target.onchange = () => {
+    name.hidden = preview.targets.find(item => item.id === target.value)?.kind === 'component'
+  }
   const assign = document.createElement('button')
   assign.className = 'chrome-button'
   assign.textContent = 'Group selected files'
   assign.onclick = () => {
     const files = Array.from(group.querySelectorAll<HTMLInputElement>('input:checked'), item => item.value)
-    submit({ action: 'assign', files, ...(name.hidden ? { owner: target.value } : { title: name.value, parent: target.value }) })
+    submit({
+      action: 'assign',
+      files,
+      ...(name.hidden ? { owner: target.value } : { title: name.value, parent: target.value }),
+    })
   }
   group.append(target, name, assign)
 }
@@ -66,7 +78,7 @@ function assignmentControls(group: HTMLElement, preview: NonNullable<State['prev
 export function bindScanReview(document: Document, send = responseJson<State>) {
   const dialog = document.querySelector<HTMLDialogElement>('#scan-review')
   if (!dialog) return
-  const button = (id: string) => document.querySelector<HTMLButtonElement>('#scan-' + id)!
+  const button = (id: string) => document.querySelector<HTMLButtonElement>(`#scan-${id}`)!
   const list = dialog.querySelector<HTMLElement>('#scan-list')!
   const message = dialog.querySelector<HTMLElement>('#scan-message')!
   const live = dialog.querySelector<HTMLInputElement>('#scan-live')!
@@ -84,15 +96,24 @@ export function bindScanReview(document: Document, send = responseJson<State>) {
     const count = preview ? preview.added.length + preview.updated.length + preview.removed.length : 0
     button('apply').disabled = busy || !count
     button('apply').textContent = preview?.failures.length && count ? 'Apply healthy additions only' : 'Apply Changes'
-    message.textContent = busy ? `Scanning... ${scanners.join(', ')}` : state.message || 'Scan to review changes before saving.'
+    message.textContent = busy
+      ? `Scanning... ${scanners.join(', ')}`
+      : state.message || 'Scan to review changes before saving.'
     if (id === preview?.id) return
     id = preview?.id
     list.replaceChildren()
     if (!preview) return
     if (!count && !preview.failures.length) list.append('No architecture records changed.')
     const grouped = preview.assignments.map(item => `${item.title ?? item.owner} — ${item.files.join(', ')}`)
-    const sections = { Failures: preview.failures, Conflicts: preview.conflicts, Added: preview.added, Updated: preview.updated,
-      Removed: preview.removed, Grouped: grouped, Unassigned: preview.unassigned }
+    const sections = {
+      Failures: preview.failures,
+      Conflicts: preview.conflicts,
+      Added: preview.added,
+      Updated: preview.updated,
+      Removed: preview.removed,
+      Grouped: grouped,
+      Unassigned: preview.unassigned,
+    }
     for (const [title, rows] of Object.entries(sections)) {
       if (!rows.length) continue
       const section = document.createElement('details')
@@ -128,7 +149,8 @@ export function bindScanReview(document: Document, send = responseJson<State>) {
       live.disabled = auto.disabled = true
       dialog!.setAttribute('aria-busy', 'true')
       message.textContent = input.action === 'scan' ? 'Scanning source files...' : 'Processing...'
-      for (const control of dialog!.querySelectorAll<HTMLButtonElement>('button:not(#scan-close)')) control.disabled = true
+      for (const control of dialog!.querySelectorAll<HTMLButtonElement>('button:not(#scan-close)'))
+        control.disabled = true
     }
     try {
       const state = await request(input)
@@ -148,10 +170,14 @@ export function bindScanReview(document: Document, send = responseJson<State>) {
     }
   }
 
-  button('open').onclick = () => { dialog.showModal(); void submit() }
+  button('open').onclick = () => {
+    dialog.showModal()
+    void submit()
+  }
   button('close').onclick = () => dialog.close()
   dialog.onclose = () => clearTimeout(timer)
   dialog.onkeydown = event => event.stopPropagation()
   live.onchange = auto.onchange = () => submit({ action: 'settings', live: live.checked, autoApply: auto.checked })
-  for (const action of ['scan', 'apply', 'discard'] as const) button(action === 'scan' ? 'run' : action).onclick = () => submit({ action })
+  for (const action of ['scan', 'apply', 'discard'] as const)
+    button(action === 'scan' ? 'run' : action).onclick = () => submit({ action })
 }

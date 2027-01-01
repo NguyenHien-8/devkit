@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 
 export const DEFAULT_TEARDOWN_GRACE_MS = 500
 const KILL_SETTLE_MS = 250
@@ -11,7 +11,9 @@ function forceKillProcessTree(child: ChildProcess): void {
   if (hasExited(child)) return
   if (process.platform === 'win32' && child.pid !== undefined) {
     const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
-    killer.once('error', () => { child.kill('SIGKILL') })
+    killer.once('error', () => {
+      child.kill('SIGKILL')
+    })
     return
   }
   child.kill('SIGKILL')
@@ -48,7 +50,7 @@ export async function terminateChildProcess(
   } catch {
     // Broken pipes during worker crashes still proceed to process termination.
   }
-  if (graceMs > 0 && await waitForChildExit(child, graceMs)) return
+  if (graceMs > 0 && (await waitForChildExit(child, graceMs))) return
   forceKillProcessTree(child)
   await waitForChildExit(child, KILL_SETTLE_MS)
 }

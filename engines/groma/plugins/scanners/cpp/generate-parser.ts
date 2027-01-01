@@ -13,15 +13,27 @@ const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-cpp-grammar-'))
 try {
   await mkdir(path.join(temporary, 'src'))
   await copyFile(require.resolve('tree-sitter-cpp/src/scanner.c'), path.join(temporary, 'src/scanner.c'))
-  await writeFile(path.join(temporary, 'tree-sitter.json'), JSON.stringify({
-    grammars: [{ name: 'cpp', scope: 'source.cpp', path: '.', 'file-types': ['cpp'] }],
-    metadata: { version: '0.23.4', license: 'MIT' },
-  }))
+  await writeFile(
+    path.join(temporary, 'tree-sitter.json'),
+    JSON.stringify({
+      grammars: [{ name: 'cpp', scope: 'source.cpp', path: '.', 'file-types': ['cpp'] }],
+      metadata: { version: '0.23.4', license: 'MIT' },
+    }),
+  )
   // Tree-sitter accepts .js inputs; the wrapper keeps CommonJS grammar code outside the ESM package.
-  await writeFile(path.join(temporary, 'grammar.js'),
-    `module.exports = require(${JSON.stringify(path.join(import.meta.dir, 'grammar/grammar.cjs'))})`)
-  execFileSync(cli, ['generate', 'grammar.js', '--abi', '15', '--output', path.join(temporary, 'src')],
-    { cwd: temporary, stdio: 'inherit' })
-  execFileSync(cli, ['build', '--wasm', '--output', path.join(import.meta.dir, 'grammar/tree-sitter-cpp.wasm'),
-    temporary], { cwd: temporary, stdio: 'inherit' })
-} finally { await rm(temporary, { recursive: true, force: true }) }
+  await writeFile(
+    path.join(temporary, 'grammar.js'),
+    `module.exports = require(${JSON.stringify(path.join(import.meta.dir, 'grammar/grammar.cjs'))})`,
+  )
+  execFileSync(cli, ['generate', 'grammar.js', '--abi', '15', '--output', path.join(temporary, 'src')], {
+    cwd: temporary,
+    stdio: 'inherit',
+  })
+  execFileSync(
+    cli,
+    ['build', '--wasm', '--output', path.join(import.meta.dir, 'grammar/tree-sitter-cpp.wasm'), temporary],
+    { cwd: temporary, stdio: 'inherit' },
+  )
+} finally {
+  await rm(temporary, { recursive: true, force: true })
+}

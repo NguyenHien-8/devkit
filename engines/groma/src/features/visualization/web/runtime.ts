@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-
-import { browserRenderer } from './renderer-asset.ts'
-import { compiledAsset } from '../../../infrastructure/compiled-asset.ts'
 import { loadAnnotatedArchitecture } from '../../../app/core.ts'
+import { compiledAsset } from '../../../infrastructure/compiled-asset.ts'
+import { subsetByTags, type TagFocus } from '../../authoring/tag-selection.ts'
 import { loadEffectiveProjectProfile } from '../../workspaces/project-profile.ts'
 import { measuredSheetScene } from '../layout/scene.ts'
-import { subsetByTags, type TagFocus } from '../../authoring/tag-selection.ts'
 import type { WebMapPayload } from './payload.ts'
+import { browserRenderer } from './renderer-asset.ts'
 
 export type MapLoadPhase = 'loading-architecture' | 'preparing-map'
 

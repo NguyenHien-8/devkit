@@ -1,15 +1,9 @@
-import { scanSource } from '../../../../../../shared/external-storage.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { ScanObservation } from '@groma/scanner'
-
-import { buildArchitectureModel } from '../../model/architecture-model.ts'
-import { loadArchitecture } from '../../okf/architecture-reader.ts'
+import { scanSource } from '../../../../../../shared/external-storage.ts'
 import { detectGitFileRenames } from '../../history/file-renames.ts'
-import { resolveFlows } from '../../relationships/flow-model.ts'
-import { upsertCode } from '../../okf/markdown-emitter.ts'
-import { storedConnections, storedRelationships, type StoredRelationship } from '../../relationships/relationship-markdown.ts'
-import { placeRelationships, saveRelationships } from '../../relationships/relationship-storage.ts'
+import { buildArchitectureModel } from '../../model/architecture-model.ts'
 import { sourceIndex } from '../../model/source-index.ts'
 import type {
   ArchitectureDocument,
@@ -19,6 +13,15 @@ import type {
   CodeReference,
   RelationshipConnection,
 } from '../../model/types.ts'
+import { loadArchitecture } from '../../okf/architecture-reader.ts'
+import { upsertCode } from '../../okf/markdown-emitter.ts'
+import { resolveFlows } from '../../relationships/flow-model.ts'
+import {
+  type StoredRelationship,
+  storedConnections,
+  storedRelationships,
+} from '../../relationships/relationship-markdown.ts'
+import { placeRelationships, saveRelationships } from '../../relationships/relationship-storage.ts'
 
 function deduplicatedCode(references: readonly CodeReference[]): CodeReference[] {
   const byKey = new Map<string, CodeReference>()
@@ -26,7 +29,9 @@ function deduplicatedCode(references: readonly CodeReference[]): CodeReference[]
     const key = `${reference.scanner}\0${reference.file}`
     if (!byKey.has(key)) byKey.set(key, reference)
   }
-  return [...byKey.values()].sort((left, right) => `${left.file}\0${left.scanner}`.localeCompare(`${right.file}\0${right.scanner}`))
+  return [...byKey.values()].sort((left, right) =>
+    `${left.file}\0${left.scanner}`.localeCompare(`${right.file}\0${right.scanner}`),
+  )
 }
 
 async function repointElementCode(
@@ -36,10 +41,12 @@ async function repointElementCode(
 ): Promise<void> {
   for (const element of elements) {
     if (!element.code.some(reference => renames.has(reference.file))) continue
-    const nextCode = deduplicatedCode(element.code.map(reference => {
-      const renamed = renames.get(reference.file)
-      return renamed === undefined ? reference : { ...reference, file: renamed }
-    }))
+    const nextCode = deduplicatedCode(
+      element.code.map(reference => {
+        const renamed = renames.get(reference.file)
+        return renamed === undefined ? reference : { ...reference, file: renamed }
+      }),
+    )
     await upsertCode(repositoryRoot, element.sourceFilename, nextCode)
   }
 }
@@ -53,10 +60,7 @@ function deduplicatedRelationships(rows: readonly StoredRelationship[]): StoredR
   return [...byPair.values()]
 }
 
-async function repointStoredRelationships(
-  repositoryRoot: string,
-  renames: ReadonlyMap<string, string>,
-): Promise<void> {
+async function repointStoredRelationships(repositoryRoot: string, renames: ReadonlyMap<string, string>): Promise<void> {
   const records = await loadArchitecture(repositoryRoot)
   const model = buildArchitectureModel(records.documents)
   const stored = storedRelationships(records.documents, model.elements, (_code, file, message) => {
@@ -64,11 +68,13 @@ async function repointStoredRelationships(
   })
   const touchesRename = stored.some(row => renames.has(row.source) || renames.has(row.target))
   if (!touchesRename) return
-  const repointed = deduplicatedRelationships(stored.map(row => ({
-    ...row,
-    source: renames.get(row.source) ?? row.source,
-    target: renames.get(row.target) ?? row.target,
-  })))
+  const repointed = deduplicatedRelationships(
+    stored.map(row => ({
+      ...row,
+      source: renames.get(row.source) ?? row.source,
+      target: renames.get(row.target) ?? row.target,
+    })),
+  )
   await saveRelationships(
     repositoryRoot,
     records.documents,
@@ -180,7 +186,11 @@ export function flowProtectedFiles(
 ): string[] {
   if (flowDocs.length === 0) return []
   const resolving = flowDocs.flatMap(doc => {
-    try { return resolveFlows([doc], model) } catch { return [] }
+    try {
+      return resolveFlows([doc], model)
+    } catch {
+      return []
+    }
   })
   if (resolving.length === 0) return []
   const survivesNaturally = buildSurvivingEndpointPredicate(repositoryRoot, model.elements, activeScanners)

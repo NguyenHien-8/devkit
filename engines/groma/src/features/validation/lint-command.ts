@@ -1,14 +1,14 @@
 import type { Command } from 'commander'
-import { architectureFindingItems, detectDuplicatedLogic } from './architecture-findings.ts'
-import { buildArchitectureModel } from '../model/architecture-model.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { collectRepositoryDriftItems, collectSuperprojectDriftItems } from './lint-drift.ts'
+import { type ListWindow, parseListWindow, printListPage, withListWindowOptions } from '../../shared/list-window.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { sourceIndex } from '../model/source-index.ts'
-import { parseListWindow, printListPage, withListWindowOptions, type ListWindow } from '../../shared/list-window.ts'
-import { resolveCommandRoot } from '../workspaces/project-cli.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
 import { loadScannerRegistry } from '../scanning/runtime/registry.ts'
+import { resolveCommandRoot } from '../workspaces/project-cli.ts'
 import { superprojectTreeIfConfigured } from '../workspaces/supergraph.ts'
+import { architectureFindingItems, detectDuplicatedLogic } from './architecture-findings.ts'
+import { collectRepositoryDriftItems, collectSuperprojectDriftItems } from './lint-drift.ts'
 
 /** Inspect saved Markdown drift and current scanner evidence without folding it into saved architecture. */
 async function lintArchitecture(repositoryRoot: string, window: ListWindow): Promise<number> {
@@ -16,7 +16,11 @@ async function lintArchitecture(repositoryRoot: string, window: ListWindow): Pro
     const records = await loadArchitecture(repositoryRoot)
     const model = buildArchitectureModel(records.documents)
     const driftItems = collectRepositoryDriftItems(repositoryRoot, records.documents, model.elements)
-    return { driftItems, owners: sourceIndex(model.elements).byFile, registry: await loadScannerRegistry(repositoryRoot) }
+    return {
+      driftItems,
+      owners: sourceIndex(model.elements).byFile,
+      registry: await loadScannerRegistry(repositoryRoot),
+    }
   })
   const { observations, failures } = await registry.collectObservations(repositoryRoot)
   const findings = detectDuplicatedLogic(observations, owners)
@@ -30,32 +34,32 @@ async function lintArchitecture(repositoryRoot: string, window: ListWindow): Pro
 }
 
 export function registerLintCommand(program: Command, cliArgs: readonly string[]): void {
-  withListWindowOptions(program.command('lint')
-    .description('Report architecture drift and possible duplicate logic'))
-    .action(async options => {
-      try {
-        const root = await resolveCommandRoot(process.cwd(), program.opts().in)
-        const window = parseListWindow(options, cliArgs)
-        const superTree = await superprojectTreeIfConfigured(root)
-        if (superTree === undefined) {
-          process.exitCode = await lintArchitecture(root, window)
-          return
-        }
-        let exitCode = 0
-        const superDrift = await collectSuperprojectDriftItems(superTree)
-        if (superDrift.length > 0) {
-          console.log('[superproject]')
-          printListPage(superDrift, window)
-          exitCode = 1
-        }
-        for (const project of superTree.architectureProjects) {
-          console.log(`[${project.key}]`)
-          if (await lintArchitecture(project.root, window) !== 0) exitCode = 1
-        }
-        process.exitCode = exitCode
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error))
-        process.exitCode = 1
+  withListWindowOptions(
+    program.command('lint').description('Report architecture drift and possible duplicate logic'),
+  ).action(async options => {
+    try {
+      const root = await resolveCommandRoot(process.cwd(), program.opts().in)
+      const window = parseListWindow(options, cliArgs)
+      const superTree = await superprojectTreeIfConfigured(root)
+      if (superTree === undefined) {
+        process.exitCode = await lintArchitecture(root, window)
+        return
       }
-    })
+      let exitCode = 0
+      const superDrift = await collectSuperprojectDriftItems(superTree)
+      if (superDrift.length > 0) {
+        console.log('[superproject]')
+        printListPage(superDrift, window)
+        exitCode = 1
+      }
+      for (const project of superTree.architectureProjects) {
+        console.log(`[${project.key}]`)
+        if ((await lintArchitecture(project.root, window)) !== 0) exitCode = 1
+      }
+      process.exitCode = exitCode
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error))
+      process.exitCode = 1
+    }
+  })
 }

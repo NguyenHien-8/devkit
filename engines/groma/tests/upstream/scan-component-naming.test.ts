@@ -6,15 +6,18 @@ import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
 
 import { writes } from '../../src/features/authoring/authoring.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
-import { isArchitectureId } from '../../src/shared/naming.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { componentNames } from '../../src/features/scanning/reconciliation/scan-component-naming.ts'
 import { reconcileScanObservations } from '../../src/features/scanning/reconciliation/scan-reconciler.ts'
+import { isArchitectureId } from '../../src/shared/naming.ts'
 import { repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
 
 function names(files: string[], occupied: string[] = []) {
-  return componentNames(files.map(file => ({ file, parent: 'scanner' })), new Set(occupied))
+  return componentNames(
+    files.map(file => ({ file, parent: 'scanner' })),
+    new Set(occupied),
+  )
 }
 
 function observation(files: string[], language = 'fixture') {
@@ -42,7 +45,8 @@ async function components(root: string) {
   return (await loadArchitecture(root)).documents.flatMap(document => {
     if (document.frontmatter.type !== 'C4 Component') return []
     const groma = document.frontmatter.groma as {
-      id: string; code?: { file: string; scanner: string }[]
+      id: string
+      code?: { file: string; scanner: string }[]
     }
     return [{ ...groma, title: document.frontmatter.title, status: document.frontmatter.status }]
   })
@@ -57,9 +61,7 @@ test.concurrent('source context separates repeated roles as a batch before a has
     }
   }
   const nested = ['first/src/build.ts', 'second/src/build.ts']
-  expect([...names(nested).values()].map(value => value.id)).toEqual([
-    'first-src-build', 'second-src-build',
-  ])
+  expect([...names(nested).values()].map(value => value.id)).toEqual(['first-src-build', 'second-src-build'])
   expect(names(['unique.ts']).get('unique.ts')?.id).toBe('unique')
   expect(names(['src/index.ts']).get('src/index.ts')?.id).toBe('src-index')
 })
@@ -77,8 +79,12 @@ test.concurrent('normalized collisions hash exact paths including extensions and
 test.concurrent('display names retain source identifier casing independently of occupied identities', () => {
   const files = ['src/ProposalService.java', 'src/company-list.component.ts', 'src/index.ts']
   const allocated = names(files, ['proposalservice', 'company-list-component', 'src-index'])
-  expect([...allocated.values()].map(value => value.name)).toEqual(['ProposalService', 'Company list component', 'Index'])
-  expect(allocated.get(files[0]!)?.id).not.toBe('proposalservice')
+  expect([...allocated.values()].map(value => value.name)).toEqual([
+    'ProposalService',
+    'Company list component',
+    'Index',
+  ])
+  expect(allocated.get(files[0])?.id).not.toBe('proposalservice')
 })
 
 test.concurrent('matching short hashes extend together and avoid occupied IDs', () => {
@@ -89,7 +95,7 @@ test.concurrent('matching short hashes extend together and avoid occupied IDs', 
     const hash = createHash('sha256').update(file).digest('hex')
     expect(allocated.get(file)?.id).toBe(`scanner-same-item-${hash.slice(0, 9)}`)
   }
-  const file = files[0]!
+  const file = files[0]
   const hash = createHash('sha256').update(file).digest('hex')
   const occupied = ['item', 'same-item', 'scanner-same-item', `scanner-same-item-${hash.slice(0, 8)}`]
   expect(names([file], occupied).get(file)?.id).toBe(`scanner-same-item-${hash.slice(0, 9)}`)
@@ -100,32 +106,47 @@ test.concurrent('file and scanner order share one owner and preserve IDs on late
   const roots = await Promise.all([repository(), repository()])
   try {
     const scans = [observation(files.slice(0, 2), 'one'), observation(files.slice(1).reverse(), 'two')]
-    await reconcileScanObservations(roots[0]!, scans)
-    await reconcileScanObservations(roots[1]!, [...scans].reverse())
-    const initial = await components(roots[0]!)
-    expect(await components(roots[1]!)).toEqual(initial)
+    await reconcileScanObservations(roots[0], scans)
+    await reconcileScanObservations(roots[1], [...scans].reverse())
+    const initial = await components(roots[0])
+    expect(await components(roots[1])).toEqual(initial)
     expect(initial).toHaveLength(3)
     expect(initial.find(item => item.id === 'react-build')?.code).toHaveLength(2)
     for (const language of ['vue', 'react', 'java']) {
-      expect(initial.find(item => item.id === `${language}-build`)?.code?.[0]?.file)
-        .toBe(`plugins/scanners/${language}/build.ts`)
+      expect(initial.find(item => item.id === `${language}-build`)?.code?.[0]?.file).toBe(
+        `plugins/scanners/${language}/build.ts`,
+      )
     }
-    const changed = scans.map(scan => ({ ...scan, files: scan.files.map(file => ({
-      ...file, symbols: [{ id: 'changed', name: 'changed', kind: 'function' }],
-    })) }))
-    expect((await reconcileScanObservations(roots[0]!, changed)).created).toBe(0)
-    expect(await components(roots[0]!)).toEqual(initial.map(item => ({
-      ...item, code: item.code?.map(code => ({ ...code, symbol: 'changed' })),
-    })))
-    await reconcileScanObservations(roots[0]!, [observation(['later/build.ts'])])
-    const later = await components(roots[0]!)
+    const changed = scans.map(scan => ({
+      ...scan,
+      files: scan.files.map(file => ({
+        ...file,
+        symbols: [{ id: 'changed', name: 'changed', kind: 'function' }],
+      })),
+    }))
+    expect((await reconcileScanObservations(roots[0], changed)).created).toBe(0)
+    expect(await components(roots[0])).toEqual(
+      initial.map(item => ({
+        ...item,
+        code: item.code?.map(code => ({ ...code, symbol: 'changed' })),
+      })),
+    )
+    await reconcileScanObservations(roots[0], [observation(['later/build.ts'])])
+    const later = await components(roots[0])
     expect(later.filter(item => initial.some(prior => prior.id === item.id))).toHaveLength(3)
-  } finally { await Promise.all(roots.map(root => rm(root, { recursive: true, force: true }))) }
+  } finally {
+    await Promise.all(roots.map(root => rm(root, { recursive: true, force: true })))
+  }
 })
 
 test.concurrent('a new file with a virtual component’s name gets its own component', async () => {
   await withFixture(path.join(repositoryRoot, 'test/fixtures/edit'), async root => {
-    const id = await writes.add(root, { thing: 'component', parent: 'api', name: 'Review', overview: 'A person reviews the order.' })
+    const id = await writes.add(root, {
+      thing: 'component',
+      parent: 'api',
+      name: 'Review',
+      overview: 'A person reviews the order.',
+    })
     const file = 'src/review.ts'
     await reconcileScanObservations(root, [observation(['src/stock.ts', file])])
     const scanned = await components(root)
@@ -145,11 +166,13 @@ test.concurrent('extension-only source filenames produce readable records that s
     await reconcileScanObservations(root, [scan])
     const before = await components(root)
     expect(before).toHaveLength(1)
-    expect(String(before[0]!.title).trim().length).toBeGreaterThan(0)
-    expect(before[0]!.code?.[0]?.file).toBe('source/.swift')
+    expect(String(before[0].title).trim().length).toBeGreaterThan(0)
+    expect(before[0].code?.[0]?.file).toBe('source/.swift')
     expect((await reconcileScanObservations(root, [scan])).created).toBe(0)
     expect(await components(root)).toEqual(before)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('overlapping fresh roots share unknown placement and an existing ID wins over new collisions', async () => {
@@ -161,29 +184,32 @@ test.concurrent('overlapping fresh roots share unknown placement and an existing
     await reconcileScanObservations(root, [first, overlap])
     const records = await loadArchitecture(root)
     expect(records.documents.filter(document => document.frontmatter.type === 'C4 Container')).toHaveLength(0)
-    const existing = (await components(root))[0]!
+    const existing = (await components(root))[0]
     expect(existing.id).toBe('build')
     expect(existing.code).toHaveLength(2)
     await reconcileScanObservations(root, [observation(['first/build.ts', 'second/build.ts'])])
     const later = await components(root)
     expect(later.find(item => item.code?.some(code => code.file === 'first/build.ts'))?.id).toBe('build')
     expect(later).toHaveLength(2)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
-
 
 test.concurrent('authored titles do not force identity qualifiers into new display titles', async () => {
   const root = await repository()
   try {
     await reconcileScanObservations(root, [observation(['first/build.ts'])])
-    const existing = (await components(root))[0]!
+    const existing = (await components(root))[0]
     await editArchitecture(root, { id: existing.id, title: 'Build service' })
     await reconcileScanObservations(root, [observation(['first/build.ts', 'build-service.ts'])])
     const after = await components(root)
     expect(after.find(item => item.id === existing.id)?.title).toBe('Build service')
     expect(after.find(item => item.id !== existing.id)?.title).toBe('Build service')
     expect(new Set(after.map(item => item.id)).size).toBe(after.length)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('scanned IDs never take the word the CLI reads as a relation address, and later scans keep them', async () => {
@@ -193,11 +219,14 @@ test.concurrent('scanned IDs never take the word the CLI reads as a relation add
   const scan = observation(['src/relation.ts'])
   try {
     expect((await reconcileScanObservations(root, [scan])).created).toBe(2)
-    const ids = (await loadArchitecture(root)).documents
-      .map(document => (document.frontmatter.groma as { id?: string } | undefined)?.id)
+    const ids = (await loadArchitecture(root)).documents.map(
+      document => (document.frontmatter.groma as { id?: string } | undefined)?.id,
+    )
     expect(ids).not.toContain('relation')
     expect((await reconcileScanObservations(root, [scan])).created).toBe(0)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('long component IDs fit on disk and keep distinct file owners on a rescan', async () => {
@@ -209,13 +238,16 @@ test.concurrent('long component IDs fit on disk and keep distinct file owners on
     await reconcileScanObservations(root, [scan])
     const initial = await components(root)
     expect(initial).toHaveLength(files.length)
-    expect(initial.flatMap(component => component.code?.map(reference => reference.file) ?? []).sort())
-      .toEqual([...files].sort())
+    expect(initial.flatMap(component => component.code?.map(reference => reference.file) ?? []).sort()).toEqual(
+      [...files].sort(),
+    )
     for (const { id } of initial) {
       expect(Buffer.byteLength(id)).toBeLessThanOrEqual(160)
       expect(isArchitectureId(id)).toBe(true)
     }
     expect((await reconcileScanObservations(root, [scan])).created).toBe(0)
     expect(await components(root)).toEqual(initial)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

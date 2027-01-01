@@ -9,8 +9,8 @@ import { API, Program } from 'typescript/async'
 
 import { buildPackage } from '../../plugins/scanners/typescript/build.ts'
 import manifest from '../../plugins/scanners/typescript/package.json'
-import typescript from '../../plugins/scanners/typescript/src/index.ts'
 import { buildImportGraph } from '../../plugins/scanners/typescript/src/graph.ts'
+import typescript from '../../plugins/scanners/typescript/src/index.ts'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 
@@ -29,15 +29,24 @@ async function monorepo(files: Record<string, string>): Promise<string> {
 const typescriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
 
 const json = (value: unknown) => JSON.stringify(value)
-const built = json({ compilerOptions: { outDir: 'dist', rootDir: 'src', module: 'ESNext', moduleResolution: 'Bundler' }, include: ['src'] })
+const built = json({
+  compilerOptions: { outDir: 'dist', rootDir: 'src', module: 'ESNext', moduleResolution: 'Bundler' },
+  include: ['src'],
+})
 
 test.concurrent('a bare import of a repository package resolves to its source through built exports, subpaths and source exports', async () => {
   const root = await monorepo({
-    'packages/api/package.json': json({ name: '@acme/api', exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } } }),
+    'packages/api/package.json': json({
+      name: '@acme/api',
+      exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
+    }),
     'packages/api/tsconfig.json': built,
     'packages/api/src/index.ts': 'export function listPosts(): string[] { return [] }\n',
     // A condition whose target names no file gives way to the next, as TypeScript resolves them.
-    'packages/ui/package.json': json({ name: '@acme/ui', exports: { './*': { types: './dist/*.d.ts', default: './src/*.ts' } } }),
+    'packages/ui/package.json': json({
+      name: '@acme/ui',
+      exports: { './*': { types: './dist/*.d.ts', default: './src/*.ts' } },
+    }),
     'packages/ui/src/button.ts': "export function button(): string { return 'button' }\n",
     // A manifest that is not JSON names no package.
     'templates/starter/package.json': '{ "name": "{{name}}", }',
@@ -48,7 +57,10 @@ test.concurrent('a bare import of a repository package resolves to its source th
     'packages/one/src/index.ts': "export function twin(): string { return 'one' }\n",
     'packages/two/package.json': json({ name: '@acme/twin', exports: './src/index.ts' }),
     'packages/two/src/index.ts': "export function twin(): string { return 'two' }\n",
-    'apps/web/tsconfig.json': json({ compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler' }, include: ['src'] }),
+    'apps/web/tsconfig.json': json({
+      compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler' },
+      include: ['src'],
+    }),
     'apps/web/src/page.ts': [
       "import { listPosts } from '@acme/api'",
       "import { button } from '@acme/ui/button'",
@@ -59,32 +71,47 @@ test.concurrent('a bare import of a repository package resolves to its source th
   })
   try {
     const graph = await buildImportGraph(root, await typescriptFiles(root))
-    expect(graph.files.find(node => node.file === 'apps/web/src/page.ts')?.imports.sort())
-      .toEqual(['packages/api/src/index.ts', 'packages/ui/src/button.ts'])
+    expect(graph.files.find(node => node.file === 'apps/web/src/page.ts')?.imports.sort()).toEqual([
+      'packages/api/src/index.ts',
+      'packages/ui/src/button.ts',
+    ])
     const files = new Map(graph.operations.map(operation => [operation.id, operation.file]))
-    const targets = graph.invocations.filter(call => files.get(call.source) === 'apps/web/src/page.ts')
+    const targets = graph.invocations
+      .filter(call => files.get(call.source) === 'apps/web/src/page.ts')
       .flatMap(call => call.targets.map(target => files.get(target)))
     expect(targets.sort()).toEqual(['packages/api/src/index.ts', 'packages/ui/src/button.ts'])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a package file reads its imports with its own config, not the aliases of an app that imports it', async () => {
-  const aliased = (options: object) => json({ compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler', paths: { 'src/*': ['./src/*'] }, ...options }, include: ['src'] })
+  const aliased = (options: object) =>
+    json({
+      compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler', paths: { 'src/*': ['./src/*'] }, ...options },
+      include: ['src'],
+    })
   const root = await monorepo({
-    'packages/sdk/package.json': json({ name: '@acme/sdk', exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } } }),
+    'packages/sdk/package.json': json({
+      name: '@acme/sdk',
+      exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } },
+    }),
     'packages/sdk/tsconfig.json': aliased({ outDir: 'dist', rootDir: 'src' }),
     'packages/sdk/src/index.ts': "export * from 'src/types.js'\n",
     'packages/sdk/src/types.ts': 'export interface Asset { id: string }\n',
     'server/tsconfig.json': aliased({}),
     'server/src/types.ts': 'export interface Job { name: string }\n',
-    'server/src/main.ts': "import type { Asset } from '@acme/sdk'\nexport function main(asset: Asset): string { return asset.id }\n",
+    'server/src/main.ts':
+      "import type { Asset } from '@acme/sdk'\nexport function main(asset: Asset): string { return asset.id }\n",
   })
   try {
     const graph = await buildImportGraph(root, await typescriptFiles(root))
     const imports = (file: string) => graph.files.find(node => node.file === file)?.imports
     expect(imports('server/src/main.ts')).toEqual(['packages/sdk/src/index.ts'])
     expect(imports('packages/sdk/src/index.ts')).toEqual(['packages/sdk/src/types.ts'])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('the scan reads no source, config or manifest its exclusions name, and reads a test a later pattern restores', async () => {
@@ -99,17 +126,32 @@ test.concurrent('the scan reads no source, config or manifest its exclusions nam
     'apps/web/src/page.spec.ts': "import { page } from './page'\nexport const specified = page\n",
   })
   try {
-    const restored = { include: manifest.groma.scanner.include, exclude: [...manifest.groma.scanner.exclude, '!page.test.ts'] }
+    const restored = {
+      include: manifest.groma.scanner.include,
+      exclude: [...manifest.groma.scanner.exclude, '!page.test.ts'],
+    }
     const scan = (await typescript.scan(root, {}, await scannerFiles(root, restored)))!
-    expect(scan.files.map(file => file.file)).toEqual(['apps/web/src/page.test.ts', 'apps/web/src/page.ts', 'packages/api/src/index.ts'])
+    expect(scan.files.map(file => file.file)).toEqual([
+      'apps/web/src/page.test.ts',
+      'apps/web/src/page.ts',
+      'packages/api/src/index.ts',
+    ])
     const files = new Map(scan.operations!.map(operation => [operation.id, operation.file]))
-    expect(scan.invocations!.flatMap(call => call.targets.map(target => files.get(target)))).toEqual(['packages/api/src/index.ts'])
-  } finally { await rm(root, { recursive: true, force: true }) }
+    expect(scan.invocations!.flatMap(call => call.targets.map(target => files.get(target)))).toEqual([
+      'packages/api/src/index.ts',
+    ])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a package bin and a script that run build output become entries on their source files', async () => {
   const root = await monorepo({
-    'packages/cli/package.json': json({ name: '@acme/cli', bin: { acme: './dist/cli.js' }, scripts: { start: 'node dist/main.js' } }),
+    'packages/cli/package.json': json({
+      name: '@acme/cli',
+      bin: { acme: './dist/cli.js' },
+      scripts: { start: 'node dist/main.js' },
+    }),
     'packages/cli/tsconfig.json': built,
     'packages/cli/src/cli.ts': "import { run } from './run'\nrun()\n",
     'packages/cli/src/main.ts': "import { run } from './run'\nrun()\n",
@@ -117,11 +159,16 @@ test.concurrent('a package bin and a script that run build output become entries
   })
   try {
     const scan = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
-    expect(scan.entryPoints?.map(entry => entry.file).sort()).toEqual(['packages/cli/src/cli.ts', 'packages/cli/src/main.ts'])
-  } finally { await rm(root, { recursive: true, force: true }) }
+    expect(scan.entryPoints?.map(entry => entry.file).sort()).toEqual([
+      'packages/cli/src/cli.ts',
+      'packages/cli/src/main.ts',
+    ])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
-test.concurrent('each project\'s compiler program is released before the next project is compiled', async () => {
+test.concurrent("each project's compiler program is released before the next project is compiled", async () => {
   const root = await monorepo({
     'packages/api/tsconfig.json': built,
     'packages/api/src/index.ts': 'export function listPosts(): string[] { return [] }\n',
@@ -166,7 +213,8 @@ test('packaged TypeScript scanner bundles standard library declarations and scan
       compilerOptions: { strict: true, module: 'ESNext', moduleResolution: 'Bundler', types: [] },
       include: ['src'],
     }),
-    'src/a.ts': "import type { ServerWebSocket } from 'bun'\nexport const handle = (ws: ServerWebSocket<number>) => ws\n",
+    'src/a.ts':
+      "import type { ServerWebSocket } from 'bun'\nexport const handle = (ws: ServerWebSocket<number>) => ws\n",
   })
   try {
     const repoModules = path.resolve(import.meta.dir, '../node_modules')
@@ -180,7 +228,8 @@ test('packaged TypeScript scanner bundles standard library declarations and scan
     expect(existsSync(path.join(distDir, 'lib.es5.d.ts'))).toBe(true)
     expect(existsSync(path.join(distDir, 'lib.esnext.d.ts'))).toBe(true)
 
-    const builtScanner = (await import(pathToFileURL(path.join(packaged, 'src/index.js')).href)).default as ScannerPlugin
+    const builtScanner = (await import(pathToFileURL(path.join(packaged, 'src/index.js')).href))
+      .default as ScannerPlugin
     const breadcrumbs: string[] = []
     const observation = await builtScanner.scan(root, {}, await typescriptFiles(root), {
       reportProgress: detail => breadcrumbs.push(detail),
@@ -194,7 +243,10 @@ test('packaged TypeScript scanner bundles standard library declarations and scan
 })
 
 test('compiler errors skip hanging program.dispose() and wedged disposals respawn the worker for later projects', async () => {
-  const fastConfig = json({ compilerOptions: { noLib: true, types: [], module: 'ESNext', moduleResolution: 'Bundler' }, include: ['src'] })
+  const fastConfig = json({
+    compilerOptions: { noLib: true, types: [], module: 'ESNext', moduleResolution: 'Bundler' },
+    include: ['src'],
+  })
   const root = await monorepo({
     'packages/first/tsconfig.json': fastConfig,
     'packages/first/src/index.ts': 'export function first(): number { return 1 }\n',
@@ -208,7 +260,10 @@ test('compiler errors skip hanging program.dispose() and wedged disposals respaw
   let failNext = true
   let hangNextDispose = false
 
-  const getSourceSpy = spyOn(Program.prototype, 'getSourceFile').mockImplementation(async function (this: Program, file: string) {
+  const getSourceSpy = spyOn(Program.prototype, 'getSourceFile').mockImplementation(async function (
+    this: Program,
+    file: string,
+  ) {
     if (file.includes(marker)) {
       if (failNext) {
         taintedPrograms.add(this)

@@ -1,20 +1,14 @@
-import { viewportDecorations } from '../../../../../../../shared/editor-decorations.ts'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { RangeSetBuilder, type Extension } from '@codemirror/state'
-import {
-  Decoration,
-  EditorView,
-  keymap,
-  placeholder as cmPlaceholder,
-  type DecorationSet,
-} from '@codemirror/view'
+import { type Extension, RangeSetBuilder } from '@codemirror/state'
+import { placeholder as cmPlaceholder, Decoration, type DecorationSet, EditorView, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { GFM } from '@lezer/markdown'
+import { viewportDecorations } from '../../../../../../../shared/editor-decorations.ts'
 
 import { insertSnippetSpec, toggleInlineMarkSpec } from './commands.ts'
-import { RECORD_TOKEN, resolveRecordToken, type MarkdownRecordTarget } from './context.ts'
+import { type MarkdownRecordTarget, RECORD_TOKEN, resolveRecordToken } from './context.ts'
 import { htmlToMarkdown } from './html-to-markdown.ts'
 
 export interface CodeMirrorSetupOptions {
@@ -45,7 +39,14 @@ export function ensureDomEnvironment(host: HTMLElement): void {
   const rangeProto = win.Range?.prototype
   if (rangeProto && typeof rangeProto.getClientRects !== 'function') {
     const emptyRect = {
-      x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0,
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      bottom: 0,
+      right: 0,
+      width: 0,
+      height: 0,
       toJSON: () => ({}),
     } as DOMRect
     rangeProto.getClientRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList
@@ -103,13 +104,17 @@ function decorateRecordTokensOnLine(
     const record = resolveRecordToken(token, lookup)
     if (record === undefined) continue
     const from = lineFrom + (match.index ?? 0)
-    builder.add(from, from + token.length, Decoration.mark({
-      class: 'cm-record-link',
-      attributes: {
-        'data-record-id': record.id,
-        title: `${record.subtitle}: ${record.title} (Cmd/Ctrl+Click opens new tab)`,
-      },
-    }))
+    builder.add(
+      from,
+      from + token.length,
+      Decoration.mark({
+        class: 'cm-record-link',
+        attributes: {
+          'data-record-id': record.id,
+          title: `${record.subtitle}: ${record.title} (Cmd/Ctrl+Click opens new tab)`,
+        },
+      }),
+    )
   }
 }
 
@@ -120,10 +125,7 @@ function nextFenceState(currentFence: string, fenceMatch: RegExpMatchArray | nul
   return delim[0] === currentFence[0] && delim.length >= currentFence.length ? '' : currentFence
 }
 
-function buildEditorDecorations(
-  view: EditorView,
-  lookup: ReadonlyMap<string, MarkdownRecordTarget>,
-): DecorationSet {
+function buildEditorDecorations(view: EditorView, lookup: ReadonlyMap<string, MarkdownRecordTarget>): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>()
   const doc = view.state.doc
   let fence = ''
@@ -145,7 +147,12 @@ function createDecorationPlugin(getLookup: () => ReadonlyMap<string, MarkdownRec
 
 function extractMediaFiles(files: FileList | null | undefined): File[] {
   if (!files || files.length === 0) return []
-  return [...files].filter(file => file.type.startsWith('image/') || file.type === 'application/pdf' || /\.(?:png|jpe?g|gif|webp|svg|avif|pdf)$/i.test(file.name))
+  return [...files].filter(
+    file =>
+      file.type.startsWith('image/') ||
+      file.type === 'application/pdf' ||
+      /\.(?:png|jpe?g|gif|webp|svg|avif|pdf)$/i.test(file.name),
+  )
 }
 
 function createDomHandlers(options: CodeMirrorSetupOptions): Extension {
@@ -209,23 +216,38 @@ export function buildMarkdownExtensions(options: CodeMirrorSetupOptions): Extens
     keymap.of([
       {
         key: 'Mod-b',
-        run: view => { view.dispatch(toggleInlineMarkSpec(view.state, '**', 'bold')); return true },
+        run: view => {
+          view.dispatch(toggleInlineMarkSpec(view.state, '**', 'bold'))
+          return true
+        },
       },
       {
         key: 'Mod-i',
-        run: view => { view.dispatch(toggleInlineMarkSpec(view.state, '*', 'italic')); return true },
+        run: view => {
+          view.dispatch(toggleInlineMarkSpec(view.state, '*', 'italic'))
+          return true
+        },
       },
       {
         key: 'Mod-Shift-x',
-        run: view => { view.dispatch(toggleInlineMarkSpec(view.state, '~~', 'strikethrough')); return true },
+        run: view => {
+          view.dispatch(toggleInlineMarkSpec(view.state, '~~', 'strikethrough'))
+          return true
+        },
       },
       {
         key: 'Mod-e',
-        run: view => { view.dispatch(toggleInlineMarkSpec(view.state, '`', 'code')); return true },
+        run: view => {
+          view.dispatch(toggleInlineMarkSpec(view.state, '`', 'code'))
+          return true
+        },
       },
       {
         key: 'Mod-k',
-        run: () => { options.onOpenLinkPopover(); return true },
+        run: () => {
+          options.onOpenLinkPopover()
+          return true
+        },
       },
       ...historyKeymap,
       ...defaultKeymap,

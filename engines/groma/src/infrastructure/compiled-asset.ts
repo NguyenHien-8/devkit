@@ -1,4 +1,5 @@
 declare const DEVKIT_ASSET_BUNDLE: boolean
+
 import path from 'node:path'
 
 /**

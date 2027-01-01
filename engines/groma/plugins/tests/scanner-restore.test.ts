@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { restoreMissingPlugins } from '../../src/features/settings/plugins/management.ts'
 import { writeGromaConfig } from '../../src/infrastructure/config.ts'
-import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 
 for (const present of [false, true]) {
   test.concurrent(`bulk restore ${present ? 'accepts an available' : 'reports a missing'} local scanner without changing project data`, async () => {
@@ -14,8 +14,14 @@ for (const present of [false, true]) {
       const source = './plugin'
       if (present) {
         await mkdir(path.join(root, source))
-        await writeFile(path.join(root, source, 'package.json'), JSON.stringify({ name: 'local', version: '1.0.0',
-          groma: { scanner: { id: 'local', entry: './index.js', include: ['**/*.local'] } } }))
+        await writeFile(
+          path.join(root, source, 'package.json'),
+          JSON.stringify({
+            name: 'local',
+            version: '1.0.0',
+            groma: { scanner: { id: 'local', entry: './index.js', include: ['**/*.local'] } },
+          }),
+        )
         await writeFile(path.join(root, source, 'index.js'), 'throw new Error("Restore must not execute the scanner")')
       }
       await writeGromaConfig(root, { scanners: [{ id: 'local', source, include: ['**/*.local'] }], workSources: [] })
@@ -27,6 +33,8 @@ for (const present of [false, true]) {
       const after = await loadAnnotatedArchitecture(root)
       expect(after.elements).toEqual(architecture.elements)
       expect(after.relationships).toEqual(architecture.relationships)
-    } finally { await rm(root, { recursive: true, force: true }) }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 }

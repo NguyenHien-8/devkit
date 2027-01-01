@@ -1,8 +1,8 @@
-import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
-import ts from 'typescript'
 import type { ScanOperation } from '@groma/scanner'
+import ts from 'typescript'
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { typeScriptOperations } from '../../typescript-operations.ts'
-import { type VueProject } from './project.ts'
+import type { VueProject } from './project.ts'
 import { sfcScripts } from './sfc.ts'
 
 const { operationFields } = typeScriptOperations(ts)

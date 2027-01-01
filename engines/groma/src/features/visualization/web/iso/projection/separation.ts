@@ -1,18 +1,10 @@
 import type { Point } from '../../../../model/types.ts'
+import type { ProjectedRoute, ProjectedScene, SurfaceText } from './project.ts'
 import { boundsOf } from './project.ts'
-import type {
-  ProjectedRoute,
-  ProjectedScene,
-  SurfaceText,
-} from './project.ts'
 
 export type ArchitectureLayer = 'system' | 'container' | 'component'
 
-export const ARCHITECTURE_LAYERS: readonly ArchitectureLayer[] = [
-  'system',
-  'container',
-  'component',
-]
+export const ARCHITECTURE_LAYERS: readonly ArchitectureLayer[] = ['system', 'container', 'component']
 
 export interface LayerPlane {
   layer: ArchitectureLayer
@@ -51,14 +43,13 @@ function shiftText<T extends SurfaceText>(text: T, lift: number): T {
 
 function elementLayers(scene: ProjectedScene): Map<string, ArchitectureLayer> {
   return new Map([
-    ...scene.islands.flatMap(({ island }) => island.element === null
-      ? []
-      : [[island.element.representationId, 'system'] as const]),
+    ...scene.islands.flatMap(({ island }) =>
+      island.element === null ? [] : [[island.element.representationId, 'system'] as const],
+    ),
     ...scene.slabs.map(({ slab }) => [slab.representationId, 'container'] as const),
-    ...scene.buildings.map(({ building }) => [
-      building.representationId,
-      building.kind === 'component' ? 'component' : 'system',
-    ] as const),
+    ...scene.buildings.map(
+      ({ building }) => [building.representationId, building.kind === 'component' ? 'component' : 'system'] as const,
+    ),
   ])
 }
 
@@ -81,7 +72,7 @@ export function sceneAtSeparation(scene: ProjectedScene, separation: number): La
   const layerOf = (id: string): ArchitectureLayer => layers.get(id) ?? 'system'
   const layerPlanes = ARCHITECTURE_LAYERS.map(layer => {
     const polygon = scene.frame.map(point => shift(point, liftOf(layer)))
-    const west = polygon.reduce((best, point) => point.x < best.x ? point : best)
+    const west = polygon.reduce((best, point) => (point.x < best.x ? point : best))
     return {
       layer,
       polygon,
@@ -109,25 +100,24 @@ export function sceneAtSeparation(scene: ProjectedScene, separation: number): La
     const lift = liftOf(layerOf(item.building.representationId))
     return {
       ...item,
-      floors: item.floors.map(floor => floor.map(face => ({
-        ...face,
-        points: face.points.map(point => shift(point, lift)),
-      }))),
+      floors: item.floors.map(floor =>
+        floor.map(face => ({
+          ...face,
+          points: face.points.map(point => shift(point, lift)),
+        })),
+      ),
       text: shiftText(item.text, lift),
     }
   })
   const routes = scene.routes.map<LayeredRoute>(item => {
     const ownLayers = [layerOf(item.route.source), layerOf(item.route.target)]
-    const routeLayer = ownLayers.reduce((deepest, layer) =>
-      layerIndex(layer) > layerIndex(deepest) ? layer : deepest)
+    const routeLayer = ownLayers.reduce((deepest, layer) => (layerIndex(layer) > layerIndex(deepest) ? layer : deepest))
     const routeLift = liftOf(routeLayer)
     const points = item.points.map(point => shift(point, routeLift))
     const endpoints = [item.points[0]!, item.points.at(-1)!]
     const lifts = endpoints.flatMap((point, index) => {
       const ownLift = liftOf(ownLayers[index]!)
-      return ownLift === routeLift
-        ? []
-        : [{ from: shift(point, ownLift), to: shift(point, routeLift) }]
+      return ownLift === routeLift ? [] : [{ from: shift(point, ownLift), to: shift(point, routeLift) }]
     })
     return {
       ...item,

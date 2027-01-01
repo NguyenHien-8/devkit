@@ -1,10 +1,12 @@
-import { nearestProject } from '../../projects.ts'
 import path from 'node:path'
+import { nearestProject } from '../../projects.ts'
 
 /** The go command leaves out test files, testdata, and each directory or file whose name starts with "." or "_". */
 function ignoredByGo(file: string): boolean {
-  return file.endsWith('_test.go') || file.split('/').some(part =>
-    part === 'testdata' || part.startsWith('.') || part.startsWith('_'))
+  return (
+    file.endsWith('_test.go') ||
+    file.split('/').some(part => part === 'testdata' || part.startsWith('.') || part.startsWith('_'))
+  )
 }
 
 /** The module directories and Go files among `files` that the go command reads, relative to the same folder. */

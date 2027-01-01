@@ -1,7 +1,12 @@
 import { isReservedDocument } from '../infrastructure/architecture-path.ts'
 
 export function kebabCase(name: string): string {
-  return name.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)?.join('-') ?? ''
+  return (
+    name
+      .toLowerCase()
+      .match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)
+      ?.join('-') ?? ''
+  )
 }
 
 /** A part gets its id from its name, so a name needs a letter or a digit. */

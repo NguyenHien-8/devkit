@@ -126,18 +126,29 @@ function revisionOption(revision: WebRevision, current: boolean): string {
 }
 
 /** `held` is the commit id the edited field holds, '' for the working tree, or undefined when it holds nothing yet. */
-export function revisionOptions(revisions: WebPayload['revisions'], held: string | undefined, query = '', workingTree = true): string {
+export function revisionOptions(
+  revisions: WebPayload['revisions'],
+  held: string | undefined,
+  query = '',
+  workingTree = true,
+): string {
   const filter = query.trim().toLocaleLowerCase()
-  const tree = workingTree && 'current working tree'.includes(filter)
-    ? `<button class="anchored-option revision-option" type="button" data-revision="" aria-current="${held === ''}"><span class="revision-subject">Current working tree</span></button>` : ''
-  const matches = revisions.filter(revision => `${revision.id} ${revision.subject} ${revision.body}`.toLocaleLowerCase().includes(filter))
-  return tree + matches.map(revision => revisionOption(revision, revision.id === held)).join('')
-    || '<div class="revision-notice">No matching revisions</div>'
+  const tree =
+    workingTree && 'current working tree'.includes(filter)
+      ? `<button class="anchored-option revision-option" type="button" data-revision="" aria-current="${held === ''}"><span class="revision-subject">Current working tree</span></button>`
+      : ''
+  const matches = revisions.filter(revision =>
+    `${revision.id} ${revision.subject} ${revision.body}`.toLocaleLowerCase().includes(filter),
+  )
+  return (
+    tree + matches.map(revision => revisionOption(revision, revision.id === held)).join('') ||
+    '<div class="revision-notice">No matching revisions</div>'
+  )
 }
 
 /** What a field shows of its revision: the commit message, and the short name a narrow header shows instead. */
 function revisionLabel(revision: WebRevision | null): string {
-  const name = revision === null ? 'Working tree' : revision.tag ?? revision.shortId
+  const name = revision === null ? 'Working tree' : (revision.tag ?? revision.shortId)
   return `<span class="revision-message">${escaped(revision?.subject ?? 'Current working tree')}</span><span class="revision-name">${escaped(name)}</span><span class="chevron" aria-hidden="true"></span>`
 }
 
@@ -149,7 +160,8 @@ const versus = '<span class="revision-vs">vs.</span>'
 
 /** One field while browsing; start and destination around "vs." while comparing. */
 export function revisionFields(payload: WebPayload): string {
-  return payload.comparison === undefined ? revisionField('revision', payload.revision)
+  return payload.comparison === undefined
+    ? revisionField('revision', payload.revision)
     : revisionField('from', payload.comparison.from) + versus + revisionField('to', payload.revision)
 }
 
@@ -159,8 +171,10 @@ export function pendingPairFields(destination: WebRevision | null): string {
 }
 
 export function snapshotNotice(revision: WebRevision | null): string {
-  const metadata = revision === null ? '<strong>Current working tree</strong>'
-    : `<strong>${escaped(revision.subject)}</strong><span class="revision-meta"><code>${revision.shortId}</code><time datetime="${revision.date}">${revision.date}</time></span>${revision.body === '' ? '' : `<p>${escaped(revision.body)}</p>`}`
+  const metadata =
+    revision === null
+      ? '<strong>Current working tree</strong>'
+      : `<strong>${escaped(revision.subject)}</strong><span class="revision-meta"><code>${revision.shortId}</code><time datetime="${revision.date}">${revision.date}</time></span>${revision.body === '' ? '' : `<p>${escaped(revision.body)}</p>`}`
   return `<div class="revision-snapshot">${metadata}</div><div class="revision-notice">No other revisions are available in this static DevKit Architecture.</div>`
 }
 
@@ -193,11 +207,15 @@ export const revisionProjectsCss = `
  * project, so the field's list offers the projects: each entry opens its project with the commit list open.
  */
 export function revisionProjectControl(projects: readonly RevisionProject[], historyIcon: string): string {
-  const options = projects.map(project =>
-    `<a class="anchored-option revision-option" href="${escaped(project.href)}"><span class="revision-subject">${escaped(project.title)}</span><span class="revision-meta"><code>${escaped(project.path)}</code></span></a>`).join('')
+  const options = projects
+    .map(
+      project =>
+        `<a class="anchored-option revision-option" href="${escaped(project.href)}"><span class="revision-subject">${escaped(project.title)}</span><span class="revision-meta"><code>${escaped(project.path)}</code></span></a>`,
+    )
+    .join('')
   return `<details class="time-machine"><summary id="revision" class="chrome-field" aria-label="Revision">${historyIcon}<span class="revision-field">${revisionLabel(null)}</span><span class="revision-prompt">Choose a project…</span></summary><div class="anchored-popover animated revision-menu">${options}</div></details>`
 }
 
-export function revisionControl(payload: WebPayload, icons: { history: string, loader: string }): string {
+export function revisionControl(payload: WebPayload, icons: { history: string; loader: string }): string {
   return `<div class="time-machine"><div id="revision" class="chrome-field" role="group" aria-label="Revision">${icons.history}${icons.loader}<span class="revision-fields">${revisionFields(payload)}</span><input class="revision-search" type="search" aria-label="Find revision by commit ID or message" autocomplete="off" spellcheck="false" hidden><span class="revision-compare" hidden>or<button type="button" data-action="compare">compare 2 revisions</button></span></div><div class="anchored-popover animated revision-menu" hidden><div class="revision-error revision-notice" role="alert" hidden></div><div class="revision-results"></div></div><button id="end-comparison" class="chrome-button" type="button" aria-label="End comparison" title="End comparison" hidden>×</button></div>`
 }

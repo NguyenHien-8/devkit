@@ -2,7 +2,7 @@ import type { AnnotatedElement, CodeReference } from '../../model/types.ts'
 import { NESTED_CONTENT_PAD } from './forces.ts'
 import { PAD } from './grid.ts'
 import { compareNames } from './name-order.ts'
-import { ROUTE_UNIT, portSideCells } from './route/space.ts'
+import { portSideCells, ROUTE_UNIT } from './route/space.ts'
 import type { BuildingFloor, IslandKind, Shape } from './types.ts'
 
 /** Plane pixels per cell: the roof text is laid out in these units and projected with the roof. */
@@ -96,11 +96,11 @@ export function roofIconSlot(
 
 /** Roof insets and line spacing grow with the title size. */
 export function textPadding(size: number): number {
-  return Math.ceil(size * ROOF_PAD / ROOF_FONT)
+  return Math.ceil((size * ROOF_PAD) / ROOF_FONT)
 }
 
 export function textLineHeight(size: number): number {
-  return Math.ceil(size * ROOF_LINE_HEIGHT / ROOF_FONT)
+  return Math.ceil((size * ROOF_LINE_HEIGHT) / ROOF_FONT)
 }
 
 /** Plane-pixel depth of the leader, gap and external surface name. */
@@ -167,9 +167,7 @@ function rangeShare(value: number | undefined, range: MeasureRange): number | un
 }
 
 function rangeOf(values: number[]): MeasureRange {
-  return values.length === 0
-    ? { min: 0, max: 0 }
-    : { min: Math.min(...values), max: Math.max(...values) }
+  return values.length === 0 ? { min: 0, max: 0 } : { min: Math.min(...values), max: Math.max(...values) }
 }
 
 /** Project ranges for the three file dimensions, taken only from observed component evidence. */
@@ -177,13 +175,17 @@ export function fileMeasureRanges(elements: readonly AnnotatedElement[]): FileMe
   const components = elements.filter(element => element.kind === 'component' && element.origin === 'observed')
   const code = components.flatMap(element => element.code)
   return {
-    filesPerComponent: rangeOf(components.flatMap(element => {
-      const count = new Set(element.code.map(reference => reference.file)).size
-      return count === 0 ? [] : [count]
-    })),
-    lines: rangeOf(code.flatMap(reference => reference.lines === undefined ? [] : [reference.lines])),
-    dependencies: rangeOf(code.flatMap(reference => reference.dependencies === undefined ? [] : [reference.dependencies])),
-    dependents: rangeOf(code.flatMap(reference => reference.dependents === undefined ? [] : [reference.dependents])),
+    filesPerComponent: rangeOf(
+      components.flatMap(element => {
+        const count = new Set(element.code.map(reference => reference.file)).size
+        return count === 0 ? [] : [count]
+      }),
+    ),
+    lines: rangeOf(code.flatMap(reference => (reference.lines === undefined ? [] : [reference.lines]))),
+    dependencies: rangeOf(
+      code.flatMap(reference => (reference.dependencies === undefined ? [] : [reference.dependencies])),
+    ),
+    dependents: rangeOf(code.flatMap(reference => (reference.dependents === undefined ? [] : [reference.dependents]))),
   }
 }
 
@@ -214,27 +216,35 @@ function grouped<T>(items: readonly T[], count: number): T[][] {
 }
 
 function compareFileArea(left: MeasuredFile, right: MeasuredFile): number {
-  return right.footprint.w * right.footprint.d - left.footprint.w * left.footprint.d
-    || right.footprint.w - left.footprint.w
-    || right.footprint.d - left.footprint.d
-    || compareNames(left.file, right.file)
+  return (
+    right.footprint.w * right.footprint.d - left.footprint.w * left.footprint.d ||
+    right.footprint.w - left.footprint.w ||
+    right.footprint.d - left.footprint.d ||
+    compareNames(left.file, right.file)
+  )
 }
 
 /** Compress every unique source file into one to five nested visible floors. */
-export function floorsOf(code: readonly CodeReference[], ranges: FileMeasureRanges, base: { w: number; d: number }): BuildingFloor[] {
+export function floorsOf(
+  code: readonly CodeReference[],
+  ranges: FileMeasureRanges,
+  base: { w: number; d: number },
+): BuildingFloor[] {
   const files = new Map<string, CodeReference>()
   for (const reference of code) {
     if (!files.has(reference.file)) files.set(reference.file, reference)
   }
-  const measured: MeasuredFile[] = [...files.values()].map(reference => ({
-    file: reference.file,
-    fileType: fileTypeOf(reference.file),
-    heightUnits: heightUnitsOf(reference.lines, ranges.lines),
-    footprint: {
-      w: base.w + areaUnitsOf(reference.dependents, ranges.dependents),
-      d: base.d + areaUnitsOf(reference.dependencies, ranges.dependencies),
-    },
-  })).sort(compareFileArea)
+  const measured: MeasuredFile[] = [...files.values()]
+    .map(reference => ({
+      file: reference.file,
+      fileType: fileTypeOf(reference.file),
+      heightUnits: heightUnitsOf(reference.lines, ranges.lines),
+      footprint: {
+        w: base.w + areaUnitsOf(reference.dependents, ranges.dependents),
+        d: base.d + areaUnitsOf(reference.dependencies, ranges.dependencies),
+      },
+    }))
+    .sort(compareFileArea)
   if (measured.length === 0) return []
   const floors = grouped(measured, visibleFloorCount(measured.length, ranges.filesPerComponent)).map(group => ({
     files: group.map(file => file.file),
@@ -274,7 +284,12 @@ export const curved = (shape: Shape): boolean => shape.kind === 'round' || shape
  * The name's block on a roof in plane pixels: the longest line with ROOF_PAD around it, one ROOF_LINE_HEIGHT per line.
  * With an icon the block also holds the icon's box: before the first line, or above the name when `above` is set.
  */
-export function roofBlock(lines: readonly string[], size = ROOF_FONT, icon = false, above = false): { w: number; d: number } {
+export function roofBlock(
+  lines: readonly string[],
+  size = ROOF_FONT,
+  icon = false,
+  above = false,
+): { w: number; d: number } {
   const padding = textPadding(size)
   const text = { w: Math.max(...lines.map(line => textWidth(line, size))), d: lines.length * textLineHeight(size) }
   const slot = icon ? roofIconSlot(lines, size, above) : { lead: 0, drop: 0 }

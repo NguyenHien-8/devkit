@@ -1,6 +1,6 @@
-import { newPart, withoutPlace, withSurface } from '../../edit.ts'
 import { kebabCase } from '../../../../shared/naming.ts'
 import type { PlannedPart } from '../../../model/types.ts'
+import { newPart, withoutPlace, withSurface } from '../../edit.ts'
 import { partsOnMap } from '../draft/parts-tree.ts'
 import { newSurfaces } from './ground.ts'
 import { difference, isUsable, mapOfAlone, rectOf } from './pieces.ts'
@@ -9,7 +9,9 @@ import type { Step, Version } from './session.ts'
 /** The groups that a component can join where it stands: those of today and of this draft in its container. */
 export function groupsBeside({ parentId }: PlannedPart, version: Version): { id: string; title: string }[] {
   const { draft, world } = version
-  return partsOnMap(world, draft).filter(({ id, kind, parent }) => kind === 'group' && parent === parentId && isUsable(version, id))
+  return partsOnMap(world, draft).filter(
+    ({ id, kind, parent }) => kind === 'group' && parent === parentId && isUsable(version, id),
+  )
 }
 
 /**
@@ -20,7 +22,8 @@ export function intoGroup(part: PlannedPart, name: string, version: Version, nex
   const { parentId } = part
   if (name === '') return draft => withoutPlace(withSurface(draft, part.id, { parentId }), part.id)
   const known = groupsBeside(part, version).find(({ title }) => kebabCase(title) === kebabCase(name))
-  if (known !== undefined) return draft => withoutPlace(withSurface(draft, part.id, { parentId, group: known.id }), part.id)
+  if (known !== undefined)
+    return draft => withoutPlace(withSurface(draft, part.id, { parentId, group: known.id }), part.id)
 
   const { system, container } = newSurfaces(nextId)
   const group = newPart(nextId(), { kind: 'group', external: false, title: name }, container.id)
@@ -29,8 +32,14 @@ export function intoGroup(part: PlannedPart, name: string, version: Version, nex
   const { sheet } = version
   const corner = difference(difference(rectOf(sheet, part.id), inside), rectOf(sheet, parentId!))
   return draft => {
-    const next = withSurface({ ...draft, parts: [...draft.parts, { ...group, parentId }] }, part.id, { parentId, group: group.id })
-    const places = { [group.id]: [corner.gx, corner.gy], [part.id]: [inside.gx, inside.gy] } satisfies Record<string, [number, number]>
+    const next = withSurface({ ...draft, parts: [...draft.parts, { ...group, parentId }] }, part.id, {
+      parentId,
+      group: group.id,
+    })
+    const places = { [group.id]: [corner.gx, corner.gy], [part.id]: [inside.gx, inside.gy] } satisfies Record<
+      string,
+      [number, number]
+    >
     return { ...next, places: { ...next.places, ...places } }
   }
 }

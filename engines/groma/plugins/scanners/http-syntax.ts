@@ -12,14 +12,29 @@ export interface Node {
   getStart(): number
   getSourceFile(): SourceFile
 }
-export interface SourceFile extends Node { fileName: string }
-export interface TextNode extends Node { text: string }
-export interface Wrapped extends Node { expression: Node }
+export interface SourceFile extends Node {
+  fileName: string
+}
+export interface TextNode extends Node {
+  text: string
+}
+export interface Wrapped extends Node {
+  expression: Node
+}
 /** A call expression: the callee and the arguments it passes. */
-export interface Call extends Node { expression: Node; arguments: readonly Node[] }
-interface Binary extends Node { operatorToken: { kind: number } }
-interface Property extends Node { name?: Node }
-interface ObjectLiteral extends Node { properties: readonly Property[] }
+export interface Call extends Node {
+  expression: Node
+  arguments: readonly Node[]
+}
+interface Binary extends Node {
+  operatorToken: { kind: number }
+}
+interface Property extends Node {
+  name?: Node
+}
+interface ObjectLiteral extends Node {
+  properties: readonly Property[]
+}
 
 /** The wrappers that leave a value as it is. */
 export interface WrapperCompiler {
@@ -59,8 +74,13 @@ export type Held = { node: Node } | 'absent' | 'unseen' | 'unknown'
 
 /** Parentheses, `as`, `satisfies`, `!` and a type assertion, which change no value. */
 export function wrapper(ts: WrapperCompiler, node: Node): node is Wrapped {
-  return ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)
-    || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)
+  return (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isTypeAssertionExpression(node)
+  )
 }
 
 /** The expression inside parentheses, `as`, `satisfies`, `!` and a type assertion, which change no value. */
@@ -109,10 +129,13 @@ export function urlText(ts: SyntaxCompiler, node: Node): boolean {
 }
 
 /** Collect nested calls in source order using the compiler that created these nodes. */
-export function sourceCalls<N, C extends N>(ts: {
-  isCallExpression(node: N): node is C
-  forEachChild(node: N, visit: (child: N) => void): void
-}, sources: readonly N[]): C[] {
+export function sourceCalls<N, C extends N>(
+  ts: {
+    isCallExpression(node: N): node is C
+    forEachChild(node: N, visit: (child: N) => void): void
+  },
+  sources: readonly N[],
+): C[] {
   const calls: C[] = []
   const visit = (node: N): void => {
     if (ts.isCallExpression(node)) calls.push(node)

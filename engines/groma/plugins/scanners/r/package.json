@@ -9,18 +9,36 @@
     "scanner": {
       "id": "r",
       "entry": "./src/index.ts",
-      "include": ["**/*.[Rr]", "**/DESCRIPTION"],
-      "exclude": ["tests/", "test/", "revdep/", "renv/", "packrat/", "RcppExports.R"],
+      "include": [
+        "**/*.[Rr]",
+        "**/DESCRIPTION"
+      ],
+      "exclude": [
+        "tests/",
+        "test/",
+        "revdep/",
+        "renv/",
+        "packrat/",
+        "RcppExports.R"
+      ],
       "discovery": {
-        "technologies": ["r"],
-        "rules": [{
-          "type": "file",
-          "files": ["**/*.[Rr]"],
-          "technology": "r",
-          "kind": "language",
-          "declaration": "R source; syntax analysis without executing R"
-        }],
-        "compatibility": { "groma": ">=0.6.6" }
+        "technologies": [
+          "r"
+        ],
+        "rules": [
+          {
+            "type": "file",
+            "files": [
+              "**/*.[Rr]"
+            ],
+            "technology": "r",
+            "kind": "language",
+            "declaration": "R source; syntax analysis without executing R"
+          }
+        ],
+        "compatibility": {
+          "groma": ">=0.6.6"
+        }
       }
     }
   },

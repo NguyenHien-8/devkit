@@ -1,10 +1,15 @@
 import type { ArchitectureFindingInstance } from '../../../model/types.ts'
-import { node } from '../../../visualization/web/atoms/text.ts'
 import { chromeButton } from '../../../visualization/web/atoms/button.ts'
+import { node } from '../../../visualization/web/atoms/text.ts'
 import { highlightedLine } from '../../../visualization/web/source/highlight.ts'
 import type { ComparedLine } from './model.ts'
 
-export function choice(label: string, entries: [string, string][], value: string, change: (value: string) => void): HTMLSelectElement {
+export function choice(
+  label: string,
+  entries: [string, string][],
+  value: string,
+  change: (value: string) => void,
+): HTMLSelectElement {
   const select = node('select')
   select.setAttribute('aria-label', label)
   for (const [id, title] of entries) {
@@ -37,7 +42,10 @@ export function sourceColumn(
   column.append(code)
   if (owner !== undefined) {
     const actions = node('div', '', 'duplicate-actions')
-    for (const [label, source] of [['Open source', true], ['Show on map', false]] as const) {
+    for (const [label, source] of [
+      ['Open source', true],
+      ['Show on map', false],
+    ] as const) {
       const button = chromeButton(label)
       button.addEventListener('click', () => open(source))
       actions.append(button)

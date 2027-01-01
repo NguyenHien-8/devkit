@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test'
-
-import { writes } from '../../src/features/authoring/authoring.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import { draftTree, type TreePart } from '../../src/features/drafts/web/draft/parts-tree.ts'
 import { okfFixtureRoot, withFixture } from '../../tests/support/helpers.ts'
@@ -38,20 +37,34 @@ function rows(parts: readonly TreePart[], depth = 0): string[] {
 
 test.concurrent('the tree of a draft has each part once with its text, on its surface below the only system, and an approved one counts the discovered components', async () => {
   await withFixture(okfFixtureRoot, async root => {
-    const { id } = await writes.draft(root, page) as StructuralResult
+    const { id } = (await writes.draft(root, page)) as StructuralResult
     const read = async () => {
       const world = await loadAnnotatedArchitecture(root)
       return rows(draftTree(world.drafts.find(draft => draft.id === id)!, world))
     }
     expect(await read()).toEqual([
-      'api: Takes ratings', '  api-commerce', '    orders', '    discounts', '  badges: Shows what a customer earned',
-      'backstage', '  report', 'editor', 'spam-check',
+      'api: Takes ratings',
+      '  api-commerce',
+      '    orders',
+      '    discounts',
+      '  badges: Shows what a customer earned',
+      'backstage',
+      '  report',
+      'editor',
+      'spam-check',
     ])
 
     await writes.approve(root, { id })
     expect(await read()).toEqual([
-      'api 1/3: Takes ratings', '  api-commerce 1/2', '    orders', '    discounts', '  badges: Shows what a customer earned',
-      'backstage 0/1', '  report', 'editor', 'spam-check',
+      'api 1/3: Takes ratings',
+      '  api-commerce 1/2',
+      '    orders',
+      '    discounts',
+      '  badges: Shows what a customer earned',
+      'backstage 0/1',
+      '  report',
+      'editor',
+      'spam-check',
     ])
   })
 })

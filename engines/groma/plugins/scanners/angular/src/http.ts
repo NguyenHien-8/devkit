@@ -1,17 +1,30 @@
-import { sourceCalls } from '../../http-syntax.ts'
 import type { ScanHttpRequest } from '@groma/scanner'
 import ts from 'typescript'
 import { classicChecker } from '../../http-checker.ts'
+import { sourceCalls } from '../../http-syntax.ts'
 import { requestUrl, type UrlPart } from '../../http-url.ts'
-import { declarationOf, heldAt, heldParts, methodName, urlContext, urlParts, type UrlContext } from '../../http-values.ts'
+import {
+  declarationOf,
+  heldAt,
+  heldParts,
+  methodName,
+  type UrlContext,
+  urlContext,
+  urlParts,
+} from '../../http-values.ts'
 import { angularImport } from './directives.ts'
 
 const CLIENT = '@angular/common/http'
 
 /** The HttpClient methods that take the URL first. */
 const METHODS = new Map([
-  ['get', 'GET'], ['post', 'POST'], ['put', 'PUT'], ['patch', 'PATCH'],
-  ['delete', 'DELETE'], ['head', 'HEAD'], ['options', 'OPTIONS'],
+  ['get', 'GET'],
+  ['post', 'POST'],
+  ['put', 'PUT'],
+  ['patch', 'PATCH'],
+  ['delete', 'DELETE'],
+  ['head', 'HEAD'],
+  ['options', 'OPTIONS'],
 ])
 
 function injectsClient(initializer: ts.Expression | undefined, checker: ts.TypeChecker): boolean {
@@ -22,8 +35,9 @@ function injectsClient(initializer: ts.Expression | undefined, checker: ts.TypeC
 }
 
 function declaredClient(type: ts.TypeNode | undefined, checker: ts.TypeChecker): boolean {
-  return type !== undefined && ts.isTypeReferenceNode(type)
-    && angularImport(type.typeName, checker, 'HttpClient', CLIENT)
+  return (
+    type !== undefined && ts.isTypeReferenceNode(type) && angularImport(type.typeName, checker, 'HttpClient', CLIENT)
+  )
 }
 
 /**
@@ -32,7 +46,7 @@ function declaredClient(type: ts.TypeNode | undefined, checker: ts.TypeChecker):
  * nothing, since any object can have a `get`.
  */
 async function isHttpClient(context: UrlContext, checker: ts.TypeChecker, node: ts.Expression): Promise<boolean> {
-  const declaration = await declarationOf(context, node) as ts.Declaration | undefined
+  const declaration = (await declarationOf(context, node)) as ts.Declaration | undefined
   if (declaration === undefined) return false
   if (ts.isParameter(declaration)) return declaredClient(declaration.type, checker)
   if (ts.isPropertyDeclaration(declaration) || ts.isVariableDeclaration(declaration)) {
@@ -42,12 +56,21 @@ async function isHttpClient(context: UrlContext, checker: ts.TypeChecker, node: 
 }
 
 /** A request's method, its URL as text and the holes the source computes, and the node whose operation sends it. */
-interface ClientCall { method?: string; parts: UrlPart[]; sender: ts.Node }
+interface ClientCall {
+  method?: string
+  parts: UrlPart[]
+  sender: ts.Node
+}
 
 /** The method and URL of one client call; `request` names its method first. */
-async function clientCall(context: UrlContext, checker: ts.TypeChecker, call: ts.CallExpression): Promise<ClientCall | undefined> {
+async function clientCall(
+  context: UrlContext,
+  checker: ts.TypeChecker,
+  call: ts.CallExpression,
+): Promise<ClientCall | undefined> {
   const callee = call.expression
-  if (!ts.isPropertyAccessExpression(callee) || !await isHttpClient(context, checker, callee.expression)) return undefined
+  if (!ts.isPropertyAccessExpression(callee) || !(await isHttpClient(context, checker, callee.expression)))
+    return undefined
   const method = METHODS.get(callee.name.text)
   if (method !== undefined) {
     const url = call.arguments[0]
@@ -65,19 +88,34 @@ async function clientCall(context: UrlContext, checker: ts.TypeChecker, call: ts
  * `httpResource(() => url)` or `httpResource(() => ({ url, method }))`: the function that returns the request is the
  * operation that sends it. Without a method the resource sends GET.
  */
-async function resourceCall(context: UrlContext, checker: ts.TypeChecker, call: ts.CallExpression): Promise<ClientCall | undefined> {
+async function resourceCall(
+  context: UrlContext,
+  checker: ts.TypeChecker,
+  call: ts.CallExpression,
+): Promise<ClientCall | undefined> {
   const factory = call.arguments[0]
-  if (!angularImport(call.expression, checker, 'httpResource', CLIENT) || !factory || !ts.isArrowFunction(factory) || ts.isBlock(factory.body)) return undefined
+  if (
+    !angularImport(call.expression, checker, 'httpResource', CLIENT) ||
+    !factory ||
+    !ts.isArrowFunction(factory) ||
+    ts.isBlock(factory.body)
+  )
+    return undefined
   const returned = await heldAt(context, factory.body)
-  const request = typeof returned === 'string' ? undefined : returned.node as ts.Expression
+  const request = typeof returned === 'string' ? undefined : (returned.node as ts.Expression)
   if (!request || !ts.isObjectLiteralExpression(request)) {
     return { method: 'GET', parts: await urlParts(context, factory.body), sender: factory.body }
   }
   const url = await heldAt(context, request, 'url')
   const method = await heldAt(context, request, 'method')
   if (url === 'absent') return undefined
-  const stated = method === 'absent' ? 'GET' : typeof method === 'string' ? undefined : await methodName(context, method.node)
-  return { ...(stated === undefined ? {} : { method: stated }), parts: await heldParts(context, url), sender: factory.body }
+  const stated =
+    method === 'absent' ? 'GET' : typeof method === 'string' ? undefined : await methodName(context, method.node)
+  return {
+    ...(stated === undefined ? {} : { method: stated }),
+    parts: await heldParts(context, url),
+    sender: factory.body,
+  }
 }
 
 /**
@@ -95,10 +133,14 @@ export async function angularHttpRequests(
   const calls = sourceCalls<ts.Node, ts.CallExpression>(ts, sources)
   const requests: ScanHttpRequest[] = []
   for (const call of calls) {
-    const request = await clientCall(context, checker, call) ?? await resourceCall(context, checker, call)
+    const request = (await clientCall(context, checker, call)) ?? (await resourceCall(context, checker, call))
     const operation = request === undefined ? undefined : operationOf(request.sender)
     if (request === undefined || operation === undefined) continue
-    requests.push({ operation, ...(request.method === undefined ? {} : { method: request.method }), ...requestUrl(request.parts) })
+    requests.push({
+      operation,
+      ...(request.method === undefined ? {} : { method: request.method }),
+      ...requestUrl(request.parts),
+    })
   }
   return requests
 }

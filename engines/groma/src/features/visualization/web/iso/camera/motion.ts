@@ -35,8 +35,12 @@ export function createCameraMotion(initial: Camera) {
   }
 
   return {
-    get current() { return current },
-    get target() { return target },
+    get current() {
+      return current
+    },
+    get target() {
+      return target
+    },
     move(to: Camera, now: number, animate: boolean) {
       glide = undefined
       target = to
@@ -49,11 +53,14 @@ export function createCameraMotion(initial: Camera) {
       if (amount === 0) framingFrom = current
       target = to
       transition = undefined
-      current = amount === 1 ? to : {
-        k: framingFrom.k + (to.k - framingFrom.k) * amount,
-        x: framingFrom.x + (to.x - framingFrom.x) * amount,
-        y: framingFrom.y + (to.y - framingFrom.y) * amount,
-      }
+      current =
+        amount === 1
+          ? to
+          : {
+              k: framingFrom.k + (to.k - framingFrom.k) * amount,
+              x: framingFrom.x + (to.x - framingFrom.x) * amount,
+              y: framingFrom.y + (to.y - framingFrom.y) * amount,
+            }
     },
     /** Carries the camera on at a released drag's velocity until it slows to a stop; any move or frame replaces it. */
     glide(velocity: Point, now: number) {
@@ -104,8 +111,12 @@ export function createCameraAnimator(initial: Camera, paint: () => void, approac
    */
   const track = (to: Camera): void => start(to, false)
   return {
-    get current() { return motion.current },
-    get target() { return motion.target },
+    get current() {
+      return motion.current
+    },
+    get target() {
+      return motion.target
+    },
     frame(to: Camera, amount: number) {
       stopFrame()
       motion.frame(to, amount)

@@ -19,7 +19,8 @@ const SEGMENT_GROUP = '{/'
 /** Route syntax that is not literal text. */
 const SYNTAX = /[:*(){}?+]/
 /** A pattern that matches within one segment: digits, word characters, classes of those and quantifiers. */
-const ONE_SEGMENT = /^(?:\^|\$|\\[dw]|[A-Za-z0-9_-]|\[(?:\\[dw]|[A-Za-z0-9_]-[A-Za-z0-9_]|[A-Za-z0-9_-])+\]|[+*?|]|\{\d+(?:,\d*)?\}|\(\?:|[()])+$/
+const ONE_SEGMENT =
+  /^(?:\^|\$|\\[dw]|[A-Za-z0-9_-]|\[(?:\\[dw]|[A-Za-z0-9_]-[A-Za-z0-9_]|[A-Za-z0-9_-])+\]|[+*?|]|\{\d+(?:,\d*)?\}|\(\?:|[()])+$/
 /** A pattern that matches whatever remains of the path. */
 const REMAINDER = new Set(['.*', '.+'])
 
@@ -31,11 +32,11 @@ function remainder(name = '*'): HttpEndpointSegment {
 function placeholder(match: RegExpExecArray, last: boolean): HttpEndpointSegment | undefined {
   const [, name, round, curly, optional] = match
   const pattern = round ?? curly
-  if (pattern === undefined) return { kind: 'parameter', name: name!, ...(optional ? { optional: true } : {}) }
+  if (pattern === undefined) return { kind: 'parameter', name: name, ...(optional ? { optional: true } : {}) }
   // A request path cannot tell `/files` from `/files/`, so a remainder claims at least one segment.
-  if (REMAINDER.has(pattern)) return last ? { kind: 'catch-all', name: name! } : undefined
+  if (REMAINDER.has(pattern)) return last ? { kind: 'catch-all', name: name } : undefined
   if (!ONE_SEGMENT.test(pattern)) return undefined
-  return { kind: 'parameter', name: name!, ...(optional ? { optional: true } : {}), constrained: true }
+  return { kind: 'parameter', name: name, ...(optional ? { optional: true } : {}), constrained: true }
 }
 
 /** One segment, or undefined when it may span segments or its syntax states nothing certain. */
@@ -51,7 +52,7 @@ function segment(part: string, last: boolean, bareWildcard: boolean): HttpEndpoi
   // Text mixed with placeholders, such as `talk-:id`, accepts only some segments.
   const first = FIRST_PLACEHOLDER.exec(part)
   if (first === null || /[*(){}?+]/.test(part) || !pathText.test(part)) return undefined
-  return { kind: 'parameter', name: first[1]!, constrained: true }
+  return { kind: 'parameter', name: first[1], constrained: true }
 }
 
 /**
@@ -66,7 +67,8 @@ export function endpointPath(pattern: string, bareWildcard = false): HttpEndpoin
   if (group !== null) {
     const path = endpointPath(pattern.slice(0, group.index), bareWildcard)
     const optional: HttpEndpointSegment = group[0].includes('*')
-      ? { kind: 'catch-all', name: group[1]!, optional: true } : { kind: 'parameter', name: group[1]!, optional: true }
+      ? { kind: 'catch-all', name: group[1], optional: true }
+      : { kind: 'parameter', name: group[1], optional: true }
     return path.at(-1)?.kind === 'catch-all' ? path : [...path, optional]
   }
   const opening = pattern.indexOf(SEGMENT_GROUP)
@@ -90,7 +92,7 @@ export function endpointPath(pattern: string, bareWildcard = false): HttpEndpoin
  */
 export function blockedPath(prefix: string): HttpEndpointSegment[] {
   const path = endpointPath(prefix)
-  return [...path.at(-1)?.kind === 'catch-all' ? path.slice(0, -1) : path, remainder()]
+  return [...(path.at(-1)?.kind === 'catch-all' ? path.slice(0, -1) : path), remainder()]
 }
 
 /** The literal text a route states before anything it computes, up to its last whole segment. */

@@ -28,7 +28,10 @@ export function mapColors(background?: string): MapColors {
   const light = background !== undefined && brightness(background) > 0.5
   const { paper, ink, muted, line, colors } = bundledTheme(light ? 'light' : 'dark')!.palette
   return {
-    ink, muted, line, elements: colors,
+    ink,
+    muted,
+    line,
+    elements: colors,
     accent: light ? GROMA_ACCENT_ON_LIGHT : GROMA_ACCENT_ON_TINTS,
     paper: background ?? paper,
     open: background === undefined ? RGBA.fromHex(paper) : RGBA.defaultBackground(),

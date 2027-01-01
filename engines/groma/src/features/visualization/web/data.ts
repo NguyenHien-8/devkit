@@ -1,13 +1,13 @@
-import type { PluginSettings, PluginSettingsAction } from '../../settings/plugins/settings-model.ts'
 import type { SavedAsset } from '../../../shared/assets.ts'
 import type { AddInput, EditArchitectureInput, RemoveInput } from '../../authoring/authoring.ts'
 import type { ApproveDraftInput, StoreDrawingInput } from '../../drafts/store.ts'
 import type { WorkItemDetails } from '../../model/types.ts'
-import { PUBLISHED_EVENT, PUBLISHED_VERSION_EVENT } from './payload.ts'
-import type { WebBootPayload, WebDelivery, WebPayload, WebRevision, WebWorkPayload } from './payload.ts'
+import type { PluginSettings, PluginSettingsAction } from '../../settings/plugins/settings-model.ts'
+import type { TaskDiffPayload } from '../shared/source/diff.ts'
 import type { SourcePayload } from '../shared/source/read.ts'
 import type { CodeFile } from '../shared/source/structure.ts'
-import type { TaskDiffPayload } from '../shared/source/diff.ts'
+import type { WebBootPayload, WebDelivery, WebPayload, WebRevision, WebWorkPayload } from './payload.ts'
+import { PUBLISHED_EVENT, PUBLISHED_VERSION_EVENT } from './payload.ts'
 
 export interface WebDataSource {
   // The two plugin settings functions are present only when the server runs the project's scanners.
@@ -29,10 +29,7 @@ export interface WebDataSource {
   remove?(input: RemoveInput): Promise<void>
   edit?(input: EditArchitectureInput): Promise<void>
   uploadAsset?(file: File): Promise<SavedAsset>
-  subscribe(handlers: {
-    world(payload: WebPayload): void
-    work(payload: WebWorkPayload): void
-  }): { close(): void }
+  subscribe(handlers: { world(payload: WebPayload): void; work(payload: WebWorkPayload): void }): { close(): void }
 }
 
 export async function responseJson<T>(path: string, input?: unknown): Promise<T> {
@@ -50,7 +47,7 @@ async function post(path: string, body: unknown): Promise<Response> {
   })
   if (!response.ok) {
     const message = response.headers.get('Content-Type')?.includes('application/json')
-      ? (await response.json() as { message: string }).message
+      ? ((await response.json()) as { message: string }).message
       : await response.text()
     throw new Error(message)
   }
@@ -64,7 +61,7 @@ async function send(path: string, body: unknown): Promise<void> {
 /** Posts a write that adds a record and resolves to the new record's id, which the server answers with. */
 async function sendForId(path: string, body: unknown): Promise<string> {
   const response = await post(path, body)
-  const { id } = await response.json() as { id: string }
+  const { id } = (await response.json()) as { id: string }
   return id
 }
 
@@ -107,9 +104,9 @@ const liveWriters: Pick<WebDataSource, 'approve' | 'add' | 'remove' | 'edit' | '
 
 function liveDataSource(delivery: Extract<WebDelivery, { kind: 'live' }>): WebDataSource {
   return {
-    ...delivery.readOnly ? {} : liveWriters,
-    ...delivery.readOnly || delivery.isCombined ? {} : { storeDrawing: input => sendForId('draw', input) },
-    ...delivery.hasPluginSettings ? livePluginSettings : {},
+    ...(delivery.readOnly ? {} : liveWriters),
+    ...(delivery.readOnly || delivery.isCombined ? {} : { storeDrawing: input => sendForId('draw', input) }),
+    ...(delivery.hasPluginSettings ? livePluginSettings : {}),
     readRevisions() {
       return responseJson('revisions.json')
     },
@@ -130,7 +127,9 @@ function liveDataSource(delivery: Extract<WebDelivery, { kind: 'live' }>): WebDa
     },
     subscribe(handlers) {
       const events = new EventSource('events')
-      events.addEventListener('plugin-settings', event => this.onPluginSettings?.(JSON.parse(event.data) as PluginSettings))
+      events.addEventListener('plugin-settings', event =>
+        this.onPluginSettings?.(JSON.parse(event.data) as PluginSettings),
+      )
       events.addEventListener('world', event => {
         handlers.world(JSON.parse(event.data) as WebPayload)
       })
@@ -194,12 +193,16 @@ function publishedDataSource(boot: WebBootPayload): WebDataSource {
         const generation = (event as CustomEvent<number>).detail
         if (generation <= snapshot.generation || loadingSnapshot) return
         loadingSnapshot = true
-        load(`snapshot.js?${generation}`, () => { loadingSnapshot = false })
+        load(`snapshot.js?${generation}`, () => {
+          loadingSnapshot = false
+        })
       }
       const poll = (): void => {
         if (checking) return
         checking = true
-        load(`version.js?${Date.now()}`, () => { checking = false })
+        load(`version.js?${Date.now()}`, () => {
+          checking = false
+        })
       }
       window.addEventListener(PUBLISHED_EVENT, receive)
       window.addEventListener(PUBLISHED_VERSION_EVENT, receiveVersion)
@@ -217,8 +220,11 @@ function publishedDataSource(boot: WebBootPayload): WebDataSource {
 
 function publishedView(boot: WebBootPayload, revision?: string, from?: string) {
   if (boot.delivery.kind !== 'published') throw new Error('Published snapshot unavailable')
-  const view = boot.delivery.views.find(({ payload }) => payload.revision?.id === revision
-    && (payload.comparison === undefined ? undefined : payload.comparison.from?.id ?? '') === from)
+  const view = boot.delivery.views.find(
+    ({ payload }) =>
+      payload.revision?.id === revision &&
+      (payload.comparison === undefined ? undefined : (payload.comparison.from?.id ?? '')) === from,
+  )
   if (view === undefined) throw new Error('This revision is not available in this static DevKit Architecture')
   return view
 }

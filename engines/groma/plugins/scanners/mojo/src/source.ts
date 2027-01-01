@@ -10,7 +10,14 @@ export interface MojoSource {
 }
 
 const typeDeclarations = new Set(['class_definition', 'trait_definition'])
-const deferred = new Set(['decorated_definition', 'function_definition', 'class_definition', 'trait_definition', 'lambda', 'generator_expression'])
+const deferred = new Set([
+  'decorated_definition',
+  'function_definition',
+  'class_definition',
+  'trait_definition',
+  'lambda',
+  'generator_expression',
+])
 
 function declaration(node: Node): Node {
   return node.type === 'decorated_definition' ? node.childForFieldName('definition')! : node
@@ -67,9 +74,14 @@ function calls(node: Node, operation: string, output: ScanInvocation[]): void {
     return
   }
   if (node.type === 'call') {
-    output.push({ source: operation, targets: [], unresolved: true,
-      line: node.startPosition.row + 1, position: node.startIndex,
-      member: callableName(node.childForFieldName('function')) })
+    output.push({
+      source: operation,
+      targets: [],
+      unresolved: true,
+      line: node.startPosition.row + 1,
+      position: node.startIndex,
+      member: callableName(node.childForFieldName('function')),
+    })
   }
   for (const child of node.namedChildren) calls(child, operation, output)
 }

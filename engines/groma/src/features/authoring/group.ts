@@ -1,22 +1,8 @@
 import { renderFrontmatter } from 'comark/render'
-
-import { checkEdit, type EditValues } from './authoring-conflict.ts'
-import type { StructuralResult } from './curate.ts'
+import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
+import { kebabCase, requireText } from '../../shared/naming.ts'
 import { elementLink } from '../model/element-links.ts'
 import { resolveGroups } from '../model/group-model.ts'
-import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import {
-  parsedDocument,
-  readDocument,
-  recordText,
-  removeDocument,
-  type MeaningChanges,
-  withMeaning,
-  writeDocument,
-} from '../okf/markdown-emitter.ts'
-import { kebabCase, requireText } from '../../shared/naming.ts'
-import { GROUP_TYPE } from '../okf/okf-profile.ts'
-import { freeId } from '../okf/record-ids.ts'
 import type {
   ArchitectureElement,
   ArchitectureGroup,
@@ -24,6 +10,19 @@ import type {
   ArchitectureRecords,
   PlannedPart,
 } from '../model/types.ts'
+import {
+  type MeaningChanges,
+  parsedDocument,
+  readDocument,
+  recordText,
+  removeDocument,
+  withMeaning,
+  writeDocument,
+} from '../okf/markdown-emitter.ts'
+import { GROUP_TYPE } from '../okf/okf-profile.ts'
+import { freeId } from '../okf/record-ids.ts'
+import { checkEdit, type EditValues } from './authoring-conflict.ts'
+import type { StructuralResult } from './curate.ts'
 
 /** What a group write reads: the stored documents, the elements their links name, and the groups they resolve to. */
 export interface GroupContext {
@@ -39,7 +38,11 @@ export interface GroupWrite {
   source: string
 }
 
-export function groupContext(repositoryRoot: string, records: ArchitectureRecords, model: ArchitectureModel): GroupContext {
+export function groupContext(
+  repositoryRoot: string,
+  records: ArchitectureRecords,
+  model: ArchitectureModel,
+): GroupContext {
   return { repositoryRoot, records, model, groups: resolveGroups(records.groups, model) }
 }
 
@@ -63,7 +66,10 @@ function withMembers(source: string, sourceFilename: string, members: readonly A
   const after = nextHeading === -1 ? '' : stored.slice(nextHeading)
   const links = members.map(member => `- ${elementLink(sourceFilename, member)}`)
   const section = links.length === 0 ? '' : `${MEMBERS}\n\n${links.join('\n')}`
-  return `${[before, section, after].map(part => part.trim()).filter(part => part !== '').join('\n\n')}\n`
+  return `${[before, section, after]
+    .map(part => part.trim())
+    .filter(part => part !== '')
+    .join('\n\n')}\n`
 }
 
 function membersOf(context: GroupContext, group: ArchitectureGroup): ArchitectureElement[] {
@@ -74,14 +80,19 @@ function membersOf(context: GroupContext, group: ArchitectureGroup): Architectur
 export async function leavingWrites(context: GroupContext, componentIds: readonly string[]): Promise<GroupWrite[]> {
   const leaving = new Set(componentIds)
   const left = context.groups.filter(group => group.memberIds.some(id => leaving.has(id)))
-  return Promise.all(left.map(async group => ({
-    sourceFilename: group.sourceFilename,
-    source: withMembers(
-      await recordText(context.repositoryRoot, context.records.groups.find(record => record.sourceFilename === group.sourceFilename)!),
-      group.sourceFilename,
-      membersOf(context, group).filter(member => !leaving.has(member.id)),
-    ),
-  })))
+  return Promise.all(
+    left.map(async group => ({
+      sourceFilename: group.sourceFilename,
+      source: withMembers(
+        await recordText(
+          context.repositoryRoot,
+          context.records.groups.find(record => record.sourceFilename === group.sourceFilename)!,
+        ),
+        group.sourceFilename,
+        membersOf(context, group).filter(member => !leaving.has(member.id)),
+      ),
+    })),
+  )
 }
 
 /**
@@ -97,7 +108,10 @@ async function joiningWrites(
   if (joining.length === 0) return []
   const source = await readDocument(context.repositoryRoot, group.sourceFilename)
   return [
-    ...await leavingWrites(context, joining.map(component => component.id)),
+    ...(await leavingWrites(
+      context,
+      joining.map(component => component.id),
+    )),
     {
       sourceFilename: group.sourceFilename,
       source: withMembers(source, group.sourceFilename, [...membersOf(context, group), ...joining]),
@@ -108,13 +122,13 @@ async function joiningWrites(
 /** Validate the resulting group documents before applying any change. */
 export async function writeGroups(context: GroupContext, writes: readonly GroupWrite[]): Promise<void> {
   const written = new Set(writes.map(write => write.sourceFilename))
-  const changed = await Promise.all(writes.map(async ({ sourceFilename, source }) => ({
-    ...await parsedDocument(sourceFilename, source), markdown: source,
-  })))
-  const documents = [
-    ...context.records.groups.filter(document => !written.has(document.sourceFilename)),
-    ...changed,
-  ]
+  const changed = await Promise.all(
+    writes.map(async ({ sourceFilename, source }) => ({
+      ...(await parsedDocument(sourceFilename, source)),
+      markdown: source,
+    })),
+  )
+  const documents = [...context.records.groups.filter(document => !written.has(document.sourceFilename)), ...changed]
   resolveGroups(documents, context.model)
   for (const write of writes) await writeDocument(context.repositoryRoot, write.sourceFilename, write.source)
 }
@@ -152,27 +166,42 @@ export interface AddGroupInput {
 
 /** The group of this title that already lists a component of this container. */
 function groupTitled(context: GroupContext, title: string, containerId: string | null): ArchitectureGroup | undefined {
-  return context.groups.find(group => group.title === title
-    && membersOf(context, group).some(member => member.parentId === containerId))
+  return context.groups.find(
+    group => group.title === title && membersOf(context, group).some(member => member.parentId === containerId),
+  )
 }
 
 /** The record of a new group: its wording and look, and the components it lists. */
 function newGroupRecord(
   repositoryRoot: string,
-  { id, title, overview = '', ...meaning }: { id: string; title: string } & Pick<GroupMeaning, 'description' | 'overview' | 'addTags' | 'color' | 'icon'>,
+  {
+    id,
+    title,
+    overview = '',
+    ...meaning
+  }: { id: string; title: string } & Pick<GroupMeaning, 'description' | 'overview' | 'addTags' | 'color' | 'icon'>,
   members: readonly ArchitectureElement[],
 ): GroupWrite {
   const sourceFilename = GromaFileSystem.open(repositoryRoot).sourceFilename(`groups/${id}.md`)
   const prose = overview.trim() === '' ? '' : `\n${overview.trim()}\n`
-  const source = withMeaning(`---\n${renderFrontmatter({ type: GROUP_TYPE, title, groma: { id } })}\n---\n${prose}`, meaning)
+  const source = withMeaning(
+    `---\n${renderFrontmatter({ type: GROUP_TYPE, title, groma: { id } })}\n---\n${prose}`,
+    meaning,
+  )
   return { sourceFilename, source: withMembers(source, sourceFilename, members) }
 }
 
 /** Creates the group that a draft planned, when the first of its components is built. Its id was free when the draft planned it. */
 export async function createPlannedGroup(
-  context: GroupContext, { id, title, description, overview, tags, color, icon }: PlannedPart, member: ArchitectureElement,
+  context: GroupContext,
+  { id, title, description, overview, tags, color, icon }: PlannedPart,
+  member: ArchitectureElement,
 ): Promise<string> {
-  const record = newGroupRecord(context.repositoryRoot, { id, title, description, overview, addTags: tags?.join(','), color, icon }, [member])
+  const record = newGroupRecord(
+    context.repositoryRoot,
+    { id, title, description, overview, addTags: tags?.join(','), color, icon },
+    [member],
+  )
   await writeGroups(context, [record])
   return record.sourceFilename
 }
@@ -199,13 +228,27 @@ async function groupingWrites(context: GroupContext, input: AddGroupInput): Prom
   const existing = groupTitled(context, title, containerId)
   if (existing !== undefined) {
     if (input.description !== undefined || input.overview !== undefined) {
-      throw new Error(`group ${existing.id} already has this name; devkit architecture edit ${existing.id} changes its description and overview`)
+      throw new Error(
+        `group ${existing.id} already has this name; devkit architecture edit ${existing.id} changes its description and overview`,
+      )
     }
     return { id: existing.id, created: [], changed: await joiningWrites(context, existing, members), members }
   }
   const id = freeId(context.records, context.model, `${containerId}-${title}`)
-  const created = newGroupRecord(context.repositoryRoot, { id, title, description: input.description, overview: input.overview }, members)
-  return { id, created: [created], changed: await leavingWrites(context, members.map(member => member.id)), members }
+  const created = newGroupRecord(
+    context.repositoryRoot,
+    { id, title, description: input.description, overview: input.overview },
+    members,
+  )
+  return {
+    id,
+    created: [created],
+    changed: await leavingWrites(
+      context,
+      members.map(member => member.id),
+    ),
+    members,
+  }
 }
 
 /**
@@ -234,7 +277,9 @@ export type GroupMeaning = Pick<MeaningChanges, (typeof groupFields)[number]>
 
 /** Updates the group's wording, tags and appearance while preserving its id and members. */
 export async function editGroup(
-  context: GroupContext, group: ArchitectureGroup, input: GroupMeaning & { original?: EditValues },
+  context: GroupContext,
+  group: ArchitectureGroup,
+  input: GroupMeaning & { original?: EditValues },
 ): Promise<string> {
   // Only the group's fields reach the document, whatever else the edit carries.
   const changes: GroupMeaning = {}
@@ -251,15 +296,20 @@ export async function editGroup(
 }
 
 /** Puts a component in the group with this id, or takes it out of its group when no id is given. */
-export async function assignGroup(context: GroupContext, componentId: string, groupId: string | undefined): Promise<StructuralResult> {
+export async function assignGroup(
+  context: GroupContext,
+  componentId: string,
+  groupId: string | undefined,
+): Promise<StructuralResult> {
   const component = requireComponent(context.model, componentId)
   const group = groupId === undefined ? undefined : context.groups.find(candidate => candidate.id === groupId)
   if (groupId !== undefined && group === undefined) {
     throw new Error(`unknown group "${groupId}"; devkit architecture add group <name> <ids...> creates one`)
   }
-  const writes = group === undefined
-    ? await leavingWrites(context, [component.id])
-    : await joiningWrites(context, group, [component])
+  const writes =
+    group === undefined
+      ? await leavingWrites(context, [component.id])
+      : await joiningWrites(context, group, [component])
   await writeGroups(context, writes)
   return writeResult(component.id, [], writes, [component])
 }

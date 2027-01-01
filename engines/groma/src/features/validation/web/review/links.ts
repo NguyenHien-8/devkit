@@ -41,7 +41,11 @@ export function paintLinkIssues(
     const article = node('article', '', 'link-issue')
     const summary = node('div')
     if (row.projectTitle) summary.append(node('span', row.projectTitle))
-    summary.append(node('h3', row.description), endpoint('From', row.source, row.sourceIssue), endpoint('To', row.target, row.targetIssue))
+    summary.append(
+      node('h3', row.description),
+      endpoint('From', row.source, row.sourceIssue),
+      endpoint('To', row.target, row.targetIssue),
+    )
     article.append(summary)
     if (open) {
       const actions = node('div', '', 'link-actions')
@@ -57,8 +61,11 @@ export function paintLinkIssues(
   for (const { flow, source, target } of world.unresolvedFlowSteps ?? []) {
     const article = node('article', '', 'link-issue')
     const summary = node('div')
-    summary.append(node('h3', `Flow · ${flow}`), node('code', `${source} → ${target}`),
-      node('span', 'Restore the relationship or update the flow with devkit architecture edit.', 'link-warning'))
+    summary.append(
+      node('h3', `Flow · ${flow}`),
+      node('code', `${source} → ${target}`),
+      node('span', 'Restore the relationship or update the flow with devkit architecture edit.', 'link-warning'),
+    )
     article.append(summary)
     rows.append(article)
   }

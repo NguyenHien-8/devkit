@@ -1,11 +1,10 @@
-import { clamp } from './grid.ts'
 import { PEOPLE_ISLAND } from '../../model/shared-islands.ts'
 import type { AnnotatedRelationship } from '../../model/types.ts'
-import { MARGIN, translate, unionRects } from './grid.ts'
+import { clamp, MARGIN, translate, unionRects } from './grid.ts'
 import { nameBand, nameCells } from './measure.ts'
 import { compareNames } from './name-order.ts'
-import type { CellRect, Placement } from './types.ts'
 import { connectionCounts, portSideCells, routeReach } from './route/space.ts'
+import type { CellRect, Placement } from './types.ts'
 
 const SURFACE_INSET = 2
 const UNIT_GAP = 3
@@ -37,14 +36,13 @@ function islandMembership(placement: Placement): {
 } {
   const slabIsland = new Map(placement.slabs.map(slab => [slab.representationId, slab.island]))
   return {
-    buildingIsland: new Map(placement.buildings.map(building => [
-      building.representationId,
-      slabIsland.get(building.surface) ?? building.surface,
-    ])),
-    zoneIsland: new Map(placement.zones.map(zone => [
-      zone.key,
-      slabIsland.get(zone.parent) ?? zone.parent,
-    ])),
+    buildingIsland: new Map(
+      placement.buildings.map(building => [
+        building.representationId,
+        slabIsland.get(building.surface) ?? building.surface,
+      ]),
+    ),
+    zoneIsland: new Map(placement.zones.map(zone => [zone.key, slabIsland.get(zone.parent) ?? zone.parent])),
   }
 }
 
@@ -97,8 +95,7 @@ function connections(
     connection.alignmentY += targetOffset - sourceOffset
     grouped.set(key, connection)
   }
-  return [...grouped.values()]
-    .sort((a, b) => compareNames(a.source, b.source) || compareNames(a.target, b.target))
+  return [...grouped.values()].sort((a, b) => compareNames(a.source, b.source) || compareNames(a.target, b.target))
 }
 
 function incomingWeight(id: string, flow: readonly Connection[]): number {
@@ -148,11 +145,15 @@ export function containerFlow(
   ])
   const flow = connections(relationships, ownerByElement, rects)
   const unitIds = new Set(units.map(unit => unit.representationId))
-  const entries = [...new Set(flow.flatMap(connection => {
-    if (connection.source === PEOPLE_ISLAND && unitIds.has(connection.target)) return [connection.target]
-    if (connection.target === PEOPLE_ISLAND && unitIds.has(connection.source)) return [connection.source]
-    return []
-  }))].sort((a, b) => {
+  const entries = [
+    ...new Set(
+      flow.flatMap(connection => {
+        if (connection.source === PEOPLE_ISLAND && unitIds.has(connection.target)) return [connection.target]
+        if (connection.target === PEOPLE_ISLAND && unitIds.has(connection.source)) return [connection.source]
+        return []
+      }),
+    ),
+  ].sort((a, b) => {
     const left = units.find(unit => unit.representationId === a)!
     const right = units.find(unit => unit.representationId === b)!
     return left.rect.gy - right.rect.gy || compareNames(a, b)
@@ -163,19 +164,26 @@ export function containerFlow(
   // Only an entry-reachable intermediate container can turn packing into columns.
   const onward = flow.filter(connection => reached.has(connection.source) && !entryIds.has(connection.source))
   const core = [...units]
-    .filter(unit => !entryIds.has(unit.representationId)
-      && onward.some(connection => connection.target === unit.representationId))
-    .sort((a, b) => incomingWeight(b.representationId, flow) - incomingWeight(a.representationId, flow)
-      || compareNames(a.representationId, b.representationId))[0]
+    .filter(
+      unit =>
+        !entryIds.has(unit.representationId) && onward.some(connection => connection.target === unit.representationId),
+    )
+    .sort(
+      (a, b) =>
+        incomingWeight(b.representationId, flow) - incomingWeight(a.representationId, flow) ||
+        compareNames(a.representationId, b.representationId),
+    )[0]
   if (!core) return null
-  const mediatorIds = new Set(units
-    .map(unit => unit.representationId)
-    .filter(id => !entryIds.has(id) && id !== core.representationId))
-  const mediators = [...mediatorIds].sort((a, b) =>
-    mediatorScore(b, mediatorIds, flow) - mediatorScore(a, mediatorIds, flow)
-    || units.find(unit => unit.representationId === a)!.rect.gy
-      - units.find(unit => unit.representationId === b)!.rect.gy
-    || compareNames(a, b))
+  const mediatorIds = new Set(
+    units.map(unit => unit.representationId).filter(id => !entryIds.has(id) && id !== core.representationId),
+  )
+  const mediators = [...mediatorIds].sort(
+    (a, b) =>
+      mediatorScore(b, mediatorIds, flow) - mediatorScore(a, mediatorIds, flow) ||
+      units.find(unit => unit.representationId === a)!.rect.gy -
+        units.find(unit => unit.representationId === b)!.rect.gy ||
+      compareNames(a, b),
+  )
   return {
     entries,
     mediators,
@@ -194,9 +202,8 @@ function connectedCentreY(
   let total = 0
   let weight = 0
   for (const connection of flow) {
-    const partner = connection.source === id
-      ? connection.target
-      : connection.target === id ? connection.source : undefined
+    const partner =
+      connection.source === id ? connection.target : connection.target === id ? connection.source : undefined
     if (!partner || !partners.has(partner)) continue
     const rect = positions.get(partner)
     if (!rect) continue
@@ -235,10 +242,11 @@ function composeSystem(
   if (!flow || flow.mediators.length === 0) return 0
   const island = placement.islands.find(candidate => candidate.key === systemIsland)!
   const originalWidth = island.rect.w
-  const units = new Map(placement.slabs
-    .filter(slab => slab.island === systemIsland)
-    .map(slab => [slab.representationId, slab]))
-  const demand = flow.connections.filter(connection => units.has(connection.source) || units.has(connection.target))
+  const units = new Map(
+    placement.slabs.filter(slab => slab.island === systemIsland).map(slab => [slab.representationId, slab]),
+  )
+  const demand = flow.connections
+    .filter(connection => units.has(connection.source) || units.has(connection.target))
     .reduce((count, connection) => count + connection.weight, 0)
   const ownPorts = connectionCounts(relationships).get(island.key) ?? 0
   const portSide = Math.ceil(portSideCells(ownPorts))
@@ -263,12 +271,14 @@ function composeSystem(
   const coreX = mediatorX + mediatorWidth + columnGap
 
   const entryIds = new Set(flow.entries)
-  const preferred = mediators.reduce((result, mediator) => {
-    const connected = connectedCentreY(mediator.representationId, entryIds, flow.connections, positions)
-    return { total: result.total + connected.total, weight: result.weight + connected.weight }
-  }, { total: 0, weight: 0 })
-  const mediatorHeight = mediators.reduce((total, unit) => total + unit.rect.d, 0)
-    + unitGap * (mediators.length - 1)
+  const preferred = mediators.reduce(
+    (result, mediator) => {
+      const connected = connectedCentreY(mediator.representationId, entryIds, flow.connections, positions)
+      return { total: result.total + connected.total, weight: result.weight + connected.weight }
+    },
+    { total: 0, weight: 0 },
+  )
+  const mediatorHeight = mediators.reduce((total, unit) => total + unit.rect.d, 0) + unitGap * (mediators.length - 1)
   const currentCentre = mediators.reduce((total, unit) => total + centre(unit.rect).y, 0) / mediators.length
   const preferredCentre = preferred.weight > 0 ? preferred.total / preferred.weight : currentCentre
   let mediatorY = clamp(preferredCentre - mediatorHeight / 2, innerTop, innerBottom - mediatorHeight)
@@ -297,7 +307,11 @@ function composeSystem(
   const dx = island.rect.gx + inset - occupied.gx
   const dy = island.rect.gy + inset - occupied.gy
   for (const [id, rect] of positions) positions.set(id, translate(rect, dx, dy))
-  island.rect.w = Math.max(occupied.w + 2 * inset, nameCells('island', island.name, island.element?.icon !== undefined), portSide)
+  island.rect.w = Math.max(
+    occupied.w + 2 * inset,
+    nameCells('island', island.name, island.element?.icon !== undefined),
+    portSide,
+  )
   island.rect.d = Math.max(occupied.d + 2 * inset + nameBand('island'), portSide)
   applyPositions(placement, units, positions)
   return island.rect.w - originalWidth

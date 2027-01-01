@@ -7,7 +7,12 @@ export const DOWN = 2
 export const LEFT = 3
 export const DIRECTIONS = [UP, RIGHT, DOWN, LEFT] as const
 
-const STEPS: readonly Point[] = [{ x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }]
+const STEPS: readonly Point[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+]
 
 export function opposite(direction: number): number {
   return (direction + 2) % 4

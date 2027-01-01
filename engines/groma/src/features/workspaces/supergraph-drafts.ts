@@ -1,14 +1,19 @@
-import { readDraftRecords } from '../okf/architecture-reader.ts'
+import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { currentParts } from '../drafts/names.ts'
 import { withPartIds } from '../drafts/part-ids.ts'
 import { draftsIn, recordHolders, type StoredDrafts } from '../drafts/stored-drafts.ts'
 import { resolveGroups } from '../model/group-model.ts'
-import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
+import type {
+  AnnotatedRelationship,
+  ArchitectureDraft,
+  ArchitectureRecords,
+  FilesystemAccessHandler,
+} from '../model/types.ts'
+import { readDraftRecords } from '../okf/architecture-reader.ts'
 import type { LoadedSlice } from './supergraph.ts'
 import { readSuperprojectFlowDocuments } from './supergraph-flows.ts'
 import { sliceQualifiedFile, sliceQualifiedId } from './supergraph-id.ts'
 import { aliasedSuperElements, type LoadedSuperproject } from './supergraph-links.ts'
-import type { AnnotatedRelationship, ArchitectureDraft, ArchitectureRecords, FilesystemAccessHandler } from '../model/types.ts'
 
 /*
  * Drafts on a combined map. A mounted project's drafts name the parts of that project. A superproject's drafts name
@@ -18,18 +23,24 @@ import type { AnnotatedRelationship, ArchitectureDraft, ArchitectureRecords, Fil
 type DraftProject = Pick<LoadedSlice, 'key' | 'title' | 'domainTitle'>
 
 /** Names a draft on the combined map after the project that stores its page. `shown` gives the map's id of each part. */
-function qualifyDraft({ key, title, domainTitle }: DraftProject, draft: ArchitectureDraft, shown: (id: string) => string): ArchitectureDraft {
+function qualifyDraft(
+  { key, title, domainTitle }: DraftProject,
+  draft: ArchitectureDraft,
+  shown: (id: string) => string,
+): ArchitectureDraft {
   return {
     ...withPartIds(draft, shown),
     id: sliceQualifiedId(key, draft.id),
     sourceFilename: sliceQualifiedFile(key, draft.sourceFilename),
-    ...(key === 'root' ? {} : { project: { projectKey: key, projectTitle: title, ...(domainTitle === undefined ? {} : { domainTitle }) } }),
+    ...(key === 'root'
+      ? {}
+      : { project: { projectKey: key, projectTitle: title, ...(domainTitle === undefined ? {} : { domainTitle }) } }),
   }
 }
 
 /** The ids of the people a draft plans. The combined map shows a person once, under the same id in every project. */
 function plannedPeople(draft: ArchitectureDraft): string[] {
-  return draft.parts.flatMap(part => part.state === 'planned' && part.kind === 'actor' ? part.id : [])
+  return draft.parts.flatMap(part => (part.state === 'planned' && part.kind === 'actor' ? part.id : []))
 }
 
 /** The drafts of a mounted project that mounts none itself, already read against its own architecture. */
@@ -37,20 +48,23 @@ export function sliceDrafts(slice: LoadedSlice): ArchitectureDraft[] {
   const people = slice.model.elements.filter(element => element.kind === 'actor').map(element => element.id)
   return slice.model.drafts.map(draft => {
     const shared = new Set([...people, ...plannedPeople(draft)])
-    return qualifyDraft(slice, draft, id => shared.has(id) ? id : sliceQualifiedId(slice.key, id))
+    return qualifyDraft(slice, draft, id => (shared.has(id) ? id : sliceQualifiedId(slice.key, id)))
   })
 }
 
 /** What a superproject stores itself. One without an architecture of its own still stores flows and drafts. */
 export async function superprojectRecords(
-  { key, root }: LoadedSuperproject, slices: readonly LoadedSlice[], onFilesystemAccess?: FilesystemAccessHandler,
+  { key, root }: LoadedSuperproject,
+  slices: readonly LoadedSlice[],
+  onFilesystemAccess?: FilesystemAccessHandler,
 ): Promise<ArchitectureRecords> {
   const own = slices.find(slice => slice.key === key)
   if (own !== undefined) return own.records
   const filesystem = GromaFileSystem.find(root)
   if (filesystem === undefined) return { documents: [], flows: [], groups: [], drafts: [] }
   return {
-    documents: [], groups: [],
+    documents: [],
+    groups: [],
     flows: await readSuperprojectFlowDocuments(filesystem, onFilesystemAccess),
     drafts: await readDraftRecords(filesystem, onFilesystemAccess),
   }
@@ -82,11 +96,15 @@ export function superprojectStoredDrafts(
 }
 
 /** The drafts of a superproject. The parts that exist have the combined map's ids already; its new parts are its own. */
-export function superprojectDrafts({ key }: LoadedSuperproject, slices: readonly LoadedSlice[], stored: StoredDrafts): ArchitectureDraft[] {
+export function superprojectDrafts(
+  { key }: LoadedSuperproject,
+  slices: readonly LoadedSlice[],
+  stored: StoredDrafts,
+): ArchitectureDraft[] {
   const project: DraftProject = slices.find(slice => slice.key === key) ?? { key, title: key }
   return draftsIn(stored).map(draft => {
     const people = new Set(plannedPeople(draft))
-    const planned = new Set(draft.parts.flatMap(part => part.state === 'planned' ? part.id : []))
-    return qualifyDraft(project, draft, id => planned.has(id) && !people.has(id) ? sliceQualifiedId(key, id) : id)
+    const planned = new Set(draft.parts.flatMap(part => (part.state === 'planned' ? part.id : [])))
+    return qualifyDraft(project, draft, id => (planned.has(id) && !people.has(id) ? sliceQualifiedId(key, id) : id))
   })
 }

@@ -37,6 +37,24 @@ export async function revision(root: string, signal: AbortSignal = new AbortCont
 	return checkoutState(root, signal);
 }
 
+// Use the same checkout as revision(). Include untracked candidates for dirty
+// local work, but never infer the denominator from imported modules.
+export async function sourcePaths(root: string, signal: AbortSignal) {
+	const output = await execute(
+		root,
+		[localGit(), "ls-files", "-t", "--cached", "--deleted", "--others", "--exclude-standard", "-z", "--", "."],
+		signal,
+		readOnlyGitEnvironment,
+	);
+	signal.throwIfAborted();
+	if (output.exitCode || output.incomplete || output.stdout.includes("\ufffd"))
+		throw new Error("Cannot inventory Git sources.");
+	// A tracked file deleted only in the worktree has both cached and removed entries.
+	const entries = output.stdout.split("\0").filter(Boolean);
+	const removed = new Set(entries.filter((entry) => entry.startsWith("R ")).map((entry) => entry.slice(2)));
+	return entries.map((entry) => entry.slice(2)).filter((path) => !removed.has(path));
+}
+
 // Used only to compare the rest of a checkout after updating the authoritative Task.
 // Full revision and reuse eligibility always come from the unfiltered check.
 export async function revisionOutsideTask(root: string, taskFile: string, signal = new AbortController().signal) {
@@ -205,6 +223,12 @@ export async function inputs(
 		".editorconfig",
 		".gitignore",
 	];
+	for (const directory of ["engines/groma", "engines/groma/plugins"]) {
+		if (!existsSync(join(root, directory, "package.json"))) continue;
+		for (const name of ["package.json", "tsconfig.json", "bun.lock", "bunfig.toml", ".gitignore"])
+			paths.push(`${directory}/${name}`);
+		if (existsSync(join(root, directory, "node_modules"))) reasons.add("installed-dependencies");
+	}
 	if (check === "test") {
 		if (file) paths.push(file);
 		for (const pass of selection?.passes ?? []) paths.push(...pass.files.map((path) => "./" + path));
@@ -241,7 +265,7 @@ export async function inputs(
 			}
 		}
 	}
-	const configs = ["tsconfig.json", "biome.json", "biome.jsonc", "bunfig.toml"];
+	const configs = paths.filter((path) => /(?:^|\/)(?:tsconfig\.json|biome\.jsonc?|bunfig\.toml)$/.test(path));
 	const visited = new Set<string>();
 	for (const path of configs) {
 		signal?.throwIfAborted();
@@ -249,11 +273,11 @@ export async function inputs(
 		visited.add(path);
 		try {
 			const text = await core.fs.readProjectFileText(path);
-			const parsed = path === "bunfig.toml" ? Bun.TOML.parse(text) : Bun.JSONC.parse(text);
+			const parsed = path.endsWith("bunfig.toml") ? Bun.TOML.parse(text) : Bun.JSONC.parse(text);
 			if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid configuration.");
 			const config: Record<string, unknown> = { ...parsed };
 			const references: unknown[] = [config.extends];
-			if (path === "bunfig.toml") {
+			if (path.endsWith("bunfig.toml")) {
 				references.push(config.preload);
 				if (config.test !== undefined) {
 					if (!config.test || typeof config.test !== "object") throw new Error("Invalid test configuration.");

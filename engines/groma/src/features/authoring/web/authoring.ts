@@ -1,7 +1,14 @@
 import type { StoreDrawingInput } from '../../drafts/store.ts'
 import type { AnnotatedArchitectureModel } from '../../model/types.ts'
 import type { WebDataSource } from '../../visualization/web/data.ts'
-import type { DraftWrites, FlowWrites, GroupWrites, PaneWrites, RelationWrites, SelectionWrites } from '../../visualization/web/organisms/writes.ts'
+import type {
+  DraftWrites,
+  FlowWrites,
+  GroupWrites,
+  PaneWrites,
+  RelationWrites,
+  SelectionWrites,
+} from '../../visualization/web/organisms/writes.ts'
 
 export interface AuthoringDependencies {
   /** True on the current revision of a live map, the only place writes are offered. */
@@ -45,7 +52,9 @@ export function createAuthoring(data: WebDataSource, deps: AuthoringDependencies
     if (add !== undefined && members.every(member => member.kind === 'component')) {
       writes.components = {
         // The group's id is not used: the pane returns to the selection of several.
-        onGroup: async name => { await add({ thing: 'group', name, members: [...ids] }) },
+        onGroup: async name => {
+          await add({ thing: 'group', name, members: [...ids] })
+        },
         onCombine: survivor => edit({ id: survivor, combine: ids.filter(id => id !== survivor) }),
       }
     }
@@ -58,8 +67,10 @@ export function createAuthoring(data: WebDataSource, deps: AuthoringDependencies
    * while the write ran: the pane then reads what it shows.
    */
   function readPane(created?: string): void {
-    const shown = created !== undefined && deps.live()
-      && deps.world().elements.some(element => element.representationId === created)
+    const shown =
+      created !== undefined &&
+      deps.live() &&
+      deps.world().elements.some(element => element.representationId === created)
     if (shown) deps.select(created)
     else deps.repaint()
   }
@@ -69,23 +80,29 @@ export function createAuthoring(data: WebDataSource, deps: AuthoringDependencies
     if (!deps.live() || selectedId === undefined || hasNoRecord(selectedId)) return {}
     return {
       onRead: readPane,
-      ...(add === undefined ? {} : {
-        // Resolves to the new component's id once the map shows it, so that the pane can select it.
-        onAddComponent: async input => {
-          const id = await add({ thing: 'component', parent: selectedId, ...input })
-          // The component is stored by now. A failed read must not report the write as failed, or a second
-          // press of Add would store it twice. The live update brings the world later.
-          await deps.showStoredWorld().catch(() => {})
-          return id
-        },
-      }),
+      ...(add === undefined
+        ? {}
+        : {
+            // Resolves to the new component's id once the map shows it, so that the pane can select it.
+            onAddComponent: async input => {
+              const id = await add({ thing: 'component', parent: selectedId, ...input })
+              // The component is stored by now. A failed read must not report the write as failed, or a second
+              // press of Add would store it twice. The live update brings the world later.
+              await deps.showStoredWorld().catch(() => {})
+              return id
+            },
+          }),
       ...(remove === undefined ? {} : { onRemove: () => remove({ id: selectedId }) }),
-      ...(edit === undefined ? {} : {
-        onEdit: (input, original) => edit({ id: selectedId, ...input, original }),
-        parents: deps.world().elements.filter(element => element.kind === 'container' && element.draft === undefined)
-          .map(element => ({ id: element.id, title: element.title }))
-          .sort((left, right) => left.title.localeCompare(right.title) || left.id.localeCompare(right.id)),
-      }),
+      ...(edit === undefined
+        ? {}
+        : {
+            onEdit: (input, original) => edit({ id: selectedId, ...input, original }),
+            parents: deps
+              .world()
+              .elements.filter(element => element.kind === 'container' && element.draft === undefined)
+              .map(element => ({ id: element.id, title: element.title }))
+              .sort((left, right) => left.title.localeCompare(right.title) || left.id.localeCompare(right.id)),
+          }),
     }
   }
 
@@ -114,7 +131,9 @@ export function createAuthoring(data: WebDataSource, deps: AuthoringDependencies
     if (!deps.live()) return {}
     return {
       onRead: deps.repaint,
-      ...(edit === undefined ? {} : { onEdit: (input, original) => edit({ id: source, relation: target, ...input, original }) }),
+      ...(edit === undefined
+        ? {}
+        : { onEdit: (input, original) => edit({ id: source, relation: target, ...input, original }) }),
       // A relationship's id is its position among the relationships. Once one is removed that id names
       // another relationship, so the selection is emptied instead of following it.
       ...(remove === undefined ? {} : { onRemove: () => remove({ id: source, relation: target }).then(deps.deselect) }),
@@ -122,11 +141,14 @@ export function createAuthoring(data: WebDataSource, deps: AuthoringDependencies
   }
 
   /** Resolves to the draft's id once the page has the stored map. It is stored by then, also when that read fails. */
-  const storeDrawing = store === undefined ? undefined : async (input: StoreDrawingInput): Promise<string> => {
-    const id = await store(input)
-    await deps.showStoredWorld().catch(() => {})
-    return id
-  }
+  const storeDrawing =
+    store === undefined
+      ? undefined
+      : async (input: StoreDrawingInput): Promise<string> => {
+          const id = await store(input)
+          await deps.showStoredWorld().catch(() => {})
+          return id
+        }
 
   return { paneWrites, relationWrites, groupWrites, flowWrites, draftWrites, selectionWrites, storeDrawing }
 }

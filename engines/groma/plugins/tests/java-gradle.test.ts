@@ -6,8 +6,8 @@ import manifest from '../../plugins/scanners/java/package.json'
 import { gradleProjects, readGradleScript, withGradleDiagnostics } from '../../plugins/scanners/java/src/gradle.ts'
 import { readJavaInput } from '../../plugins/scanners/java/src/java-input.ts'
 import { reconcileScanObservations } from '../../src/app/core.ts'
-import { formatScanReport } from '../../src/features/scanning/scanner.ts'
 import { scannerFiles, scannerSelection } from '../../src/features/scanning/runtime/modules/selection.ts'
+import { formatScanReport } from '../../src/features/scanning/scanner.ts'
 
 async function repository(fixture: string): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-gradle-'))
@@ -30,16 +30,28 @@ test.concurrent('Groovy settings include projects whose literal source sets and 
   const root = await repository('java-gradle-groovy')
   try {
     const found = await gradleProjects(root, await javaFiles(root))
-    expect(found.directories.map(directory => path.relative(root, directory)).sort()).toEqual(['', 'app', path.join('libs', 'core')])
+    expect(found.directories.map(directory => path.relative(root, directory)).sort()).toEqual([
+      '',
+      'app',
+      path.join('libs', 'core'),
+    ])
     expect(found.diagnostics.map(diagnostic => diagnostic.file).sort()).toEqual(['app/build.gradle', 'build.gradle'])
     expect(await input(root)).toBeUndefined()
     expect(await input(path.join(root, 'app'))).toMatchObject({
-      name: 'app', kind: 'gradle-project', file: 'build.gradle', release: '17', files: ['src/main/java/shop/App.java'],
+      name: 'app',
+      kind: 'gradle-project',
+      file: 'build.gradle',
+      release: '17',
+      files: ['src/main/java/shop/App.java'],
     })
     expect(await input(path.join(root, 'libs/core'))).toMatchObject({
-      name: 'core', release: '8', files: ['src/java/shop/core/Core.java'],
+      name: 'core',
+      release: '8',
+      files: ['src/java/shop/core/Core.java'],
     })
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Kotlin builds keep literal and conventional sources while unresolvable declarations are reported', async () => {
@@ -47,13 +59,22 @@ test.concurrent('Kotlin builds keep literal and conventional sources while unres
   try {
     const found = await gradleProjects(root, await javaFiles(root))
     expect(found.directories).toEqual([root])
-    expect(found.diagnostics.map(diagnostic => diagnostic.file).sort())
-      .toEqual(['build.gradle.kts', 'build.gradle.kts', 'settings.gradle.kts', 'settings.gradle.kts'])
+    expect(found.diagnostics.map(diagnostic => diagnostic.file).sort()).toEqual([
+      'build.gradle.kts',
+      'build.gradle.kts',
+      'settings.gradle.kts',
+      'settings.gradle.kts',
+    ])
     expect(await input(root)).toMatchObject({
-      name: 'tool', kind: 'gradle-project', file: 'build.gradle.kts', release: '21',
+      name: 'tool',
+      kind: 'gradle-project',
+      file: 'build.gradle.kts',
+      release: '21',
       files: ['src/extra/java/tool/Extra.java', 'src/main/java/tool/Main.java'],
     })
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('Gradle warnings reach the scan report when no project produced Java evidence', async () => {
@@ -62,10 +83,13 @@ test.concurrent('Gradle warnings reach the scan report when no project produced 
     const found = await gradleProjects(root, await javaFiles(root))
     expect(await input(root)).toBeUndefined()
     const summary = await reconcileScanObservations(root, [withGradleDiagnostics(undefined, found.diagnostics)!])
-    expect(summary.scannerDiagnostics?.map(({ diagnostic }) => [diagnostic.code, diagnostic.file]))
-      .toEqual([['JAVA_GRADLE_UNRESOLVED', 'build.gradle']])
+    expect(summary.scannerDiagnostics?.map(({ diagnostic }) => [diagnostic.code, diagnostic.file])).toEqual([
+      ['JAVA_GRADLE_UNRESOLVED', 'build.gradle'],
+    ])
     expect(formatScanReport(root, summary)).toContain('JAVA_GRADLE_UNRESOLVED')
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('declarations under control flow, in a function or for an unreadable source set are reported, not applied', async () => {
@@ -75,7 +99,9 @@ test.concurrent('declarations under control flow, in a function or for an unread
     // allprojects applies to this project too and is reported for the other projects it configures.
     expect(found.diagnostics.map(diagnostic => diagnostic.line)).toEqual([6, 10, 12, 16, 19])
     expect(await input(root)).toMatchObject({ release: '17', files: ['src/main/java/scopes/Main.java'] })
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('declarations under control flow, in a function, for every source set or for other projects are reported, not applied', () => {
@@ -95,7 +121,12 @@ test.concurrent('declarations under control flow, in a function, for every sourc
   ]
   for (const [source, file] of scripts) {
     const script = readGradleScript(source, file)
-    expect([source, script.sourceRoots, script.release, script.diagnostics.length]).toEqual([source, ['src/main/java'], undefined, 1])
+    expect([source, script.sourceRoots, script.release, script.diagnostics.length]).toEqual([
+      source,
+      ['src/main/java'],
+      undefined,
+      1,
+    ])
   }
 })
 

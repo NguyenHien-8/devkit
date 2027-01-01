@@ -1,16 +1,19 @@
-import type { AnnotatedArchitectureModel } from '../../../model/types.ts'
-import type { FlowRef } from '../../shared/flows.ts'
 import type { createAuthoring } from '../../../authoring/web/authoring.ts'
 import { createDraftPane } from '../../../drafts/web/draft/pane.ts'
+import type { AnnotatedArchitectureModel } from '../../../model/types.ts'
 import { paintFlowDetails } from '../../../relationships/web/flow/reader.ts'
-import { primarySelection, selectedArchitecture, selectedDraft, type Selection } from '../selection.ts'
+import type { FlowRef } from '../../shared/flows.ts'
+import { primarySelection, type Selection, selectedArchitecture, selectedDraft } from '../selection.ts'
 import { paintGroup } from './group-details.ts'
 import { paintRelationship } from './relationship-details.ts'
 import { paintSelection } from './selection-details.ts'
 
 interface RecordPanesDependencies {
   host: HTMLElement
-  writes: Pick<ReturnType<typeof createAuthoring>, 'draftWrites' | 'flowWrites' | 'groupWrites' | 'relationWrites' | 'selectionWrites'>
+  writes: Pick<
+    ReturnType<typeof createAuthoring>,
+    'draftWrites' | 'flowWrites' | 'groupWrites' | 'relationWrites' | 'selectionWrites'
+  >
   onSelect: (id: string, additive?: boolean) => void
   onStep: (step: number | undefined) => void
   onToggleFlow: (flow: FlowRef) => void
@@ -24,7 +27,14 @@ interface Lit {
 }
 
 /** The panes of a draft, a flow, a group, several elements and a relationship. An element's pane is `paintDetails`. */
-export function createRecordPanes({ host, writes, onSelect, onStep, onToggleFlow, onToggleTag }: RecordPanesDependencies) {
+export function createRecordPanes({
+  host,
+  writes,
+  onSelect,
+  onStep,
+  onToggleFlow,
+  onToggleTag,
+}: RecordPanesDependencies) {
   const draftPane = createDraftPane()
 
   function paintDraft(selection: Selection, world: AnnotatedArchitectureModel, { activeFlows }: Lit): boolean {
@@ -34,11 +44,22 @@ export function createRecordPanes({ host, writes, onSelect, onStep, onToggleFlow
     return true
   }
 
-  function paintFlow(selection: Selection, world: AnnotatedArchitectureModel, { activeFlows, focusTags }: Lit): boolean {
+  function paintFlow(
+    selection: Selection,
+    world: AnnotatedArchitectureModel,
+    { activeFlows, focusTags }: Lit,
+  ): boolean {
     const active = activeFlows.at(-1)
     const flow = selection.kind === 'flow' ? world.flows.find(({ id }) => id === selection.id) : undefined
     if (flow === undefined || active === undefined) return false
-    paintFlowDetails(host, flow, active, world, { onStep, onInspect: onSelect, focusTags, onToggleTag }, writes.flowWrites(flow.id))
+    paintFlowDetails(
+      host,
+      flow,
+      active,
+      world,
+      { onStep, onInspect: onSelect, focusTags, onToggleTag },
+      writes.flowWrites(flow.id),
+    )
     return true
   }
 
@@ -60,7 +81,11 @@ export function createRecordPanes({ host, writes, onSelect, onStep, onToggleFlow
   return {
     /** Paints the pane of the selection. Answers false for a selection whose pane is painted elsewhere. */
     paint(selection: Selection, world: AnnotatedArchitectureModel, lit: Lit): boolean {
-      return paintDraft(selection, world, lit) || paintFlow(selection, world, lit) || paintArchitecture(selection, world, lit)
+      return (
+        paintDraft(selection, world, lit) ||
+        paintFlow(selection, world, lit) ||
+        paintArchitecture(selection, world, lit)
+      )
     },
   }
 }

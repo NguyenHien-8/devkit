@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test'
-import path from 'node:path'
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { parseMarkdown } from 'comark'
 import { annotateArchitecture, loadAnnotatedArchitecture } from '../../src/app/core.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
 import { writes } from '../../src/features/authoring/authoring.ts'
+import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
+import type { MarkdownNode } from '../../src/features/model/types.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { elementOnPath, flowRouteIds, flowsThrough } from '../../src/features/visualization/shared/flows.ts'
 import { inspectDetails } from '../../src/features/visualization/web/organisms/details.ts'
-import type { MarkdownNode } from '../../src/features/model/types.ts'
 import { sheetScene, withFixture } from '../support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
@@ -17,15 +17,22 @@ const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
 test.concurrent('Markdown links resolve ordered steps, including a callback and repeated relationship', async () => {
   const records = await withFixture(fixture, loadArchitecture)
   const model = annotateArchitecture(records)
-  const flow = model.flows[0]!
+  const flow = model.flows[0]
   const byId = new Map(model.relationships.map(relationship => [relationship.id, relationship]))
-  expect(flow.steps.map(step => {
-    const relationship = byId.get(step.relationshipId)!
-    expect([step.source, step.target]).toEqual([relationship.source, relationship.target])
-    return [relationship.source, relationship.target]
-  })).toEqual([['requester', 'entry'], ['entry', 'worker'], ['worker', 'entry'], ['entry', 'worker']])
-  expect(flow.steps[1]!.relationshipId).toBe(flow.steps[3]!.relationshipId)
-  expect(flow.steps[1]!.action).not.toBe(flow.steps[3]!.action)
+  expect(
+    flow.steps.map(step => {
+      const relationship = byId.get(step.relationshipId)!
+      expect([step.source, step.target]).toEqual([relationship.source, relationship.target])
+      return [relationship.source, relationship.target]
+    }),
+  ).toEqual([
+    ['requester', 'entry'],
+    ['entry', 'worker'],
+    ['worker', 'entry'],
+    ['entry', 'worker'],
+  ])
+  expect(flow.steps[1].relationshipId).toBe(flow.steps[3].relationshipId)
+  expect(flow.steps[1].action).not.toBe(flow.steps[3].action)
   const c4 = buildArchitectureModel(records.documents)
   expect(model.elements.map(element => element.id)).toEqual(c4.elements.map(element => element.id))
   expect(model.relationships).toHaveLength(c4.relationships.length)
@@ -33,7 +40,7 @@ test.concurrent('Markdown links resolve ordered steps, including a callback and 
 
 test.concurrent('membership omits outgoing connections not authored in the scenario and a step selects one route', async () => {
   const model = await withFixture(fixture, loadAnnotatedArchitecture)
-  const flow = model.flows[0]!
+  const flow = model.flows[0]
   const all = flowRouteIds({ id: flow.id }, model)
   const omitted = model.relationships.find(relationship => relationship.target === 'journal')!
   expect(all.has(omitted.id)).toBe(false)
@@ -41,11 +48,13 @@ test.concurrent('membership omits outgoing connections not authored in the scena
   expect(elementOnPath('api', all, model)).toBe(true)
   expect(flowsThrough('journal', model)).toEqual([])
   expect(flowsThrough('api', model).map(item => item.id)).toEqual([flow.id])
-  expect(flowRouteIds({ id: flow.id, step: 2 }, model)).toEqual(new Set([flow.steps[2]!.relationshipId]))
+  expect(flowRouteIds({ id: flow.id, step: 2 }, model)).toEqual(new Set([flow.steps[2].relationshipId]))
   const journal = model.elements.find(element => element.id === 'journal')!
   expect(inspectDetails(journal, model).flows).toEqual([])
   const entry = model.elements.find(element => element.id === 'entry')!
-  expect(inspectDetails(entry, model).relationships.some(relationship => relationship.target.representationId === 'journal')).toBe(true)
+  expect(
+    inspectDetails(entry, model).relationships.some(relationship => relationship.target.representationId === 'journal'),
+  ).toBe(true)
   expect(inspectDetails(entry, model).flows.map(row => row.flow.id)).toEqual([flow.id])
 })
 
@@ -57,8 +66,11 @@ test.concurrent('flow records preserve the shared sheet', async () => {
 
 test.concurrent('a flow rejects a missing directed relationship', async () => {
   const records = await withFixture(fixture, loadArchitecture)
-  const flow = records.flows[0]!
-  const body = flow.body.replace('[Requester](../actors/requester.md) | [Entry][entry]', '[Requester](../actors/requester.md) | [Worker][worker]')
+  const flow = records.flows[0]
+  const body = flow.body.replace(
+    '[Requester](../actors/requester.md) | [Entry][entry]',
+    '[Requester](../actors/requester.md) | [Worker][worker]',
+  )
   const changed = { ...flow, body, nodes: (await parseMarkdown(body)).nodes as MarkdownNode[] }
   expect(() => annotateArchitecture({ ...records, flows: [changed] })).toThrow()
 })
@@ -66,22 +78,38 @@ test.concurrent('a flow rejects a missing directed relationship', async () => {
 test.concurrent('duplicate file declarations fail before flow resolution', async () => {
   const records = await withFixture(fixture, loadArchitecture)
   const document = records.documents.find(document => document.sourceFilename.endsWith('/components/entry.md'))!
-  const row = '| [Entry](../../../../../../src/entry.ts) | [Worker](../../../../../../src/worker.ts) | Also dispatches | Function call |'
+  const row =
+    '| [Entry](../../../../../../src/entry.ts) | [Worker](../../../../../../src/worker.ts) | Also dispatches | Function call |'
   const body = `${document.body.trimEnd()}\n${row}\n`
   const changed = { ...document, body, nodes: (await parseMarkdown(body)).nodes as MarkdownNode[] }
-  expect(() => annotateArchitecture({ ...records, documents: records.documents.map(item => item === document ? changed : item) }))
-    .toThrow()
+  expect(() =>
+    annotateArchitecture({
+      ...records,
+      documents: records.documents.map(item => (item === document ? changed : item)),
+    }),
+  ).toThrow()
 })
 
 test.concurrent('flow authoring edits steps and blocks removal of referenced endpoints or connections', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'groma-flow-'))
   try {
     await cp(fixture, root, { recursive: true })
-    const steps = '| From | To | Action |\n| --- | --- | --- |\n| [Requester](../actors/requester.md) | [Entry](../systems/service/containers/api/components/entry.md) | Start |'
-    const id = await writes.add(root, { thing: 'flow', name: 'Another scenario', overview: 'Start a unit of work.', steps })
+    const steps =
+      '| From | To | Action |\n| --- | --- | --- |\n| [Requester](../actors/requester.md) | [Entry](../systems/service/containers/api/components/entry.md) | Start |'
+    const id = await writes.add(root, {
+      thing: 'flow',
+      name: 'Another scenario',
+      overview: 'Start a unit of work.',
+      steps,
+    })
     expect((await loadAnnotatedArchitecture(root)).flows).toHaveLength(2)
     await writes.edit(root, { id, addTags: 'checkout, internal' })
-    await writes.edit(root, { id, title: 'Updated scenario', steps: steps.replace('| Start |', '| Submit |'), removeTags: 'internal' })
+    await writes.edit(root, {
+      id,
+      title: 'Updated scenario',
+      steps: steps.replace('| Start |', '| Submit |'),
+      removeTags: 'internal',
+    })
     const edited = (await loadAnnotatedArchitecture(root)).flows.find(flow => flow.id === id)
     expect(edited?.tags).toEqual(['checkout'])
     await expect(writes.remove(root, { id: 'requester' })).rejects.toThrow()
@@ -97,16 +125,28 @@ test.concurrent('in one project, a step end may name its element by ID and is st
   const root = await mkdtemp(path.join(tmpdir(), 'groma-flow-ids-'))
   try {
     await cp(fixture, root, { recursive: true })
-    const table = (from: string, to: string) => `| From | To | Action |\n| --- | --- | --- |\n| [a](${from}) | [b](${to}) | Start [here](entry) |`
+    const table = (from: string, to: string) =>
+      `| From | To | Action |\n| --- | --- | --- |\n| [a](${from}) | [b](${to}) | Start [here](entry) |`
     const components = '../systems/service/containers/api/components'
-    const steps = async (id: string) => (await readFile(path.join(root, `groma/flows/${id}.md`), 'utf8')).split('## Steps')[1]
-    const byPath = await writes.add(root, { thing: 'flow', name: 'By path', overview: 'Start.', steps: table('../actors/requester.md', `${components}/entry.md`) })
-    const byId = await writes.add(root, { thing: 'flow', name: 'By id', overview: 'Start.', steps: table('requester', 'entry') })
-    expect(await steps(byId)).toContain("Start [here](entry)")
+    const steps = async (id: string) =>
+      (await readFile(path.join(root, `groma/flows/${id}.md`), 'utf8')).split('## Steps')[1]
+    const byPath = await writes.add(root, {
+      thing: 'flow',
+      name: 'By path',
+      overview: 'Start.',
+      steps: table('../actors/requester.md', `${components}/entry.md`),
+    })
+    const byId = await writes.add(root, {
+      thing: 'flow',
+      name: 'By id',
+      overview: 'Start.',
+      steps: table('requester', 'entry'),
+    })
+    expect(await steps(byId)).toContain('Start [here](entry)')
     expect(await steps(byId)).toBe(await steps(byPath))
     await writes.edit(root, { id: byPath, steps: table(`${components}/entry.md`, `${components}/worker.md`) })
     await writes.edit(root, { id: byId, steps: table('entry', 'worker') })
-    expect(await steps(byId)).toContain("Start [here](entry)")
+    expect(await steps(byId)).toContain('Start [here](entry)')
     expect(await steps(byId)).toBe(await steps(byPath))
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -116,9 +156,9 @@ test.concurrent('in one project, a step end may name its element by ID and is st
 test.concurrent('a flow takes no color: the edit is refused, and the same wording alone is stored', async () => {
   await withFixture(fixture, async root => {
     const { flows } = await loadAnnotatedArchitecture(root)
-    const wording = { id: flows[0]!.id, title: 'Revised flow' }
+    const wording = { id: flows[0].id, title: 'Revised flow' }
     await expect(writes.edit(root, { ...wording, color: 'blue' })).rejects.toThrow()
     await writes.edit(root, wording)
-    expect((await loadAnnotatedArchitecture(root)).flows[0]!.title).toBe('Revised flow')
+    expect((await loadAnnotatedArchitecture(root)).flows[0].title).toBe('Revised flow')
   })
 })

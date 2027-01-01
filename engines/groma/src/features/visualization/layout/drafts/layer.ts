@@ -1,5 +1,11 @@
 import { askedParts } from '../../../drafts/progress.ts'
-import type { AnnotatedArchitectureModel, AnnotatedElement, AnnotatedRelationship, ArchitectureDraft, ArchitectureGraph } from '../../../model/types.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  AnnotatedRelationship,
+  ArchitectureDraft,
+  ArchitectureGraph,
+} from '../../../model/types.ts'
 
 /*
  * Which parts come onto the map together: those of today, those of each draft, and those found on a drafted surface.
@@ -28,9 +34,11 @@ export interface Arrival {
 const isDrafted = ({ origin }: AnnotatedElement | AnnotatedRelationship): boolean => origin === 'draft'
 
 export function hasDraftedParts({ elements, relationships, drafts }: AnnotatedArchitectureModel): boolean {
-  return drafts.some(draft => askedParts(draft.parts).length > 0)
-    || elements.some(isDrafted)
-    || relationships.some(isDrafted)
+  return (
+    drafts.some(draft => askedParts(draft.parts).length > 0) ||
+    elements.some(isDrafted) ||
+    relationships.some(isDrafted)
+  )
 }
 
 /** The parts of a layer alone, with the surfaces they stand on and the connections among them. */
@@ -39,7 +47,12 @@ export function partsOf({ ids, world }: Pick<Layer, 'ids' | 'world'>): Architect
   const kept = new Set<string>()
   for (const id of ids) {
     // Whatever is kept already came with its surfaces.
-    for (let part: string | null | undefined = id; part && parentOf.has(part) && !kept.has(part); part = parentOf.get(part)) kept.add(part)
+    for (
+      let part: string | null | undefined = id;
+      part && parentOf.has(part) && !kept.has(part);
+      part = parentOf.get(part)
+    )
+      kept.add(part)
   }
   return {
     ...world,
@@ -58,7 +71,8 @@ export function todaysLayer(world: AnnotatedArchitectureModel): Layer {
     return element !== undefined && !isDrafted(element) && !asked.has(id) && isToday(element.parent)
   }
   return {
-    ids: new Set([...byId.keys()].filter(isToday)), places: {},
+    ids: new Set([...byId.keys()].filter(isToday)),
+    places: {},
     world: { ...world, relationships: world.relationships.filter(relationship => !isDrafted(relationship)) },
   }
 }
@@ -69,7 +83,9 @@ export function todaysLayer(world: AnnotatedArchitectureModel): Layer {
  */
 function placesOf(drafts: readonly Places[]): Places {
   const steps = ([, [east, south]]: [string, [number, number]]): number => east + south
-  return Object.fromEntries(drafts.flatMap(places => Object.entries(places)).sort((one, other) => steps(one) - steps(other)))
+  return Object.fromEntries(
+    drafts.flatMap(places => Object.entries(places)).sort((one, other) => steps(one) - steps(other)),
+  )
 }
 
 /**
@@ -79,9 +95,20 @@ function placesOf(drafts: readonly Places[]): Places {
 function layerOf(drafts: readonly ArchitectureDraft[], world: ArchitectureGraph): Layer {
   const ids = new Set(drafts.flatMap(({ parts }) => askedParts(parts)).map(part => part.id))
   const elements = world.elements.map(element =>
-    ids.has(element.representationId) && element.kind === 'component' ? { ...element, origin: 'draft' as const, code: [] } : element)
-  const relationships = drafts.flatMap(({ id, connections }) => connections.map((connection, index): AnnotatedRelationship =>
-    ({ ...connection, id: `${id}:${index}`, connections: [], origin: 'draft' })))
+    ids.has(element.representationId) && element.kind === 'component'
+      ? { ...element, origin: 'draft' as const, code: [] }
+      : element,
+  )
+  const relationships = drafts.flatMap(({ id, connections }) =>
+    connections.map(
+      (connection, index): AnnotatedRelationship => ({
+        ...connection,
+        id: `${id}:${index}`,
+        connections: [],
+        origin: 'draft',
+      }),
+    ),
+  )
   const islands = new Set(world.elements.filter(element => element.parent === null).map(element => element.id))
   // The islands of a project stand elsewhere on a combined map, so there only the places on them count.
   const usedPlaces = ({ places, project }: ArchitectureDraft): Places =>

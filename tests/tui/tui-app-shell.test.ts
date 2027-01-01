@@ -203,6 +203,25 @@ const clickText = (harness: HeadlessHarness, text: string) => {
 	harness.click(x, y);
 };
 
+// A popup hides the view underneath on monochrome terminals. These two cases
+// assert on that view while the popup is still open.
+function itWithColors(name: string, run: () => Promise<void>) {
+	it(name, async () => {
+		const { NO_COLOR, TERM } = process.env;
+		try {
+			delete process.env.NO_COLOR;
+			process.env.TERM = "xterm-256color";
+			await run();
+		} finally {
+			if (NO_COLOR === undefined) delete process.env.NO_COLOR;
+			else process.env.NO_COLOR = NO_COLOR;
+			if (TERM === undefined) delete process.env.TERM;
+			else process.env.TERM = TERM;
+			setTuiColorMode("auto");
+		}
+	});
+}
+
 const isSelected = (harness: HeadlessHarness, title: string) => {
 	const { x, y } = findText(harness, title);
 	return y !== -1 && harness.hasCellPillBg(x, y);
@@ -2920,7 +2939,7 @@ describe("The Kanban of a workspace groups and filters the tasks of all projects
 		await withBoard(true, showTwoColumns, 70);
 	});
 
-	it("keeps the selected task in its lane, the folds and the open list while files change", async () => {
+	itWithColors("keeps the selected task in its lane, the folds and the open list while files change", async () => {
 		// With colors, the board stays visible behind the open list.
 		setTuiColorMode("dark");
 		// Two milestones of the workspace count this task of the shop now, so it is in two lanes.
@@ -3161,34 +3180,37 @@ describe("The Milestones tab of a workspace shows and changes the milestones of 
 		}
 	});
 
-	it("keeps the selected milestone and an open question while milestones of other projects come and go", async () => {
-		// Without colors an open question hides the tab behind it.
-		setTuiColorMode("dark");
-		const { harness, close } = await openMilestones();
-		try {
-			harness.typeText(DOWN.repeat(4));
-			await harness.waitFor(() => isSelected(harness, "Redesign · Billing"));
-			await new MilestoneHandlers(studio).addMilestone({ name: "Beta" });
-			await harness.waitFor(() => harness.getText().includes("Beta (0/0)"));
-			expect(isSelected(harness, "Redesign · Billing")).toBe(true);
+	itWithColors(
+		"keeps the selected milestone and an open question while milestones of other projects come and go",
+		async () => {
+			// Without colors an open question hides the tab behind it.
+			setTuiColorMode("dark");
+			const { harness, close } = await openMilestones();
+			try {
+				harness.typeText(DOWN.repeat(4));
+				await harness.waitFor(() => isSelected(harness, "Redesign · Billing"));
+				await new MilestoneHandlers(studio).addMilestone({ name: "Beta" });
+				await harness.waitFor(() => harness.getText().includes("Beta (0/0)"));
+				expect(isSelected(harness, "Redesign · Billing")).toBe(true);
 
-			harness.typeText("n");
-			await harness.waitFor(() => harness.getText().includes("New Milestone"));
-			harness.typeText("Gam");
-			await new MilestoneHandlers(billing).archiveMilestone({ name: "Redesign" });
-			await harness.waitFor(() => !harness.getText().includes("Redesign · Billing"));
-			harness.typeText("ma");
-			await harness.waitFor(() => harness.getText().includes("Gamma"));
-			await answer(harness, "New Milestone");
-			harness.press("escape");
-			await harness.waitFor(() => !harness.getText().includes("Milestone Due Date"));
-			// The last row is gone, so the one above it is selected.
-			expect(isSelected(harness, "Beta (0/0)")).toBe(true);
-		} finally {
-			setTuiColorMode("auto");
-			await close();
-		}
-	});
+				harness.typeText("n");
+				await harness.waitFor(() => harness.getText().includes("New Milestone"));
+				harness.typeText("Gam");
+				await new MilestoneHandlers(billing).archiveMilestone({ name: "Redesign" });
+				await harness.waitFor(() => !harness.getText().includes("Redesign · Billing"));
+				harness.typeText("ma");
+				await harness.waitFor(() => harness.getText().includes("Gamma"));
+				await answer(harness, "New Milestone");
+				harness.press("escape");
+				await harness.waitFor(() => !harness.getText().includes("Milestone Due Date"));
+				// The last row is gone, so the one above it is selected.
+				expect(isSelected(harness, "Beta (0/0)")).toBe(true);
+			} finally {
+				setTuiColorMode("auto");
+				await close();
+			}
+		},
+	);
 
 	it("archives and restores only the milestones of the workspace itself and switches to a project with R", async () => {
 		const { harness, close } = await openMilestones();

@@ -24,7 +24,10 @@ export interface BarState {
   canSave: boolean
 }
 
-function toolButton({ name, label, key, icon }: { name: string; label: string; key: string; icon: string }, act: () => void): HTMLButtonElement {
+function toolButton(
+  { name, label, key, icon }: { name: string; label: string; key: string; icon: string },
+  act: () => void,
+): HTMLButtonElement {
   const button = node('button', '', 'tool')
   button.type = 'button'
   button.setAttribute('aria-label', label)
@@ -87,7 +90,9 @@ export function createDrawBar(page: HTMLElement, actions: BarActions) {
 
   return {
     /** True while the drawing is on its way to being stored. */
-    get isSaving(): boolean { return approval.writing },
+    get isSaving(): boolean {
+      return approval.writing
+    },
     /** `isFocused` puts the keyboard on the first tool. */
     show(isFocused: boolean): void {
       approval.clear()

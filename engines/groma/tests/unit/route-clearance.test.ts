@@ -12,9 +12,9 @@ for (const direction of [-1, 1]) {
 
     nudgeRoutes(routes, [box], ends)
 
-    const offsets = routes.map(points => direction * points[0]!.x)
+    const offsets = routes.map(points => direction * points[0].x)
     expect(Math.max(...offsets)).toBeLessThanOrEqual(USABLE_CLEARANCE)
-    expect(offsets[1]! - offsets[0]!).toBeGreaterThanOrEqual(ROUTE_SPACING)
-    expect(offsets[2]! - offsets[1]!).toBeGreaterThanOrEqual(ROUTE_SPACING)
+    expect(offsets[1] - offsets[0]).toBeGreaterThanOrEqual(ROUTE_SPACING)
+    expect(offsets[2] - offsets[1]).toBeGreaterThanOrEqual(ROUTE_SPACING)
   })
 }

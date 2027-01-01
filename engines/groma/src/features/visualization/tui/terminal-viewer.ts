@@ -1,28 +1,27 @@
 import type { CliRenderer, KeyEvent } from '@opentui/core'
-
-import { isEmptyWorld } from '../../model/empty-world.ts'
 import type { GitRevision } from '../../history/revisions.ts'
+import { isEmptyWorld } from '../../model/empty-world.ts'
 import type { WorkItemDetails } from '../../model/types.ts'
+import { taskMarks } from '../../work/tui/work/model.ts'
 import type { TaskDiffPayload } from '../shared/source/diff.ts'
 import type { CodeFile } from '../shared/source/structure.ts'
 import { mapColors } from './atoms/colors.ts'
 import { MAP_KEYS } from './keys.ts'
 import { terminalLayout } from './layout.ts'
-import { nextCamera, type MapView } from './map/camera.ts'
+import { type MapView, nextCamera } from './map/camera.ts'
 import type { Lit } from './map/lit.ts'
 import { MovingMap } from './map/moving-map.ts'
 import { nextZoom } from './map/zoom.ts'
 import type { TerminalViewModel } from './model.ts'
+import type { ViewerAction, ViewerState } from './navigation.ts'
+import { clickTreeRow, initialState, reduceViewer, withNewWorld } from './navigation.ts'
 import { clickHistoryRevision, refuseRevision, withRevisions } from './navigation-history.ts'
 import { litOf } from './navigation-lit.ts'
 import { choiceUnder, clickMap, goIn, mapViewOf, panBy, shownMap, zoomTo } from './navigation-map.ts'
-import { createMapSearch, reduceSearch } from './navigation-search.ts'
 import type { SearchInput } from './navigation-search.ts'
-import { clickTreeRow, initialState, reduceViewer, withNewWorld } from './navigation.ts'
-import type { ViewerAction, ViewerState } from './navigation.ts'
+import { createMapSearch, reduceSearch } from './navigation-search.ts'
 import { mountScreen } from './panes/screen.ts'
 import { screenView } from './panes/view.ts'
-import { taskMarks } from '../../work/tui/work/model.ts'
 
 interface ViewerOptions {
   openPluginSettings?: () => Promise<void>
@@ -73,9 +72,9 @@ export function mountTerminalViewer(
   const screen = mountScreen(renderer, {
     onResize: () => repaint({ moves: false }),
     onHierarchyRow(id) {
-      transition(state.history === undefined
-        ? clickTreeRow(viewModel, state, id)
-        : clickHistoryRevision(viewModel, state, id))
+      transition(
+        state.history === undefined ? clickTreeRow(viewModel, state, id) : clickHistoryRevision(viewModel, state, id),
+      )
     },
     onZoomName: zoom => transition(zoomTo(viewModel, state, zoom)),
     onClick: at => transition(clickMap(viewModel, state, at), choiceUnder(viewModel, state, at)),
@@ -84,7 +83,8 @@ export function mountTerminalViewer(
       state = panBy(state, by)
       repaint({ moves: false })
     },
-    onZoom: (step, at) => transition(zoomTo(viewModel, state, nextZoom(state.zoom, step)), choiceUnder(viewModel, state, at)),
+    onZoom: (step, at) =>
+      transition(zoomTo(viewModel, state, nextZoom(state.zoom, step)), choiceUnder(viewModel, state, at)),
   })
   const map = new MovingMap(screen.map)
 
@@ -172,7 +172,9 @@ export function mountTerminalViewer(
     askedRevision = revisionId
     const isWanted = () => !closed && askedRevision === revisionId
     void options.readRevision(revisionId).then(
-      next => { if (isWanted() && next !== undefined) update(next) },
+      next => {
+        if (isWanted() && next !== undefined) update(next)
+      },
       () => {
         if (!isWanted()) return
         take(refuseRevision(viewModel, state))
@@ -192,19 +194,28 @@ export function mountTerminalViewer(
         taskRecord.details ?? options.readTask?.(taskRecord.id),
         options.readTaskDiff?.(taskRecord.id),
       ]).then(([details, diff]) => {
-        if (!closed && state.taskRecord?.id === taskRecord.id) take({ taskRecord: { ...state.taskRecord, details, diff: diff ?? null } })
+        if (!closed && state.taskRecord?.id === taskRecord.id)
+          take({ taskRecord: { ...state.taskRecord, details, diff: diff ?? null } })
       })
     }
-    const component = viewModel.elements.find(element => element.representationId === currentId && element.kind === 'component')
-    if (state.detailsTab === 'how' && component !== undefined && state.codeStructure?.elementId !== component.representationId) {
+    const component = viewModel.elements.find(
+      element => element.representationId === currentId && element.kind === 'component',
+    )
+    if (
+      state.detailsTab === 'how' &&
+      component !== undefined &&
+      state.codeStructure?.elementId !== component.representationId
+    ) {
       state = { ...state, codeStructure: { elementId: component.representationId, files: [] } }
       void options.readStructure?.(component.representationId).then(files => {
-        if (!closed && state.currentId === component.representationId) take({ codeStructure: { elementId: component.representationId, files: files ?? [] } })
+        if (!closed && state.currentId === component.representationId)
+          take({ codeStructure: { elementId: component.representationId, files: files ?? [] } })
       })
     }
     if (sourceView !== undefined && sourceView.text === undefined && currentId !== undefined) {
       void options.readSource?.(currentId, sourceView.file).then(payload => {
-        if (!closed && state.sourceView?.file === sourceView.file) take({ sourceView: { ...sourceView, text: payload?.source ?? '' } })
+        if (!closed && state.sourceView?.file === sourceView.file)
+          take({ sourceView: { ...sourceView, text: payload?.source ?? '' } })
       })
     }
   }
@@ -243,7 +254,10 @@ export function mountTerminalViewer(
   function openPluginSettings(key: KeyEvent): boolean {
     if (key.name === 's' && key.shift && !key.ctrl && state.search === undefined && options.openPluginSettings) {
       pluginSettingsOpen = true
-      void options.openPluginSettings().finally(() => { pluginSettingsOpen = false; repaint() })
+      void options.openPluginSettings().finally(() => {
+        pluginSettingsOpen = false
+        repaint()
+      })
       return true
     }
     return false
@@ -254,7 +268,10 @@ export function mountTerminalViewer(
     if (openPluginSettings(key)) return true
     // Groma owns pane navigation; focused toolkit scrollbars must not scroll again.
     key.preventDefault()
-    if (key.ctrl && key.name === 'c') { destroy(); return true }
+    if (key.ctrl && key.name === 'c') {
+      destroy()
+      return true
+    }
     return false
   }
 

@@ -1,8 +1,8 @@
+import { tagRow } from '../../../authoring/web/tags/tag-row.ts'
 import { draftsAbout } from '../../../drafts/marks.ts'
 import type { AnnotatedArchitectureModel, AnnotatedGroup } from '../../../model/types.ts'
 import { heading, paintPaneTitle, paragraph } from '../atoms/text.ts'
 import { markdownBlock } from '../markdown/render-markdown.ts'
-import { tagRow } from '../../../authoring/web/tags/tag-row.ts'
 import { groupEditEntry } from './commands.ts'
 import { elementLinks, inspectedChild } from './details.ts'
 import { draftRows } from './record-rows.ts'
@@ -15,9 +15,12 @@ import type { GroupWrites } from './writes.ts'
  * entry is Edit; an open Edit view stays across repaints.
  */
 export function paintGroup(
-  host: HTMLElement, group: AnnotatedGroup, world: AnnotatedArchitectureModel,
+  host: HTMLElement,
+  group: AnnotatedGroup,
+  world: AnnotatedArchitectureModel,
   onSelect: (id: string, additive: boolean) => void,
-  focusTags: readonly string[], onToggleTag: (tag: string) => void,
+  focusTags: readonly string[],
+  onToggleTag: (tag: string) => void,
   writes: GroupWrites | undefined,
 ): void {
   // An open Edit view stays across repaints while the pane may write. On another revision it gives way to reading.

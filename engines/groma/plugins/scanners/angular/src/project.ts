@@ -1,7 +1,7 @@
-import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import path from 'node:path'
 import type { ScanDiagnostic } from '@groma/scanner'
 import ts from 'typescript'
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { failDiagnostics, frameworkProjectFiles, frameworkSourceFiles } from '../../typescript-project.ts'
 
 /** A package that declares Angular; an Nx workspace declares it once at its root and keeps configs in each project. */
@@ -27,14 +27,20 @@ export function angularSourceFiles(root: string, candidates: readonly string[]):
  */
 const unreadable = new Set([5083, 6053, 5023, 6046])
 
-export interface ProjectConfig { file: string; config: ts.ParsedCommandLine }
+export interface ProjectConfig {
+  file: string
+  config: ts.ParsedCommandLine
+}
 
 /**
  * Every `tsconfig.json` among the scanner's files inside the Angular projects, and each config they reference, as a
  * solution config names its projects.
  */
-export function projectConfigs(root: string, directories: readonly string[],
-  files: readonly string[]): { configs: ProjectConfig[]; diagnostics: ScanDiagnostic[] } {
+export function projectConfigs(
+  root: string,
+  directories: readonly string[],
+  files: readonly string[],
+): { configs: ProjectConfig[]; diagnostics: ScanDiagnostic[] } {
   const configs = new Map<string, ProjectConfig>()
   const diagnostics: ScanDiagnostic[] = []
   const read = (file: string): void => {
@@ -43,15 +49,32 @@ export function projectConfigs(root: string, directories: readonly string[],
     if (json.error) failDiagnostics(ts, 'Angular', [json.error])
     const config = ts.parseJsonConfigFileContent(json.config, ts.sys, path.dirname(file), undefined, file)
     // An empty input set contributes no source; other errors block scanning.
-    failDiagnostics(ts, 'Angular', config.errors.filter(error => error.code !== 18003 && !unreadable.has(error.code)))
-    diagnostics.push(...config.errors.flatMap(error => unreadable.has(error.code) ? [{ severity: 'warning' as const,
-      code: 'angular-unreadable-config', file: relative(root, file),
-      message: `The scanner's TypeScript cannot read a setting; the rest of the config applies. ${ts.flattenDiagnosticMessageText(error.messageText, ' ')}` }] : []))
+    failDiagnostics(
+      ts,
+      'Angular',
+      config.errors.filter(error => error.code !== 18003 && !unreadable.has(error.code)),
+    )
+    diagnostics.push(
+      ...config.errors.flatMap(error =>
+        unreadable.has(error.code)
+          ? [
+              {
+                severity: 'warning' as const,
+                code: 'angular-unreadable-config',
+                file: relative(root, file),
+                message: `The scanner's TypeScript cannot read a setting; the rest of the config applies. ${ts.flattenDiagnosticMessageText(error.messageText, ' ')}`,
+              },
+            ]
+          : [],
+      ),
+    )
     configs.set(file, { file, config })
     for (const reference of config.projectReferences ?? []) read(ts.resolveProjectReferencePath(reference))
   }
-  const inProject = (file: string) => directories.some(directory => directory === '.' || file.startsWith(`${directory}/`))
-  for (const file of files.filter(file => path.posix.basename(file) === 'tsconfig.json' && inProject(file))) read(path.join(root, file))
+  const inProject = (file: string) =>
+    directories.some(directory => directory === '.' || file.startsWith(`${directory}/`))
+  for (const file of files.filter(file => path.posix.basename(file) === 'tsconfig.json' && inProject(file)))
+    read(path.join(root, file))
   return { configs: [...configs.values()], diagnostics }
 }
 
@@ -60,10 +83,18 @@ export function projectConfigs(root: string, directories: readonly string[],
  * as an imported library. A source is reported under the name its owning program gives it: the config's spelling when
  * a config includes it, otherwise the importing program's, otherwise the first listed one.
  */
-export interface AngularProgram { program: ts.Program; owned: ReadonlySet<ts.SourceFile>; sources: readonly ts.SourceFile[] }
+export interface AngularProgram {
+  program: ts.Program
+  owned: ReadonlySet<ts.SourceFile>
+  sources: readonly ts.SourceFile[]
+}
 
 function inRepository(root: string, source: ts.SourceFile): boolean {
-  return !source.isDeclarationFile && !relative(root, source.fileName).startsWith('../') && !source.fileName.includes('/node_modules/')
+  return (
+    !source.isDeclarationFile &&
+    !relative(root, source.fileName).startsWith('../') &&
+    !source.fileName.includes('/node_modules/')
+  )
 }
 
 /**
@@ -88,17 +119,25 @@ function configOwners(wanted: ReadonlySet<string>, configs: readonly ProjectConf
  * listed paths name it, as two spellings of a path do on a case-insensitive disk, so the owned sources are a set of the
  * compiler's sources and never a list of paths.
  */
-function programWithOwnedSources(program: ts.Program, paths: readonly string[]): { program: ts.Program; owned: Set<ts.SourceFile> } {
+function programWithOwnedSources(
+  program: ts.Program,
+  paths: readonly string[],
+): { program: ts.Program; owned: Set<ts.SourceFile> } {
   return { program, owned: new Set(paths.map(file => program.getSourceFile(file)!)) }
 }
 
-export function angularPrograms(root: string, files: readonly string[], configs: readonly ProjectConfig[]): AngularProgram[] {
+export function angularPrograms(
+  root: string,
+  files: readonly string[],
+  configs: readonly ProjectConfig[],
+): AngularProgram[] {
   const wanted = new Set(files.map(file => path.resolve(root, file)))
   const owners = configOwners(wanted, configs)
   const groups = new Map<ProjectConfig, string[]>()
-  for (const [file, owner] of owners) groups.set(owner, [...groups.get(owner) ?? [], file])
+  for (const [file, owner] of owners) groups.set(owner, [...(groups.get(owner) ?? []), file])
   const programs = [...groups].map(([owner, rootNames]) =>
-    programWithOwnedSources(ts.createProgram(rootNames, { ...owner.config.options, noEmit: true }), rootNames))
+    programWithOwnedSources(ts.createProgram(rootNames, { ...owner.config.options, noEmit: true }), rootNames),
+  )
   const loose: string[] = []
   for (const file of wanted) {
     if (owners.has(file)) continue
@@ -114,7 +153,11 @@ export function angularPrograms(root: string, files: readonly string[], configs:
   if (loose.length) programs.push(programWithOwnedSources(ts.createProgram(loose, { noEmit: true }), loose))
   return programs.map(({ program, owned }) => {
     // Each source's own program checks its syntax; an imported file from elsewhere is only context.
-    failDiagnostics(ts, 'Angular', [...owned].flatMap(source => program.getSyntacticDiagnostics(source)))
+    failDiagnostics(
+      ts,
+      'Angular',
+      [...owned].flatMap(source => program.getSyntacticDiagnostics(source)),
+    )
     return { program, owned, sources: program.getSourceFiles().filter(source => inRepository(root, source)) }
   })
 }

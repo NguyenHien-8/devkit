@@ -1,10 +1,4 @@
 import { architectureRootOf } from '../../infrastructure/architecture-location.ts'
-import {
-  collectNodes,
-  nodeText,
-  relationshipTargetFilename,
-  tableHeaderNames,
-} from '../okf/architecture-markdown.ts'
 import { isVirtualComponent } from '../model/origin.ts'
 import type {
   ArchitectureDocument,
@@ -13,6 +7,7 @@ import type {
   MarkdownNode,
   RelationshipConnection,
 } from '../model/types.ts'
+import { collectNodes, nodeText, relationshipTargetFilename, tableHeaderNames } from '../okf/architecture-markdown.ts'
 
 const columns = ['Source', 'Target', 'Description', 'Technology']
 type Invalid = (code: string, filename: string, message: string) => never
@@ -27,7 +22,10 @@ type Invalid = (code: string, filename: string, message: string) => never
  * - Otherwise every named element must be a virtual component, so a component that owns code is only
  *   ever named by one of its files.
  */
-export function allowsNamedElements(source: ArchitectureElement | undefined, target: ArchitectureElement | undefined): boolean {
+export function allowsNamedElements(
+  source: ArchitectureElement | undefined,
+  target: ArchitectureElement | undefined,
+): boolean {
   const named = [source, target].filter(element => element !== undefined)
   if (named.length === 0) return true
   if (named.some(element => element.kind === 'actor' || element.external)) return true
@@ -61,7 +59,8 @@ function endpoint(
   invalid: Invalid,
 ): { value: string; namedElement?: ArchitectureElement } {
   const links = collectNodes(cell, 'a')
-  if (links.length !== 1) invalid('INVALID_RELATIONSHIP', filename, 'each endpoint must contain exactly one Markdown link')
+  if (links.length !== 1)
+    invalid('INVALID_RELATIONSHIP', filename, 'each endpoint must contain exactly one Markdown link')
   const resolved = relationshipTargetFilename(filename, links[0]?.[1]?.href)
   const concept = resolved === null ? undefined : byDocument.get(resolved)
   if (concept) return { value: concept.id, namedElement: concept }
@@ -86,21 +85,31 @@ function readRow(
   byDocument: ReadonlyMap<string, ArchitectureElement>,
   invalid: Invalid,
 ): RelationshipConnection {
-  const cells = (row.slice(2) as MarkdownNode[]).filter((node): node is MarkdownElement => Array.isArray(node) && node[0] === 'td')
+  const cells = (row.slice(2) as MarkdownNode[]).filter(
+    (node): node is MarkdownElement => Array.isArray(node) && node[0] === 'td',
+  )
   if (cells.length !== 4) invalid('INVALID_RELATIONSHIP', filename, 'relationship row must contain four cells')
   const source = endpoint(cells[0], filename, byDocument, invalid)
   const target = endpoint(cells[1], filename, byDocument, invalid)
   if (!allowsNamedElements(source.namedElement, target.namedElement)) {
-    invalid('INVALID_RELATIONSHIP', filename, `${source.value} to ${target.value}: code relationships require source-file endpoints`)
+    invalid(
+      'INVALID_RELATIONSHIP',
+      filename,
+      `${source.value} to ${target.value}: code relationships require source-file endpoints`,
+    )
   }
   const description = nodeText(cells[2]).trim()
   const technology = nodeText(cells[3]).trim()
-  if (!description || !technology) invalid('INVALID_RELATIONSHIP', filename, 'description and technology must not be empty')
+  if (!description || !technology)
+    invalid('INVALID_RELATIONSHIP', filename, 'description and technology must not be empty')
   return { source: source.value, target: target.value, description, technology, authored }
 }
 
 /** Who owns the rows of a section, by its heading: an author or the scan. */
-const authoredBySection = new Map([['Relationships', true], ['Derived relationships', false]])
+const authoredBySection = new Map([
+  ['Relationships', true],
+  ['Derived relationships', false],
+])
 
 function rows(document: ArchitectureDocument, invalid: Invalid): { row: MarkdownElement; authored: boolean }[] {
   let authored: boolean | undefined
@@ -116,10 +125,17 @@ function rows(document: ArchitectureDocument, invalid: Invalid): { row: Markdown
     }
     if (node[0] !== 'table' || authored === undefined) continue
     if (tableHeaderNames(node).join('|') !== columns.join('|')) {
-      invalid('INVALID_RELATIONSHIP', document.sourceFilename, `relationship table must use columns "${columns.join(' | ')}"`)
+      invalid(
+        'INVALID_RELATIONSHIP',
+        document.sourceFilename,
+        `relationship table must use columns "${columns.join(' | ')}"`,
+      )
     }
-    result.push(...collectNodes(node, 'tbody').flatMap(body => collectNodes(body, 'tr'))
-      .map(row => ({ row, authored: authored! })))
+    result.push(
+      ...collectNodes(node, 'tbody')
+        .flatMap(body => collectNodes(body, 'tr'))
+        .map(row => ({ row, authored: authored! })),
+    )
   }
   return result
 }
@@ -137,7 +153,12 @@ export function storedRelationships(
     for (const { row, authored } of rows(document, invalid)) {
       const connection = readRow(row, document.sourceFilename, authored, byDocument, invalid)
       const pair = `${connection.authored}\0${connection.source}\0${connection.target}`
-      if (pairs.has(pair)) invalid('INVALID_RELATIONSHIP', document.sourceFilename, `each ordered endpoint pair has one ${connection.authored ? 'authored' : 'derived'} row`)
+      if (pairs.has(pair))
+        invalid(
+          'INVALID_RELATIONSHIP',
+          document.sourceFilename,
+          `each ordered endpoint pair has one ${connection.authored ? 'authored' : 'derived'} row`,
+        )
       pairs.add(pair)
       result.push({ ...connection, document: document.sourceFilename })
     }
@@ -159,7 +180,11 @@ export function storedConnections(
 }
 
 /** Prefer the first authored match over inferred rows without sorting the store. */
-export function findStoredRelationship(rows: readonly StoredRelationship[], source: string, target: string): StoredRelationship | undefined {
+export function findStoredRelationship(
+  rows: readonly StoredRelationship[],
+  source: string,
+  target: string,
+): StoredRelationship | undefined {
   let inferred: StoredRelationship | undefined
   for (const row of rows) {
     if (row.source !== source || row.target !== target) continue

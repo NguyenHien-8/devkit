@@ -1,11 +1,15 @@
 import { annotateArchitecture, attachCodeLines } from '../features/authoring/annotate.ts'
-import { architectureFindingsFor } from '../features/validation/architecture-findings.ts'
-import { loadArchitecture } from '../features/okf/architecture-reader.ts'
-import { attachStandaloneLinkedProjects, loadSupergraphFromTree, superprojectTreeIfConfigured } from '../features/workspaces/supergraph.ts'
 import type { AnnotatedArchitectureModel, FilesystemAccessHandler } from '../features/model/types.ts'
+import { loadArchitecture } from '../features/okf/architecture-reader.ts'
+import { architectureFindingsFor } from '../features/validation/architecture-findings.ts'
+import {
+  attachStandaloneLinkedProjects,
+  loadSupergraphFromTree,
+  superprojectTreeIfConfigured,
+} from '../features/workspaces/supergraph.ts'
 
-export { annotateArchitecture }
 export { reconcileScanObservations } from '../features/scanning/reconciliation/scan-reconciler.ts'
+export { annotateArchitecture }
 
 export async function loadAnnotatedArchitecture(
   repositoryRoot: string,

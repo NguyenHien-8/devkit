@@ -1,5 +1,5 @@
+import { type GromaDirectory, GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { workspaceChildren } from './workspace-context.ts'
-import { GromaFileSystem, type GromaDirectory } from '../../infrastructure/groma-filesystem.ts'
 
 export function hasArchitectureBundle(filesystem: GromaFileSystem | undefined): boolean {
   return filesystem?.exists('index.md') === true && filesystem.exists('project.md')

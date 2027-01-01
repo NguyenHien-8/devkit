@@ -11,16 +11,23 @@ const cli = process.env.DEVKIT_TEST_CLI_BUNDLE || path.resolve(import.meta.dir, 
 
 async function changed(root: string, ...args: string[]) {
   const child = Bun.spawn([process.execPath, cli, 'architecture', 'view', '--changed', ...args], {
-    cwd: root, stdout: 'pipe', stderr: 'pipe',
+    cwd: root,
+    stdout: 'pipe',
+    stderr: 'pipe',
   })
   const [code, out, error] = await Promise.all([
-    child.exited, new Response(child.stdout).text(), new Response(child.stderr).text(),
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
   ])
   return { code, out: out.trim(), error: error.trim() }
 }
 
 function git(cwd: string, ...args: string[]) {
-  return execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args], { cwd, encoding: 'utf8' }).trim()
+  return execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args], {
+    cwd,
+    encoding: 'utf8',
+  }).trim()
 }
 
 test.concurrent('view --changed groups source edits and record edits before unowned files without writing', async () => {
@@ -43,7 +50,9 @@ test.concurrent('view --changed groups source edits and record edits before unow
 
     const record = 'groma/systems/shop/containers/api/components/orders.md'
     const original = await readRelative(root, record)
-    await writeTree(root, { [record]: original.replace('## Requirements', '## Requirements\n\nEvery item has a price.') })
+    await writeTree(root, {
+      [record]: original.replace('## Requirements', '## Requirements\n\nEvery item has a price.'),
+    })
     expect((await changed(root)).out).toMatch(/^modified +orders +Orders/m)
 
     await writeTree(root, { 'src/orders.ts': 'export const amount = 2\n' })

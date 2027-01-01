@@ -56,6 +56,35 @@ it("uses one Apple Silicon runner for both platform tests and the native build",
 	assert.equal(upload.with["if-no-files-found"], "error");
 });
 
+it("exports full coverage and JUnit from the same required invocation", () => {
+	const { steps } = workflow("ci.yml").jobs.test;
+	const install = steps.findIndex((step) => step.run?.includes("bun install --cwd engines/groma/plugins"));
+	const prepare = steps.findIndex((step) => step.run?.includes("prepare-tests.sh"));
+	assert.ok(install >= 0 && prepare > install);
+	const runs = steps.filter((step) => step.run?.includes("run-ci-tests.ts"));
+	assert.equal(runs.length, 1);
+	assert.match(runs[0].run, /test_profile.*== full[\s\S]*--coverage-dir=.*devkit-coverage/);
+	assert.match(runs[0].run, /--reporter=junit --reporter-outfile=test-results.xml.*coverage\[@\]/);
+	const upload = steps.find((step) => step.with?.path?.endsWith("/devkit-coverage/"));
+	assert.match(upload.if, /always\(\).*test_profile == 'full'/);
+	assert.match(upload.with.name, /github.sha/);
+	assert.equal(upload.with["if-no-files-found"], "error");
+});
+
+it("shares scanner upgrades with a mandatory full test job in CI only", () => {
+	const ci = workflow("ci.yml").jobs;
+	const qualification = (job) => job.steps.find((step) => step.uses === "./.github/actions/qualify-scanners");
+	assert.ok(ci.test.strategy.matrix.include.some((row) => row.test_profile === "full"));
+	assert.ok(!ci.test["continue-on-error"]);
+	assert.ok(!ci.test.steps.find((step) => step.run?.includes("run-ci-tests.ts"))["continue-on-error"]);
+	assert.equal(qualification(ci["build-test"]).env.DEVKIT_TEST_FULL_PROFILE, "1");
+	assert.match(qualification(ci["build-test"]).env.DEVKIT_SCANNER_COVERAGE_DIR, /bun-linux-x64/);
+	const upload = ci["build-test"].steps.find((step) => step.with?.path?.endsWith("/scanner-coverage/"));
+	assert.match(upload.if, /always\(\)/);
+	assert.equal(qualification(workflow("release.yml").jobs.build).env?.DEVKIT_TEST_FULL_PROFILE, undefined);
+	assert.equal(qualification(workflow("release.yml").jobs.build).env?.DEVKIT_SCANNER_COVERAGE_DIR, undefined);
+});
+
 it("selects the scanner JDK after the Windows Swift installer and verifies both Java targets", () => {
 	const action = yaml.load(
 		readFileSync(path.join(__dirname, "../../../.github/actions/qualify-scanners/action.yml"), "utf8"),

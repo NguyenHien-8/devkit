@@ -24,7 +24,12 @@ function rowEnd({ built, inside, progress }: TreePart, isOpen: boolean): HTMLEle
 }
 
 function partRow(part: TreePart, isOpen: boolean, onToggle: () => void, onSelect: (id: string) => void): HTMLElement {
-  const row = treeRow(part.id, part.title, miniature(part), part.inside.length === 0 ? undefined : { expanded: isOpen, toggle: onToggle })
+  const row = treeRow(
+    part.id,
+    part.title,
+    miniature(part),
+    part.inside.length === 0 ? undefined : { expanded: isOpen, toggle: onToggle },
+  )
   row.dataset.id = part.id
   const name = row.querySelector('.name')!
   if (part.mark === 'goes') name.replaceChildren(node('s', part.title))
@@ -35,20 +40,31 @@ function partRow(part: TreePart, isOpen: boolean, onToggle: () => void, onSelect
 }
 
 /** The parts of a draft as rows of a tree. A click selects the part on the map. */
-export function paintDraftTree(host: HTMLElement, parts: readonly TreePart[], toggled: Toggled, onSelect: (id: string) => void): void {
+export function paintDraftTree(
+  host: HTMLElement,
+  parts: readonly TreePart[],
+  toggled: Toggled,
+  onSelect: (id: string) => void,
+): void {
   const isBig = flattened(parts).length > FITS
   /** `branches` says for each surface around the siblings whether more follows below it. The outermost rows have no line. */
-  const rowsOf = (siblings: readonly TreePart[], branches?: readonly boolean[]): HTMLElement[] => siblings.flatMap((part, index) => {
-    const startsOpen = !(isBig && part.kind === 'container')
-    const isOpen = part.inside.length > 0 && startsOpen !== toggled.has(part.id)
-    const row = partRow(part, isOpen, () => {
-      toggle(toggled, part.id)
-      paintDraftTree(host, parts, toggled, onSelect)
-    }, onSelect)
-    const ownBranches = branches === undefined ? [] : [...branches, index < siblings.length - 1]
-    row.prepend(...sidebarBranches(ownBranches))
-    return isOpen ? [row, ...rowsOf(part.inside, ownBranches)] : [row]
-  })
+  const rowsOf = (siblings: readonly TreePart[], branches?: readonly boolean[]): HTMLElement[] =>
+    siblings.flatMap((part, index) => {
+      const startsOpen = !(isBig && part.kind === 'container')
+      const isOpen = part.inside.length > 0 && startsOpen !== toggled.has(part.id)
+      const row = partRow(
+        part,
+        isOpen,
+        () => {
+          toggle(toggled, part.id)
+          paintDraftTree(host, parts, toggled, onSelect)
+        },
+        onSelect,
+      )
+      const ownBranches = branches === undefined ? [] : [...branches, index < siblings.length - 1]
+      row.prepend(...sidebarBranches(ownBranches))
+      return isOpen ? [row, ...rowsOf(part.inside, ownBranches)] : [row]
+    })
   replaceTreeChildren(host, ...rowsOf(parts))
 }
 

@@ -1,6 +1,11 @@
-import type { AnnotatedArchitectureModel, AnnotatedElement, AnnotatedGroup, AnnotatedRelationship } from '../model/types.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  AnnotatedGroup,
+  AnnotatedRelationship,
+} from '../model/types.ts'
+import { type FileDiff, projectFileDiff } from '../visualization/shared/source/diff-lines.ts'
 import type { GitRevision } from './revisions.ts'
-import { projectFileDiff, type FileDiff } from '../visualization/shared/source/diff-lines.ts'
 
 export type ChangeStatus = FileDiff['status']
 export type SourceTexts = Record<string, string | undefined>
@@ -21,9 +26,24 @@ export function ownedFiles(world: AnnotatedArchitectureModel): string[] {
 }
 
 function ownContent(element: AnnotatedElement): string {
-  const { title, description, overview, parent, external, group, technology, tags, color, icon, origin, draft } = element
+  const { title, description, overview, parent, external, group, technology, tags, color, icon, origin, draft } =
+    element
   const code = element.code.map(({ scanner, file, symbol }) => JSON.stringify([scanner, file, symbol])).sort()
-  return JSON.stringify({ title, description, overview, parent, external, group, technology, tags, color, icon, origin, draft, code })
+  return JSON.stringify({
+    title,
+    description,
+    overview,
+    parent,
+    external,
+    group,
+    technology,
+    tags,
+    color,
+    icon,
+    origin,
+    draft,
+    code,
+  })
 }
 
 /** Match owners by ID. The browser needs full diffs, while the CLI only needs Git's status for each path. */
@@ -43,7 +63,8 @@ export function compareComponents<FileChange extends { status: ChangeStatus }>(
     let status: ChangeStatus = 'unchanged'
     if (!before) status = 'added'
     else if (!after) status = 'removed'
-    else if (ownContent(before) !== ownContent(after) || files.some(file => file.status !== 'unchanged')) status = 'modified'
+    else if (ownContent(before) !== ownContent(after) || files.some(file => file.status !== 'unchanged'))
+      status = 'modified'
     components[id] = { status, before, after, files }
   }
   return components
@@ -56,9 +77,17 @@ function relationshipKey(relationship: AnnotatedRelationship): string {
 
 function relationshipContent(relationship: AnnotatedRelationship): string {
   const { description, technology, draft } = relationship
-  const connections = relationship.connections?.map(connection => JSON.stringify([
-    connection.source, connection.target, connection.description, connection.technology, connection.authored,
-  ])).sort()
+  const connections = relationship.connections
+    ?.map(connection =>
+      JSON.stringify([
+        connection.source,
+        connection.target,
+        connection.description,
+        connection.technology,
+        connection.authored,
+      ]),
+    )
+    .sort()
   return JSON.stringify({ description, technology, draft, connections })
 }
 
@@ -67,8 +96,12 @@ function compareRelationships(before: AnnotatedArchitectureModel, after: Annotat
   const changes: Record<string, ChangeStatus> = {}
   const relationships = after.relationships.map(item => {
     const previous = old.get(relationshipKey(item))
-    changes[item.id] = previous === undefined ? 'added'
-      : relationshipContent(previous) === relationshipContent(item) ? 'unchanged' : 'modified'
+    changes[item.id] =
+      previous === undefined
+        ? 'added'
+        : relationshipContent(previous) === relationshipContent(item)
+          ? 'unchanged'
+          : 'modified'
     old.delete(relationshipKey(item))
     return item
   })
@@ -81,8 +114,11 @@ function compareRelationships(before: AnnotatedArchitectureModel, after: Annotat
 }
 
 /** B owns the map; missing A components and only their required context remain inspectable. */
-function combinedElements(before: AnnotatedArchitectureModel, after: AnnotatedArchitectureModel,
-  relationships: AnnotatedRelationship[]): AnnotatedElement[] {
+function combinedElements(
+  before: AnnotatedArchitectureModel,
+  after: AnnotatedArchitectureModel,
+  relationships: AnnotatedRelationship[],
+): AnnotatedElement[] {
   const old = new Map(before.elements.map(item => [item.representationId, item]))
   const elements = new Map(after.elements.map(item => [item.representationId, item]))
   function include(id: string): void {
@@ -93,7 +129,10 @@ function combinedElements(before: AnnotatedArchitectureModel, after: AnnotatedAr
     if (item.parent !== null) include(item.parent)
   }
   for (const item of before.elements) if (item.kind === 'component') include(item.representationId)
-  for (const item of relationships) { include(item.source); include(item.target) }
+  for (const item of relationships) {
+    include(item.source)
+    include(item.target)
+  }
   const children = new Map<string, string[]>()
   for (const item of elements.values()) {
     if (item.parent === null) continue
@@ -115,32 +154,50 @@ function combinedGroups(before: AnnotatedArchitectureModel, after: AnnotatedArch
  * id, and the start's becomes `removed:<id>`, as a removed relationship does, together with every reference to it in
  * the start revision. Otherwise the start's children would hang under the destination's element of the wrong kind.
  */
-function withChangedKindsApart(before: AnnotatedArchitectureModel, after: AnnotatedArchitectureModel): AnnotatedArchitectureModel {
+function withChangedKindsApart(
+  before: AnnotatedArchitectureModel,
+  after: AnnotatedArchitectureModel,
+): AnnotatedArchitectureModel {
   const kinds = new Map(after.elements.map(item => [item.representationId, item.kind]))
-  const changed = new Set(before.elements
-    .filter(item => kinds.has(item.representationId) && kinds.get(item.representationId) !== item.kind)
-    .map(item => item.representationId))
+  const changed = new Set(
+    before.elements
+      .filter(item => kinds.has(item.representationId) && kinds.get(item.representationId) !== item.kind)
+      .map(item => item.representationId),
+  )
   if (changed.size === 0) return before
-  const apart = (id: string): string => changed.has(id) ? `removed:${id}` : id
+  const apart = (id: string): string => (changed.has(id) ? `removed:${id}` : id)
   return {
     ...before,
     elements: before.elements.map(item => ({
       ...item,
-      ...(changed.has(item.representationId) ? { id: `removed:${item.id}`, representationId: apart(item.representationId) } : {}),
+      ...(changed.has(item.representationId)
+        ? { id: `removed:${item.id}`, representationId: apart(item.representationId) }
+        : {}),
       parent: item.parent === null ? null : apart(item.parent),
     })),
-    relationships: before.relationships.map(item => ({ ...item, source: apart(item.source), target: apart(item.target) })),
+    relationships: before.relationships.map(item => ({
+      ...item,
+      source: apart(item.source),
+      target: apart(item.target),
+    })),
   }
 }
 
 /** Pure comparison: never changes either snapshot or propagates a change to neighbors or ancestors. */
-export function compareArchitecture(start: AnnotatedArchitectureModel, after: AnnotatedArchitectureModel,
-  oldSources: SourceTexts, newSources: SourceTexts) {
+export function compareArchitecture(
+  start: AnnotatedArchitectureModel,
+  after: AnnotatedArchitectureModel,
+  oldSources: SourceTexts,
+  newSources: SourceTexts,
+) {
   const before = withChangedKindsApart(start, after)
   const components = compareComponents(before, after, file => projectFileDiff(file, oldSources[file], newSources[file]))
   const { relationships, changes } = compareRelationships(before, after)
   const world: AnnotatedArchitectureModel = {
-    ...after, groups: combinedGroups(before, after), elements: combinedElements(before, after, relationships), relationships,
+    ...after,
+    groups: combinedGroups(before, after),
+    elements: combinedElements(before, after, relationships),
+    relationships,
   }
   return { world, components, relationships: changes }
 }

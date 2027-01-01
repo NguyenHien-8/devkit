@@ -1,16 +1,20 @@
-import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
-import { ElementTypes, NodeTypes, type DirectiveNode, type ElementNode } from '@vue/compiler-dom'
+import { type DirectiveNode, type ElementNode, ElementTypes, NodeTypes } from '@vue/compiler-dom'
 import { forEachElementNode, parseScriptSetupRanges, type VueVirtualCode } from '@vue/language-core'
 import ts from 'typescript'
-import { vueTypeScript, type VueProject } from './project.ts'
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import { type VueProject, vueTypeScript } from './project.ts'
 
 /** A function or method whose source position an operation can name; the Options API declares methods. */
 export type Operation = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction | ts.MethodDeclaration
 
 function operation(node: ts.Node): node is Operation {
-  return ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)
-    || ts.isMethodDeclaration(node)
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node)
+  )
 }
 
 export function enclosingOperation(node: ts.Node): Operation | undefined {
@@ -23,8 +27,11 @@ export function enclosingOperation(node: ts.Node): Operation | undefined {
 function immutable(node: Operation): boolean {
   if (ts.isFunctionDeclaration(node)) return !!node.body
   const parent = node.parent
-  return ts.isVariableDeclaration(parent) && ts.isVariableDeclarationList(parent.parent)
-    && (parent.parent.flags & ts.NodeFlags.Const) !== 0
+  return (
+    ts.isVariableDeclaration(parent) &&
+    ts.isVariableDeclarationList(parent.parent) &&
+    (parent.parent.flags & ts.NodeFlags.Const) !== 0
+  )
 }
 
 function includesEvent(type: ts.TypeNode | undefined, event: string): boolean {
@@ -37,7 +44,8 @@ function directEmitOffset(expression: string, event: string): number | undefined
   const source = ts.createSourceFile('event.ts', expression, ts.ScriptTarget.Latest, true)
   const statement = source.statements[0]
   const call = statement && ts.isExpressionStatement(statement) ? statement.expression : undefined
-  if (source.statements.length !== 1 || !call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) return undefined
+  if (source.statements.length !== 1 || !call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression))
+    return undefined
   const name = call.arguments[0]
   return name && ts.isStringLiteral(name) && name.text === event ? call.expression.getStart(source) : undefined
 }
@@ -48,7 +56,9 @@ export class VueEvidence {
   readonly diagnostics: ScanDiagnostic[] = []
   private readonly project: VueProject
 
-  constructor(project: VueProject) { this.project = project }
+  constructor(project: VueProject) {
+    this.project = project
+  }
 
   inspect(file: string, sfc: VueVirtualCode): void {
     const template = sfc.ir.template
@@ -59,9 +69,13 @@ export class VueEvidence {
         if (prop.type !== NodeTypes.DIRECTIVE || prop.name !== 'on') continue
         const binding = template.startTagEnd + prop.loc.start.offset
         if (!this.bind(file, element, prop, binding, template.startTagEnd)) {
-          this.diagnostics.push({ severity: 'info', code: 'unsupported-vue-binding',
-            file: relative(this.project.root, file), line: this.project.line(file, binding),
-            message: `${prop.loc.source} has no supported unique SFC event-to-function binding.` })
+          this.diagnostics.push({
+            severity: 'info',
+            code: 'unsupported-vue-binding',
+            file: relative(this.project.root, file),
+            line: this.project.line(file, binding),
+            message: `${prop.loc.source} has no supported unique SFC event-to-function binding.`,
+          })
         }
       }
     }
@@ -83,11 +97,13 @@ export class VueEvidence {
       return symbol && symbol.flags & ts.SymbolFlags.Alias ? [this.project.checker.getAliasedSymbol(symbol)] : []
     })
     if (!aliases.length) return undefined
-    return aliases.flatMap(target => (target.declarations ?? []).flatMap(declaration => {
-      const source = declaration.getSourceFile()
-      const sfc = this.project.owned(source) && this.project.sfc(source.fileName)
-      return sfc ? [sfc] : []
-    }))
+    return aliases.flatMap(target =>
+      (target.declarations ?? []).flatMap(declaration => {
+        const source = declaration.getSourceFile()
+        const sfc = this.project.owned(source) && this.project.sfc(source.fileName)
+        return sfc ? [sfc] : []
+      }),
+    )
   }
 
   private handler(file: string, position: number): Operation | undefined {
@@ -96,8 +112,13 @@ export class VueEvidence {
       if (!ts.isIdentifier(node)) continue
       for (const signature of this.project.checker.getTypeAtLocation(node).getCallSignatures()) {
         const declaration = signature.declaration
-        if (declaration && operation(declaration) && immutable(declaration)
-          && this.project.owned(declaration.getSourceFile())) candidates.add(declaration)
+        if (
+          declaration &&
+          operation(declaration) &&
+          immutable(declaration) &&
+          this.project.owned(declaration.getSourceFile())
+        )
+          candidates.add(declaration)
       }
     }
     return candidates.size === 1 ? [...candidates][0] : undefined
@@ -113,7 +134,8 @@ export class VueEvidence {
       const call = node.parent
       if (!ts.isCallExpression(call) || !ts.isVariableDeclaration(call.parent)) continue
       const declaration = call.parent
-      if (!ts.isVariableDeclarationList(declaration.parent) || !(declaration.parent.flags & ts.NodeFlags.Const)) continue
+      if (!ts.isVariableDeclarationList(declaration.parent) || !(declaration.parent.flags & ts.NodeFlags.Const))
+        continue
       const symbol = this.project.checker.getSymbolAtLocation(declaration.name)
       if (symbol) symbols.add(symbol)
     }
@@ -144,12 +166,17 @@ export class VueEvidence {
     const positions: number[] = []
     for (const element of forEachElementNode(template.ast)) {
       for (const prop of element.props) {
-        if (prop.type !== NodeTypes.DIRECTIVE || prop.name !== 'on' || prop.exp?.type !== NodeTypes.SIMPLE_EXPRESSION) continue
+        if (prop.type !== NodeTypes.DIRECTIVE || prop.name !== 'on' || prop.exp?.type !== NodeTypes.SIMPLE_EXPRESSION)
+          continue
         const offset = directEmitOffset(prop.exp.content, event)
         if (offset === undefined) continue
         const position = template.startTagEnd + prop.exp.loc.start.offset + offset
-        if (this.project.nodes(sfc.fileName, position).some(node =>
-          ts.isIdentifier(node) && this.project.checker.getSymbolAtLocation(node) === symbol)) positions.push(position)
+        if (
+          this.project
+            .nodes(sfc.fileName, position)
+            .some(node => ts.isIdentifier(node) && this.project.checker.getSymbolAtLocation(node) === symbol)
+        )
+          positions.push(position)
       }
     }
     return positions
@@ -179,7 +206,8 @@ export class VueEvidence {
           declared = node.members.some(member =>
             ts.isPropertySignature(member) && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))
               ? member.name.text === event
-              : ts.isCallSignatureDeclaration(member) && includesEvent(member.parameters[0]?.type, event))
+              : ts.isCallSignatureDeclaration(member) && includesEvent(member.parameters[0]?.type, event),
+          )
         }
       }
       ts.forEachChild(node, visit)
@@ -199,21 +227,45 @@ export class VueEvidence {
     const id = `${file}#${position}`
     if (this.operations.has(id)) return id
     const declared = ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) ? node.name : undefined
-    const name = declared !== undefined && ts.isIdentifier(declared) ? declared.text
-      : ts.isVariableDeclaration(node.parent) ? node.parent.name.getText() : undefined
-    this.operations.set(id, { id, file, position, name: name ?? `callback at ${this.project.line(node.getSourceFile().fileName, position)}` })
+    const name =
+      declared !== undefined && ts.isIdentifier(declared)
+        ? declared.text
+        : ts.isVariableDeclaration(node.parent)
+          ? node.parent.name.getText()
+          : undefined
+    this.operations.set(id, {
+      id,
+      file,
+      position,
+      name: name ?? `callback at ${this.project.line(node.getSourceFile().fileName, position)}`,
+    })
     return id
   }
 
-  private bind(file: string, element: ElementNode, event: DirectiveNode, binding: number, templateOffset: number): boolean {
-    if (event.modifiers.length
-      || event.arg?.type !== NodeTypes.SIMPLE_EXPRESSION || !event.arg.isStatic
-      || event.exp?.type !== NodeTypes.SIMPLE_EXPRESSION) return false
+  private bind(
+    file: string,
+    element: ElementNode,
+    event: DirectiveNode,
+    binding: number,
+    templateOffset: number,
+  ): boolean {
+    if (
+      event.modifiers.length ||
+      event.arg?.type !== NodeTypes.SIMPLE_EXPRESSION ||
+      !event.arg.isStatic ||
+      event.exp?.type !== NodeTypes.SIMPLE_EXPRESSION
+    )
+      return false
     // The compiler's expression AST distinguishes a direct identifier from calls and dynamic expressions.
     const expression = ts.createSourceFile('handler.ts', event.exp.content, ts.ScriptTarget.Latest, true)
     const statement = expression.statements[0]
-    if (expression.statements.length !== 1 || !statement || !ts.isExpressionStatement(statement)
-      || !ts.isIdentifier(statement.expression)) return false
+    if (
+      expression.statements.length !== 1 ||
+      !statement ||
+      !ts.isExpressionStatement(statement) ||
+      !ts.isIdentifier(statement.expression)
+    )
+      return false
     const child = this.component(file, element, templateOffset + element.loc.start.offset + 1)
     const target = this.handler(file, templateOffset + event.exp.loc.start.offset)
     if (!child || !target) return false
@@ -225,12 +277,20 @@ export class VueEvidence {
       const source = caller && this.operationId(caller)
       return source && position !== undefined ? [{ source, position }] : []
     })
-    const template = this.templateEmissions(child, event.arg.content)
-      .map(position => ({ source: this.templateOperation(child), position }))
+    const template = this.templateEmissions(child, event.arg.content).map(position => ({
+      source: this.templateOperation(child),
+      position,
+    }))
     for (const { source, position } of [...script, ...template]) {
-      this.invocations.push({ source, targets: [targetId], unresolved: false, member: event.arg.content, position,
+      this.invocations.push({
+        source,
+        targets: [targetId],
+        unresolved: false,
+        member: event.arg.content,
+        position,
         line: this.project.line(child.fileName, position),
-        binding: { file: relative(this.project.root, file), position: binding, line: this.project.line(file, binding) } })
+        binding: { file: relative(this.project.root, file), position: binding, line: this.project.line(file, binding) },
+      })
     }
     return script.length + template.length > 0
   }

@@ -1,15 +1,13 @@
-import { lockup } from '../atoms/brand.ts'
-
 import type { ScannerDiscovery } from '../../../scanning/runtime/modules/discovery.ts'
-import { pluginSelection, pluginSelectionScript } from './plugins.ts'
-import { restoreContent, restoreCss, restoreScript, type RestoreRow } from './restore.ts'
-
-import type { GromaInitResult } from '../../../setup/cli/initialize.ts'
 import type { ThemeDefinition } from '../../../settings/themes/definition.ts'
+import type { GromaInitResult } from '../../../setup/cli/initialize.ts'
+import { lockup } from '../atoms/brand.ts'
+import { chromeCss, graphPaper } from '../atoms/chrome.ts'
 import { escaped } from '../atoms/escape.ts'
 import { setupThemeScript, setupThemesCss } from '../atoms/theme.ts'
-import { chromeCss, graphPaper } from '../atoms/chrome.ts'
-import { startupUpdate, type StartupProgress } from './progress.ts'
+import { pluginSelection, pluginSelectionScript } from './plugins.ts'
+import { type StartupProgress, startupUpdate } from './progress.ts'
+import { type RestoreRow, restoreContent, restoreCss, restoreScript } from './restore.ts'
 
 type GromaDirectory = GromaInitResult['directory']
 
@@ -236,56 +234,70 @@ const script = `
 
 function directoryField(directory: GromaDirectory | undefined): string {
   if (directory !== undefined) {
-    return `<fieldset><legend>Architecture folder</legend><div class="stored">${directory}/</div>`
-      + `<input type="hidden" name="directory" value="${directory}"></fieldset>`
+    return (
+      `<fieldset><legend>Architecture folder</legend><div class="stored">${directory}/</div>` +
+      `<input type="hidden" name="directory" value="${directory}"></fieldset>`
+    )
   }
-  return '<fieldset><legend>Architecture folder</legend><div class="directories">'
-    + '<label class="directory"><input type="radio" name="directory" value="groma" checked>groma/</label>'
-    + '<label class="directory"><input type="radio" name="directory" value=".groma">.groma/</label>'
-    + '<label class="directory"><input type="radio" name="directory" value="docs/architecture/groma">docs/architecture/groma/</label>'
-    + '</div></fieldset>'
+  return (
+    '<fieldset><legend>Architecture folder</legend><div class="directories">' +
+    '<label class="directory"><input type="radio" name="directory" value="groma" checked>groma/</label>' +
+    '<label class="directory"><input type="radio" name="directory" value=".groma">.groma/</label>' +
+    '<label class="directory"><input type="radio" name="directory" value="docs/architecture/groma">docs/architecture/groma/</label>' +
+    '</div></fieldset>'
+  )
 }
 
 function setupContent(input: SetupPage): string {
   const error = input.error === undefined ? '' : `<p class="error" role="alert">${escaped(input.error)}</p>`
   if (input.restore !== undefined) return restoreContent(input.restore, error)
   if (input.proposal !== undefined) {
-    return `<h1>Set up plugins</h1>${error}`
-      + pluginSelection(input.proposal)
+    return `<h1>Set up plugins</h1>${error}${pluginSelection(input.proposal)}`
   }
   if (!input.initialized) {
-    return `<h1>Initialize DevKit Architecture</h1>${error}<form method="post" action="initialize">`
-      + `<label class="name">Project name<input type="text" name="projectName" value="${escaped(input.projectName)}" required autofocus></label>`
-      + directoryField(input.directory)
-      + '<button type="submit">Continue</button></form>'
+    return (
+      `<h1>Initialize DevKit Architecture</h1>${error}<form method="post" action="initialize">` +
+      `<label class="name">Project name<input type="text" name="projectName" value="${escaped(input.projectName)}" required autofocus></label>` +
+      directoryField(input.directory) +
+      '<button type="submit">Continue</button></form>'
+    )
   }
   return `<h1>Could not open architecture</h1>${error}<p class="next">Fix the reported issue, then run devkit browser again.</p>`
 }
 
 function scannerRows(names: readonly string[]): string {
-  return `<ul class="scanner-progress" data-scanners${names.length ? '' : ' hidden'}>`
-    + names.map(name => `<li><span class="spinner" aria-hidden="true"></span>${escaped(name)}</li>`).join('') + '</ul>'
+  return (
+    `<ul class="scanner-progress" data-scanners${names.length ? '' : ' hidden'}>` +
+    names.map(name => `<li><span class="spinner" aria-hidden="true"></span>${escaped(name)}</li>`).join('') +
+    '</ul>'
+  )
 }
 
 function progressContent(progress: StartupProgress): string {
   const update = startupUpdate(progress)
   const scanners = scannerRows(update.scannerNames)
-  const milestones = [
+  const milestones: [string, string][] = [
     ['Create project', 'Project created'],
     ['Set up plugins', 'Plugin setup complete'],
     ['Prepare architecture', 'Architecture ready'],
     ['Open map', 'Map ready'],
   ]
-  const rows = milestones.map(([pending, completed], index) => {
-    const state = index < update.milestone ? 'complete' : index === update.milestone ? 'active' : 'pending'
-    const label = state === 'active' ? update.label : state === 'complete' ? completed : pending
-    return `<li data-milestone="${index}" data-state="${state}" data-pending="${pending}" data-completed="${completed}"${state === 'active' ? ' aria-current="step"' : ''}>`
-      + `<span class="milestone-mark" aria-hidden="true"><span class="check">✓</span></span>`
-      + `<div class="milestone-work"><span data-label>${escaped(label)}</span>${index === 2 ? scanners : ''}</div></li>`
-  }).join('')
-  return `<div class="first-progress"><h1>Creating your first map</h1><ol class="milestones" aria-label="Startup progress">${rows}</ol></div>`
-    + `<div class="loading-progress"><div class="status-strip"><span class="spinner" aria-hidden="true"${update.scannerNames.length ? ' hidden' : ''}></span>`
-    + `<h1 data-phase>${escaped(update.label)}…</h1></div>${scanners}</div>`
+  const rows = milestones
+    .map(([pending, completed], index) => {
+      const state = index < update.milestone ? 'complete' : index === update.milestone ? 'active' : 'pending'
+      const label = state === 'active' ? update.label : state === 'complete' ? completed : pending
+      return (
+        `<li data-milestone="${index}" data-state="${state}" data-pending="${pending}" data-completed="${completed}"${state === 'active' ? ' aria-current="step"' : ''}>` +
+        `<span class="milestone-mark" aria-hidden="true"><span class="check">✓</span></span>` +
+        `<div class="milestone-work"><span data-label>${escaped(label)}</span>${index === 2 ? scanners : ''}</div></li>`
+      )
+    })
+    .join('')
+  return (
+    `<div class="first-progress"><h1>Creating your first map</h1><ol class="milestones" aria-label="Startup progress">${rows}</ol></div>` +
+    `<div class="loading-progress"><div class="status-strip"><span class="spinner" aria-hidden="true"${update.scannerNames.length ? ' hidden' : ''}></span>` +
+    `<h1 data-phase>${escaped(update.label)}…</h1></div>${scanners}</div>`
+  )
 }
 
 function pageView(input: SetupPage): string {
@@ -301,17 +313,22 @@ function pageView(input: SetupPage): string {
 export function renderSetupPage(input: SetupPage): string {
   const view = pageView(input)
   const loading = view === 'loading' || view === 'first-scan'
-  const steps = '<nav class="steps" aria-label="Setup progress">'
-    + `<span${input.initialized ? '' : ' aria-current="step"'}>1 Project</span>`
-    + `<span${input.initialized ? ' aria-current="step"' : ''}>2 Plugins</span><span>3 Map</span></nav>`
-  const brand = input.workspaceUrl === undefined ? lockup
-    : `<a class="home" href="${escaped(input.workspaceUrl)}" title="Projects">${lockup}<span>Projects</span></a>`
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    + `<title>${loading ? 'Opening DevKit Architecture' : 'DevKit Architecture setup'}</title><style>${setupThemesCss(input.themes)}${style}</style>`
-    + `<script>${setupThemeScript(input.themes)}</script></head><body>`
-    + `<main data-view="${view}" data-first-run="${input.firstRun}"${loading ? ' aria-busy="true"' : ''}><header>${brand}</header>`
-    + `<p id="request-error" class="error" role="alert" hidden></p>`
-    + `<section id="startup-content"${loading ? ' hidden' : ''}>${view === 'setup' || view === 'scanners' ? steps : ''}${setupContent(input)}</section>`
-    + `<section id="startup-progress"${loading ? '' : ' hidden'}>${progressContent(input.progress ?? { phase: 'preparing-viewer' })}</section></main>`
-    + `<span class="sr-only" role="status" aria-live="polite" data-announcement></span><script>${script}</script></body></html>`
+  const steps =
+    '<nav class="steps" aria-label="Setup progress">' +
+    `<span${input.initialized ? '' : ' aria-current="step"'}>1 Project</span>` +
+    `<span${input.initialized ? ' aria-current="step"' : ''}>2 Plugins</span><span>3 Map</span></nav>`
+  const brand =
+    input.workspaceUrl === undefined
+      ? lockup
+      : `<a class="home" href="${escaped(input.workspaceUrl)}" title="Projects">${lockup}<span>Projects</span></a>`
+  return (
+    '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    `<title>${loading ? 'Opening DevKit Architecture' : 'DevKit Architecture setup'}</title><style>${setupThemesCss(input.themes)}${style}</style>` +
+    `<script>${setupThemeScript(input.themes)}</script></head><body>` +
+    `<main data-view="${view}" data-first-run="${input.firstRun}"${loading ? ' aria-busy="true"' : ''}><header>${brand}</header>` +
+    `<p id="request-error" class="error" role="alert" hidden></p>` +
+    `<section id="startup-content"${loading ? ' hidden' : ''}>${view === 'setup' || view === 'scanners' ? steps : ''}${setupContent(input)}</section>` +
+    `<section id="startup-progress"${loading ? '' : ' hidden'}>${progressContent(input.progress ?? { phase: 'preparing-viewer' })}</section></main>` +
+    `<span class="sr-only" role="status" aria-live="polite" data-announcement></span><script>${script}</script></body></html>`
+  )
 }

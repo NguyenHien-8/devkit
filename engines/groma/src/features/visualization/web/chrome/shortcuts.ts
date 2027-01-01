@@ -17,7 +17,7 @@ const mapKeys: Record<string, keyof ShortcutActions> = {
   '+': 'zoomIn',
   '=': 'zoomIn',
   '-': 'zoomOut',
-  '_': 'zoomOut',
+  _: 'zoomOut',
   '0': 'fit',
   Escape: 'deselect',
 }
@@ -29,8 +29,11 @@ export function shortcut(key: string, typing: boolean): keyof ShortcutActions | 
 
 /** Radio buttons and checkboxes are controls, not text fields. */
 export function isTextField(target: EventTarget | null): boolean {
-  return target instanceof Element && !target.closest('input[type="radio"], input[type="checkbox"]')
-    && target.closest('input, textarea, select, [contenteditable]') !== null
+  return (
+    target instanceof Element &&
+    !target.closest('input[type="radio"], input[type="checkbox"]') &&
+    target.closest('input, textarea, select, [contenteditable]') !== null
+  )
 }
 
 /** The page's keyboard: F1 to F3 toggle chrome, the map keys move the map; browser chords stay with the browser. */

@@ -5,6 +5,7 @@ import {
   adjustIndentSpec,
   applyBlockStyleSpec,
   blockStyleOptions,
+  type CalloutKind,
   insertCalloutSpec,
   insertCodeFenceSpec,
   insertDividerSpec,
@@ -14,7 +15,6 @@ import {
   runSpec,
   toggleInlineMarkSpec,
   toggleLinePrefixSpec,
-  type CalloutKind,
 } from './commands.ts'
 import type { MarkdownRecordTarget } from './context.ts'
 
@@ -87,7 +87,10 @@ function textInput(placeholder: string, ariaLabel: string): HTMLInputElement {
   return input
 }
 
-function buildLinkPanel(getView: () => EditorView | undefined, closeAll: () => void): {
+function buildLinkPanel(
+  getView: () => EditorView | undefined,
+  closeAll: () => void,
+): {
   panel: HTMLElement
   open: () => void
 } {
@@ -296,7 +299,12 @@ export function createEditorToolbar(options: ToolbarOptions): ToolbarHandle {
 
   const recordMenu = buildRecordPanel(options.getView, options.getRecords, closePopovers)
   panels.push(recordMenu.panel)
-  const recordBtn = iconButton('Reference record (@ID)', '@ID', () => togglePanel(recordMenu.panel, recordMenu.open), 'md-tool-text')
+  const recordBtn = iconButton(
+    'Reference record (@ID)',
+    '@ID',
+    () => togglePanel(recordMenu.panel, recordMenu.open),
+    'md-tool-text',
+  )
 
   const tablePanel = buildTablePanel(options.getView, closePopovers)
   panels.push(tablePanel)
@@ -329,18 +337,49 @@ export function createEditorToolbar(options: ToolbarOptions): ToolbarHandle {
   const codeBlockBtn = iconButton('Insert code or Mermaid block', '{ }', () => togglePanel(codePanel), 'md-tool-mono')
 
   bar.append(
-    iconButton('Undo', '↶', () => exec(view => { undo(view); view.focus() })),
-    iconButton('Redo', '↷', () => exec(view => { redo(view); view.focus() })),
+    iconButton('Undo', '↶', () =>
+      exec(view => {
+        undo(view)
+        view.focus()
+      }),
+    ),
+    iconButton('Redo', '↷', () =>
+      exec(view => {
+        redo(view)
+        view.focus()
+      }),
+    ),
     dividerEl(),
     popoverWrap(styleTrigger, stylePanel),
     dividerEl(),
-    iconButton('Bold (Cmd/Ctrl+B)', '<strong>B</strong>', () => exec(view => runSpec(view, s => toggleInlineMarkSpec(s, '**', 'bold')))),
-    iconButton('Italic (Cmd/Ctrl+I)', '<em>I</em>', () => exec(view => runSpec(view, s => toggleInlineMarkSpec(s, '*', 'italic')))),
-    iconButton('Strikethrough', '<del>S</del>', () => exec(view => runSpec(view, s => toggleInlineMarkSpec(s, '~~', 'text')))),
-    iconButton('Inline code (Cmd/Ctrl+E)', '&lt;/&gt;', () => exec(view => runSpec(view, s => toggleInlineMarkSpec(s, '`', 'code'))), 'md-tool-mono'),
+    iconButton('Bold (Cmd/Ctrl+B)', '<strong>B</strong>', () =>
+      exec(view => runSpec(view, s => toggleInlineMarkSpec(s, '**', 'bold'))),
+    ),
+    iconButton('Italic (Cmd/Ctrl+I)', '<em>I</em>', () =>
+      exec(view => runSpec(view, s => toggleInlineMarkSpec(s, '*', 'italic'))),
+    ),
+    iconButton('Strikethrough', '<del>S</del>', () =>
+      exec(view => runSpec(view, s => toggleInlineMarkSpec(s, '~~', 'text'))),
+    ),
+    iconButton(
+      'Inline code (Cmd/Ctrl+E)',
+      '&lt;/&gt;',
+      () => exec(view => runSpec(view, s => toggleInlineMarkSpec(s, '`', 'code'))),
+      'md-tool-mono',
+    ),
     dividerEl(),
-    iconButton('Bullet list', '•≡', () => exec(view => runSpec(view, s => toggleLinePrefixSpec(s, 'bullet'))), 'md-tool-mono'),
-    iconButton('Numbered list', '1.', () => exec(view => runSpec(view, s => toggleLinePrefixSpec(s, 'ordered'))), 'md-tool-mono'),
+    iconButton(
+      'Bullet list',
+      '•≡',
+      () => exec(view => runSpec(view, s => toggleLinePrefixSpec(s, 'bullet'))),
+      'md-tool-mono',
+    ),
+    iconButton(
+      'Numbered list',
+      '1.',
+      () => exec(view => runSpec(view, s => toggleLinePrefixSpec(s, 'ordered'))),
+      'md-tool-mono',
+    ),
     iconButton('Task checklist', '☑', () => exec(view => runSpec(view, s => toggleLinePrefixSpec(s, 'task')))),
     iconButton('Blockquote', '❝', () => exec(view => runSpec(view, s => toggleLinePrefixSpec(s, 'quote')))),
     iconButton('Outdent', '⇤', () => exec(view => runSpec(view, s => adjustIndentSpec(s, -1)))),
@@ -351,7 +390,12 @@ export function createEditorToolbar(options: ToolbarOptions): ToolbarHandle {
   )
 
   if (options.canUpload()) {
-    bar.append(iconButton('Attach image or PDF', '📎', () => { closePopovers(); options.onPickFiles() }))
+    bar.append(
+      iconButton('Attach image or PDF', '📎', () => {
+        closePopovers()
+        options.onPickFiles()
+      }),
+    )
   }
 
   bar.append(

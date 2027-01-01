@@ -11,8 +11,11 @@ const runtime = bundledJava(dist)
 const classpath = [worker, path.join(dist, 'lib', '*')].join(path.delimiter)
 
 export async function checkKotlinReadiness(): Promise<void> {
-  try { await Promise.all([access(worker), access(runtime)]) }
-  catch { throw new Error('kotlin: Install the Kotlin scanner package with its bundled parser and runtime.') }
+  try {
+    await Promise.all([access(worker), access(runtime)])
+  } catch {
+    throw new Error('kotlin: Install the Kotlin scanner package with its bundled parser and runtime.')
+  }
 }
 
 async function runWorker(mode: 'scan' | 'outline', root: string, files: readonly string[]): Promise<string> {
@@ -27,7 +30,10 @@ export function scanWithWorker(root: string, files: readonly string[]): Promise<
 
 /** Groma supplies source context for inherited access; only requested files become Code outlines. */
 export async function readKotlinOutline(
-  root: string, references: readonly SourceReference[], _settings: ScannerSettings = {}, sourceFiles: readonly string[] = [],
+  root: string,
+  references: readonly SourceReference[],
+  _settings: ScannerSettings = {},
+  sourceFiles: readonly string[] = [],
 ): Promise<CodeFile[]> {
   if (references.length === 0) return []
   const requested = new Set(references.map(reference => reference.file))

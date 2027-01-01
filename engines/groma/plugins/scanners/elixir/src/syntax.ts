@@ -97,7 +97,7 @@ export function listItems(node: Node | undefined): Node[] | undefined {
 
 function literalList(node: Node | undefined, read: (item: Node) => string | undefined): string[] | undefined {
   const values = listItems(node)?.map(read)
-  return values?.every(value => value !== undefined) ? values as string[] : undefined
+  return values?.every(value => value !== undefined) ? (values as string[]) : undefined
 }
 
 export function atomList(node: Node | undefined): string[] | undefined {

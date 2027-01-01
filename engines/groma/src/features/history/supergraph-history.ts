@@ -1,21 +1,25 @@
-import { inProjectSnapshot } from '../workspaces/project-discovery.ts'
-import { externalAggregate, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
-import { atRevision } from './snapshots.ts'
-import { commaValues } from '../../../../../shared/text.ts'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-
+import { externalAggregate, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
+import { commaValues } from '../../../../../shared/text.ts'
 import { readGromaConfig } from '../../infrastructure/config.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { directoryIdentity, findRecordProject, type MountedProject, type ProjectTree } from '../workspaces/project-discovery.ts'
 import { repositoryListing } from '../../infrastructure/repository-listing.ts'
-import { splitSupergraphId, superprojectTreeIfConfigured } from '../workspaces/supergraph.ts'
 import type { AnnotatedArchitectureModel, ArchitectureGraph } from '../model/types.ts'
-import { readSnapshotCodeStructure, type CodeFile } from '../visualization/shared/source/structure.ts'
+import { type CodeFile, readSnapshotCodeStructure } from '../visualization/shared/source/structure.ts'
 import {
+  directoryIdentity,
+  findRecordProject,
+  inProjectSnapshot,
+  type MountedProject,
+  type ProjectTree,
+} from '../workspaces/project-discovery.ts'
+import { splitSupergraphId, superprojectTreeIfConfigured } from '../workspaces/supergraph.ts'
+import {
+  type GitRevision,
   hasGitCommits,
   listGitRevisionFiles,
   olderFirst,
@@ -24,8 +28,8 @@ import {
   trackedSuperprojectHistoryPaths,
   withGitRevision,
   writeGitRevisionTo,
-  type GitRevision,
 } from './revisions.ts'
+import { atRevision } from './snapshots.ts'
 
 export type RevisionOptionInput = string | readonly string[]
 
@@ -55,7 +59,11 @@ export interface ExportRevisionPlan {
 }
 
 /** The folder to read a project key's files from; the opened root's for its own key or a key it does not mount. */
-export function resolveSliceRoot(tree: ProjectTree | undefined, fallbackRoot: string, sliceKey: string | undefined): string {
+export function resolveSliceRoot(
+  tree: ProjectTree | undefined,
+  fallbackRoot: string,
+  sliceKey: string | undefined,
+): string {
   if (tree === undefined || sliceKey === undefined || sliceKey === 'root') return fallbackRoot
   return findRecordProject(tree, sliceKey)?.root ?? fallbackRoot
 }
@@ -85,7 +93,11 @@ export async function resolveSupergraphSliceRevision(
   sliceKey: string | undefined,
 ): Promise<ResolvedSliceRevision> {
   if (tree === undefined || sliceKey === undefined || sliceKey === 'root') {
-    return { targetRoot: scanSource(repositoryRoot), revision: superRevision, isolateGitEnv: Boolean(sourceBinding(repositoryRoot)) }
+    return {
+      targetRoot: scanSource(repositoryRoot),
+      revision: superRevision,
+      isolateGitEnv: Boolean(sourceBinding(repositoryRoot)),
+    }
   }
   const slice = findRecordProject(tree, sliceKey)
   if (slice === undefined) throw new Error(`Unknown project: ${sliceKey}`)
@@ -131,12 +143,14 @@ export async function readElementOutlineAtRevision(
   const sourceFiles = await outlineSliceSourceFiles(liveSliceRoot, resolved)
   const localWorld = localSliceGraph(world, sliceKey)
   const load = (snapshotRoot: string) => {
-    const snapDir = resolved.subPathPrefix === undefined ? snapshotRoot : path.join(snapshotRoot, resolved.subPathPrefix)
+    const snapDir =
+      resolved.subPathPrefix === undefined ? snapshotRoot : path.join(snapshotRoot, resolved.subPathPrefix)
     return readSnapshotCodeStructure(liveSliceRoot, snapDir, localWorld, elementId, sourceFiles)
   }
-  const files = resolved.revision === null
-    ? await load(liveSliceRoot)
-    : await withGitRevision(resolved.targetRoot, resolved.revision, load, resolved.isolateGitEnv)
+  const files =
+    resolved.revision === null
+      ? await load(liveSliceRoot)
+      : await withGitRevision(resolved.targetRoot, resolved.revision, load, resolved.isolateGitEnv)
   if (files === undefined || sliceKey === undefined) return files
   return files.map(entry => ({ ...entry, file: `${sliceKey}/${entry.file}` }))
 }
@@ -151,9 +165,10 @@ async function resolveExportOutlineFiles(
   const liveSliceRoot = resolveSliceRoot(liveTree, liveRepositoryRoot, sliceKey)
   const cacheKey = sliceKey ?? 'root'
   const pinned = sliceRevisions?.get(cacheKey)
-  const resolved = pinned !== undefined
-    ? { targetRoot: scanSource(liveSliceRoot), revision: pinned, isolateGitEnv: true }
-    : await resolveSupergraphSliceRevision(liveRepositoryRoot, liveTree, defaultRevision, sliceKey)
+  const resolved =
+    pinned !== undefined
+      ? { targetRoot: scanSource(liveSliceRoot), revision: pinned, isolateGitEnv: true }
+      : await resolveSupergraphSliceRevision(liveRepositoryRoot, liveTree, defaultRevision, sliceKey)
   return outlineSliceSourceFiles(liveSliceRoot, resolved).catch(() => [])
 }
 
@@ -180,16 +195,17 @@ export async function readSnapshotOutlines(
       filesPromise = resolveExportOutlineFiles(liveRepositoryRoot, liveTree, sliceKey, defaultRevision, sliceRevisions)
       sourceCache.set(cacheKey, filesPromise)
     }
-    const localFiles = await readSnapshotCodeStructure(
-      resolveSliceRoot(liveTree, liveRepositoryRoot, sliceKey),
-      sources?.get(resolveSliceRoot(liveTree, liveRepositoryRoot, sliceKey)) ?? resolveSliceRoot(snapshotTree, snapshotRoot, sliceKey),
-      localSliceGraph(world, sliceKey),
-      element.representationId,
-      await filesPromise,
-    ) ?? []
-    const files = sliceKey === undefined
-      ? localFiles
-      : localFiles.map(entry => ({ ...entry, file: `${sliceKey}/${entry.file}` }))
+    const localFiles =
+      (await readSnapshotCodeStructure(
+        resolveSliceRoot(liveTree, liveRepositoryRoot, sliceKey),
+        sources?.get(resolveSliceRoot(liveTree, liveRepositoryRoot, sliceKey)) ??
+          resolveSliceRoot(snapshotTree, snapshotRoot, sliceKey),
+        localSliceGraph(world, sliceKey),
+        element.representationId,
+        await filesPromise,
+      )) ?? []
+    const files =
+      sliceKey === undefined ? localFiles : localFiles.map(entry => ({ ...entry, file: `${sliceKey}/${entry.file}` }))
     code.push({ element: element.representationId, files })
   }
   return code
@@ -275,10 +291,7 @@ async function resolveOptionalNodeRevision(
   return undefined
 }
 
-function synthesizeTupleRevision(
-  labels: readonly string[],
-  ordered: readonly [string, GitRevision][],
-): GitRevision {
+function synthesizeTupleRevision(labels: readonly string[], ordered: readonly [string, GitRevision][]): GitRevision {
   const canonical = [...ordered]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, rev]) => `${key}=${rev.id}`)
@@ -302,12 +315,24 @@ async function resolveProjectTuple(
   const entries = spec.entries ?? new Map<string, string>()
   assertKnownSpecProjects(entries, tree)
   const fallbackRef = spec.bare ?? 'HEAD'
-  const rootRevision = await resolveOptionalNodeRevision(repositoryRoot, 'root', entries.get('root'), fallbackRef, externalAggregate(repositoryRoot))
+  const rootRevision = await resolveOptionalNodeRevision(
+    repositoryRoot,
+    'root',
+    entries.get('root'),
+    fallbackRef,
+    externalAggregate(repositoryRoot),
+  )
 
   const projectRevisions = new Map<string, { project: MountedProject; revision: GitRevision }>()
   for (const project of tree.allProjects) {
     if (!project.found) throw new Error(`Folder not found: ${project.root}`)
-    const resolved = await resolveOptionalNodeRevision(scanSource(project.root), project.key, entries.get(project.key), fallbackRef, true)
+    const resolved = await resolveOptionalNodeRevision(
+      scanSource(project.root),
+      project.key,
+      entries.get(project.key),
+      fallbackRef,
+      true,
+    )
     if (resolved !== undefined) projectRevisions.set(project.key, { project, revision: resolved })
   }
   if (rootRevision === undefined && projectRevisions.size === 0) {
@@ -381,7 +406,10 @@ function tupleRevisionSide(
   return {
     revision: tuple.revision,
     sliceRevisions,
-    withSnapshot: load => externalAggregate(repositoryRoot) ? load(repositoryRoot) : withMaterializedTuple(repositoryRoot, tree, tuple, load),
+    withSnapshot: load =>
+      externalAggregate(repositoryRoot)
+        ? load(repositoryRoot)
+        : withMaterializedTuple(repositoryRoot, tree, tuple, load),
   }
 }
 
@@ -430,7 +458,9 @@ export async function planExportRevisions(
   if (!usesProjectEntries) {
     const tracked = await trackedSuperprojectHistoryPaths(repositoryRoot, superTree)
     if (tracked === undefined) {
-      throw new Error('This superproject mounts independent repositories; specify commits per project with <project>=<commit>')
+      throw new Error(
+        'This superproject mounts independent repositories; specify commits per project with <project>=<commit>',
+      )
     }
     return planBareCommitExport(repositoryRoot, toSpec.bare!, fromSpec?.bare)
   }

@@ -1,10 +1,32 @@
 import { expect, test } from 'bun:test'
-import { scannerNotice, scannerSettingsState } from '../../src/features/settings/plugins/settings.ts'
-import { pendingPlugin, pluginGroups, pluginProgress, pluginSettingAction, type PluginSettingsAction, type ScannerSetting } from '../../src/features/settings/plugins/settings-model.ts'
 import type { ScannerDiscovery } from '../../src/features/scanning/runtime/modules/discovery.ts'
+import { scannerNotice, scannerSettingsState } from '../../src/features/settings/plugins/settings.ts'
+import {
+  type PluginSettingsAction,
+  pendingPlugin,
+  pluginGroups,
+  pluginProgress,
+  pluginSettingAction,
+  type ScannerSetting,
+} from '../../src/features/settings/plugins/settings-model.ts'
 
-function setting(id: string, status: ScannerSetting['status'], match: ScannerSetting['match'] = 'matched'): ScannerSetting {
-  return { kind: 'scanner', id, name: id, listed: status !== 'available', official: false, technologies: [id], matches: [], status, match, message: '' }
+function setting(
+  id: string,
+  status: ScannerSetting['status'],
+  match: ScannerSetting['match'] = 'matched',
+): ScannerSetting {
+  return {
+    kind: 'scanner',
+    id,
+    name: id,
+    listed: status !== 'available',
+    official: false,
+    technologies: [id],
+    matches: [],
+    status,
+    match,
+    message: '',
+  }
 }
 
 test.concurrent('support notices distinguish empty, partial, ready, unknown and failed projects', () => {
@@ -26,21 +48,53 @@ test.concurrent('a folder that mounts projects says they scan on their own unles
 })
 
 test.concurrent('an installed equivalent plugin suppresses duplicate official recommendations but unknown plugins do not', () => {
-  const finding = { technology: 'react', kind: 'framework' as const, file: 'ui/package.json', declaration: 'react dependency', version: '19.0.0' }
-  const proposal: ScannerDiscovery = {
-    findings: [finding], inventory: [], limits: [],
-    recommendations: [{ id: 'react', package: '@groma/scanner-react', status: 'installable', evidence: [finding], reason: '', installSource: '@groma/scanner-react@1.0.0' }],
+  const finding = {
+    technology: 'react',
+    kind: 'framework' as const,
+    file: 'ui/package.json',
+    declaration: 'react dependency',
+    version: '19.0.0',
   }
-  const custom = { id: 'custom', name: 'custom', version: '1.0.0', source: '/plugins/custom', entry: '/plugins/custom/index.ts', include: ['**/*.custom'], status: 'found' as const }
-  const known = scannerSettingsState(proposal, [{ ...custom, discovery: { technologies: ['react'], rules: [] } }], false)
+  const proposal: ScannerDiscovery = {
+    findings: [finding],
+    inventory: [],
+    limits: [],
+    recommendations: [
+      {
+        id: 'react',
+        package: '@groma/scanner-react',
+        status: 'installable',
+        evidence: [finding],
+        reason: '',
+        installSource: '@groma/scanner-react@1.0.0',
+      },
+    ],
+  }
+  const custom = {
+    id: 'custom',
+    name: 'custom',
+    version: '1.0.0',
+    source: '/plugins/custom',
+    entry: '/plugins/custom/index.ts',
+    include: ['**/*.custom'],
+    status: 'found' as const,
+  }
+  const known = scannerSettingsState(
+    proposal,
+    [{ ...custom, discovery: { technologies: ['react'], rules: [] } }],
+    false,
+  )
   expect(known.plugins.map(item => item.id)).toEqual(['custom'])
   expect(known.plugins[0]?.matches).toEqual(['ui/package.json'])
   const unknown = scannerSettingsState(proposal, [custom], false)
   expect(unknown.plugins.map(item => item.id)).toEqual(['custom', 'react'])
   expect(unknown.plugins[0]?.match).toBe('unknown')
-  const blocked = scannerSettingsState(proposal, [{ ...custom, discovery: { technologies: ['react'], rules: [] } }], false, [
-    { id: 'custom', package: 'found', project: 'blocked', message: 'Tool unavailable' },
-  ])
+  const blocked = scannerSettingsState(
+    proposal,
+    [{ ...custom, discovery: { technologies: ['react'], rules: [] } }],
+    false,
+    [{ id: 'custom', package: 'found', project: 'blocked', message: 'Tool unavailable' }],
+  )
   expect(blocked.plugins.map(item => item.id)).toEqual(['custom', 'react'])
   expect(blocked.notice.tone).toBe('error')
 })
@@ -64,14 +118,34 @@ test.concurrent('scanner groups follow local availability while preserving proje
 })
 
 test.concurrent('an incompatible recommendation does not make a missing project selection appear installed', () => {
-  const proposal: ScannerDiscovery = { findings: [], inventory: [], limits: [], recommendations: [
-    { id: 'react', package: '@groma/scanner-react', status: 'incompatible', evidence: [], reason: 'Unsupported technology version' },
-  ] }
-  const state = scannerSettingsState(proposal, [{ id: 'react', source: '@groma/scanner-react@1.0.0', status: 'missing' }], false)
+  const proposal: ScannerDiscovery = {
+    findings: [],
+    inventory: [],
+    limits: [],
+    recommendations: [
+      {
+        id: 'react',
+        package: '@groma/scanner-react',
+        status: 'incompatible',
+        evidence: [],
+        reason: 'Unsupported technology version',
+      },
+    ],
+  }
+  const state = scannerSettingsState(
+    proposal,
+    [{ id: 'react', source: '@groma/scanner-react@1.0.0', status: 'missing' }],
+    false,
+  )
   expect(state.plugins[0]?.status).toBe('missing')
-  const removed = scannerSettingsState(proposal, [{ id: 'react', source: '@groma/scanner-react@1.0.0', status: 'missing' }], false, [{ id: 'react', package: 'found', project: 'ready', message: '' }])
+  const removed = scannerSettingsState(
+    proposal,
+    [{ id: 'react', source: '@groma/scanner-react@1.0.0', status: 'missing' }],
+    false,
+    [{ id: 'react', package: 'found', project: 'ready', message: '' }],
+  )
   expect(removed.plugins[0]?.status).toBe('missing')
-  expect(pluginSettingAction(state.plugins[0]!)).toEqual({ action: 'restore', id: 'react' })
+  expect(pluginSettingAction(state.plugins[0])).toEqual({ action: 'restore', id: 'react' })
 })
 
 test.concurrent('a running action marks the rows it acts on until it ends, and no other row', () => {

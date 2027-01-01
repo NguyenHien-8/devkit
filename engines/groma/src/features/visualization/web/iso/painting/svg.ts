@@ -16,7 +16,11 @@ export interface SvgNode {
 
 const STROKED = new Set(['polygon', 'polyline', 'path', 'line', 'ellipse'])
 
-function attributesOf(tag: string, attributes: Record<string, string | number>, className: string): Record<string, string> {
+function attributesOf(
+  tag: string,
+  attributes: Record<string, string | number>,
+  className: string,
+): Record<string, string> {
   const result: Record<string, string> = {}
   for (const name in attributes) result[name] = String(attributes[name])
   if (className !== '') result.class = className
@@ -41,16 +45,24 @@ export function node(
 
 /** One mark of a pattern tile: tile marks draw in pattern space, so they keep ordinary strokes instead of non-scaling ones. */
 export function mark(tag: string, attributes: Record<string, string | number>): SvgNode {
-  return { tag, attributes: Object.fromEntries(Object.entries(attributes).map(([name, value]) => [name, String(value)])), children: [] }
+  return {
+    tag,
+    attributes: Object.fromEntries(Object.entries(attributes).map(([name, value]) => [name, String(value)])),
+    children: [],
+  }
 }
 
 /** SVG text for covers and static pages. */
 export function markup(nodes: readonly SvgNode[]): string {
-  return nodes.map(item => {
-    const fields = Object.entries(item.attributes).map(([name, value]) => ` ${name}="${escaped(value)}"`).join('')
-    const body = typeof item.children === 'string' ? escaped(item.children) : markup(item.children)
-    return `<${item.tag}${fields}>${body}</${item.tag}>`
-  }).join('')
+  return nodes
+    .map(item => {
+      const fields = Object.entries(item.attributes)
+        .map(([name, value]) => ` ${name}="${escaped(value)}"`)
+        .join('')
+      const body = typeof item.children === 'string' ? escaped(item.children) : markup(item.children)
+      return `<${item.tag}${fields}>${body}</${item.tag}>`
+    })
+    .join('')
 }
 
 /** One browser SVG node with its attributes, for scaffolding that is not part of the shared drawing. */
@@ -60,7 +72,8 @@ export function svg<K extends keyof SVGElementTagNameMap>(
   className = '',
 ): SVGElementTagNameMap[K] {
   const element = document.createElementNS(NAMESPACE, tag)
-  for (const [name, value] of Object.entries(attributesOf(tag, attributes, className))) element.setAttribute(name, value)
+  for (const [name, value] of Object.entries(attributesOf(tag, attributes, className)))
+    element.setAttribute(name, value)
   return element
 }
 
@@ -85,7 +98,11 @@ function tokens(value: string | undefined): string[] {
  * Writes the attributes that changed since the last drawing and removes the ones it no longer has. A class change
  * swaps only the drawing's own tokens, so the highlight classes other code toggles survive it.
  */
-function writeAttributes(element: Element, before: Readonly<Record<string, string>>, after: Readonly<Record<string, string>>): void {
+function writeAttributes(
+  element: Element,
+  before: Readonly<Record<string, string>>,
+  after: Readonly<Record<string, string>>,
+): void {
   if (after.class !== before.class) {
     element.classList.remove(...tokens(before.class))
     element.classList.add(...tokens(after.class))

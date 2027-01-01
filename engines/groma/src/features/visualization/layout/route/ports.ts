@@ -1,7 +1,17 @@
 import { EXTERNAL_ISLAND } from '../../../model/shared-islands.ts'
 import { ROOF_SHADOW } from '../grid.ts'
 import { compareNames, compareNumbered } from '../name-order.ts'
-import { inside, rectOf, visibleObstacle, type Endpoint, type Point, type PortPair, type PortSide, type RoutePort, type RouteRequest } from './geometry.ts'
+import {
+  type Endpoint,
+  inside,
+  type Point,
+  type PortPair,
+  type PortSide,
+  type RoutePort,
+  type RouteRequest,
+  rectOf,
+  visibleObstacle,
+} from './geometry.ts'
 import { PORT_SPAN, ROUTE_CLEARANCE, ROUTE_SPACING, ROUTE_UNIT } from './space.ts'
 
 interface EndpointCandidate {
@@ -37,27 +47,30 @@ function sidesTowards(from: Endpoint, to: Endpoint): PortSide[] {
 function portAt(endpoint: Endpoint, side: PortSide, share: number): RoutePort {
   const { x, y, width, height } = rectOf(endpoint.rect)
   const shadow = (endpoint.roof ?? 0) * ROOF_SHADOW * ROUTE_UNIT
-  const wall = side === 'north'
-    ? { x: x - shadow + width * share, y: y - shadow }
-    : side === 'east'
-      ? { x: x + width, y: y + height * share }
-      : side === 'south'
-        ? { x: x + width * share, y: y + height }
-        : { x: x - shadow, y: y - shadow + height * share }
-  const guard = side === 'north'
-    ? { x: wall.x, y: wall.y - ROUTE_CLEARANCE }
-    : side === 'east'
-      ? { x: wall.x + ROUTE_CLEARANCE, y: wall.y }
-      : side === 'south'
-        ? { x: wall.x, y: wall.y + ROUTE_CLEARANCE }
-        : { x: wall.x - ROUTE_CLEARANCE, y: wall.y }
+  const wall =
+    side === 'north'
+      ? { x: x - shadow + width * share, y: y - shadow }
+      : side === 'east'
+        ? { x: x + width, y: y + height * share }
+        : side === 'south'
+          ? { x: x + width * share, y: y + height }
+          : { x: x - shadow, y: y - shadow + height * share }
+  const guard =
+    side === 'north'
+      ? { x: wall.x, y: wall.y - ROUTE_CLEARANCE }
+      : side === 'east'
+        ? { x: wall.x + ROUTE_CLEARANCE, y: wall.y }
+        : side === 'south'
+          ? { x: wall.x, y: wall.y + ROUTE_CLEARANCE }
+          : { x: wall.x - ROUTE_CLEARANCE, y: wall.y }
   return { side, wall, guard }
 }
 
 /** The stretch of a wall a port may slide along, across the port's exit axis: the middle half, where ports are distributed. */
 export function portSpan(endpoint: Endpoint, side: PortSide): [number, number] {
-  const [from, to] = PORT_SPAN.map(share => portAt(endpoint, side, share))
-    .map(port => side === 'north' || side === 'south' ? port.wall.x : port.wall.y)
+  const [from, to] = PORT_SPAN.map(share => portAt(endpoint, side, share)).map(port =>
+    side === 'north' || side === 'south' ? port.wall.x : port.wall.y,
+  )
   return [from!, to!]
 }
 
@@ -130,7 +143,7 @@ function laneCoordinate(candidate: EndpointCandidate): number {
 /** Where the port `index` of `count` on one wall sits, as a share of the wall: evenly across its middle half. */
 function portShare(index: number, count: number): number {
   if (count === 1) return (PORT_SPAN[0] + PORT_SPAN[1]) / 2
-  return PORT_SPAN[0] + (PORT_SPAN[1] - PORT_SPAN[0]) * index / (count - 1)
+  return PORT_SPAN[0] + ((PORT_SPAN[1] - PORT_SPAN[0]) * index) / (count - 1)
 }
 
 /** External systems take one arriving route per wall where they have walls to spare. */
@@ -152,16 +165,22 @@ function routeCandidates(
     const source = endpoints.get(request.source)
     const target = endpoints.get(request.target)
     if (!source || !target) throw new Error(`Relationship ${request.id} names an element the sheet did not place`)
-    for (const [endpoint, other, role] of [[source, target, 'source'], [target, source, 'target']] as const) {
+    for (const [endpoint, other, role] of [
+      [source, target, 'source'],
+      [target, source, 'target'],
+    ] as const) {
       const sides = sidesTowards(endpoint, other)
       const sideIndex = sides.findIndex(side => portClear(endpoint, other, buildings, side, 0.5))
       if (sideIndex < 0) throw new Error(`No clear port side for ${request.id} at ${endpoint.key}`)
       candidates.push({ request, endpoint, other, role, sides, sideIndex, side: sides[sideIndex]! })
     }
   }
-  return candidates.sort((a, b) => compareNames(a.endpoint.key, b.endpoint.key)
-    || compareNames(a.role, b.role)
-    || compareNumbered(a.request.id, b.request.id))
+  return candidates.sort(
+    (a, b) =>
+      compareNames(a.endpoint.key, b.endpoint.key) ||
+      compareNames(a.role, b.role) ||
+      compareNumbered(a.request.id, b.request.id),
+  )
 }
 
 function moveToQuieterSide(
@@ -173,9 +192,12 @@ function moveToQuieterSide(
 ): void {
   const selected = candidate.sides
     .map((candidateSide, index) => ({ side: candidateSide, index }))
-    .find(option => option.side !== side
-      && (loads.get(option.side) ?? 0) < capacity
-      && portClear(candidate.endpoint, candidate.other, buildings, option.side, 0.5))
+    .find(
+      option =>
+        option.side !== side &&
+        (loads.get(option.side) ?? 0) < capacity &&
+        portClear(candidate.endpoint, candidate.other, buildings, option.side, 0.5),
+    )
   if (!selected) return
   candidate.side = selected.side
   candidate.sideIndex = selected.index
@@ -185,13 +207,13 @@ function moveToQuieterSide(
 
 function balanceEndpointSides(group: EndpointCandidate[], buildings: PortObstacles): void {
   // Parallel connections share the facing wall and use separate positions along it.
-  if (group[0]!.endpoint.kind === 'building' && group.every(candidate => candidate.other.key === group[0]!.other.key)) return
+  if (group[0]!.endpoint.kind === 'building' && group.every(candidate => candidate.other.key === group[0]!.other.key))
+    return
   const capacity = portCapacity(group[0]!)
   const bySide = Map.groupBy(group, candidate => candidate.side)
   const loads = new Map([...bySide].map(([side, sideGroup]) => [side, sideGroup.length]))
   for (const [side, sideGroup] of bySide) {
-    sideGroup.sort((a, b) => laneCoordinate(a) - laneCoordinate(b)
-      || compareNumbered(a.request.id, b.request.id))
+    sideGroup.sort((a, b) => laneCoordinate(a) - laneCoordinate(b) || compareNumbered(a.request.id, b.request.id))
     for (const candidate of sideGroup.slice(capacity)) moveToQuieterSide(candidate, side, loads, capacity, buildings)
   }
 }
@@ -211,13 +233,10 @@ function blockedCandidate(
 ): EndpointCandidate | undefined {
   for (const group of groups.values()) {
     group.sort((a, b) => laneCoordinate(a) - laneCoordinate(b) || compareNames(a.request.id, b.request.id))
-    const blocked = group.find((candidate, index) => !portClear(
-      candidate.endpoint,
-      candidate.other,
-      buildings,
-      candidate.side,
-      portShare(index, group.length),
-    ))
+    const blocked = group.find(
+      (candidate, index) =>
+        !portClear(candidate.endpoint, candidate.other, buildings, candidate.side, portShare(index, group.length)),
+    )
     if (blocked) return blocked
   }
   return undefined
@@ -230,10 +249,13 @@ function moveBlockedCandidate(
 ): void {
   const choices = candidate.sides
     .map((side, index) => ({ side, index }))
-    .filter(({ index, side }) => index > candidate.sideIndex
-      && portClear(candidate.endpoint, candidate.other, buildings, side, 0.5))
-  const next = choices.find(({ side }) =>
-    (groups.get(`${candidate.endpoint.key}\0${side}`)?.length ?? 0) < PORT_CAPACITY) ?? choices[0]
+    .filter(
+      ({ index, side }) =>
+        index > candidate.sideIndex && portClear(candidate.endpoint, candidate.other, buildings, side, 0.5),
+    )
+  const next =
+    choices.find(({ side }) => (groups.get(`${candidate.endpoint.key}\0${side}`)?.length ?? 0) < PORT_CAPACITY) ??
+    choices[0]
   if (!next) throw new Error(`No clear distributed port for ${candidate.request.id} at ${candidate.endpoint.key}`)
   candidate.sideIndex = next.index
   candidate.side = next.side
@@ -259,11 +281,7 @@ function pairsFrom(groups: ReadonlyMap<string, EndpointCandidate[]>): Map<string
     group.sort((a, b) => laneCoordinate(a) - laneCoordinate(b) || compareNames(a.request.id, b.request.id))
     for (const [index, candidate] of group.entries()) {
       const pair = pairs.get(candidate.request.id) ?? {}
-      pair[candidate.role] = portAt(
-        candidate.endpoint,
-        candidate.side,
-        portShare(index, group.length),
-      )
+      pair[candidate.role] = portAt(candidate.endpoint, candidate.side, portShare(index, group.length))
       pairs.set(candidate.request.id, pair)
     }
   }
@@ -307,20 +325,30 @@ function wallRoom(endpoint: Endpoint, side: PortSide): number {
   return Math.floor((high - low) / ROUTE_SPACING + 0.001) + 1
 }
 
-function endChoices(endpoint: Endpoint, other: Endpoint, preferred: RoutePort, role: 'source' | 'target',
-  buildings: PortObstacles, walls: Map<string, number>): PortChoice[] {
+function endChoices(
+  endpoint: Endpoint,
+  other: Endpoint,
+  preferred: RoutePort,
+  role: 'source' | 'target',
+  buildings: PortObstacles,
+  walls: Map<string, number>,
+): PortChoice[] {
   const wall = (side: PortSide): number => {
     const key = `${endpoint.key}\0${side}`
     if (!walls.has(key)) walls.set(key, walls.size)
     return walls.get(key)!
   }
   const choice = (port: RoutePort, isPreferred: boolean): PortChoice => ({
-    port, preferred: isPreferred, wall: wall(port.side),
+    port,
+    preferred: isPreferred,
+    wall: wall(port.side),
     room: oneArrivalPerWall(endpoint, role) ? 1 : wallRoom(endpoint, port.side),
   })
   // A slab or island keeps its assigned wall, so no route wraps across the surface it ends on to reach another one.
-  const others = endpoint.kind !== 'building' ? []
-    : SIDES.filter(side => side !== preferred.side && portClear(endpoint, other, buildings, side, 0.5))
+  const others =
+    endpoint.kind !== 'building'
+      ? []
+      : SIDES.filter(side => side !== preferred.side && portClear(endpoint, other, buildings, side, 0.5))
   return [choice(preferred, true), ...others.map(side => choice(portAt(endpoint, side, 0.5), false))]
 }
 
@@ -328,7 +356,10 @@ function endChoices(endpoint: Endpoint, other: Endpoint, preferred: RoutePort, r
  * The ports every route may use, preferred first: the distributed ports of assignFixedPorts, and at each end that is a
  * building the middle of its other clear walls.
  */
-export function portChoices(endpoints: ReadonlyMap<string, Endpoint>, requests: readonly RouteRequest[]): PortChoices[] {
+export function portChoices(
+  endpoints: ReadonlyMap<string, Endpoint>,
+  requests: readonly RouteRequest[],
+): PortChoices[] {
   const fixed = assignFixedPorts(endpoints, requests)
   const pairs = requests.map(request => {
     const pair = fixed.get(request.id)

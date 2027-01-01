@@ -1,12 +1,11 @@
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
-
-import { inlineLinkTarget, markdownHref, relationshipTargetFilename } from '../okf/architecture-markdown.ts'
 import { architectureElementPath } from '../../infrastructure/architecture-path.ts'
+import type { ArchitectureElement } from '../model/types.ts'
+import { inlineLinkTarget, markdownHref, relationshipTargetFilename } from '../okf/architecture-markdown.ts'
 import { readDocument, withGromaField } from '../okf/markdown-emitter.ts'
 import { freeId } from '../okf/record-ids.ts'
-import { requireElement } from './curate-rewrites.ts'
 import type { CurationContext, DocumentWrite } from './curate-rewrites.ts'
-import type { ArchitectureElement } from '../model/types.ts'
+import { requireElement } from './curate-rewrites.ts'
 
 /**
  * The common link forms of a Markdown document: an inline target, optionally titled, and a reference
@@ -58,22 +57,26 @@ export function withMovedLinks(
     if (destination === undefined) return undefined
     return `${markdownHref(destinationFilename, destination)}${fragment}`
   }
-  return rewriteProse(source, prose => prose
-    .replace(inlineLink, (match, href: string, title: string) => {
-      const next = moved(href)
-      return next === undefined ? match : `](${next}${title})`
-    })
-    .replace(linkDefinition, (match, label: string, href: string) => {
-      const next = moved(href)
-      return next === undefined ? match : `${label}${next}`
-    }))
+  return rewriteProse(source, prose =>
+    prose
+      .replace(inlineLink, (match, href: string, title: string) => {
+        const next = moved(href)
+        return next === undefined ? match : `](${next}${title})`
+      })
+      .replace(linkDefinition, (match, label: string, href: string) => {
+        const next = moved(href)
+        return next === undefined ? match : `${label}${next}`
+      }),
+  )
 }
 
 /** Each document that changes path, from its current path to its new one. */
 function movesOf(rewrites: readonly DocumentWrite[]): Map<string, string> {
-  return new Map(rewrites
-    .filter(rewrite => rewrite.destinationFilename !== rewrite.sourceFilename)
-    .map(rewrite => [rewrite.sourceFilename, rewrite.destinationFilename]))
+  return new Map(
+    rewrites
+      .filter(rewrite => rewrite.destinationFilename !== rewrite.sourceFilename)
+      .map(rewrite => [rewrite.sourceFilename, rewrite.destinationFilename]),
+  )
 }
 
 /** The stored documents among these whose links name a moved document, rewritten to its new path. */
@@ -106,9 +109,15 @@ export async function linkWrites(
   linked.push(context.filesystem.sourceFilename('project.md'))
   const written = new Set(rewrites.map(rewrite => rewrite.sourceFilename))
   return [
-    ...rewrites.map(rewrite => ({ ...rewrite,
-      source: withMovedLinks(rewrite.source, rewrite.sourceFilename, moves, rewrite.destinationFilename) })),
-    ...await repointed(context, linked.filter(sourceFilename => !written.has(sourceFilename)), moves),
+    ...rewrites.map(rewrite => ({
+      ...rewrite,
+      source: withMovedLinks(rewrite.source, rewrite.sourceFilename, moves, rewrite.destinationFilename),
+    })),
+    ...(await repointed(
+      context,
+      linked.filter(sourceFilename => !written.has(sourceFilename)),
+      moves,
+    )),
   ]
 }
 
@@ -118,7 +127,11 @@ export function movedLinkWrites(
   linking: readonly { sourceFilename: string }[],
   rewrites: readonly DocumentWrite[],
 ): Promise<DocumentWrite[]> {
-  return repointed(context, linking.map(record => record.sourceFilename), movesOf(rewrites))
+  return repointed(
+    context,
+    linking.map(record => record.sourceFilename),
+    movesOf(rewrites),
+  )
 }
 
 /** A renamed record keeps its meaning, Code and children, and its document moves to the path of the new id. */

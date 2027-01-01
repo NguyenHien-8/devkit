@@ -1,6 +1,6 @@
-import { toPosixRelative } from '../../src/shared/repository-path.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { toPosixRelative } from '../../src/shared/repository-path.ts'
 
 /**
  * A package.json's fields, or none for a file that is not JSON, which names no package and no dependency. Source
@@ -23,13 +23,15 @@ export function packageRootName(manifest: Record<string, unknown>, directory: st
 }
 
 export function hasDependency(manifest: Record<string, unknown>, dependency: string): boolean {
-  return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']
-    .some(section => typeof (manifest[section] as Record<string, unknown> | undefined)?.[dependency] === 'string')
+  return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].some(
+    section => typeof (manifest[section] as Record<string, unknown> | undefined)?.[dependency] === 'string',
+  )
 }
 
 function hasProjectConfig(directory: string, configs: Set<string>, options: FrameworkConfigs): boolean {
   if (options.optionalConfig) return true
-  if (options.nestedConfig && [...configs].some(config => directory === '.' || config.startsWith(`${directory}/`))) return true
+  if (options.nestedConfig && [...configs].some(config => directory === '.' || config.startsWith(`${directory}/`)))
+    return true
   for (let current = directory; ; current = path.posix.dirname(current)) {
     if (configs.has(current)) return true
     if (!options.inheritConfig || current === '.') return false
@@ -51,10 +53,16 @@ export interface FrameworkConfigs {
  * and hold a source with one of `extensions`.
  */
 export async function frameworkProjects(
-  root: string, files: readonly string[], dependency: string, extensions: readonly string[], options: FrameworkConfigs = {},
+  root: string,
+  files: readonly string[],
+  dependency: string,
+  extensions: readonly string[],
+  options: FrameworkConfigs = {},
 ): Promise<string[]> {
   const manifests = files.filter(file => path.posix.basename(file) === 'package.json')
-  const configs = new Set(files.filter(file => path.posix.basename(file) === 'tsconfig.json').map(file => path.posix.dirname(file)))
+  const configs = new Set(
+    files.filter(file => path.posix.basename(file) === 'tsconfig.json').map(file => path.posix.dirname(file)),
+  )
   const candidates = new Set<string>()
   for (const file of manifests) {
     const directory = path.posix.dirname(file)
@@ -63,7 +71,9 @@ export async function frameworkProjects(
     if (manifest && hasDependency(manifest, dependency)) candidates.add(directory)
   }
   const sources = new Set<string>()
-  for (const file of files.filter(file => extensions.some(extension => file.endsWith(extension)) && !file.endsWith('.d.ts'))) {
+  for (const file of files.filter(
+    file => extensions.some(extension => file.endsWith(extension)) && !file.endsWith('.d.ts'),
+  )) {
     let directory = path.posix.dirname(file)
     while (directory !== '.' && !candidates.has(directory)) directory = path.posix.dirname(directory)
     if (candidates.has(directory)) sources.add(directory)
@@ -124,11 +134,21 @@ interface Diagnostic<Message> {
 }
 
 export function failDiagnostics<Message>(
-  compiler: { DiagnosticCategory: { Error: number }; flattenDiagnosticMessageText(message: Message, newline: string): string },
+  compiler: {
+    DiagnosticCategory: { Error: number }
+    flattenDiagnosticMessageText(message: Message, newline: string): string
+  },
   framework: string,
   diagnostics: readonly Diagnostic<Message>[],
 ): void {
   const errors = diagnostics.filter(item => item.category === compiler.DiagnosticCategory.Error)
-  if (errors.length) throw new Error(errors.map(item =>
-    `${item.file?.fileName ?? framework}: ${compiler.flattenDiagnosticMessageText(item.messageText, '\n')}`).join('\n'))
+  if (errors.length)
+    throw new Error(
+      errors
+        .map(
+          item =>
+            `${item.file?.fileName ?? framework}: ${compiler.flattenDiagnosticMessageText(item.messageText, '\n')}`,
+        )
+        .join('\n'),
+    )
 }

@@ -1,22 +1,21 @@
-import { externalAggregate, sourceBinding } from '../../../../../../shared/external-storage.ts'
-import { gitSucceeded } from '../../../../../../shared/git.ts'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-
+import { externalAggregate, sourceBinding } from '../../../../../../shared/external-storage.ts'
+import { gitSucceeded } from '../../../../../../shared/git.ts'
+import { type GromaDirectory, NOT_INITIALIZED } from '../../../infrastructure/groma-filesystem.ts'
 import { loadArchitecture } from '../../okf/architecture-reader.ts'
+import { c4Kind } from '../../okf/okf-profile.ts'
+import { type ScannerSetupUi, setupScanners } from '../../scanning/runtime/modules/setup.ts'
+import { formatScanSummary, scanRepository } from '../../scanning/scanner.ts'
+import { gromaInitialization } from '../../workspaces/project-state.ts'
 import { createClackInitUi } from './init-command-ui.ts'
 import {
+  type GromaInitInput,
+  type GromaInitPrompts,
+  type GromaInitResult,
   initializeArchitectureHub,
   initializeGroma,
-  type GromaInitInput,
-  type GromaInitResult,
-  type GromaInitPrompts,
 } from './initialize.ts'
-import { gromaInitialization } from '../../workspaces/project-state.ts'
-import { formatScanSummary, scanRepository } from '../../scanning/scanner.ts'
-import { NOT_INITIALIZED, type GromaDirectory } from '../../../infrastructure/groma-filesystem.ts'
-import { c4Kind } from '../../okf/okf-profile.ts'
-import { setupScanners, type ScannerSetupUi } from '../../scanning/runtime/modules/setup.ts'
 
 export interface InitCommandInput {
   directory?: string
@@ -57,7 +56,6 @@ export interface InitCommandActions {
   openWeb(): Promise<void>
 }
 
-
 class InitializationCancelled extends Error {}
 
 const clackUi = createClackInitUi()
@@ -72,7 +70,10 @@ async function pathExists(filename: string): Promise<boolean> {
 }
 
 async function gitInitialized(repositoryRoot: string): Promise<boolean> {
-  return await pathExists(join(repositoryRoot, '.git')) || gitSucceeded(repositoryRoot, ['rev-parse', '--is-inside-work-tree'])
+  return (
+    (await pathExists(join(repositoryRoot, '.git'))) ||
+    gitSucceeded(repositoryRoot, ['rev-parse', '--is-inside-work-tree'])
+  )
 }
 
 async function initializeGit(repositoryRoot: string): Promise<boolean> {
@@ -95,15 +96,12 @@ function cancelled(): never {
 
 function interactivePrompts(ui: InitCommandUi): GromaInitPrompts {
   return {
-    projectName: async current => await ui.projectName(current) ?? cancelled(),
-    directory: async () => await ui.directory() ?? cancelled(),
+    projectName: async current => (await ui.projectName(current)) ?? cancelled(),
+    directory: async () => (await ui.directory()) ?? cancelled(),
   }
 }
 
-async function ensureGit(
-  repositoryRoot: string,
-  dependencies: RepositoryInitDependencies,
-): Promise<void> {
+async function ensureGit(repositoryRoot: string, dependencies: RepositoryInitDependencies): Promise<void> {
   if (await dependencies.gitInitialized(repositoryRoot)) return
   if (await dependencies.initializeGit(repositoryRoot)) return
   throw new Error('Could not initialize Git. DevKit Architecture setup cannot continue.')
@@ -135,10 +133,7 @@ function commandReminder(ui: InitCommandUi): void {
   ui.note('Run devkit browser for the browser map.', 'Open DevKit Architecture later')
 }
 
-function completionMessage(
-  status: 'initialized' | 'unchanged' | 'updated',
-  projectName: string,
-): string {
+function completionMessage(status: 'initialized' | 'unchanged' | 'updated', projectName: string): string {
   if (status === 'unchanged') return 'DevKit Architecture settings unchanged'
   const verb = status === 'updated' ? 'Updated' : 'Initialized'
   return `${verb} DevKit Architecture project: ${projectName}`
@@ -202,11 +197,11 @@ export async function runInitCommand(
 
     ui.note(settingsSummary(result.projectName, result.directory), 'DevKit Architecture settings')
     // Running init again on a finished project keeps its choices: it adds no scanner, and does not scan.
-    if (result.status !== 'initialized' && await hasObservedComponents(input.repositoryRoot)) {
+    if (result.status !== 'initialized' && (await hasObservedComponents(input.repositoryRoot))) {
       ui.outro(completed)
       return 'completed'
     }
-    if (!await dependencies.setupScanners(input.repositoryRoot, true, ui, dependencies.output)) cancelled()
+    if (!(await dependencies.setupScanners(input.repositoryRoot, true, ui, dependencies.output))) cancelled()
     await offerFirstScan(input, dependencies, actions, completed)
     return 'completed'
   } catch (error) {

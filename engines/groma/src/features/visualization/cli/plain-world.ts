@@ -1,24 +1,14 @@
-import { compareStrings as compareIds } from '../../../shared/values.ts'
-import { normalizeRepositoryPath } from '../../okf/architecture-markdown.ts'
-import { sourceIndex } from '../../model/source-index.ts'
 import { annotateArchitecture } from '../../../app/core.ts'
-import { loadArchitecture } from '../../okf/architecture-reader.ts'
+import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
+import { type ListWindow, listPage, listWindowFooter } from '../../../shared/list-window.ts'
+import { compareStrings as compareIds } from '../../../shared/values.ts'
 import { draftState } from '../../drafts/progress.ts'
 import { draftIdOf } from '../../drafts/resolve.ts'
 import { openDrafts } from '../../drafts/store.ts'
-import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
-import { emptyWorldLines, isEmptyWorld } from '../../model/empty-world.ts'
-import { findRecordProject, type ProjectTree } from '../../workspaces/project-discovery.ts'
-import { draftToken, hierarchyPage, overviewHeading, pagedAnswer, plainBlock, short, type PlainSection } from './plain-overview.ts'
-import { loadEffectiveProjectProfile, type ProjectProfile } from '../../workspaces/project-profile.ts'
-import { loadSupergraphFromTree, splitSupergraphId, superprojectTreeIfConfigured } from '../../workspaces/supergraph.ts'
-import { readDocument, recordText } from '../../okf/markdown-emitter.ts'
-import { missingOwnerReason, missingOwnerReasons } from '../../scanning/reconciliation/source-coverage.ts'
 import { readComponentChanges } from '../../history/snapshots.ts'
-import { listPage, listWindowFooter, type ListWindow } from '../../../shared/list-window.ts'
-import { requireGromaMapping } from '../../okf/okf-profile.ts'
+import { emptyWorldLines, isEmptyWorld } from '../../model/empty-world.ts'
+import { sourceIndex } from '../../model/source-index.ts'
 import { formatTags } from '../../model/tags.ts'
-import { ancestorIds, parentOfElements, showsRelationshipText } from '../shared/relationship-text.ts'
 import type {
   AnnotatedArchitectureModel,
   AnnotatedElement,
@@ -28,9 +18,30 @@ import type {
   ArchitectureGraph,
   DraftRecord,
 } from '../../model/types.ts'
+import { normalizeRepositoryPath } from '../../okf/architecture-markdown.ts'
+import { loadArchitecture } from '../../okf/architecture-reader.ts'
+import { readDocument, recordText } from '../../okf/markdown-emitter.ts'
+import { requireGromaMapping } from '../../okf/okf-profile.ts'
+import { missingOwnerReason, missingOwnerReasons } from '../../scanning/reconciliation/source-coverage.ts'
+import { findRecordProject, type ProjectTree } from '../../workspaces/project-discovery.ts'
+import { loadEffectiveProjectProfile, type ProjectProfile } from '../../workspaces/project-profile.ts'
+import { loadSupergraphFromTree, splitSupergraphId, superprojectTreeIfConfigured } from '../../workspaces/supergraph.ts'
+import { ancestorIds, parentOfElements, showsRelationshipText } from '../shared/relationship-text.ts'
+import {
+  draftToken,
+  hierarchyPage,
+  overviewHeading,
+  type PlainSection,
+  pagedAnswer,
+  plainBlock,
+  short,
+} from './plain-overview.ts'
 
 /** What one relationship line names. */
-export type PlainRelationship = Pick<AnnotatedRelationship, 'source' | 'target' | 'description' | 'technology' | 'draft'>
+export type PlainRelationship = Pick<
+  AnnotatedRelationship,
+  'source' | 'target' | 'description' | 'technology' | 'draft'
+>
 
 function byId(left: { id: string }, right: { id: string }): number {
   return compareIds(left.id, right.id)
@@ -42,7 +53,11 @@ function oneLine(text: string): string {
 
 function relationshipLine(relationship: PlainRelationship): string {
   // A planned connection can still be without a description or a technology.
-  const fields = [`${relationship.source} -> ${relationship.target}`, relationship.description, relationship.technology].filter(field => field !== '')
+  const fields = [
+    `${relationship.source} -> ${relationship.target}`,
+    relationship.description,
+    relationship.technology,
+  ].filter(field => field !== '')
   return `${fields.join(' | ')}${draftToken(relationship.draft)}`
 }
 
@@ -56,7 +71,11 @@ export function rootRelationships(world: ArchitectureGraph): PlainRelationship[]
   const parentOf = parentOfElements(world.elements)
   const rootOf = (id: string) => ancestorIds(id, parentOf).at(-1)!
   return world.relationships
-    .map(relationship => ({ ...relationship, source: rootOf(relationship.source), target: rootOf(relationship.target) }))
+    .map(relationship => ({
+      ...relationship,
+      source: rootOf(relationship.source),
+      target: rootOf(relationship.target),
+    }))
     .filter(relationship => relationship.source !== relationship.target)
 }
 
@@ -129,10 +148,14 @@ function formatPlainWorld(
     rootSection('Actors', element => element.kind === 'actor'),
     rootSection('External systems', element => element.external),
     plainRelationshipSection('Relationships', rootRelationships(world)),
-    { title: 'Flows', items: [...world.flows].sort(byId).map(flow => `${flow.id}  ${flow.title}${draftToken(flow.draft)}`) },
+    {
+      title: 'Flows',
+      items: [...world.flows].sort(byId).map(flow => `${flow.id}  ${flow.title}${draftToken(flow.draft)}`),
+    },
   ]
   // Flows are part of the context level, so an empty index still says `none`; drafts are an optional extra index.
-  if (world.drafts.length > 0) sections.push({ title: 'Drafts', items: [...world.drafts].sort(byId).map(draft => listedDraft(draft, world)) })
+  if (world.drafts.length > 0)
+    sections.push({ title: 'Drafts', items: [...world.drafts].sort(byId).map(draft => listedDraft(draft, world)) })
   return hierarchyPage(world, undefined, heading.head, sections, window)
 }
 
@@ -143,7 +166,12 @@ function formatPlainElement(world: ArchitectureGraph, element: AnnotatedElement,
     plainRelationshipSection('Outgoing relationships', outgoing),
   ]
   if (element.code.length) sections.unshift({ title: 'Files', items: element.code.map(ref => ref.file) })
-  const head = [plainBlock('Element', elementDetails(element).map(line => short(line, 600)))]
+  const head = [
+    plainBlock(
+      'Element',
+      elementDetails(element).map(line => short(line, 600)),
+    ),
+  ]
   return hierarchyPage(world, element.id, head, sections, window)
 }
 
@@ -160,10 +188,13 @@ function flowDetails(flow: ArchitectureFlow): string[] {
  */
 function formatPlainFlow(flow: ArchitectureFlow, window: ListWindow): string {
   const steps = flow.steps.map((step, index) => `${index + 1}. ${step.source} -> ${step.target} | ${step.action}`)
-  return pagedAnswer({
-    head: [plainBlock('Flow', flowDetails(flow))],
-    sections: [{ title: 'Steps', items: steps }],
-  }, window)
+  return pagedAnswer(
+    {
+      head: [plainBlock('Flow', flowDetails(flow))],
+      sections: [{ title: 'Steps', items: steps }],
+    },
+    window,
+  )
 }
 
 /** The plain answer for an element or a flow of the loaded model, or undefined when the target names neither. */
@@ -176,8 +207,18 @@ function plainModelAnswer(model: ArchitectureGraph, target: string, window: List
     const parents = parentOfElements(model.elements)
     const inGroup = (id: string) => ancestorIds(id, parents).some(ancestor => members.has(ancestor))
     const links = model.relationships.filter(link => inGroup(link.source) || inGroup(link.target))
-    const details = [`${group.id}${draftToken(group.draft)}`, group.title, group.description ?? '', group.overview].filter(Boolean)
-    const head = [plainBlock('Group', details.map(line => short(line, 600)))]
+    const details = [
+      `${group.id}${draftToken(group.draft)}`,
+      group.title,
+      group.description ?? '',
+      group.overview,
+    ].filter(Boolean)
+    const head = [
+      plainBlock(
+        'Group',
+        details.map(line => short(line, 600)),
+      ),
+    ]
     const sections = [plainRelationshipSection('Relationships', links)]
     return hierarchyPage(model, group.id, head, sections, window)
   }
@@ -200,7 +241,13 @@ export async function renderPlainWorld(repositoryRoot: string, window: ListWindo
       return emptyWorldLines(superTree.title).join('\n')
     }
     const profile = await loadEffectiveProjectProfile(repositoryRoot)
-    return formatPlainWorld(repositoryRoot, profile ?? { title: superTree.title, overview: '', overviewBlocks: [] }, true, model, window)
+    return formatPlainWorld(
+      repositoryRoot,
+      profile ?? { title: superTree.title, overview: '', overviewBlocks: [] },
+      true,
+      model,
+      window,
+    )
   }
   return GromaFileSystem.open(repositoryRoot).withRead(async () => {
     const model = annotateArchitecture(await loadArchitecture(repositoryRoot))
@@ -209,12 +256,23 @@ export async function renderPlainWorld(repositoryRoot: string, window: ListWindo
       if (window.count) return '0'
       return emptyWorldLines(project?.title ?? '').join('\n')
     }
-    return formatPlainWorld(repositoryRoot, project ?? { title: '', overview: '', overviewBlocks: [] }, false, model, window)
+    return formatPlainWorld(
+      repositoryRoot,
+      project ?? { title: '', overview: '', overviewBlocks: [] },
+      false,
+      model,
+      window,
+    )
   })
 }
 
 /** Each changed owner and its files stay together on one page. Unowned files follow as separate items. */
-export async function renderPlainChanges(root: string, window: ListWindow, from?: string, to?: string): Promise<string> {
+export async function renderPlainChanges(
+  root: string,
+  window: ListWindow,
+  from?: string,
+  to?: string,
+): Promise<string> {
   const { components, unowned } = await readComponentChanges(root, from, to)
   const owners = Object.values(components)
     .filter(change => change.status !== 'unchanged')
@@ -224,25 +282,29 @@ export async function renderPlainChanges(root: string, window: ListWindow, from?
   if (window.count) return String(page.items.length)
   if (page.total === 0) return 'No changes.'
 
-  const rows = page.items.filter(item => 'element' in item).map(item => {
-    const { id, title, description } = item.element
-    const header = [item.status, id, title, description].filter(Boolean).join('  ')
-    const files = item.files.filter(file => file.status !== 'unchanged')
-    return [header, ...files.map(file => `  ${file.status}  ${file.file}`)].join('\n')
-  })
+  const rows = page.items
+    .filter(item => 'element' in item)
+    .map(item => {
+      const { id, title, description } = item.element
+      const header = [item.status, id, title, description].filter(Boolean).join('  ')
+      const files = item.files.filter(file => file.status !== 'unchanged')
+      return [header, ...files.map(file => `  ${file.status}  ${file.file}`)].join('\n')
+    })
   const files = page.items.filter(item => 'file' in item)
-  const reasons = to === undefined
-    ? await missingOwnerReasons(root, files.map(item => item.file))
-    : files.map(({ file }) => `no owner: ${file}; neither commit records an owner`)
-  rows.push(...reasons.map((reason, index) => `${files[index]!.status}  ${reason}`))
+  const reasons =
+    to === undefined
+      ? await missingOwnerReasons(
+          root,
+          files.map(item => item.file),
+        )
+      : files.map(({ file }) => `no owner: ${file}; neither commit records an owner`)
+  rows.push(...reasons.map((reason, index) => `${files[index].status}  ${reason}`))
   const footer = listWindowFooter(page, window.command)
   if (footer) rows.push(footer)
   return rows.join('\n')
 }
 
-export type PlainRecordResult =
-  | { ok: true; text: string }
-  | { ok: false; message: string }
+export type PlainRecordResult = { ok: true; text: string } | { ok: false; message: string }
 
 /**
  * The file connections of map relationships whose endpoint is this exact file. Rows addressed to the owning
@@ -276,14 +338,17 @@ async function fileAnswer(
   const details = [`${owner.id}  ${owner.kind}  ${owner.title}`, `parent: ${owner.parent}`]
   if (owner.technology !== undefined) details.push(`technology: ${owner.technology}`)
   if (owner.description !== undefined) details.push(`description: ${owner.description}`)
-  const text = pagedAnswer({
-    head: [plainBlock('Owner', details)],
-    sections: [
-      plainRelationshipSection('Incoming relationships', incoming),
-      plainRelationshipSection('Outgoing relationships', outgoing),
-    ],
-    tail: [`Complete owner record: devkit architecture view ${owner.id} --markdown`],
-  }, window)
+  const text = pagedAnswer(
+    {
+      head: [plainBlock('Owner', details)],
+      sections: [
+        plainRelationshipSection('Incoming relationships', incoming),
+        plainRelationshipSection('Outgoing relationships', outgoing),
+      ],
+      tail: [`Complete owner record: devkit architecture view ${owner.id} --markdown`],
+    },
+    window,
+  )
   return { ok: true, text: `${text}\n` }
 }
 
@@ -298,7 +363,11 @@ function draftPage(records: readonly DraftRecord[], id: string): string | undefi
 
 /** The combined map answers with its own IDs. What it does not show is answered by the project that stores it. */
 async function superprojectRecord(
-  superTree: ProjectTree, repositoryRoot: string, target: string, plain: boolean, window: ListWindow,
+  superTree: ProjectTree,
+  repositoryRoot: string,
+  target: string,
+  plain: boolean,
+  window: ListWindow,
 ): Promise<PlainRecordResult> {
   const model = await loadSupergraphFromTree(superTree)
   const answer = plain ? plainModelAnswer(model, target, window) : undefined
@@ -315,13 +384,19 @@ async function superprojectRecord(
   return fileAnswer(repositoryRoot, model, target, window)
 }
 
-async function repositoryRecord(repositoryRoot: string, target: string, plain: boolean, window: ListWindow): Promise<PlainRecordResult> {
+async function repositoryRecord(
+  repositoryRoot: string,
+  target: string,
+  plain: boolean,
+  window: ListWindow,
+): Promise<PlainRecordResult> {
   const records = await loadArchitecture(repositoryRoot)
   const model = annotateArchitecture(records)
   const answer = plain ? plainModelAnswer(model, target, window) : undefined
   if (answer !== undefined) return { ok: true, text: `${answer}\n` }
-  const document = [...records.documents, ...records.flows, ...records.groups]
-    .find(({ frontmatter, sourceFilename }) => requireGromaMapping(frontmatter, sourceFilename).id === target)
+  const document = [...records.documents, ...records.flows, ...records.groups].find(
+    ({ frontmatter, sourceFilename }) => requireGromaMapping(frontmatter, sourceFilename).id === target,
+  )
   if (document !== undefined) return { ok: true, text: await recordText(repositoryRoot, document) }
   const page = draftPage(records.drafts, draftPlanning(model, target) ?? target)
   if (page !== undefined) return { ok: true, text: page }
@@ -332,7 +407,12 @@ async function repositoryRecord(repositoryRoot: string, target: string, plain: b
  * Resolves the target in order: element drill-down or flow steps (plain only), element, flow, group or draft Markdown,
  * source file answer, unknown target. A draft always answers with its whole page, which devkit architecture draft takes back.
  */
-export async function renderPlainRecord(repositoryRoot: string, target: string, plain: boolean, window: ListWindow): Promise<PlainRecordResult> {
+export async function renderPlainRecord(
+  repositoryRoot: string,
+  target: string,
+  plain: boolean,
+  window: ListWindow,
+): Promise<PlainRecordResult> {
   const superTree = await superprojectTreeIfConfigured(repositoryRoot)
   if (superTree !== undefined) return superprojectRecord(superTree, repositoryRoot, target, plain, window)
   return GromaFileSystem.open(repositoryRoot).withRead(() => repositoryRecord(repositoryRoot, target, plain, window))

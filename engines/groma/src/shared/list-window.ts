@@ -1,5 +1,5 @@
-import { listPageSummary, quoteShellArgument as quoted } from '../../../../shared/text.ts'
 import type { Command } from 'commander'
+import { listPageSummary, quoteShellArgument as quoted } from '../../../../shared/text.ts'
 
 /**
  * Paging for plain lists, named after the options agents already know: `git log --max-count --skip`
@@ -62,7 +62,7 @@ export function parseListWindow(input: ListWindowInput, command: readonly string
   if (input.count === true && input.json === true) throw new Error('--count cannot be combined with --json.')
   const chosen = windowInteger(input.maxCount, '--max-count')
   const count = input.count === true
-  const maxCount = count ? chosen : chosen ?? defaultPageSize
+  const maxCount = count ? chosen : (chosen ?? defaultPageSize)
   return {
     skip: windowInteger(input.skip, '--skip') ?? 0,
     ...(maxCount === undefined ? {} : { maxCount }),

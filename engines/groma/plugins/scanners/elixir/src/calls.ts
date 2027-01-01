@@ -13,8 +13,19 @@ import { body, callName, lineOf } from './syntax.ts'
  * syntax, not calls to a function.
  */
 const specialForms = new Set([
-  'alias', 'case', 'cond', 'for', 'import', 'quote', 'receive', 'require', 'super', 'try',
-  'unquote', 'unquote_splicing', 'with',
+  'alias',
+  'case',
+  'cond',
+  'for',
+  'import',
+  'quote',
+  'receive',
+  'require',
+  'super',
+  'try',
+  'unquote',
+  'unquote_splicing',
+  'with',
 ])
 
 /** `&fun/1` and `&fun(&1)` build a function value; the code inside does not run where it is written. */

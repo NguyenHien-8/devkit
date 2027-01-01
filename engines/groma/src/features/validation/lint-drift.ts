@@ -1,22 +1,21 @@
-import { scanSource } from '../../../../../shared/external-storage.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-
-import { buildArchitectureModel } from '../model/architecture-model.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
+import { scanSource } from '../../../../../shared/external-storage.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { directoryIdentity, type ProjectTree } from '../workspaces/project-discovery.ts'
-import { storedRelationships, type StoredRelationship } from '../relationships/relationship-markdown.ts'
 import { hasCheckedOutSourceTree, isStaleRelationshipEndpoint } from '../authoring/removable.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { sourceIndex } from '../model/source-index.ts'
+import type { ArchitectureDocument, ArchitectureElement, StaleRelationship } from '../model/types.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
+import { type StoredRelationship, storedRelationships } from '../relationships/relationship-markdown.ts'
+import { directoryIdentity, type ProjectTree } from '../workspaces/project-discovery.ts'
 import { sliceQualifiedFile } from '../workspaces/supergraph-id.ts'
 import {
   buildSuperprojectLinkIndex,
   readSuperprojectRelationships,
-  type SuperprojectLinkIndex,
   type SupergraphSliceElements,
+  type SuperprojectLinkIndex,
 } from '../workspaces/supergraph-links.ts'
-import type { ArchitectureDocument, ArchitectureElement, StaleRelationship } from '../model/types.ts'
 
 function staleRelationships(
   root: string,
@@ -63,13 +62,17 @@ function collectWaitingComponentItems(
   for (const element of elements) {
     if (element.kind !== 'component') continue
     const owned = new Set(element.code.map(ref => ref.file))
-    const waiting = stored.filter(row => row.document === element.sourceFilename && row.source !== element.id && !owned.has(row.source))
+    const waiting = stored.filter(
+      row => row.document === element.sourceFilename && row.source !== element.id && !owned.has(row.source),
+    )
     if (waiting.length === 0) continue
-    items.push([
-      `waiting detached relationships  ${element.id}  ${element.sourceFilename}`,
-      ...waiting.map(row => `  ${row.source} -> ${row.target} (${row.authored ? 'authored' : 'derived'})`),
-      `  run devkit architecture scan to transfer live files, or repoint/remove stale rows before removing ${element.id}`,
-    ].join('\n'))
+    items.push(
+      [
+        `waiting detached relationships  ${element.id}  ${element.sourceFilename}`,
+        ...waiting.map(row => `  ${row.source} -> ${row.target} (${row.authored ? 'authored' : 'derived'})`),
+        `  run devkit architecture scan to transfer live files, or repoint/remove stale rows before removing ${element.id}`,
+      ].join('\n'),
+    )
   }
   return items
 }
@@ -131,7 +134,10 @@ export function collectRepositoryDriftItems(
   return [...stale.map(formatStaleRelationshipItem), ...collectWaitingComponentItems(elements, stored)]
 }
 
-export async function crossProjectDrift(root: string, slices: readonly SupergraphSliceElements[]): Promise<StaleRelationship[]> {
+export async function crossProjectDrift(
+  root: string,
+  slices: readonly SupergraphSliceElements[],
+): Promise<StaleRelationship[]> {
   const index = buildSuperprojectLinkIndex(root, slices, new Set())
   const rows = await readSuperprojectRelationships(root, index)
   return reviewSuperprojectLinks(root, slices, index, rows)
@@ -153,7 +159,11 @@ export async function collectSuperprojectDriftItems(tree: ProjectTree): Promise<
 
   for (const project of tree.architectureProjects) {
     const records = await loadArchitecture(project.root)
-    slices.push({ key: project.key, root: project.root, rawElements: buildArchitectureModel(records.documents).elements })
+    slices.push({
+      key: project.key,
+      root: project.root,
+      rawElements: buildArchitectureModel(records.documents).elements,
+    })
   }
   const stale = await crossProjectDrift(canonicalTreeRoot, slices)
   return [...items, ...stale.map(formatStaleRelationshipItem)]

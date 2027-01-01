@@ -1,17 +1,32 @@
 const cpp = require('tree-sitter-cpp/grammar')
 const relational = require('tree-sitter-c/grammar').PREC.RELATIONAL
-const directive = name => alias(new RegExp('#[ \t]*'+name), '#'+name)
+const directive = name => alias(new RegExp(`#[ \t]*${name}`), `#${name}`)
 
 // A source branch holds syntax, not a configuration decision.
 function conditionalRules(suffix, content, repeatContent = true) {
-  const body = $ => repeatContent ? repeat(content($)) : content($)
+  const body = $ => (repeatContent ? repeat(content($)) : content($))
   return {
-    ['preproc_if_'+suffix]: $ => seq(choice(seq(directive('if'), field('condition', $._preproc_expression), '\n'),
-      seq(choice(directive('ifdef'), directive('ifndef')), field('name', $.identifier))),
-      body($), optional(field('alternative', $['preproc_else_'+suffix])), directive('endif')),
-    ['preproc_else_'+suffix]: $ => choice(
-      seq(directive('else'), body($)),
-      seq(directive('elif'), field('condition', $._preproc_expression), '\n', body($), optional(field('alternative', $['preproc_else_'+suffix])))),
+    [`preproc_if_${suffix}`]: $ =>
+      seq(
+        choice(
+          seq(directive('if'), field('condition', $._preproc_expression), '\n'),
+          seq(choice(directive('ifdef'), directive('ifndef')), field('name', $.identifier)),
+        ),
+        body($),
+        optional(field('alternative', $[`preproc_else_${suffix}`])),
+        directive('endif'),
+      ),
+    [`preproc_else_${suffix}`]: $ =>
+      choice(
+        seq(directive('else'), body($)),
+        seq(
+          directive('elif'),
+          field('condition', $._preproc_expression),
+          '\n',
+          body($),
+          optional(field('alternative', $[`preproc_else_${suffix}`])),
+        ),
+      ),
   }
 }
 
@@ -28,8 +43,26 @@ module.exports = grammar(cpp, {
     [$._declaration_modifiers, $.type_descriptor, $._macro_token],
     [$.expression, $.call_expression, $.macro_type_invocation, $._macro_token, $.macro_invocation],
     [$.expression, $.call_expression, $.macro_type_invocation, $._macro_token],
-    [$._declarator, $.type_specifier, $.expression, $.call_expression, $.macro_type_invocation, $._macro_token, $.macro_specifier],
-    [$._declarator, $.type_specifier, $.expression, $.call_expression, $.macro_type_invocation, $._macro_token, $.macro_annotation, $.macro_invocation, $.macro_specifier],
+    [
+      $._declarator,
+      $.type_specifier,
+      $.expression,
+      $.call_expression,
+      $.macro_type_invocation,
+      $._macro_token,
+      $.macro_specifier,
+    ],
+    [
+      $._declarator,
+      $.type_specifier,
+      $.expression,
+      $.call_expression,
+      $.macro_type_invocation,
+      $._macro_token,
+      $.macro_annotation,
+      $.macro_invocation,
+      $.macro_specifier,
+    ],
     [$.type_specifier, $.expression, $.call_expression, $.macro_type_invocation, $._macro_token],
     [$.type_specifier, $.expression, $.call_expression, $.macro_type_invocation, $.macro_annotation],
     [$.expression, $.call_expression, $.macro_type_invocation, $.macro_invocation],
@@ -39,7 +72,16 @@ module.exports = grammar(cpp, {
     [$._declarator, $.expression, $.call_expression, $.macro_type_invocation],
     [$.expression, $.call_expression, $.macro_type_invocation],
     [$._declarator, $.type_specifier, $.expression, $.call_expression, $.macro_type_invocation, $.macro_specifier],
-    [$._declarator, $.type_specifier, $.expression, $.call_expression, $.macro_type_invocation, $.macro_annotation, $.macro_invocation, $.macro_specifier],
+    [
+      $._declarator,
+      $.type_specifier,
+      $.expression,
+      $.call_expression,
+      $.macro_type_invocation,
+      $.macro_annotation,
+      $.macro_invocation,
+      $.macro_specifier,
+    ],
     [$.base_class_clause],
     [$._class_declaration],
     [$.function_definition, $._declarator],
@@ -167,209 +209,613 @@ module.exports = grammar(cpp, {
   rules: {
     // Standard C++ declarations and expressions.
     _assignment_left_expression: ($, original) => choice(original, $.update_expression),
-    delete_expression: $ => choice(seq(optional('::'), 'delete', $.expression), prec(19, seq(optional('::'), 'delete', '[', ']', $.expression))),
-    parameter_pack_expansion: ($, original) => choice(original, prec(-1, seq(field('pattern', $.initializer_list), '...'))),
-    deleted_function_definition: $ => seq($._declaration_specifiers,
-      field('declarator', $._declarator),
-      choice($.delete_method_clause, $.default_method_clause)),
-    ms_asm_statement: $ => seq(choice('_asm', '__asm'), '{',
-      repeat(choice($.identifier, $.number_literal, $.string_literal, $.char_literal, token(prec(-1, /[^\s{}\w"']+/)))), '}'),
+    delete_expression: $ =>
+      choice(
+        seq(optional('::'), 'delete', $.expression),
+        prec(19, seq(optional('::'), 'delete', '[', ']', $.expression)),
+      ),
+    parameter_pack_expansion: ($, original) =>
+      choice(original, prec(-1, seq(field('pattern', $.initializer_list), '...'))),
+    deleted_function_definition: $ =>
+      seq(
+        $._declaration_specifiers,
+        field('declarator', $._declarator),
+        choice($.delete_method_clause, $.default_method_clause),
+      ),
+    ms_asm_statement: $ =>
+      seq(
+        choice('_asm', '__asm'),
+        '{',
+        repeat(
+          choice($.identifier, $.number_literal, $.string_literal, $.char_literal, token(prec(-1, /[^\s{}\w"']+/))),
+        ),
+        '}',
+      ),
     module_declaration: $ => seq(optional('export'), 'module', optional($.identifier), ';'),
     import_declaration: $ => seq(optional('export'), 'import', $.identifier, ';'),
-    template_function: ($, original) => seq(field('name', choice($.identifier, $.operator_name)), field('arguments', $.template_argument_list)),
-    optional_type_parameter_declaration: ($, original) => choice(original,
-      prec.dynamic(-1, seq(...original.members.slice(0, -1), field('default_type', $.type_descriptor)))),
+    template_function: ($, _original) =>
+      seq(field('name', choice($.identifier, $.operator_name)), field('arguments', $.template_argument_list)),
+    optional_type_parameter_declaration: ($, original) =>
+      choice(
+        original,
+        prec.dynamic(-1, seq(...original.members.slice(0, -1), field('default_type', $.type_descriptor))),
+      ),
     reflection_expression: $ => prec(14, seq('^^', choice($.identifier, $.qualified_identifier, $.type_descriptor))),
-    abstract_parenthesized_declarator: ($, original) => choice(original, seq('(', repeat1($._scope_resolution), $.abstract_pointer_declarator, ')')),
-    template_instantiation: ($, original) => choice(original,
-      seq('template', choice('class', 'struct'), $.template_type, ';'),
-      seq(optional('extern'), 'template', $._declaration_specifiers, field('declarator', $._declarator), ';')),
-    qualified_field_identifier: ($, original) => ({ ...original, members: [
-      ...original.members.slice(0, -1), field('name', choice(original.members.at(-1).content, $.operator_name)),
-    ] }),
+    abstract_parenthesized_declarator: ($, original) =>
+      choice(original, seq('(', repeat1($._scope_resolution), $.abstract_pointer_declarator, ')')),
+    template_instantiation: ($, original) =>
+      choice(
+        original,
+        seq('template', choice('class', 'struct'), $.template_type, ';'),
+        seq(optional('extern'), 'template', $._declaration_specifiers, field('declarator', $._declarator), ';'),
+      ),
+    qualified_field_identifier: ($, original) => ({
+      ...original,
+      members: [
+        ...original.members.slice(0, -1),
+        field('name', choice(original.members.at(-1).content, $.operator_name)),
+      ],
+    }),
     initializer_pair: ($, original) => choice(original, seq($.field_designator, field('value', $.initializer_list))),
-    operator_cast_declaration: ($, original) => choice(original, seq(repeat($._constructor_specifiers),
-      field('declarator', choice($.operator_cast, alias($.qualified_operator_cast_identifier, $.qualified_identifier))), $.delete_method_clause)),
-    compound_literal_expression: ($, original) => choice(original,
-      seq(field('type', $.dependent_type), field('value', $.initializer_list))),
-    call_expression: ($, original) => choice(original,
-      prec.dynamic(1, seq(field('function', $.identifier), field('arguments', $.argument_list))),
-      seq(field('function', $.sized_type_specifier), field('arguments', $.argument_list)),
-      seq(field('function', $.dependent_type), field('arguments', $.argument_list))),
-    field_expression: ($, original) => choice(
-      prec(16, seq(field('argument', $.expression), field('operator', choice('.*', '->*')),
-        field('field', $.parenthesized_expression))),
-      seq(prec(16, seq(field('argument', $.expression), field('operator', choice('.', '.*', '->', '->*')))),
-        field('field', choice(original.members.at(-1).content, $.operator_name)))),
-    enum_specifier: $ => prec.right(seq('enum', optional(choice('class', 'struct')),
-      choice(seq(field('name', $._class_name), optional($._enum_base_clause), optional(field('body', $.enumerator_list))),
-        seq(optional($._enum_base_clause), field('body', $.enumerator_list))), optional($.attribute_specifier))),
-    optional_parameter_declaration: $ => seq($._declaration_specifiers,
-      field('declarator', optional(choice($._declarator, $._abstract_declarator))), '=',
-      field('default_value', choice($.expression, $.initializer_list))),
-    parenthesized_expression: ($, original) => choice(original,
-      seq('(', alias($.parenthesized_assignment_comma, $.comma_expression), ')')),
-    parenthesized_assignment_comma: $ => seq(
-      field('left', alias($._assignment_expression_lhs, $.assignment_expression)),
-      ',', field('right', choice($.expression, $.comma_expression))),
-    new_declarator: ($, original) => choice(original,
-      prec.right(seq('*', repeat($.type_qualifier), optional($.new_declarator)))),
+    operator_cast_declaration: ($, original) =>
+      choice(
+        original,
+        seq(
+          repeat($._constructor_specifiers),
+          field(
+            'declarator',
+            choice($.operator_cast, alias($.qualified_operator_cast_identifier, $.qualified_identifier)),
+          ),
+          $.delete_method_clause,
+        ),
+      ),
+    compound_literal_expression: ($, original) =>
+      choice(original, seq(field('type', $.dependent_type), field('value', $.initializer_list))),
+    call_expression: ($, original) =>
+      choice(
+        original,
+        prec.dynamic(1, seq(field('function', $.identifier), field('arguments', $.argument_list))),
+        seq(field('function', $.sized_type_specifier), field('arguments', $.argument_list)),
+        seq(field('function', $.dependent_type), field('arguments', $.argument_list)),
+      ),
+    field_expression: ($, original) =>
+      choice(
+        prec(
+          16,
+          seq(
+            field('argument', $.expression),
+            field('operator', choice('.*', '->*')),
+            field('field', $.parenthesized_expression),
+          ),
+        ),
+        seq(
+          prec(16, seq(field('argument', $.expression), field('operator', choice('.', '.*', '->', '->*')))),
+          field('field', choice(original.members.at(-1).content, $.operator_name)),
+        ),
+      ),
+    enum_specifier: $ =>
+      prec.right(
+        seq(
+          'enum',
+          optional(choice('class', 'struct')),
+          choice(
+            seq(
+              field('name', $._class_name),
+              optional($._enum_base_clause),
+              optional(field('body', $.enumerator_list)),
+            ),
+            seq(optional($._enum_base_clause), field('body', $.enumerator_list)),
+          ),
+          optional($.attribute_specifier),
+        ),
+      ),
+    optional_parameter_declaration: $ =>
+      seq(
+        $._declaration_specifiers,
+        field('declarator', optional(choice($._declarator, $._abstract_declarator))),
+        '=',
+        field('default_value', choice($.expression, $.initializer_list)),
+      ),
+    parenthesized_expression: ($, original) =>
+      choice(original, seq('(', alias($.parenthesized_assignment_comma, $.comma_expression), ')')),
+    parenthesized_assignment_comma: $ =>
+      seq(
+        field('left', alias($._assignment_expression_lhs, $.assignment_expression)),
+        ',',
+        field('right', choice($.expression, $.comma_expression)),
+      ),
+    new_declarator: ($, original) =>
+      choice(original, prec.right(seq('*', repeat($.type_qualifier), optional($.new_declarator)))),
 
     // Preprocessor tokens retain quotes, real comments and physical continuations.
     preproc_arg: _ => {
       const quoted = /"(?:\\(?:\r?\n|[^\r\n])|[^"\\\r\n])*"|'(?:\\(?:\r?\n|[^\r\n])|[^'\\\r\n])*'/
-      return token(prec(-1, seq(choice(quoted, /[^\s"']/),
-        repeat(choice(quoted, /[^/"'\n]/, seq('/', choice(quoted, /[^*/"']/)), seq(/\/\*([^*]|\*+[^*/])*\*+\//, /[ \t]*\\\r?\n/), /\\\r?\n/)))))
+      return token(
+        prec(
+          -1,
+          seq(
+            choice(quoted, /[^\s"']/),
+            repeat(
+              choice(
+                quoted,
+                /[^/"'\n]/,
+                seq('/', choice(quoted, /[^*/"']/)),
+                seq(/\/\*([^*]|\*+[^*/])*\*+\//, /[ \t]*\\\r?\n/),
+                /\\\r?\n/,
+              ),
+            ),
+          ),
+        ),
+      )
     },
-    preproc_unary_expression: ($, original) => choice(original, prec.left(14, seq(field('operator', 'not'), field('argument', $._preproc_expression)))),
-    preproc_argument_list: $ => seq('(', optional(seq(choice($._preproc_expression, $.string_literal, $.system_lib_string),
-      repeat(seq(',', choice($._preproc_expression, $.string_literal, $.system_lib_string))))), ')'),
-    preproc_call: ($, original) => choice(original,
-      seq(alias(token(/#[ \t]*/), $.preproc_directive), repeat($.comment), token.immediate(/[ \t]*\r?\n/))),
-    _preproc_expression: ($, original) => choice(original,
-      alias($.preproc_qualified_identifier, $.qualified_identifier)),
+    preproc_unary_expression: ($, original) =>
+      choice(original, prec.left(14, seq(field('operator', 'not'), field('argument', $._preproc_expression)))),
+    preproc_argument_list: $ =>
+      seq(
+        '(',
+        optional(
+          seq(
+            choice($._preproc_expression, $.string_literal, $.system_lib_string),
+            repeat(seq(',', choice($._preproc_expression, $.string_literal, $.system_lib_string))),
+          ),
+        ),
+        ')',
+      ),
+    preproc_call: ($, original) =>
+      choice(
+        original,
+        seq(alias(token(/#[ \t]*/), $.preproc_directive), repeat($.comment), token.immediate(/[ \t]*\r?\n/)),
+      ),
+    _preproc_expression: ($, original) =>
+      choice(original, alias($.preproc_qualified_identifier, $.qualified_identifier)),
     preproc_qualified_identifier: $ => seq($.identifier, repeat1(seq('::', $.identifier))),
 
     // Opaque macro syntax is checked against selected definitions by macros.ts.
     macro_specifier: $ => prec.dynamic(-3, $.identifier),
     macro_annotation: $ => prec.dynamic(-2, seq(field('name', $.identifier), field('arguments', $.argument_list))),
-    macro_invocation: $ => prec.dynamic(-1, seq(field('name', $.identifier),
-      field('arguments', choice($.argument_list, prec.dynamic(-10, $.macro_arguments))))),
+    macro_invocation: $ =>
+      prec.dynamic(
+        -1,
+        seq(
+          field('name', $.identifier),
+          field('arguments', choice($.argument_list, prec.dynamic(-10, $.macro_arguments))),
+        ),
+      ),
     macro_statement: $ => prec.dynamic(-3, seq(field('name', $.identifier), token.immediate(/[ \t]*\r?\n/))),
-    macro_arguments: $ => choice(
-      seq('(', repeat($._macro_token), ')'),
-      seq('(', $._declaration_specifiers,
-        choice($.abstract_pointer_declarator, $.abstract_reference_declarator, $.abstract_array_declarator),
-        repeat(seq(',', choice($._macro_type_argument, $.expression))), ')')),
+    macro_arguments: $ =>
+      choice(
+        seq('(', repeat($._macro_token), ')'),
+        seq(
+          '(',
+          $._declaration_specifiers,
+          choice($.abstract_pointer_declarator, $.abstract_reference_declarator, $.abstract_array_declarator),
+          repeat(seq(',', choice($._macro_type_argument, $.expression))),
+          ')',
+        ),
+      ),
 
-    _macro_token: $ => choice($.storage_class_specifier, $.primitive_type, $.sized_type_specifier, $.type_qualifier, $.identifier, $.number_literal, $.string_literal, $.char_literal, $.raw_string_literal,
-      $.macro_arguments, seq('[', repeat($._macro_token), ']'), seq('{', repeat($._macro_token), '}'),
-      token(prec(-2, /[^\s\w(){}\[\]"']+/))),
-    macro_type_invocation: $ => prec.dynamic(-10, seq(field('name', $.identifier), '(', $.expression, ',', $._macro_type_argument, ')')),
-    _macro_type_argument: $ => seq($._declaration_specifiers,
-      optional(choice($.abstract_pointer_declarator, $.abstract_reference_declarator, $.abstract_array_declarator))),
-    macro_qualified_definition: $ => seq($.macro_invocation, '::', field('declarator', $.function_declarator), field('body', $.compound_statement)),
-    macro_block: $ => prec.dynamic(0, seq(choice($.macro_specifier, $.macro_invocation), $.compound_statement, optional($.else_clause))),
+    _macro_token: $ =>
+      choice(
+        $.storage_class_specifier,
+        $.primitive_type,
+        $.sized_type_specifier,
+        $.type_qualifier,
+        $.identifier,
+        $.number_literal,
+        $.string_literal,
+        $.char_literal,
+        $.raw_string_literal,
+        $.macro_arguments,
+        seq('[', repeat($._macro_token), ']'),
+        seq('{', repeat($._macro_token), '}'),
+        token(prec(-2, /[^\s\w(){}[\]"']+/)),
+      ),
+    macro_type_invocation: $ =>
+      prec.dynamic(-10, seq(field('name', $.identifier), '(', $.expression, ',', $._macro_type_argument, ')')),
+    _macro_type_argument: $ =>
+      seq(
+        $._declaration_specifiers,
+        optional(choice($.abstract_pointer_declarator, $.abstract_reference_declarator, $.abstract_array_declarator)),
+      ),
+    macro_qualified_definition: $ =>
+      seq($.macro_invocation, '::', field('declarator', $.function_declarator), field('body', $.compound_statement)),
+    macro_block: $ =>
+      prec.dynamic(
+        0,
+        seq(choice($.macro_specifier, $.macro_invocation), $.compound_statement, optional($.else_clause)),
+      ),
     expression: ($, original) => choice(original, $.reflection_expression, $.macro_type_invocation),
     ms_call_modifier: ($, original) => choice(original, prec.dynamic(-8, $.macro_specifier)),
     _type_definition_type: ($, original) => choice(original, seq(repeat1($.macro_specifier), original)),
-    parameter_declaration: ($, original) => choice(original,
-      prec.dynamic(5, seq($._declaration_specifiers, field('declarator', $._declarator), repeat1($.macro_specifier)))),
-    template_parameter_list: ($, original) => seq('<', optional(seq(
-      choice($.parameter_declaration, $.optional_parameter_declaration, $.type_parameter_declaration, $.variadic_parameter_declaration,
-        $.variadic_type_parameter_declaration, $.optional_type_parameter_declaration, $.template_template_parameter_declaration, $.macro_annotation),
-      repeat(seq(',', choice($.parameter_declaration, $.optional_parameter_declaration, $.type_parameter_declaration, $.variadic_parameter_declaration,
-        $.variadic_type_parameter_declaration, $.optional_type_parameter_declaration, $.template_template_parameter_declaration, $.macro_annotation))))),
-      alias(token(prec(1, '>')), '>')),
-    inline_method_definition: ($, original) => choice(original,
-      prec.dynamic(-8, seq(original.members[0], $.ms_call_modifier, ...original.members.slice(1))),
-      prec.dynamic(2, seq($._declaration_specifiers,
-        field('declarator', alias($.direct_method_declarator, $.function_declarator)),
-        choice(field('body', $.compound_statement), $.delete_method_clause, $.default_method_clause, $.pure_virtual_clause)))),
-    direct_method_declarator: $ => seq(field('declarator', choice($._field_identifier, $.operator_name, $.template_method)), $._function_declarator_seq),
+    parameter_declaration: ($, original) =>
+      choice(
+        original,
+        prec.dynamic(5, seq($._declaration_specifiers, field('declarator', $._declarator), repeat1($.macro_specifier))),
+      ),
+    template_parameter_list: ($, _original) =>
+      seq(
+        '<',
+        optional(
+          seq(
+            choice(
+              $.parameter_declaration,
+              $.optional_parameter_declaration,
+              $.type_parameter_declaration,
+              $.variadic_parameter_declaration,
+              $.variadic_type_parameter_declaration,
+              $.optional_type_parameter_declaration,
+              $.template_template_parameter_declaration,
+              $.macro_annotation,
+            ),
+            repeat(
+              seq(
+                ',',
+                choice(
+                  $.parameter_declaration,
+                  $.optional_parameter_declaration,
+                  $.type_parameter_declaration,
+                  $.variadic_parameter_declaration,
+                  $.variadic_type_parameter_declaration,
+                  $.optional_type_parameter_declaration,
+                  $.template_template_parameter_declaration,
+                  $.macro_annotation,
+                ),
+              ),
+            ),
+          ),
+        ),
+        alias(token(prec(1, '>')), '>'),
+      ),
+    inline_method_definition: ($, original) =>
+      choice(
+        original,
+        prec.dynamic(-8, seq(original.members[0], $.ms_call_modifier, ...original.members.slice(1))),
+        prec.dynamic(
+          2,
+          seq(
+            $._declaration_specifiers,
+            field('declarator', alias($.direct_method_declarator, $.function_declarator)),
+            choice(
+              field('body', $.compound_statement),
+              $.delete_method_clause,
+              $.default_method_clause,
+              $.pure_virtual_clause,
+            ),
+          ),
+        ),
+      ),
+    direct_method_declarator: $ =>
+      seq(
+        field('declarator', choice($._field_identifier, $.operator_name, $.template_method)),
+        $._function_declarator_seq,
+      ),
     function_definition: ($, original) => {
-      const definition = { ...original, members: original.members.map(member => member.name === 'declarator'
-        ? field('declarator', choice($.function_declarator, $.pointer_declarator, $.reference_declarator, $.attributed_declarator)) : member) }
+      const definition = {
+        ...original,
+        members: original.members.map(member =>
+          member.name === 'declarator'
+            ? field(
+                'declarator',
+                choice($.function_declarator, $.pointer_declarator, $.reference_declarator, $.attributed_declarator),
+              )
+            : member,
+        ),
+      }
       return choice(prec.dynamic(2, definition), prec.dynamic(-5, seq(repeat1($.macro_annotation), definition)))
     },
-    declaration: ($, original) => choice(original, prec.dynamic(-5, seq(repeat1($.macro_annotation), original)),
-      prec.dynamic(-3, seq(original.members[0], repeat1($.ms_call_modifier), ...original.members.slice(1))),
-      seq(repeat1($.macro_specifier), field('type', choice($.class_specifier, $.struct_specifier, $.enum_specifier)), ';')),
-    template_declaration: ($, original) => choice(original,
-      seq(...original.members.slice(0, -1), alias($.deleted_function_definition, $.function_definition)),
-      seq(...original.members.slice(0, -1), $.conditional_function_definition),
-      prec.dynamic(-5, seq(repeat1($.macro_specifier), original)),
-      seq(...original.members.slice(0, -1), repeat1($.preproc_if_attribute), original.members.at(-1))),
-    parenthesized_type_declarator: ($, original) => choice(original,
-      prec.dynamic(-5, seq('(', repeat1($.macro_specifier), $._type_declarator, ')')),
-      seq('(', repeat1($._scope_resolution), $.pointer_type_declarator, ')')),
-    field_declaration: $ => seq($._declaration_specifiers, optional(seq(
-      $._annotated_field_declarator, repeat(seq(',', $._annotated_field_declarator)))), optional($.attribute_specifier), ';'),
-    _annotated_field_declarator: $ => seq(field('declarator', $._field_declarator),
-      optional(choice($.bitfield_clause, field('default_value', $.initializer_list), seq('=', field('default_value', choice($.expression, $.initializer_list))))), repeat($.macro_annotation)),
-    _declaration_specifiers: ($, original) => prec.right(seq(repeat(choice($._declaration_modifiers, $.macro_specifier)),
-      field('type', $.type_specifier),
-      repeat($._declaration_modifiers))),
+    declaration: ($, original) =>
+      choice(
+        original,
+        prec.dynamic(-5, seq(repeat1($.macro_annotation), original)),
+        prec.dynamic(-3, seq(original.members[0], repeat1($.ms_call_modifier), ...original.members.slice(1))),
+        seq(
+          repeat1($.macro_specifier),
+          field('type', choice($.class_specifier, $.struct_specifier, $.enum_specifier)),
+          ';',
+        ),
+      ),
+    template_declaration: ($, original) =>
+      choice(
+        original,
+        seq(...original.members.slice(0, -1), alias($.deleted_function_definition, $.function_definition)),
+        seq(...original.members.slice(0, -1), $.conditional_function_definition),
+        prec.dynamic(-5, seq(repeat1($.macro_specifier), original)),
+        seq(...original.members.slice(0, -1), repeat1($.preproc_if_attribute), original.members.at(-1)),
+      ),
+    parenthesized_type_declarator: ($, original) =>
+      choice(
+        original,
+        prec.dynamic(-5, seq('(', repeat1($.macro_specifier), $._type_declarator, ')')),
+        seq('(', repeat1($._scope_resolution), $.pointer_type_declarator, ')'),
+      ),
+    field_declaration: $ =>
+      seq(
+        $._declaration_specifiers,
+        optional(seq($._annotated_field_declarator, repeat(seq(',', $._annotated_field_declarator)))),
+        optional($.attribute_specifier),
+        ';',
+      ),
+    _annotated_field_declarator: $ =>
+      seq(
+        field('declarator', $._field_declarator),
+        optional(
+          choice(
+            $.bitfield_clause,
+            field('default_value', $.initializer_list),
+            seq('=', field('default_value', choice($.expression, $.initializer_list))),
+          ),
+        ),
+        repeat($.macro_annotation),
+      ),
+    _declaration_specifiers: ($, _original) =>
+      prec.right(
+        seq(
+          repeat(choice($._declaration_modifiers, $.macro_specifier)),
+          field('type', $.type_specifier),
+          repeat($._declaration_modifiers),
+        ),
+      ),
     _constructor_specifiers: ($, original) => choice(original, $.macro_specifier),
-    _class_declaration: ($, original) => choice(original,
-      seq(repeat1(choice($.macro_specifier, $.macro_annotation)), field('name', $._class_name),
-        optional($.virtual_specifier), optional($.base_class_clause),
-        optional(field('body', $.field_declaration_list)), optional($.attribute_specifier))),
+    _class_declaration: ($, original) =>
+      choice(
+        original,
+        seq(
+          repeat1(choice($.macro_specifier, $.macro_annotation)),
+          field('name', $._class_name),
+          optional($.virtual_specifier),
+          optional($.base_class_clause),
+          optional(field('body', $.field_declaration_list)),
+          optional($.attribute_specifier),
+        ),
+      ),
     // Conditional source preserves branches without choosing a build configuration.
-    preproc_guard: $ => choice(
-      seq(directive('if'), field('condition', $._preproc_expression), '\n'),
-      seq(choice(directive('ifdef'), directive('ifndef')), field('name', $.identifier))),
+    preproc_guard: $ =>
+      choice(
+        seq(directive('if'), field('condition', $._preproc_expression), '\n'),
+        seq(choice(directive('ifdef'), directive('ifndef')), field('name', $.identifier)),
+      ),
     preproc_end: _ => directive('endif'),
     function_header: $ => seq($._declaration_specifiers, field('declarator', $.function_declarator)),
     ...conditionalRules('function_header', $ => $.function_header),
-    conditional_function_definition: $ => seq(repeat($.macro_annotation), $.preproc_if_function_header, field('body', $.compound_statement)),
+    conditional_function_definition: $ =>
+      seq(repeat($.macro_annotation), $.preproc_if_function_header, field('body', $.compound_statement)),
     ...conditionalRules('constructor', $ => seq(optional($.field_initializer_list), $.compound_statement)),
-    constructor_or_destructor_definition: ($, original) => choice(original, seq(repeat($._constructor_specifiers),
-      field('declarator', $.function_declarator), field('body', $.preproc_if_constructor))),
-    conditional_call_declaration: $ => seq($._declaration_specifiers, field('declarator', alias($.conditional_call_initializer, $.init_declarator))),
-    conditional_call_initializer: $ => seq(field('declarator', $._declarator), '=', field('value', alias($.conditional_call, $.call_expression))),
+    constructor_or_destructor_definition: ($, original) =>
+      choice(
+        original,
+        seq(
+          repeat($._constructor_specifiers),
+          field('declarator', $.function_declarator),
+          field('body', $.preproc_if_constructor),
+        ),
+      ),
+    conditional_call_declaration: $ =>
+      seq($._declaration_specifiers, field('declarator', alias($.conditional_call_initializer, $.init_declarator))),
+    conditional_call_initializer: $ =>
+      seq(field('declarator', $._declarator), '=', field('value', alias($.conditional_call, $.call_expression))),
     conditional_call: $ => seq(field('function', $.expression), field('arguments', $.conditional_argument_list)),
     conditional_argument_list: $ => seq('(', repeat1(seq($.expression, ',')), $.preproc_if_call_tail),
     ...conditionalRules('call_tail', $ => seq($.expression, ')', ';', repeat($._block_item)), false),
     ...conditionalRules('type', $ => seq($.type_descriptor, ';')),
-    alias_declaration: ($, original) => choice(original, seq(...original.members.slice(0, -2), field('type', $.preproc_if_type))),
-    conditional_if_statement: $ => prec.dynamic(-10, choice(
-      seq($.preproc_guard, repeat($._block_item), 'if', field('value', $.condition_clause), '{',
-        directive('else'), 'for', '(', $._for_statement_body, ')', '{', $.preproc_end, repeat($._block_item), '}'),
-      seq($.preproc_guard, 'if', field('value', $.condition_clause), $.compound_statement,
-        'else', $.preproc_end, $.compound_statement),
-      prec.dynamic(-5, seq($.preproc_guard, repeat($.declaration), 'if', field('value', $.condition_clause), '{',
-        directive('else'), repeat($.declaration), 'if', field('value', $.condition_clause), '{', $.preproc_end,
-        repeat($._block_item), '}', optional($.else_clause))))),
-    if_statement: ($, original) => choice(original, prec.right(seq('if', $.macro_specifier,
-      field('condition', $.condition_clause), field('consequence', $.statement), optional(field('alternative', $.else_clause))))),
-    compound_statement: ($, original) => choice(original,
-      seq('{', repeat($._block_item), repeat1(seq($.preproc_guard, '}', 'else', 'if', $.condition_clause,
-        '{', repeat($._block_item), $.preproc_end)), '}')),
-    conditional_try_statement: $ => seq($.preproc_guard, 'try', '{', $.preproc_end,
-      repeat($._block_item), $.preproc_guard, '}', repeat1($.catch_clause), $.preproc_end),
-    conditional_linkage_specification: $ => seq($.preproc_guard, 'extern', $.string_literal, '{', $.preproc_end,
-      repeat($._block_item), $.preproc_guard, '}', optional(';'), $.preproc_end),
+    alias_declaration: ($, original) =>
+      choice(original, seq(...original.members.slice(0, -2), field('type', $.preproc_if_type))),
+    conditional_if_statement: $ =>
+      prec.dynamic(
+        -10,
+        choice(
+          seq(
+            $.preproc_guard,
+            repeat($._block_item),
+            'if',
+            field('value', $.condition_clause),
+            '{',
+            directive('else'),
+            'for',
+            '(',
+            $._for_statement_body,
+            ')',
+            '{',
+            $.preproc_end,
+            repeat($._block_item),
+            '}',
+          ),
+          seq(
+            $.preproc_guard,
+            'if',
+            field('value', $.condition_clause),
+            $.compound_statement,
+            'else',
+            $.preproc_end,
+            $.compound_statement,
+          ),
+          prec.dynamic(
+            -5,
+            seq(
+              $.preproc_guard,
+              repeat($.declaration),
+              'if',
+              field('value', $.condition_clause),
+              '{',
+              directive('else'),
+              repeat($.declaration),
+              'if',
+              field('value', $.condition_clause),
+              '{',
+              $.preproc_end,
+              repeat($._block_item),
+              '}',
+              optional($.else_clause),
+            ),
+          ),
+        ),
+      ),
+    if_statement: ($, original) =>
+      choice(
+        original,
+        prec.right(
+          seq(
+            'if',
+            $.macro_specifier,
+            field('condition', $.condition_clause),
+            field('consequence', $.statement),
+            optional(field('alternative', $.else_clause)),
+          ),
+        ),
+      ),
+    compound_statement: ($, original) =>
+      choice(
+        original,
+        seq(
+          '{',
+          repeat($._block_item),
+          repeat1(
+            seq($.preproc_guard, '}', 'else', 'if', $.condition_clause, '{', repeat($._block_item), $.preproc_end),
+          ),
+          '}',
+        ),
+      ),
+    conditional_try_statement: $ =>
+      seq(
+        $.preproc_guard,
+        'try',
+        '{',
+        $.preproc_end,
+        repeat($._block_item),
+        $.preproc_guard,
+        '}',
+        repeat1($.catch_clause),
+        $.preproc_end,
+      ),
+    conditional_linkage_specification: $ =>
+      seq(
+        $.preproc_guard,
+        'extern',
+        $.string_literal,
+        '{',
+        $.preproc_end,
+        repeat($._block_item),
+        $.preproc_guard,
+        '}',
+        optional(';'),
+        $.preproc_end,
+      ),
     ...conditionalRules('binary_tail', $ => seq(choice('||', '&&'), $.expression)),
-    binary_expression: ($, original) => choice(original, prec.left(2, seq(field('left', $.expression), $.preproc_if_binary_tail)), prec.left(relational,
-      seq(field('left', $.expression), field('operator', alias(token(prec(1, '>=')), '>=')), field('right', $.expression)))),
+    binary_expression: ($, original) =>
+      choice(
+        original,
+        prec.left(2, seq(field('left', $.expression), $.preproc_if_binary_tail)),
+        prec.left(
+          relational,
+          seq(
+            field('left', $.expression),
+            field('operator', alias(token(prec(1, '>=')), '>=')),
+            field('right', $.expression),
+          ),
+        ),
+      ),
     ...conditionalRules('expression', $ => choice($.expression, $.preproc_call)),
-    ...conditionalRules('list', $ => seq(repeat(choice(seq(choice($.expression, $.initializer_list, $.initializer_pair), ','), $.preproc_if_list)),
-      optional(choice($.expression, $.initializer_list, $.initializer_pair))), false),
-    initializer_list: ($, original) => choice(original, seq('{', $.preproc_if_expression, '}'),
-      seq('{', repeat(choice($.macro_invocation, seq(choice($.initializer_pair, $.expression, $.initializer_list), ','), $.preproc_if_list)),
-        optional(choice($.initializer_pair, $.expression, $.initializer_list)), '}')),
-    argument_list: ($, original) => choice(original, seq('(',
-      repeat(choice(seq(choice($.expression, $.initializer_list, $.compound_statement), ','), $.preproc_if_list)),
-      optional(choice($.expression, $.initializer_list, $.compound_statement)), ')')),
-    assignment_expression: ($, original) => choice(original,
-      prec.right(-2, seq(...original.content.members.slice(0, -1), field('right', $.preproc_if_expression)))),
-    init_declarator: ($, original) => choice(original, seq(field('declarator', $._declarator), '=', field('value', $.preproc_if_expression))),
+    ...conditionalRules(
+      'list',
+      $ =>
+        seq(
+          repeat(choice(seq(choice($.expression, $.initializer_list, $.initializer_pair), ','), $.preproc_if_list)),
+          optional(choice($.expression, $.initializer_list, $.initializer_pair)),
+        ),
+      false,
+    ),
+    initializer_list: ($, original) =>
+      choice(
+        original,
+        seq('{', $.preproc_if_expression, '}'),
+        seq(
+          '{',
+          repeat(
+            choice(
+              $.macro_invocation,
+              seq(choice($.initializer_pair, $.expression, $.initializer_list), ','),
+              $.preproc_if_list,
+            ),
+          ),
+          optional(choice($.initializer_pair, $.expression, $.initializer_list)),
+          '}',
+        ),
+      ),
+    argument_list: ($, original) =>
+      choice(
+        original,
+        seq(
+          '(',
+          repeat(choice(seq(choice($.expression, $.initializer_list, $.compound_statement), ','), $.preproc_if_list)),
+          optional(choice($.expression, $.initializer_list, $.compound_statement)),
+          ')',
+        ),
+      ),
+    assignment_expression: ($, original) =>
+      choice(
+        original,
+        prec.right(-2, seq(...original.content.members.slice(0, -1), field('right', $.preproc_if_expression))),
+      ),
+    init_declarator: ($, original) =>
+      choice(original, seq(field('declarator', $._declarator), '=', field('value', $.preproc_if_expression))),
     ...conditionalRules('string', $ => choice($.string_literal, $.raw_string_literal, $.preproc_if_string)),
-    concatenated_string: ($, original) => choice(original, prec.right(seq(choice($.string_literal, $.raw_string_literal),
-      $.identifier, repeat(choice($.identifier, $.string_literal, $.raw_string_literal)))),
-      prec.right(seq(choice($.string_literal, $.raw_string_literal), repeat1(choice($.preproc_if_string, $.string_literal, $.raw_string_literal))))),
+    concatenated_string: ($, original) =>
+      choice(
+        original,
+        prec.right(
+          seq(
+            choice($.string_literal, $.raw_string_literal),
+            $.identifier,
+            repeat(choice($.identifier, $.string_literal, $.raw_string_literal)),
+          ),
+        ),
+        prec.right(
+          seq(
+            choice($.string_literal, $.raw_string_literal),
+            repeat1(choice($.preproc_if_string, $.string_literal, $.raw_string_literal)),
+          ),
+        ),
+      ),
     ...conditionalRules('initializer', $ => seq($.field_initializer, ',')),
-    field_initializer_list: ($, original) => choice(original,
-      seq(':', repeat1(choice(seq($.field_initializer, ','), $.preproc_if_initializer)), $.field_initializer)),
+    field_initializer_list: ($, original) =>
+      choice(
+        original,
+        seq(':', repeat1(choice(seq($.field_initializer, ','), $.preproc_if_initializer)), $.field_initializer),
+      ),
     ...conditionalRules('attribute', $ => choice($.attribute_specifier, $.attribute_declaration, $.macro_annotation)),
-    _function_attributes_end: ($, original) => choice(original, repeat1(choice(prec.dynamic(-10, $.macro_annotation), $.preproc_if_attribute))),
+    _function_attributes_end: ($, original) =>
+      choice(original, repeat1(choice(prec.dynamic(-10, $.macro_annotation), $.preproc_if_attribute))),
     ...conditionalRules('empty', $ => choice($.preproc_call, $.preproc_if_empty)),
     decltype: $ => seq('decltype', '(', repeat($.preproc_if_empty), choice($.expression, $.comma_expression), ')'),
-    comma_expression: ($, original) => ({...original, members: [original.members[0], repeat($.preproc_if_empty), ...original.members.slice(1)]}),
+    comma_expression: ($, original) => ({
+      ...original,
+      members: [original.members[0], repeat($.preproc_if_empty), ...original.members.slice(1)],
+    }),
 
     // Register explicit syntax in the source contexts that can contain it.
     _field_declaration_list_item: ($, original) => choice(original, $.macro_invocation, $.macro_statement),
-    _top_level_item: ($, original) => choice(original, $.module_declaration, $.import_declaration, $.macro_qualified_definition,
-      $.conditional_function_definition,
-      $.conditional_linkage_specification, $.macro_invocation, $.macro_statement),
-    _block_item: ($, original) => choice(original,
-      $.conditional_function_definition, $.ms_asm_statement,
-      alias($.conditional_call_declaration, $.declaration),
-      $.conditional_linkage_specification,
-      $.conditional_try_statement,
-      $.conditional_if_statement, $.macro_block,
-      prec.dynamic(-20, $.macro_invocation), $.macro_statement),
-
+    _top_level_item: ($, original) =>
+      choice(
+        original,
+        $.module_declaration,
+        $.import_declaration,
+        $.macro_qualified_definition,
+        $.conditional_function_definition,
+        $.conditional_linkage_specification,
+        $.macro_invocation,
+        $.macro_statement,
+      ),
+    _block_item: ($, original) =>
+      choice(
+        original,
+        $.conditional_function_definition,
+        $.ms_asm_statement,
+        alias($.conditional_call_declaration, $.declaration),
+        $.conditional_linkage_specification,
+        $.conditional_try_statement,
+        $.conditional_if_statement,
+        $.macro_block,
+        prec.dynamic(-20, $.macro_invocation),
+        $.macro_statement,
+      ),
   },
 })

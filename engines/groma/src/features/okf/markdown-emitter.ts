@@ -2,21 +2,30 @@ import { parseFrontmatter } from 'comark/plugins/frontmatter'
 import { renderFrontmatter } from 'comark/render'
 
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { parseArchitectureMarkdown, sectionOfEachLine } from './architecture-markdown.ts'
-import { buildArchitectureModel, tagsOf } from '../model/architecture-model.ts'
 import { requireText } from '../../shared/naming.ts'
+import { buildArchitectureModel, tagsOf } from '../model/architecture-model.ts'
 import { parseTags } from '../model/tags.ts'
-import { c4Type, requireGromaMapping } from './okf-profile.ts'
 import type { ArchitectureDocument, C4Kind, CodeReference } from '../model/types.ts'
+import { parseArchitectureMarkdown, sectionOfEachLine } from './architecture-markdown.ts'
+import { c4Type, requireGromaMapping } from './okf-profile.ts'
 
 /** The document the reader would produce from this text, for validating a write before it reaches the file. */
 export async function parsedDocument(sourceFilename: string, source: string): Promise<ArchitectureDocument> {
   const tree = await parseArchitectureMarkdown(source)
-  return { sourceFilename, body: parseFrontmatter(source).content, nodes: tree.nodes, frontmatter: tree.frontmatter } as ArchitectureDocument
+  return {
+    sourceFilename,
+    body: parseFrontmatter(source).content,
+    nodes: tree.nodes,
+    frontmatter: tree.frontmatter,
+  } as ArchitectureDocument
 }
 
 /** Save must pass the same semantic validation as the next read before changing the file. */
-export async function validateElementSource(documents: ArchitectureDocument[], sourceFilename: string, source: string): Promise<void> {
+export async function validateElementSource(
+  documents: ArchitectureDocument[],
+  sourceFilename: string,
+  source: string,
+): Promise<void> {
   const document = await parsedDocument(sourceFilename, source)
   buildArchitectureModel([...documents.filter(item => item.sourceFilename !== sourceFilename), document])
 }
@@ -42,7 +51,8 @@ export interface MeaningChanges extends TagChanges {
 }
 
 /** Normal edits and structural edits apply authored meaning in the same way. */
-export function withMeaning(source: string, input: MeaningChanges): string {
+export function withMeaning(original: string, input: MeaningChanges): string {
+  let source = original
   if (input.title !== undefined) source = withTitle(source, requireText(input.title, '--title'))
   if (input.overview !== undefined) source = replaceLeadProse(source, input.overview)
   source = withDescription(source, input.description)
@@ -58,10 +68,7 @@ function normalizeNewlines(source: string): string {
   return source.replaceAll('\r\n', '\n')
 }
 
-function sourceWithFrontmatter(
-  frontmatter: Record<string, unknown>,
-  content: string,
-): string {
+function sourceWithFrontmatter(frontmatter: Record<string, unknown>, content: string): string {
   return `---\n${renderFrontmatter(frontmatter)}\n---${content}`
 }
 
@@ -78,10 +85,7 @@ function documentParts(source: string): {
   return parts
 }
 
-function withGromaChange(
-  source: string,
-  change: (groma: Record<string, unknown>) => void,
-): string {
+function withGromaChange(source: string, change: (groma: Record<string, unknown>) => void): string {
   const { content, data } = documentParts(source)
   const nextGroma = { ...requireGromaMapping(data, 'document') }
   change(nextGroma)
@@ -132,10 +136,7 @@ export function withTags(source: string, { addTags, removeTags }: TagChanges): s
   return sourceWithFrontmatter(frontmatter, content)
 }
 
-export function withDescription(
-  source: string,
-  description: string | undefined,
-): string {
+export function withDescription(source: string, description: string | undefined): string {
   if (description === undefined) return source
   const { content, data } = documentParts(source)
   const next = { ...data }
@@ -152,8 +153,7 @@ export function replaceLeadProse(source: string, prose: string): string {
   const suffix = rawSuffix === '' || rawSuffix.endsWith('\n') ? rawSuffix : `${rawSuffix}\n`
   const trimmed = prose.trim()
   if (trimmed === '') return `---\n${frontmatterText}\n---\n${suffix === '' ? '' : `\n${suffix}`}`
-  return `---\n${frontmatterText}\n---\n\n${trimmed}`
-    + `${suffix === '' ? '\n' : `\n\n${suffix}`}`
+  return `---\n${frontmatterText}\n---\n\n${trimmed}` + `${suffix === '' ? '\n' : `\n\n${suffix}`}`
 }
 
 export function renderArchitectureDocument(input: {
@@ -178,48 +178,40 @@ export function renderArchitectureDocument(input: {
   if (input.project !== undefined) groma.project = input.project
   if ((input.code?.length ?? 0) > 0) groma.code = input.code
   const content = input.overview.trim() === '' ? '\n' : `\n\n${input.overview.trim()}\n`
-  return sourceWithFrontmatter({
-    type: c4Type(input.kind),
-    title: input.name,
-    ...(input.description === undefined ? {} : { description: input.description }),
-    status: 'stable',
-    groma,
-  }, content)
+  return sourceWithFrontmatter(
+    {
+      type: c4Type(input.kind),
+      title: input.name,
+      ...(input.description === undefined ? {} : { description: input.description }),
+      status: 'stable',
+      groma,
+    },
+    content,
+  )
 }
 
-export async function upsertCode(
-  repositoryRoot: string,
-  sourceFilename: string,
-  code: CodeReference[],
-): Promise<void> {
+export async function upsertCode(repositoryRoot: string, sourceFilename: string, code: CodeReference[]): Promise<void> {
   const filesystem = GromaFileSystem.open(repositoryRoot)
   const source = await filesystem.readSource(sourceFilename)
   await filesystem.writeSource(sourceFilename, withGromaCode(source, code))
 }
 
-export async function writeDocument(
-  repositoryRoot: string,
-  sourceFilename: string,
-  source: string,
-): Promise<void> {
+export async function writeDocument(repositoryRoot: string, sourceFilename: string, source: string): Promise<void> {
   await GromaFileSystem.open(repositoryRoot).writeSource(sourceFilename, source)
 }
 
-export async function readDocument(
-  repositoryRoot: string,
-  sourceFilename: string,
-): Promise<string> {
+export async function readDocument(repositoryRoot: string, sourceFilename: string): Promise<string> {
   return GromaFileSystem.open(repositoryRoot).readSource(sourceFilename)
 }
 
 /** The text of a loaded record: what a load converted in memory, or what is stored. */
-export async function recordText(repositoryRoot: string, { markdown, sourceFilename }: ArchitectureDocument): Promise<string> {
+export async function recordText(
+  repositoryRoot: string,
+  { markdown, sourceFilename }: ArchitectureDocument,
+): Promise<string> {
   return markdown ?? readDocument(repositoryRoot, sourceFilename)
 }
 
-export async function removeDocument(
-  repositoryRoot: string,
-  sourceFilename: string,
-): Promise<void> {
+export async function removeDocument(repositoryRoot: string, sourceFilename: string): Promise<void> {
   await GromaFileSystem.open(repositoryRoot).removeSource(sourceFilename)
 }

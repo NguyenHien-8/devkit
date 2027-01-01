@@ -15,7 +15,10 @@ export function askedParts(parts: ArchitectureDraft['parts']): (PlannedPart | Ex
  * The parts that somebody writes code for: the innermost new ones. What they stand on becomes real with them, and nobody
  * writes code for a person or an external system. `elements` are the ones of the map, which holds planned parts too.
  */
-export function partsNeedingCode({ parts }: ArchitectureDraft, elements: AnnotatedArchitectureModel['elements']): (PlannedPart | ExistingPart)[] {
+export function partsNeedingCode(
+  { parts }: ArchitectureDraft,
+  elements: AnnotatedArchitectureModel['elements'],
+): (PlannedPart | ExistingPart)[] {
   const byId = new Map(elements.map(element => [element.id, element]))
   const asked = askedParts(parts)
   const surfaces = new Set(asked.map(part => byId.get(part.id)?.parent))

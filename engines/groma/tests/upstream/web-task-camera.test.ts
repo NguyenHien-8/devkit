@@ -1,6 +1,5 @@
-import assert from 'node:assert/strict'
-
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 
 import type { SheetScene } from '../../src/features/visualization/layout/types.ts'
 import { fitHighlights } from '../../src/features/visualization/web/iso/camera/camera.ts'
@@ -8,37 +7,46 @@ import { projectScene } from '../../src/features/visualization/web/iso/projectio
 
 const sheet: SheetScene = {
   sheet: { gx: 0, gy: 0, w: 30, d: 30 },
-  islands: [{
-    key: 'system',
-    kind: 'system',
-    name: 'System',
-    element: { representationId: 'observed:system', id: 'system', title: 'System', origin: 'observed' },
-    rect: { gx: 3, gy: 3, w: 7, d: 7 },
-  }],
+  islands: [
+    {
+      key: 'system',
+      kind: 'system',
+      name: 'System',
+      element: { representationId: 'observed:system', id: 'system', title: 'System', origin: 'observed' },
+      rect: { gx: 3, gy: 3, w: 7, d: 7 },
+    },
+  ],
   zones: [],
   slabs: [],
-  buildings: [{
-    representationId: 'observed:component',
-    id: 'component',
-    title: 'Component',
-    origin: 'observed',
-    kind: 'component',
-    external: false,
-    surface: 'system',
-    rect: { gx: 20, gy: 20, w: 2, d: 2 },
-    heightUnits: 2,
-    shape: { kind: 'block' },
-    floors: [],
-    lines: ['Component'],
-  }],
-  routes: [{
-    id: 'leaves-system',
-    source: 'observed:system',
-    target: 'outside',
-    description: 'Leaves the highlighted system',
-    origin: 'observed',
-    points: [{ gx: 10, gy: 10 }, { gx: 30, gy: 21 }],
-  }],
+  buildings: [
+    {
+      representationId: 'observed:component',
+      id: 'component',
+      title: 'Component',
+      origin: 'observed',
+      kind: 'component',
+      external: false,
+      surface: 'system',
+      rect: { gx: 20, gy: 20, w: 2, d: 2 },
+      heightUnits: 2,
+      shape: { kind: 'block' },
+      floors: [],
+      lines: ['Component'],
+    },
+  ],
+  routes: [
+    {
+      id: 'leaves-system',
+      source: 'observed:system',
+      target: 'outside',
+      description: 'Leaves the highlighted system',
+      origin: 'observed',
+      points: [
+        { gx: 10, gy: 10 },
+        { gx: 30, gy: 21 },
+      ],
+    },
+  ],
 }
 
 test.concurrent('camera focus fits task routes with context room', () => {
@@ -52,9 +60,9 @@ test.concurrent('camera focus fits task routes with context room', () => {
   assert.ok(camera)
 
   const points = [
-    ...scene.islands[0]!.polygon,
-    ...scene.buildings[0]!.floors.flatMap(floor => floor.flatMap(face => face.points)),
-    ...scene.routes[0]!.points,
+    ...scene.islands[0].polygon,
+    ...scene.buildings[0].floors.flatMap(floor => floor.flatMap(face => face.points)),
+    ...scene.routes[0].points,
   ]
   const xs = points.map(point => point.x)
   const ys = points.map(point => point.y)

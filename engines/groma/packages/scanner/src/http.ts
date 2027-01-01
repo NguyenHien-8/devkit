@@ -94,10 +94,12 @@ function operation(value: unknown, operations: ReadonlySet<string>): string {
 function endpointSegment(value: unknown, last: boolean): HttpEndpointSegment {
   const segment = object(value, 'HTTP endpoint segment')
   if (segment.kind === 'literal') return { kind: 'literal', value: text(segment.value, 'HTTP literal segment') }
-  if (segment.kind !== 'parameter' && segment.kind !== 'catch-all') fail(`unknown HTTP endpoint segment kind: ${String(segment.kind)}`)
+  if (segment.kind !== 'parameter' && segment.kind !== 'catch-all')
+    fail(`unknown HTTP endpoint segment kind: ${String(segment.kind)}`)
   if (segment.kind === 'catch-all' && !last) fail('an HTTP catch-all segment must be last')
   for (const flag of ['optional', 'constrained'] as const) {
-    if (segment[flag] !== undefined && typeof segment[flag] !== 'boolean') fail(`HTTP segment ${flag} must be a boolean`)
+    if (segment[flag] !== undefined && typeof segment[flag] !== 'boolean')
+      fail(`HTTP segment ${flag} must be a boolean`)
   }
   return {
     kind: segment.kind,
@@ -138,7 +140,8 @@ function endpoint(value: unknown, operations: ReadonlySet<string>): ScanHttpEndp
 
 function request(value: unknown, operations: ReadonlySet<string>): ScanHttpRequest {
   const fact = object(value, 'HTTP request')
-  if (fact.configured !== undefined && typeof fact.configured !== 'boolean') fail('HTTP request configured must be a boolean')
+  if (fact.configured !== undefined && typeof fact.configured !== 'boolean')
+    fail('HTTP request configured must be a boolean')
   return {
     operation: operation(fact.operation, operations),
     ...(fact.method === undefined ? {} : { method: method(fact.method, 'HTTP request method', false) }),
@@ -156,7 +159,11 @@ export function httpEvidence(
   if (endpoints === undefined && requests === undefined) return {}
   if (operations === undefined) fail('HTTP facts require operation declarations')
   return {
-    ...(endpoints === undefined ? {} : { httpEndpoints: array(endpoints, 'httpEndpoints').map(fact => endpoint(fact, operations)) }),
-    ...(requests === undefined ? {} : { httpRequests: array(requests, 'httpRequests').map(fact => request(fact, operations)) }),
+    ...(endpoints === undefined
+      ? {}
+      : { httpEndpoints: array(endpoints, 'httpEndpoints').map(fact => endpoint(fact, operations)) }),
+    ...(requests === undefined
+      ? {}
+      : { httpRequests: array(requests, 'httpRequests').map(fact => request(fact, operations)) }),
   }
 }

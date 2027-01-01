@@ -2,16 +2,22 @@ import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { type AddInput, writes } from '../../src/features/authoring/authoring.ts'
 import { annotateArchitecture, loadAnnotatedArchitecture } from '../../src/app/core.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
+import { type AddInput, writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { findRecords } from '../../src/features/search/search.ts'
-import { parseListWindow } from '../../src/shared/list-window.ts'
-import type { ListWindowInput } from '../../src/shared/list-window.ts'
-import { boundaryRelationships, fileConnections, renderPlainRecord, renderPlainWorld, rootRelationships } from '../../src/features/visualization/cli/plain-world.ts'
 import type { PlainRelationship } from '../../src/features/visualization/cli/plain-world.ts'
-import { withRegistry, mountProjects, withFixture } from '../../tests/support/helpers.ts'
+import {
+  boundaryRelationships,
+  fileConnections,
+  renderPlainRecord,
+  renderPlainWorld,
+  rootRelationships,
+} from '../../src/features/visualization/cli/plain-world.ts'
+import type { ListWindowInput } from '../../src/shared/list-window.ts'
+import { parseListWindow } from '../../src/shared/list-window.ts'
+import { mountProjects, withFixture, withRegistry } from '../../tests/support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
 const plainViewFixture = path.resolve(import.meta.dir, '../../test/fixtures/plain-view')
@@ -72,7 +78,7 @@ function overview(root: string): Render {
 }
 
 function record(root: string, target: string, plain: boolean): Render {
-  const command = ['view', target, ...plain ? ['--plain'] : []]
+  const command = ['view', target, ...(plain ? ['--plain'] : [])]
   return async input => {
     const result = await renderPlainRecord(root, target, plain, parseListWindow(input, command))
     expect(result.ok).toBe(true)
@@ -119,7 +125,11 @@ test.concurrent('a wide map opens by group and pages wide levels without losing 
     expect(first).toContain('orders  component')
     expect(first).toContain('stock  component')
     const ids = Array.from({ length: 125 }, (_, i) => `checkout-${String(i).padStart(3, '0')}`)
-    await Promise.all(ids.map(id => writeFile(path.join(folder, `${id}.md`), `---
+    await Promise.all(
+      ids.map(id =>
+        writeFile(
+          path.join(folder, `${id}.md`),
+          `---
 type: C4 Component
 status: stable
 title: ${id}
@@ -128,7 +138,10 @@ groma:
   id: ${id}
   parent: api
 ---
-`)))
+`,
+        ),
+      ),
+    )
     const map = await overview(root)({})
     expect(map).toContain('(127 parts inside)')
     expect(map).not.toContain('checkout-000')
@@ -137,13 +150,13 @@ groma:
     let skip = '0'
     for (;;) {
       const page = await open({ skip })
-      expect(Buffer.byteLength(page + '\n')).toBeLessThanOrEqual(10_000)
+      expect(Buffer.byteLength(`${page}\n`)).toBeLessThanOrEqual(10_000)
       expect(page.split('\n').length).toBeLessThanOrEqual(120)
-      seen.push(...[...page.matchAll(/^(checkout-\d+)  component/gm)].map(match => match[1]!))
+      seen.push(...[...page.matchAll(/^(checkout-\d+) {2}component/gm)].map(match => match[1]))
       const next = /--skip (\d+)/.exec(page)
       if (!next) break
       expect(Number(next[1])).toBeGreaterThan(Number(skip))
-      skip = next[1]!
+      skip = next[1]
     }
     expect(seen).toEqual(ids)
   })
@@ -166,7 +179,8 @@ function stepLines(text: string): string[] {
 test.concurrent('a non-interactive flow view numbers the steps unless the full Markdown is requested', async () => {
   await withFixture(fixture, async root => {
     const cli = process.env.DEVKIT_TEST_CLI_BUNDLE || path.resolve(import.meta.dir, '../../../../src/app/cli.ts')
-    const view = (...args: string[]) => Bun.$`${process.execPath} ${cli} architecture view process-request ${args}`.cwd(root).quiet().text()
+    const view = (...args: string[]) =>
+      Bun.$`${process.execPath} ${cli} architecture view process-request ${args}`.cwd(root).quiet().text()
     const text = (await view()).trimEnd()
     expect(text).not.toStartWith('---')
     expect(text).not.toContain('.md')
@@ -177,92 +191,134 @@ test.concurrent('a non-interactive flow view numbers the steps unless the full M
       '3. worker -> entry | Report progress',
       '4. entry -> worker | Run the second unit',
     ])
-    expect(stepLines(await view('--plain', '--skip', '2', '--max-count', '1'))).toEqual(['3. worker -> entry | Report progress'])
+    expect(stepLines(await view('--plain', '--skip', '2', '--max-count', '1'))).toEqual([
+      '3. worker -> entry | Report progress',
+    ])
     const markdown = await readFile(path.join(root, 'groma/flows/process-request.md'), 'utf8')
     expect(await view('--markdown')).toBe(markdown)
   })
 })
 
-test.concurrent('at a superproject root, plain root and mounted flows name the combined map IDs', () => withRegistry(async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'groma-plain-superproject-'))
-  try {
-    await cp(fixture, path.join(root, 'service'), { recursive: true })
-    await mkdir(path.join(root, 'groma'))
-    await mountProjects(root, ['./service'])
-    const rootFlow = await writes.add(root, {
-      thing: 'flow',
-      name: 'Hand off work',
-      overview: 'The requester hands work to the service.',
-      steps: [
-        '| From | To | Action |',
-        '| --- | --- | --- |',
-        '| [Requester](requester) | [Entry](service::entry) | Hand off |',
-        '| [Entry](service::entry) | [Worker](service::worker) | Delegate |',
-      ].join('\n'),
-    })
-    expect(stepLines(await record(root, rootFlow, true)({}))).toEqual([
-      '1. requester -> service::entry | Hand off',
-      '2. service::entry -> service::worker | Delegate',
-    ])
-    expect(stepLines(await record(root, 'service::process-request', true)({}))[0])
-      .toBe('1. requester -> service::entry | Submit the request')
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-}))
-
-test.concurrent('flows saved in nested superprojects read at the outer root under their project keys', () => withRegistry(async () => {
-  // root -> domain (no bundle of its own) -> commerce (with a bundle) -> front and back; root also mounts identity
-  const root = await mkdtemp(path.join(tmpdir(), 'groma-plain-nested-superproject-'))
-  try {
-    const domain = path.join(root, 'domain')
-    const commerce = path.join(domain, 'commerce')
-    const front = path.join(commerce, 'front')
-    await cp(fixture, front, { recursive: true })
-    await cp(fixture, path.join(commerce, 'back'), { recursive: true })
-    await cp(fixture, path.join(root, 'identity'), { recursive: true })
-    await mountProjects(commerce, ['./front', './back'])
-    await cp(path.join(fixture, 'groma/index.md'), path.join(commerce, 'groma/index.md'))
-    await cp(path.join(fixture, 'groma/project.md'), path.join(commerce, 'groma/project.md'))
-    await mountProjects(domain, ['./commerce'])
-    await mountProjects(root, ['./domain', './identity'])
-    // Only commerce stores the cross-repository row its flow and the domain's flow step over.
-    const handOver: AddInput = {
-      thing: 'relation', name: 'front/src/entry.ts', relation: 'back/src/worker.ts', description: 'Hands over work', technology: 'HTTPS',
+test.concurrent('at a superproject root, plain root and mounted flows name the combined map IDs', () =>
+  withRegistry(async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'groma-plain-superproject-'))
+    try {
+      await cp(fixture, path.join(root, 'service'), { recursive: true })
+      await mkdir(path.join(root, 'groma'))
+      await mountProjects(root, ['./service'])
+      const rootFlow = await writes.add(root, {
+        thing: 'flow',
+        name: 'Hand off work',
+        overview: 'The requester hands work to the service.',
+        steps: [
+          '| From | To | Action |',
+          '| --- | --- | --- |',
+          '| [Requester](requester) | [Entry](service::entry) | Hand off |',
+          '| [Entry](service::entry) | [Worker](service::worker) | Delegate |',
+        ].join('\n'),
+      })
+      expect(stepLines(await record(root, rootFlow, true)({}))).toEqual([
+        '1. requester -> service::entry | Hand off',
+        '2. service::entry -> service::worker | Delegate',
+      ])
+      expect(stepLines(await record(root, 'service::process-request', true)({}))[0]).toBe(
+        '1. requester -> service::entry | Submit the request',
+      )
+    } finally {
+      await rm(root, { recursive: true, force: true })
     }
-    await writes.add(commerce, handOver)
-    const steps = '| From | To | Action |\n| --- | --- | --- |\n| [Entry](front::entry) | [Worker](back::worker) | Hand over |'
-    const commerceFlow = await writes.add(commerce, { thing: 'flow', name: 'Hand over work', overview: 'Front to back.', steps })
-    const domainFlow = await writes.add(domain, { thing: 'flow', name: 'Domain hand over', overview: 'Front to back.', steps })
+  }))
 
-    expect(await overview(root)({})).toContain(`commerce::${commerceFlow}`)
-    for (const flow of [`commerce::${commerceFlow}`, `domain::${domainFlow}`]) {
-      expect(stepLines(await record(root, flow, true)({}))).toEqual(['1. front::entry -> back::worker | Hand over'])
+test.concurrent('flows saved in nested superprojects read at the outer root under their project keys', () =>
+  withRegistry(async () => {
+    // root -> domain (no bundle of its own) -> commerce (with a bundle) -> front and back; root also mounts identity
+    const root = await mkdtemp(path.join(tmpdir(), 'groma-plain-nested-superproject-'))
+    try {
+      const domain = path.join(root, 'domain')
+      const commerce = path.join(domain, 'commerce')
+      const front = path.join(commerce, 'front')
+      await cp(fixture, front, { recursive: true })
+      await cp(fixture, path.join(commerce, 'back'), { recursive: true })
+      await cp(fixture, path.join(root, 'identity'), { recursive: true })
+      await mountProjects(commerce, ['./front', './back'])
+      await cp(path.join(fixture, 'groma/index.md'), path.join(commerce, 'groma/index.md'))
+      await cp(path.join(fixture, 'groma/project.md'), path.join(commerce, 'groma/project.md'))
+      await mountProjects(domain, ['./commerce'])
+      await mountProjects(root, ['./domain', './identity'])
+      // Only commerce stores the cross-repository row its flow and the domain's flow step over.
+      const handOver: AddInput = {
+        thing: 'relation',
+        name: 'front/src/entry.ts',
+        relation: 'back/src/worker.ts',
+        description: 'Hands over work',
+        technology: 'HTTPS',
+      }
+      await writes.add(commerce, handOver)
+      const steps =
+        '| From | To | Action |\n| --- | --- | --- |\n| [Entry](front::entry) | [Worker](back::worker) | Hand over |'
+      const commerceFlow = await writes.add(commerce, {
+        thing: 'flow',
+        name: 'Hand over work',
+        overview: 'Front to back.',
+        steps,
+      })
+      const domainFlow = await writes.add(domain, {
+        thing: 'flow',
+        name: 'Domain hand over',
+        overview: 'Front to back.',
+        steps,
+      })
+
+      expect(await overview(root)({})).toContain(`commerce::${commerceFlow}`)
+      for (const flow of [`commerce::${commerceFlow}`, `domain::${domainFlow}`]) {
+        expect(stepLines(await record(root, flow, true)({}))).toEqual(['1. front::entry -> back::worker | Hand over'])
+      }
+      expect(await record(root, `domain::${domainFlow}`, false)({})).toStartWith('---')
+      expect(stepLines(await record(commerce, commerceFlow, true)({}))).toEqual([
+        '1. front::entry -> back::worker | Hand over',
+      ])
+
+      // The outer root mounts identity, so it hides front's external for it and leaves out commerce's flow onto it.
+      await writes.add(front, {
+        thing: 'external',
+        name: 'Identity',
+        project: '../../../identity',
+        overview: 'Checks tokens.',
+      })
+      await writes.add(front, {
+        thing: 'relation',
+        name: 'src/entry.ts',
+        relation: 'identity',
+        description: 'Checks tokens',
+        technology: 'HTTPS',
+      })
+      const tokenSteps =
+        '| From | To | Action |\n| --- | --- | --- |\n| [Entry](front::entry) | [Identity](front::identity) | Check token |'
+      const tokenFlow = await writes.add(commerce, {
+        thing: 'flow',
+        name: 'Check token',
+        overview: 'Front asks identity.',
+        steps: tokenSteps,
+      })
+      expect(await overview(commerce)({})).toContain(tokenFlow)
+      expect(await overview(root)({})).not.toContain(tokenFlow)
+
+      // A copy of the same row in the outer root is one interaction on the combined map.
+      await writes.add(root, handOver)
+      expect(ends(fileConnections(await loadAnnotatedArchitecture(root), 'front/src/entry.ts').outgoing)).toEqual([
+        'front/src/entry.ts->back/src/worker.ts',
+        'front/src/entry.ts->front/src/worker.ts',
+      ])
+
+      const flowFile = path.join(commerce, `groma/flows/${commerceFlow}.md`)
+      await writeFile(flowFile, (await readFile(flowFile, 'utf8')).replaceAll('back/groma/', 'gone/groma/'))
+      await expect(overview(root)({})).rejects.toThrow(
+        `commerce/groma/flows/${commerceFlow}.md: step endpoint does not resolve to an element`,
+      )
+    } finally {
+      await rm(root, { recursive: true, force: true })
     }
-    expect(await record(root, `domain::${domainFlow}`, false)({})).toStartWith('---')
-    expect(stepLines(await record(commerce, commerceFlow, true)({}))).toEqual(['1. front::entry -> back::worker | Hand over'])
-
-    // The outer root mounts identity, so it hides front's external for it and leaves out commerce's flow onto it.
-    await writes.add(front, { thing: 'external', name: 'Identity', project: '../../../identity', overview: 'Checks tokens.' })
-    await writes.add(front, { thing: 'relation', name: 'src/entry.ts', relation: 'identity', description: 'Checks tokens', technology: 'HTTPS' })
-    const tokenSteps = '| From | To | Action |\n| --- | --- | --- |\n| [Entry](front::entry) | [Identity](front::identity) | Check token |'
-    const tokenFlow = await writes.add(commerce, { thing: 'flow', name: 'Check token', overview: 'Front asks identity.', steps: tokenSteps })
-    expect(await overview(commerce)({})).toContain(tokenFlow)
-    expect(await overview(root)({})).not.toContain(tokenFlow)
-
-    // A copy of the same row in the outer root is one interaction on the combined map.
-    await writes.add(root, handOver)
-    expect(ends(fileConnections(await loadAnnotatedArchitecture(root), 'front/src/entry.ts').outgoing))
-      .toEqual(['front/src/entry.ts->back/src/worker.ts', 'front/src/entry.ts->front/src/worker.ts'])
-
-    const flowFile = path.join(commerce, `groma/flows/${commerceFlow}.md`)
-    await writeFile(flowFile, (await readFile(flowFile, 'utf8')).replaceAll('back/groma/', 'gone/groma/'))
-    await expect(overview(root)({}))
-      .rejects.toThrow(`commerce/groma/flows/${commerceFlow}.md: step endpoint does not resolve to an element`)
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-}))
+  }))
 
 const backInStock = `---
 title: Back in stock
@@ -288,10 +344,13 @@ Buyers hear when goods are back.
 
 test.concurrent('plain views mark what only a draft plans, and a draft prints as the page that stores it', async () => {
   await withFixture(plainViewFixture, async root => {
-    const { id } = await writes.draft(root, backInStock) as StructuralResult
+    const { id } = (await writes.draft(root, backInStock)) as StructuralResult
     const lines = (await overview(root)({})).split('\n').map(line => line.trim())
     expect(lines.filter(line => line.endsWith(`draft:${id}`)).map(line => line.split('  ')[0])).toEqual([
-      'alerts', 'mail-service', 'shop -> mail-service | Sends the alert | HTTPS', 'goods-are-back',
+      'alerts',
+      'mail-service',
+      'shop -> mail-service | Sends the alert | HTTPS',
+      'goods-are-back',
     ])
     expect(lines).toContain(`${id}  Back in stock  waiting for approval`)
     await writes.approve(root, { id })
@@ -300,7 +359,8 @@ test.concurrent('plain views mark what only a draft plans, and a draft prints as
     const page = await readFile(path.join(root, `groma/drafts/${id}.md`), 'utf8')
     expect(await record(root, id, true)({})).toBe(page.trimEnd())
     // A planned part and a planned flow have no record of their own.
-    for (const target of [id, 'alerts', 'goods-are-back']) expect(await record(root, target, false)({})).toBe(page.trimEnd())
+    for (const target of [id, 'alerts', 'goods-are-back'])
+      expect(await record(root, target, false)({})).toBe(page.trimEnd())
     expect(await record(root, 'alerts', true)({})).toContain(`stock -> alerts | Reports new goods  draft:${id}`)
   })
 })

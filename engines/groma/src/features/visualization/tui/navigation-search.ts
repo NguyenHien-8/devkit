@@ -1,8 +1,8 @@
 import { createArchitectureSearch, createGroupSearch } from '../../search/search.ts'
-import { groupChoices, type Choice } from './choices.ts'
+import { type Choice, groupChoices } from './choices.ts'
 import type { TerminalViewModel } from './model.ts'
-import { goToChoice } from './navigation-selection.ts'
 import type { ViewerState } from './navigation.ts'
+import { goToChoice } from './navigation-selection.ts'
 
 /** Finds what the reader can choose, the best match first. */
 export interface MapSearch {
@@ -18,8 +18,11 @@ export function createMapSearch(world: TerminalViewModel): MapSearch {
     find(query) {
       const matches = [
         ...elements.find(query).map(({ element, score }) => ({ choice: element, score })),
-        ...groups.find(query).flatMap(({ group, score }) =>
-          onMap.filter(({ groupId }) => groupId === group.id).map(choice => ({ choice, score }))),
+        ...groups
+          .find(query)
+          .flatMap(({ group, score }) =>
+            onMap.filter(({ groupId }) => groupId === group.id).map(choice => ({ choice, score })),
+          ),
       ]
       return matches.sort((a, b) => a.score - b.score).map(({ choice }) => choice)
     },
@@ -79,9 +82,7 @@ export function reduceSearch(
   const search = state.search
   if (!search) return state
   if (input.type === 'char' || input.type === 'delete') {
-    const query = input.type === 'char'
-      ? search.query + input.char
-      : search.query.slice(0, -1)
+    const query = input.type === 'char' ? search.query + input.char : search.query.slice(0, -1)
     const matches = mapSearch.find(query)
     return followMatch(world, { ...state, search: { ...search, query, matches, index: 0 } })
   }

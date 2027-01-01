@@ -24,5 +24,13 @@
 		"noUnusedParameters": true,
 		"noPropertyAccessFromIndexSignature": false
 	},
-	"exclude": ["tmp", "engines"]
+	"include": [
+		"src",
+		"tests",
+		"shared",
+		"scripts",
+		// These integration suites import Core services that use TypeScript parameter properties.
+		"engines/groma/tests/integration/external-history.test.ts",
+		"engines/groma/tests/integration/native.test.ts"
+	]
 }

@@ -5,7 +5,7 @@ import packageJson from '../../../../../../package.json' with { type: 'json' }
 
 import { humanInstructionGuides } from '../../agent-instructions/instructions.ts'
 import { pluginPresence } from '../../settings/plugins/management.ts'
-import { readPluginSettings, type PluginSettings } from '../../settings/plugins/settings.ts'
+import { type PluginSettings, readPluginSettings } from '../../settings/plugins/settings.ts'
 import { loadProjectProfile } from '../../workspaces/project-profile.ts'
 
 export const documentationUrl = 'https://github.com/NguyenHien-8/devkit'
@@ -34,17 +34,20 @@ export const advancedCommands = [
   {
     command: 'devkit architecture lint',
     description: 'report architecture issues',
-    content: 'Checks current evidence from installed scanners for possible duplicate logic. Does not change saved architecture. Exit code 1 means findings or a scanner failure; 0 means no findings in available evidence.',
+    content:
+      'Checks current evidence from installed scanners for possible duplicate logic. Does not change saved architecture. Exit code 1 means findings or a scanner failure; 0 means no findings in available evidence.',
   },
   {
     command: 'devkit architecture export <directory>',
     description: 'export a static site',
-    content: 'Writes a static snapshot of the stored architecture to <directory>. Serve or upload the output separately. Run the command again to publish an updated snapshot.',
+    content:
+      'Writes a static snapshot of the stored architecture to <directory>. Serve or upload the output separately. Run the command again to publish an updated snapshot.',
   },
   {
     command: 'devkit architecture plugin add <plugin>',
     description: 'bundled id, exact npm/Git source or ./path',
-    content: 'Adds a plugin to config.json: a scanner from an exact npm package version, Git source or local directory.',
+    content:
+      'Adds a plugin to config.json: a scanner from an exact npm package version, Git source or local directory.',
   },
   {
     command: 'devkit architecture plugin install',
@@ -81,12 +84,14 @@ export const advancedCommands = [
   {
     command: 'devkit architecture edit <id> …',
     description: 'id + change options',
-    content: 'Changes an element or the project record by id: rename, describe, set technology or tags, or curate scanned structure.',
+    content:
+      'Changes an element or the project record by id: rename, describe, set technology or tags, or curate scanned structure.',
   },
   {
     command: 'devkit architecture remove <id>',
     description: 'remove an eligible architecture record',
-    content: 'Removes an actor, external, virtual component, relation, group, or a whole draft. For scanned components, delete their source files and scan first. Dependencies can still block removal.',
+    content:
+      'Removes an actor, external, virtual component, relation, group, or a whole draft. For scanned components, delete their source files and scan first. Dependencies can still block removal.',
   },
   {
     command: 'devkit architecture accept <id> <file…>',
@@ -111,7 +116,7 @@ const advancedLabel = 'Advanced commands'
 const parameterLegend = '<required> [optional] […more]'
 export const nestedPageIndicator = ' ›'
 
-export type WelcomeActionId = typeof welcomeActions[number]['id']
+export type WelcomeActionId = (typeof welcomeActions)[number]['id']
 
 export interface WelcomeModel {
   pluginSettings?: PluginSettings
@@ -152,9 +157,7 @@ export const instructionViews: InstructionView[] = humanInstructionGuides.map(gu
 function displayFolder(repositoryRoot: string): string {
   const root = path.resolve(repositoryRoot)
   const home = homedir()
-  return root === home || root.startsWith(`${home}${path.sep}`)
-    ? `~${root.slice(home.length)}`
-    : root
+  return root === home || root.startsWith(`${home}${path.sep}`) ? `~${root.slice(home.length)}` : root
 }
 
 /** Show whole trailing path segments when possible, keeping at least the end of the project name. */
@@ -176,25 +179,24 @@ export async function loadWelcomeModel(repositoryRoot: string): Promise<WelcomeM
     status: 'Architecture ready',
     pluginSettings: await readPluginSettings(root),
     // An unreadable config.json is already reported by the plugin settings notice.
-    missingPlugins: await pluginPresence(root).then(plugins => plugins.filter(plugin => !plugin.present).map(plugin => plugin.name), () => []),
+    missingPlugins: await pluginPresence(root).then(
+      plugins => plugins.filter(plugin => !plugin.present).map(plugin => plugin.name),
+      () => [],
+    ),
   }
 }
 
 /** The plugins config.json lists that this computer lacks and how to restore them, or nothing when it has them all. */
 export function missingPluginsSummary(model: WelcomeModel): string | undefined {
-  return model.missingPlugins?.length ? `${model.missingPlugins.join(', ')} · devkit architecture plugin install` : undefined
+  return model.missingPlugins?.length
+    ? `${model.missingPlugins.join(', ')} · devkit architecture plugin install`
+    : undefined
 }
 
 export function welcomeSheet(model: WelcomeModel): WelcomeSheet {
   const context = ` project: ${model.project} │ folder: ${model.folder} │ status: ${model.status} `
-  const rows = [
-    ...launcherRows(0),
-    ...advancedRows(),
-    ...instructionRows(0),
-  ]
-  const commands = rows.map(row => (
-    `${row.command}${row.opensPage ? nestedPageIndicator : ''}`
-  ))
+  const rows = [...launcherRows(0), ...advancedRows(), ...instructionRows(0)]
+  const commands = rows.map(row => `${row.command}${row.opensPage ? nestedPageIndicator : ''}`)
   const descriptions = rows.map(row => row.description)
   const commandWidth = Math.max(...commands.map(command => command.length + 2))
   const descriptionWidth = Math.max(...descriptions.map(description => description.length))
@@ -241,18 +243,21 @@ export function launcherRows(selectedIndex: number): WelcomeRow[] {
     dim: false,
     opensPage: false,
   }))
-  rows.push({
-    ...instructionsAction,
-    selected: selectedIndex === instructionsIndex,
-    dim: false,
-    opensPage: true,
-  }, {
-    command: advancedLabel,
-    description: parameterLegend,
-    selected: selectedIndex === advancedIndex,
-    dim: false,
-    opensPage: true,
-  })
+  rows.push(
+    {
+      ...instructionsAction,
+      selected: selectedIndex === instructionsIndex,
+      dim: false,
+      opensPage: true,
+    },
+    {
+      command: advancedLabel,
+      description: parameterLegend,
+      selected: selectedIndex === advancedIndex,
+      dim: false,
+      opensPage: true,
+    },
+  )
   return rows
 }
 

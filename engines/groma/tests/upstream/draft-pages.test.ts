@@ -2,13 +2,18 @@ import { expect, test } from 'bun:test'
 import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { EMPTY_WORK_SOURCE } from '@devkit/work-source'
-
-import { writes } from '../../src/features/authoring/authoring.ts'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
-import { withRegistry, mountProjects, okfFixtureRoot, repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
+import {
+  mountProjects,
+  okfFixtureRoot,
+  repositoryRoot,
+  withFixture,
+  withRegistry,
+} from '../../tests/support/helpers.ts'
 
 /** Every form that a page can have, written the short way a person or an agent writes it. */
 const reviews = `---
@@ -62,7 +67,7 @@ async function draftPage(root: string, id: string): Promise<string> {
 }
 
 async function store(root: string, page: string): Promise<StructuralResult> {
-  return await writes.draft(root, page) as StructuralResult
+  return (await writes.draft(root, page)) as StructuralResult
 }
 
 function part(world: AnnotatedArchitectureModel, id: string) {
@@ -76,29 +81,44 @@ test.concurrent('a page puts its parts, connections and flows on the map, and st
 
     const world = await loadAnnotatedArchitecture(root)
     const planned = world.elements.filter(element => element.draft === id)
-    expect(new Map(planned.map(element => [element.id, [element.kind, element.parent, element.group]]))).toEqual(new Map([
-      ['reviews', ['component', 'api', undefined]],
-      ['discounts', ['component', 'api', 'api-commerce']],
-      ['badges', ['component', 'api', 'api-community']],
-      ['depot', ['system', null, undefined]],
-      ['worker', ['container', 'depot', undefined]],
-      ['report', ['component', 'worker', undefined]],
-      ['editor', ['actor', null, undefined]],
-      ['spam-check', ['system', null, undefined]],
-    ]))
+    expect(new Map(planned.map(element => [element.id, [element.kind, element.parent, element.group]]))).toEqual(
+      new Map([
+        ['reviews', ['component', 'api', undefined]],
+        ['discounts', ['component', 'api', 'api-commerce']],
+        ['badges', ['component', 'api', 'api-community']],
+        ['depot', ['system', null, undefined]],
+        ['worker', ['container', 'depot', undefined]],
+        ['report', ['component', 'worker', undefined]],
+        ['editor', ['actor', null, undefined]],
+        ['spam-check', ['system', null, undefined]],
+      ]),
+    )
     expect(planned.every(element => element.origin === 'draft')).toBe(true)
     expect(part(world, 'reviews')).toMatchObject({
-      title: 'Reviews', technology: 'TypeScript', description: 'Stores what customers say', overview: 'A review needs a rating.',
-      icon: 'star', tags: ['community'],
+      title: 'Reviews',
+      technology: 'TypeScript',
+      description: 'Stores what customers say',
+      overview: 'A review needs a rating.',
+      icon: 'star',
+      tags: ['community'],
     })
     expect(part(world, 'worker')?.technology).toBe('Node.js (LTS)')
     expect(part(world, 'spam-check')?.external).toBe(true)
     expect(world.groups.find(group => group.id === 'api-community')?.draft).toBe(id)
-    expect(world.relationships.filter(row => row.draft === id).map(row => [row.source, row.target, row.technology, row.origin])).toEqual([
-      ['buyer', 'reviews', 'HTTPS', 'draft'], ['reviews', 'spam-check', '', 'draft'], ['buyer', 'orders', '', 'draft'],
+    expect(
+      world.relationships
+        .filter(row => row.draft === id)
+        .map(row => [row.source, row.target, row.technology, row.origin]),
+    ).toEqual([
+      ['buyer', 'reviews', 'HTTPS', 'draft'],
+      ['reviews', 'spam-check', '', 'draft'],
+      ['buyer', 'orders', '', 'draft'],
     ])
-    expect(world.flows.find(flow => flow.draft === id)?.steps.map(step => [step.source, step.target, step.action])).toEqual([
-      ['buyer', 'reviews', 'Writes it'], ['reviews', 'spam-check', 'Asks'],
+    expect(
+      world.flows.find(flow => flow.draft === id)?.steps.map(step => [step.source, step.target, step.action]),
+    ).toEqual([
+      ['buyer', 'reviews', 'Writes it'],
+      ['reviews', 'spam-check', 'Asks'],
     ])
     const draft = world.drafts.find(candidate => candidate.id === id)!
     expect(draft.outcome).toContain('Who deletes a review?')
@@ -118,20 +138,32 @@ test.concurrent('a page puts its parts, connections and flows on the map, and st
 test.concurrent('a page with the title of a stored draft replaces it, and a renamed part keeps the id that tasks reference', async () => {
   await withFixture(okfFixtureRoot, async root => {
     await store(root, reviews)
-    const { id } = await store(root, '---\ntitle: Product reviews\n---\n\n## Parts\n\n- [Api](api)\n  - **Opinions** `reviews`\n')
+    const { id } = await store(
+      root,
+      '---\ntitle: Product reviews\n---\n\n## Parts\n\n- [Api](api)\n  - **Opinions** `reviews`\n',
+    )
     const world = await loadAnnotatedArchitecture(root)
     expect(world.drafts.map(draft => draft.id)).toEqual(['next', id])
-    expect(world.elements.filter(element => element.draft === id).map(element => [element.id, element.title])).toEqual([['reviews', 'Opinions']])
+    expect(world.elements.filter(element => element.draft === id).map(element => [element.id, element.title])).toEqual([
+      ['reviews', 'Opinions'],
+    ])
     // The plan of another draft holds its ids, so a part of the same name gets a longer one.
     await store(root, '---\ntitle: Ratings\n---\n\n## Parts\n\n- [Api](api)\n  - **Stock**\n')
-    expect((await loadAnnotatedArchitecture(root)).elements.filter(element => element.title === 'Stock').map(element => element.id).sort())
-      .toEqual(['api-stock', 'stock'])
+    expect(
+      (await loadAnnotatedArchitecture(root)).elements
+        .filter(element => element.title === 'Stock')
+        .map(element => element.id)
+        .sort(),
+    ).toEqual(['api-stock', 'stock'])
   })
 })
 
 test.concurrent('accepting a part preserves an explicit connection to another planned part with the same title', async () => {
   await withFixture(okfFixtureRoot, async root => {
-    const { id } = await store(root, '---\ntitle: Twin plans\n---\n## Parts\n- **Pay** (external system)\n- **Pay** `other-pay` (external system)\n## Connections\n- [Orders](orders) -> `other-pay` (HTTP): Requests\n')
+    const { id } = await store(
+      root,
+      '---\ntitle: Twin plans\n---\n## Parts\n- **Pay** (external system)\n- **Pay** `other-pay` (external system)\n## Connections\n- [Orders](orders) -> `other-pay` (HTTP): Requests\n',
+    )
     await writes.approve(root, { id })
     await writes.accept(root, { id: 'pay' })
     const world = await loadAnnotatedArchitecture(root)
@@ -148,13 +180,21 @@ test.concurrent('two pages that plan a part of the same name keep the ids the ma
     // Two branches planned the same part without seeing each other, and Git merged them.
     const names = ['first-plan', 'second-plan']
     for (const id of names) {
-      await writeFile(path.join(root, `groma/drafts/${id}.md`), `---\ntype: Draft\ntitle: ${id}\ngroma: {id: ${id}}\n---\n\n## Parts\n\n- [Api](api)\n  - **Reviews**\n`)
+      await writeFile(
+        path.join(root, `groma/drafts/${id}.md`),
+        `---\ntype: Draft\ntitle: ${id}\ngroma: {id: ${id}}\n---\n\n## Parts\n\n- [Api](api)\n  - **Reviews**\n`,
+      )
     }
     const planned = async () => {
       const { elements } = await loadAnnotatedArchitecture(root)
-      return elements.filter(({ draft }) => draft !== undefined && names.includes(draft)).map(({ id, draft }) => [draft, id])
+      return elements
+        .filter(({ draft }) => draft !== undefined && names.includes(draft))
+        .map(({ id, draft }) => [draft, id])
     }
-    const ids = [['first-plan', 'reviews'], ['second-plan', 'api-reviews']]
+    const ids = [
+      ['first-plan', 'reviews'],
+      ['second-plan', 'api-reviews'],
+    ]
     expect(await planned()).toEqual(ids)
     for (const id of names) {
       await store(root, await draftPage(root, id))
@@ -169,8 +209,13 @@ test.concurrent('a page with lines that cannot be read stores nothing and names 
   await withFixture(okfFixtureRoot, async root => {
     const page: [line: string, atFault?: 'wrong'][] = [
       // A component has the id that this page wants for itself.
-      ['---', 'wrong'], ['title: Broken'], ['groma: {id: orders}'], ['---'], [''],
-      ['## Parts'], [''],
+      ['---', 'wrong'],
+      ['title: Broken'],
+      ['groma: {id: orders}'],
+      ['---'],
+      [''],
+      ['## Parts'],
+      [''],
       ['Some prose between the lines', 'wrong'],
       ['- [Api](api)'],
       ['  - Reviews (component): Neither bold nor a link', 'wrong'],
@@ -181,7 +226,8 @@ test.concurrent('a page with lines that cannot be read stores nothing and names 
       ['- **Alone** (component)', 'wrong'],
       ['- **Desk** (table)', 'wrong'],
       [''],
-      ['## Connections'], [''],
+      ['## Connections'],
+      [''],
       ['- [Buyer](buyer) → Good: Fine'],
       ['- [Buyer](buyer) and Good', 'wrong'],
       ['- [Buyer](buyer) → Nobody: No such part', 'wrong'],
@@ -190,17 +236,24 @@ test.concurrent('a page with lines that cannot be read stores nothing and names 
       ['## Flow: Empty', 'wrong'],
       [''],
       // The map shows nothing of a plan that stands under any other heading.
-      ['## Components'], [''],
+      ['## Components'],
+      [''],
       ['- [Api](api)'],
       ['  - **Late** (component): Stands under the wrong heading', 'wrong'],
       ['  - ~~[Orders](orders)~~', 'wrong'],
       [''],
-      ['## Steps'], [''],
+      ['## Steps'],
+      [''],
       ['1. [Buyer](buyer) → Good: Fine', 'wrong'],
     ]
-    const refusal = await store(root, page.map(([line]) => line).join('\n')).then(() => '', error => (error as Error).message)
+    const refusal = await store(root, page.map(([line]) => line).join('\n')).then(
+      () => '',
+      error => (error as Error).message,
+    )
     const named = [...refusal.matchAll(/line (\d+)/g)].map(match => Number(match[1]))
-    expect(new Set(named)).toEqual(new Set(page.flatMap(([, atFault], index) => atFault === undefined ? [] : index + 1)))
+    expect(new Set(named)).toEqual(
+      new Set(page.flatMap(([, atFault], index) => (atFault === undefined ? [] : index + 1))),
+    )
     expect(await readdir(path.join(root, 'groma/drafts'))).toEqual(['next.md'])
   })
 })
@@ -215,7 +268,12 @@ test.concurrent('an approval holds for the plan a person saw: a moved part keeps
     await writes.approve(root, { id, plan: read.plan })
     expect((await loaded()).approved).toBe(true)
     const approved = await draftPage(root, id)
-    await store(root, approved.replace('groma:\n', 'groma:\n  places: {reviews: [4, 2]}\n').replace('Reads the reviews', 'Reads  the reviews'))
+    await store(
+      root,
+      approved
+        .replace('groma:\n', 'groma:\n  places: {reviews: [4, 2]}\n')
+        .replace('Reads the reviews', 'Reads  the reviews'),
+    )
     expect((await loaded()).approved).toBe(true)
     expect(await draftPage(root, id)).toContain('reviews: [4, 2]')
 
@@ -229,7 +287,10 @@ test.concurrent('an approval holds for the plan a person saw: a moved part keeps
 test.concurrent('an agent that sends a page again moves nothing that a person placed, except a part it gives another surface', async () => {
   await withFixture(okfFixtureRoot, async root => {
     const { id } = await store(root, reviews)
-    const placed = (await draftPage(root, id)).replace('groma:\n', 'groma:\n  places: {"island:external": [40, 2], api-community: [6, 1], badges: [1, 1], discounts: [4, 2]}\n')
+    const placed = (await draftPage(root, id)).replace(
+      'groma:\n',
+      'groma:\n  places: {"island:external": [40, 2], api-community: [6, 1], badges: [1, 1], discounts: [4, 2]}\n',
+    )
     await store(root, placed)
     // Discounts leaves its group and stands on the container now, so its old place in the group means nothing.
     await store(root, reviews.replace('    - **Discounts** (component)\n', '  - **Discounts** (component)\n'))
@@ -238,25 +299,41 @@ test.concurrent('an agent that sends a page again moves nothing that a person pl
   })
 })
 
-test.concurrent('the map of a superproject approves its own draft and one of a mounted project', () => withRegistry(async () => {
-  await withFixture(path.join(repositoryRoot, 'test/fixtures/empty-project'), async root => {
-    for (const project of ['front', 'back']) await cp(path.join(repositoryRoot, 'test/fixtures/flows'), path.join(root, project), { recursive: true })
-    await mountProjects(root, ['./front', './back'])
-    await store(root, '---\ntitle: Shared prices\n---\n\n## Connections\n\n- [Worker](front::worker) → [Entry](back::entry) (HTTPS): Asks for prices\n')
-    await store(path.join(root, 'front'), '---\ntitle: Price list\n---\n\n## Parts\n\n- [Api](api)\n  - **Prices**\n')
-    const approved = async () => (await loadAnnotatedArchitecture(root)).drafts.map(draft => [draft.id, draft.approved])
-    expect(await approved()).toEqual([['shared-prices', false], ['front::price-list', false]])
+test.concurrent('the map of a superproject approves its own draft and one of a mounted project', () =>
+  withRegistry(async () => {
+    await withFixture(path.join(repositoryRoot, 'test/fixtures/empty-project'), async root => {
+      for (const project of ['front', 'back'])
+        await cp(path.join(repositoryRoot, 'test/fixtures/flows'), path.join(root, project), { recursive: true })
+      await mountProjects(root, ['./front', './back'])
+      await store(
+        root,
+        '---\ntitle: Shared prices\n---\n\n## Connections\n\n- [Worker](front::worker) → [Entry](back::entry) (HTTPS): Asks for prices\n',
+      )
+      await store(path.join(root, 'front'), '---\ntitle: Price list\n---\n\n## Parts\n\n- [Api](api)\n  - **Prices**\n')
+      const approved = async () =>
+        (await loadAnnotatedArchitecture(root)).drafts.map(draft => [draft.id, draft.approved])
+      expect(await approved()).toEqual([
+        ['shared-prices', false],
+        ['front::price-list', false],
+      ])
 
-    const map = await createWebMapSession(root, { scan: false, workSource: EMPTY_WORK_SOURCE })
-    try {
-      for (const id of ['shared-prices', 'front::price-list']) {
-        const answer = await map.fetch(new Request('http://localhost/approve', { method: 'POST', body: JSON.stringify({ id }) }))
-        expect(answer.status, await answer.text()).toBe(200)
+      const map = await createWebMapSession(root, { scan: false, workSource: EMPTY_WORK_SOURCE })
+      try {
+        for (const id of ['shared-prices', 'front::price-list']) {
+          const answer = await map.fetch(
+            new Request('http://localhost/approve', { method: 'POST', body: JSON.stringify({ id }) }),
+          )
+          expect(answer.status, await answer.text()).toBe(200)
+        }
+      } finally {
+        await map.close()
       }
-    } finally { await map.close() }
-    expect(await approved()).toEqual([['shared-prices', true], ['front::price-list', true]])
-  })
-}))
+      expect(await approved()).toEqual([
+        ['shared-prices', true],
+        ['front::price-list', true],
+      ])
+    })
+  }))
 
 test.concurrent('a page that no longer fits says so and plans nothing, while the map and the other drafts stay', async () => {
   await withFixture(okfFixtureRoot, async root => {
@@ -274,11 +351,28 @@ test.concurrent('a page that no longer fits says so and plans nothing, while the
 
 test.concurrent('a draft follows what changes under it: a renamed surface, and a part that it wants to go', async () => {
   await withFixture(okfFixtureRoot, async root => {
-    const { id } = await store(root, [
-      '---', 'title: Reviews over orders', 'groma:', '  icons: {api-community: star}', '---', '',
-      '## Parts', '', '- [Api](api)', '  - **Community** (group)', '    - **Reviews**', '  - ~~[Orders](orders)~~', '',
-      '## Connections', '', '- [Buyer](buyer) → Reviews: Writes a review', '',
-    ].join('\n'))
+    const { id } = await store(
+      root,
+      [
+        '---',
+        'title: Reviews over orders',
+        'groma:',
+        '  icons: {api-community: star}',
+        '---',
+        '',
+        '## Parts',
+        '',
+        '- [Api](api)',
+        '  - **Community** (group)',
+        '    - **Reviews**',
+        '  - ~~[Orders](orders)~~',
+        '',
+        '## Connections',
+        '',
+        '- [Buyer](buyer) → Reviews: Writes a review',
+        '',
+      ].join('\n'),
+    )
     await writes.edit(root, { id: 'api', newId: 'backend' })
     const renamed = await loadAnnotatedArchitecture(root)
     expect(part(renamed, 'reviews')).toMatchObject({ parent: 'backend', group: 'api-community' })
@@ -321,14 +415,31 @@ test.concurrent('text that looks like Markdown in names and descriptions reads b
   await withFixture(okfFixtureRoot, async root => {
     const file = path.join(root, 'groma/systems/shop/containers/api/container.md')
     await writeFile(file, (await readFile(file, 'utf8')).replace('title: Api', 'title: "Api [v2]: `core` (new)"'))
-    const { id } = await store(root, [
-      '---', 'title: "Names: a test"', '---', '', '## Parts', '',
-      '- [Whatever](api)', '  - **Search: fast (beta)** (component, C# (.NET 9)): Finds a → b, *quickly* (soon)', '',
-      '## Connections', '', '- [Buyer](buyer) → **Search: fast (beta)** (HTTPS): Asks: what?', '',
-    ].join('\n'))
+    const { id } = await store(
+      root,
+      [
+        '---',
+        'title: "Names: a test"',
+        '---',
+        '',
+        '## Parts',
+        '',
+        '- [Whatever](api)',
+        '  - **Search: fast (beta)** (component, C# (.NET 9)): Finds a → b, *quickly* (soon)',
+        '',
+        '## Connections',
+        '',
+        '- [Buyer](buyer) → **Search: fast (beta)** (HTTPS): Asks: what?',
+        '',
+      ].join('\n'),
+    )
     const world = await loadAnnotatedArchitecture(root)
     const planned = world.elements.find(element => element.draft === id)!
-    expect(planned).toMatchObject({ title: 'Search: fast (beta)', technology: 'C# (.NET 9)', description: 'Finds a → b, *quickly* (soon)' })
+    expect(planned).toMatchObject({
+      title: 'Search: fast (beta)',
+      technology: 'C# (.NET 9)',
+      description: 'Finds a → b, *quickly* (soon)',
+    })
     expect(world.relationships.find(row => row.draft === id)?.description).toBe('Asks: what?')
     const stored = await draftPage(root, id)
     expect(await store(root, stored)).toMatchObject({ created: [], changed: [] })

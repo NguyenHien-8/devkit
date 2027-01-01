@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test'
-import { inspectDetails } from '../../src/features/visualization/web/organisms/details.ts'
-
 import type {
   AnnotatedArchitectureModel,
   ArchitectureWorld,
@@ -9,6 +7,7 @@ import type {
   WorldElement,
 } from '../../src/features/model/types.ts'
 import { pairDescriptions } from '../../src/features/visualization/shared/relationship-text.ts'
+import { inspectDetails } from '../../src/features/visualization/web/organisms/details.ts'
 import { relationshipPairsFixtureRoot, terminalModel } from '../../tests/support/helpers.ts'
 
 function element(
@@ -80,23 +79,22 @@ function world(): AnnotatedArchitectureModel & ArchitectureWorld {
 
 test.concurrent('details list children, promoted peers, and files', () => {
   const fixture = world()
-  const groma = inspectDetails(fixture.elements[0]!, fixture)
+  const groma = inspectDetails(fixture.elements[0], fixture)
   expect(groma.origin).toBe('observed')
   expect(groma.children.map(child => child.id)).toEqual(['core', 'web'])
   expect(groma.relationships).toEqual([])
 
-  const core = inspectDetails(fixture.elements[2]!, fixture)
-  const outgoing = core.relationships[0]!
+  const core = inspectDetails(fixture.elements[2], fixture)
+  const outgoing = core.relationships[0]
   expect(outgoing.source.representationId).toBe(core.id)
   expect(outgoing.target.representationId).toBe('web')
-  expect(outgoing.relationships[0]!.source.representationId).toBe('layout')
+  expect(outgoing.relationships[0].source.representationId).toBe('layout')
 
-  const web = inspectDetails(fixture.elements[3]!, fixture)
-  const incoming = web.relationships[0]!
+  const web = inspectDetails(fixture.elements[3], fixture)
+  const incoming = web.relationships[0]
   expect(incoming.source.representationId).toBe(core.id)
   expect(incoming.target.representationId).toBe(web.id)
-  expect(incoming.relationships[0]!.id).toBe(outgoing.relationships[0]!.id)
-
+  expect(incoming.relationships[0].id).toBe(outgoing.relationships[0].id)
 })
 
 test.concurrent('details list a combined pair once with its exact relationships and distinct descriptions', async () => {
@@ -124,21 +122,32 @@ test.concurrent('the details pane offers Remove only where the verb would succee
       element('bins', 'component', 'api', []),
       element('racks', 'component', 'api', []),
     ],
-    drafts: [{
-      id: 'pantry', title: 'Pantry', outcome: '', approved: false, flows: [], places: {}, otherFields: {}, sourceFilename: 'groma/drafts/pantry.md',
-      parts: [{ state: 'leaving', id: 'bins' }],
-      connections: [{ source: 'bea', target: 'racks', description: '', technology: '' }],
-    }],
-    relationships: [{
-      id: 'ann-vault',
-      source: 'ann',
-      target: 'vault',
-      description: 'pays',
-      technology: '',
-      origin: 'observed',
-      route: [],
-      label: null,
-    }],
+    drafts: [
+      {
+        id: 'pantry',
+        title: 'Pantry',
+        outcome: '',
+        approved: false,
+        flows: [],
+        places: {},
+        otherFields: {},
+        sourceFilename: 'groma/drafts/pantry.md',
+        parts: [{ state: 'leaving', id: 'bins' }],
+        connections: [{ source: 'bea', target: 'racks', description: '', technology: '' }],
+      },
+    ],
+    relationships: [
+      {
+        id: 'ann-vault',
+        source: 'ann',
+        target: 'vault',
+        description: 'pays',
+        technology: '',
+        origin: 'observed',
+        route: [],
+        label: null,
+      },
+    ],
   }
   const removable = (id: string) =>
     inspectDetails(fixture.elements.find(element => element.id === id)!, fixture).removable

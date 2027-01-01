@@ -24,18 +24,24 @@ function claimKey(evidence: InvocationEvidence): string | undefined {
   const binding = invocation.binding
   if (binding && binding.position === undefined) return undefined
   if (targetKeys(evidence) === undefined) return undefined
-  return JSON.stringify([source, invocation.position, invocation.member,
-    binding ? [binding.file, binding.position] : null])
+  return JSON.stringify([
+    source,
+    invocation.position,
+    invocation.member,
+    binding ? [binding.file, binding.position] : null,
+  ])
 }
 
 function conflictFor(claims: InvocationEvidence[]): ScanDiagnostic {
   const first = claims[0]!
   const source = first.operations.get(first.invocation.source)!
   const providers = claims.map(claim => {
-    const targets = claim.invocation.targets.map(id => {
-      const target = claim.operations.get(id)!
-      return `${target.file}:${target.position}`
-    }).sort()
+    const targets = claim.invocation.targets
+      .map(id => {
+        const target = claim.operations.get(id)!
+        return `${target.file}:${target.position}`
+      })
+      .sort()
     return `${claim.scanners.join(', ')} -> ${[...new Set(targets)].join(', ')}`
   })
   const binding = first.invocation.binding
@@ -48,11 +54,7 @@ function conflictFor(claims: InvocationEvidence[]): ScanDiagnostic {
 }
 
 /** Equal certain claims agree. An unresolved observation does not contradict a supported binding. */
-function combineGroup(
-  group: InvocationEvidence[],
-  claims: InvocationEvidence[],
-  conflicts: ScanDiagnostic[],
-): void {
+function combineGroup(group: InvocationEvidence[], claims: InvocationEvidence[], conflicts: ScanDiagnostic[]): void {
   const certain = group.filter(evidence => !evidence.invocation.unresolved)
   if (!certain.length) return
   const alternatives = new Set(certain.map(evidence => JSON.stringify(targetKeys(evidence))))

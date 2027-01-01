@@ -1,5 +1,5 @@
-import type { ScanDiagnostic, ScannerIdentity } from '@groma/scanner'
 import type { WorkItem as SourceItem, WorkSnapshot as SourceSnapshot } from '@devkit/work-source'
+import type { ScanDiagnostic, ScannerIdentity } from '@groma/scanner'
 import type { ColorName } from '../../shared/colors.ts'
 import type { IconName } from '../../shared/icons.ts'
 
@@ -32,11 +32,7 @@ export interface CodeReference {
 }
 
 export type MarkdownNode = string | MarkdownElement
-export type MarkdownElement = [
-  string,
-  Record<string, unknown>,
-  ...MarkdownNode[],
-]
+export type MarkdownElement = [string, Record<string, unknown>, ...MarkdownNode[]]
 
 export interface ArchitectureFrontmatter extends Record<string, unknown> {
   type?: unknown

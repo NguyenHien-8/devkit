@@ -1,3 +1,5 @@
+import { bunSuites, requireSuites, testCommand, upgradeSuite } from "./test-suites.ts";
+
 const PLATFORM_CONTRACT_FILES = [
 	// Filesystem, paths, locking, identity allocation, and real Git behavior.
 	"tests/integration/atomic-task-create.test.ts",
@@ -48,35 +50,27 @@ const PLATFORM_CONTRACT_FILES = [
 	"tests/api/server-project-files.test.ts",
 ] as const;
 
-const profileArgument = process.argv.find((argument) => argument.startsWith("--profile="));
-const profile = profileArgument?.slice("--profile=".length) ?? "full";
-const forwardedArguments = process.argv
-	.slice(2)
-	.filter((argument) => argument !== profileArgument && argument !== "--plan");
-
-if (profile !== "full" && profile !== "platform") {
-	console.error(`Unknown CI test profile: ${profile}`);
-	process.exit(2);
-}
-
 function pass(name: string, files: readonly string[], args: string[], skipDom: boolean) {
-	if (!files.length) throw new Error("Empty test pass: " + name);
+	if (!files.length) throw new Error(`Empty test pass: ${name}`);
+	requireSuites(files);
 	return { name, files, args, env: { DEVKIT_TEST_SKIP_DOM_PRELOAD: skipDom ? "1" : null } };
 }
-async function testPlan() {
+
+export type TestPass = ReturnType<typeof pass>;
+
+export async function testPlan(profile: string, args: string[]) {
+	if (profile !== "full" && profile !== "platform") throw new Error(`Unknown CI test profile: ${profile}`);
+	// Reject filters and additional paths that could change which suites are run.
+	for (const arg of args) {
+		if (!/^--(?:isolate|(?:parallel|timeout|max-concurrency)=\d+|reporter=junit|reporter-outfile=.+\.xml)$/.test(arg))
+			throw new Error(`Unsupported profile argument (use test:focused for filters): ${arg}`);
+	}
+	const forwardedArguments = args.includes("--isolate") ? args : [...args, "--isolate"];
 	if (profile === "platform") return [pass("platform", PLATFORM_CONTRACT_FILES, forwardedArguments, true)];
 	// Bun's default test root is tests. Pass explicit engine paths in a separate
 	// process so upstream Git and watcher fixtures run without the DOM preload.
-	const engineTests = [
-		"engines/groma/plugins/tests/scanner-upgrades.test.ts",
-		...new Bun.Glob("engines/groma/tests/**/*.test.{ts,tsx}").scanSync(),
-	]
-		.map((file) => `./${file.replaceAll("\\", "/")}`)
-		.sort();
-	if (engineTests.length === 1) throw new Error("No architecture engine tests discovered");
-	const allTestFiles = [...new Bun.Glob("tests/**/*.test.{ts,tsx}").scanSync()]
-		.map((file) => file.replaceAll("\\", "/"))
-		.sort();
+	const engineTests = [upgradeSuite, ...bunSuites("engines/groma/tests")].sort().map((file) => `./${file}`);
+	const allTestFiles = bunSuites("tests");
 
 	// Test files whose realms need the jsdom/react-dom preload must not run inside
 	// `bun test --parallel` worker processes on Linux: the jsdom -> undici ->
@@ -91,46 +85,58 @@ async function testPlan() {
 	// Files are detected by content: anything referencing jsdom, plus
 	// react-dom-preload.test.ts, which loads jsdom through react-dom-preload.ts.
 	const domTestFiles = new Set<string>(["tests/web/react-dom-preload.test.ts"]);
-	const jsdomReference = /["']jsdom["']/;
+	const jsdomReference = /["'`]jsdom(?:\/|["'`])/;
 	for (const file of allTestFiles) {
 		if (jsdomReference.test(await Bun.file(file).text())) domTestFiles.add(file);
 	}
 	const parallelFiles = allTestFiles.filter((file) => !domTestFiles.has(file));
 	const domFiles = allTestFiles.filter((file) => domTestFiles.has(file));
 
-	// The DOM pass drops --parallel* (single process) and writes its own JUnit file.
-	const domArguments = forwardedArguments
-		.filter((argument) => !argument.startsWith("--parallel"))
-		.map((argument) =>
-			argument.startsWith("--reporter-outfile=") ? argument.replace(/\.xml$/, "-dom.xml") : argument,
-		);
+	// Serial processes need separate JUnit output, including on failure.
+	const serialArguments = (name: string) =>
+		forwardedArguments
+			.filter((argument) => !argument.startsWith("--parallel"))
+			.map((argument) =>
+				argument.startsWith("--reporter-outfile=") ? argument.replace(/\.xml$/, `-${name}.xml`) : argument,
+			);
 
 	return [
-		pass(
-			"architecture",
-			engineTests,
-			domArguments.map((arg) =>
-				arg.startsWith("--reporter-outfile=") ? arg.replace(/-dom\.xml$/, "-architecture.xml") : arg,
-			),
-			true,
-		),
+		pass("architecture", engineTests, serialArguments("architecture"), true),
 		pass("core", parallelFiles, forwardedArguments, true),
-		pass("dom", domFiles, domArguments, false),
+		pass("dom", domFiles, serialArguments("dom"), false),
 	];
 }
-const plan = await testPlan();
-if (process.argv.includes("--plan")) console.log(JSON.stringify(plan));
-else {
+
+export async function runTests(plan: TestPass[]) {
 	let status = 0;
-	for (const { files, args, env } of plan) {
-		const child = Bun.spawn([process.execPath, "test", ...files, ...args], {
+	for (const pass of plan) {
+		const { files, env } = testCommand(pass);
+		const child = Bun.spawn([process.execPath, "test", ...files, ...pass.args], {
 			stdin: "inherit",
 			stdout: "inherit",
 			stderr: "inherit",
-			env: { ...process.env, DEVKIT_TEST_SKIP_DOM_PRELOAD: env.DEVKIT_TEST_SKIP_DOM_PRELOAD ?? undefined },
+			env,
 		});
 		const code = await child.exited;
 		status ||= code;
 	}
-	process.exit(status);
+	return status;
+}
+
+if (import.meta.main) {
+	const args = process.argv.slice(2);
+	const profileArg = args.find((arg) => arg.startsWith("--profile="));
+	const profile = profileArg?.slice("--profile=".length) ?? "full";
+	const coverageArg = args.find((arg) => arg.startsWith("--coverage-dir="));
+	const plan = await testPlan(
+		profile,
+		args.filter((arg) => arg !== profileArg && arg !== coverageArg && arg !== "--plan"),
+	);
+	if (args.includes("--plan")) console.log(JSON.stringify(plan));
+	else if (coverageArg) {
+		const directory = coverageArg.slice("--coverage-dir=".length);
+		if (!directory.trim()) throw new Error("Specify a coverage directory.");
+		const { runCoveredTests } = await import("./profile-coverage.ts");
+		process.exit(await runCoveredTests(profile, plan, directory));
+	} else process.exit(await runTests(plan));
 }

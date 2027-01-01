@@ -1,11 +1,22 @@
 import { execFile } from 'node:child_process'
 import { access, realpath } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { parseScanObservation, type CodeFile, type ScanContext, type ScanObservation, type SourceReference } from '@groma/scanner'
+import {
+  type CodeFile,
+  parseScanObservation,
+  type ScanContext,
+  type ScanObservation,
+  type SourceReference,
+} from '@groma/scanner'
 import { bindAbortTeardown, terminateChildProcess } from '../../worker-process.ts'
 import { moduleSources } from './sources.ts'
 
-const packagedWorker = fileURLToPath(new URL(`../dist/${process.platform}-${process.arch}/worker${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url))
+const packagedWorker = fileURLToPath(
+  new URL(
+    `../dist/${process.platform}-${process.arch}/worker${process.platform === 'win32' ? '.exe' : ''}`,
+    import.meta.url,
+  ),
+)
 
 export interface GoScanOptions {
   worker?: string
@@ -24,25 +35,40 @@ export function run(
   { env = process.env, input, signal }: GoRunOptions = {},
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile(command, args, {
-      cwd: root, env, encoding: 'utf8', maxBuffer: Infinity,
-    }, (error, stdout, stderr) => {
-      unbindAbort()
-      if (error) reject(new Error(stderr.trim() || stdout.trim() || error.message, { cause: error }))
-      else resolve(stdout)
-    })
+    const child = execFile(
+      command,
+      args,
+      {
+        cwd: root,
+        env,
+        encoding: 'utf8',
+        maxBuffer: Number.POSITIVE_INFINITY,
+      },
+      (error, stdout, stderr) => {
+        unbindAbort()
+        if (error) reject(new Error(stderr.trim() || stdout.trim() || error.message, { cause: error }))
+        else resolve(stdout)
+      },
+    )
     const unbindAbort = bindAbortTeardown(signal, () => {
       void terminateChildProcess(child, 0)
     })
-    child.stdin?.on('error', () => { /* execFile reports early process termination. */ })
+    child.stdin?.on('error', () => {
+      /* execFile reports early process termination. */
+    })
     if (input !== undefined) child.stdin?.end(input)
   })
 }
 
 async function workerPath(options: GoScanOptions): Promise<string> {
   const worker = options.worker ?? packagedWorker
-  try { await access(worker) }
-  catch { throw new Error('GO_WORKER_MISSING: Install the packaged Go scanner for this platform, or build it with bun plugins/scanners/go/build.ts.') }
+  try {
+    await access(worker)
+  } catch {
+    throw new Error(
+      'GO_WORKER_MISSING: Install the packaged Go scanner for this platform, or build it with bun plugins/scanners/go/build.ts.',
+    )
+  }
   return worker
 }
 
@@ -54,10 +80,15 @@ export async function checkGoReadiness(moduleRoot: string, options: GoScanOption
 }
 
 /** The worker parses each referenced file and applies the shared outline rules. */
-export async function readGoCodeStructure(repositoryRoot: string, references: readonly SourceReference[],
-  options: GoScanOptions = {}): Promise<CodeFile[]> {
+export async function readGoCodeStructure(
+  repositoryRoot: string,
+  references: readonly SourceReference[],
+  options: GoScanOptions = {},
+): Promise<CodeFile[]> {
   const worker = await workerPath(options)
-  return JSON.parse(await run(worker, ['outline', repositoryRoot], repositoryRoot, { input: JSON.stringify(references) }))
+  return JSON.parse(
+    await run(worker, ['outline', repositoryRoot], repositoryRoot, { input: JSON.stringify(references) }),
+  )
 }
 
 /**
@@ -72,11 +103,15 @@ export async function scanGoSource(
 ): Promise<ScanObservation> {
   const { root, worker } = await checkGoReadiness(moduleRoot, options)
   try {
-    return parseScanObservation(await run(worker, [root], root, {
-      input: JSON.stringify(moduleSources(files)),
-      signal: context?.signal,
-    }))
+    return parseScanObservation(
+      await run(worker, [root], root, {
+        input: JSON.stringify(moduleSources(files)),
+        signal: context?.signal,
+      }),
+    )
   } catch (error) {
-    throw new Error(`GO_SOURCE_INVALID: No observation was produced. Check Go source syntax and module declarations. ${error}`)
+    throw new Error(
+      `GO_SOURCE_INVALID: No observation was produced. Check Go source syntax and module declarations. ${error}`,
+    )
   }
 }

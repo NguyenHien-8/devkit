@@ -1,15 +1,26 @@
-import { draftMarks, isPlanned, type DraftMark } from '../../../drafts/marks.ts'
+import { type DraftMark, draftMarks, isPlanned } from '../../../drafts/marks.ts'
 import type { AnnotatedArchitectureModel, AnnotatedRelationship, ArchitectureGraph } from '../../../model/types.ts'
 import { measuredBuilding } from '../building.ts'
 import { shadeOf } from '../grid.ts'
-import { fileMeasureRanges, type FileMeasureRanges } from '../measure.ts'
+import { type FileMeasureRanges, fileMeasureRanges } from '../measure.ts'
 import { placeWorld } from '../place.ts'
 import { mapRelationships } from '../route/relationships.ts'
 import { connectionCounts, routeReach } from '../route/space.ts'
 import type { Placement } from '../types.ts'
-import { boxesOf, groundOf, move, placeKey, placementOf, SHEET, stand, withContents, type Box, type Boxes } from './boxes.ts'
+import {
+  type Box,
+  type Boxes,
+  boxesOf,
+  groundOf,
+  move,
+  placeKey,
+  placementOf,
+  SHEET,
+  stand,
+  withContents,
+} from './boxes.ts'
 import { growAround, insert, makeRoom } from './insert.ts'
-import { draftLayers, hasDraftedParts, partsOf, todaysLayer, type Arrival, type Layer, type Places } from './layer.ts'
+import { type Arrival, draftLayers, hasDraftedParts, type Layer, type Places, partsOf, todaysLayer } from './layer.ts'
 import { settle } from './settle.ts'
 import { emptySize, wholeCells } from './surface.ts'
 import { wishFor } from './wish.ts'
@@ -30,10 +41,16 @@ interface Piece {
 }
 
 /** The connections of a box and of everything on it. */
-function connectionsOf(box: Box, relationships: readonly AnnotatedRelationship[]): { touching: AnnotatedRelationship[]; partners: string[] } {
+function connectionsOf(
+  box: Box,
+  relationships: readonly AnnotatedRelationship[],
+): { touching: AnnotatedRelationship[]; partners: string[] } {
   const inside = new Set(withContents(box).map(part => part.key))
   const touching = relationships.filter(({ source, target }) => inside.has(source) || inside.has(target))
-  return { touching, partners: touching.flatMap(({ source, target }) => [source, target].filter(end => !inside.has(end))) }
+  return {
+    touching,
+    partners: touching.flatMap(({ source, target }) => [source, target].filter(end => !inside.has(end))),
+  }
 }
 
 /** Moves a box to its place on a surface. */
@@ -92,7 +109,16 @@ function layPiece(map: Boxes, { box, holder: key, partners }: Piece, { places, a
     for (const other of map.values()) if (placeKey(other) in arrival.givesWay) other.placed = false
     const [east, south] = places[arrival.key]!
     insert(holder, box, { gx: holder.item.rect.gx + east, gy: holder.item.rect.gy + south }, true)
-  } else insert(holder, box, wishFor(holder, box, partners.flatMap(partner => map.get(partner) ?? [])))
+  } else
+    insert(
+      holder,
+      box,
+      wishFor(
+        holder,
+        box,
+        partners.flatMap(partner => map.get(partner) ?? []),
+      ),
+    )
   enter(map, box)
 }
 
@@ -143,7 +169,12 @@ function layOver(map: Boxes, layer: Layer, arranged: Boxes): void {
 }
 
 /** Gives every building the size it has by now: a part that was built is as large as its code, and new connections need wall. */
-function finishBuildings(boxes: Boxes, world: ArchitectureGraph, ranges: FileMeasureRanges, connections: ReadonlyMap<string, number>): void {
+function finishBuildings(
+  boxes: Boxes,
+  world: ArchitectureGraph,
+  ranges: FileMeasureRanges,
+  connections: ReadonlyMap<string, number>,
+): void {
   for (const element of world.elements) {
     const box = boxes.get(element.representationId)
     if (box?.kind !== 'building') continue
@@ -151,7 +182,12 @@ function finishBuildings(boxes: Boxes, world: ArchitectureGraph, ranges: FileMea
     const { w, d, ...drawn } = measuredBuilding(element, ranges, connections.get(element.representationId) ?? 0)
     const shade = shadeOf(drawn.heightUnits)
     // Its ground keeps the corner in the north, so its name stays about where it was.
-    box.item = { ...box.item, ...drawn, origin: element.origin, rect: { gx: before.gx + shade, gy: before.gy + shade, w, d } }
+    box.item = {
+      ...box.item,
+      ...drawn,
+      origin: element.origin,
+      rect: { gx: before.gx + shade, gy: before.gy + shade, w, d },
+    }
     makeRoom(box, before)
   }
 }
@@ -169,7 +205,11 @@ export function layMap(world: AnnotatedArchitectureModel, arrival?: Arrival): Bo
   for (const box of map.values()) box.today = true
   for (const layer of draftLayers(world, arrival)) layOver(map, layer, arranged(layer))
   // Last comes what was found on a surface that a draft asked for.
-  const found: Layer = { ids: new Set(world.elements.map(element => element.representationId).filter(id => !map.has(id))), world, places: {} }
+  const found: Layer = {
+    ids: new Set(world.elements.map(element => element.representationId).filter(id => !map.has(id))),
+    world,
+    places: {},
+  }
   layOver(map, found, arranged(found))
   return map
 }
@@ -177,16 +217,21 @@ export function layMap(world: AnnotatedArchitectureModel, arrival?: Arrival): Bo
 /** Writes on everything drawn what the drafts say about it. */
 function withMarks(placement: Placement, marks: ReadonlyMap<string, DraftMark>): Placement {
   if (marks.size === 0) return placement
-  const marked = <T>(item: T, mark: DraftMark | undefined): T => mark === undefined ? item : { ...item, draftMark: mark }
+  const marked = <T>(item: T, mark: DraftMark | undefined): T =>
+    mark === undefined ? item : { ...item, draftMark: mark }
   /** The island of all people, and the one of all external systems, are planned as long as everything on them is. */
   const shared = (island: string): DraftMark | undefined => {
-    const on = placement.buildings.filter(building => building.surface === island).map(building => marks.get(building.id))
+    const on = placement.buildings
+      .filter(building => building.surface === island)
+      .map(building => marks.get(building.id))
     if (!on.every(isPlanned)) return undefined
     return on.every(mark => mark === 'approved') ? 'approved' : 'drafted'
   }
   return {
     ...placement,
-    islands: placement.islands.map(island => marked(island, island.element === null ? shared(island.key) : marks.get(island.element.id))),
+    islands: placement.islands.map(island =>
+      marked(island, island.element === null ? shared(island.key) : marks.get(island.element.id)),
+    ),
     slabs: placement.slabs.map(slab => marked(slab, marks.get(slab.id))),
     zones: placement.zones.map(zone => marked(zone, zone.groupId === undefined ? undefined : marks.get(zone.groupId))),
     buildings: placement.buildings.map(building => marked(building, marks.get(building.id))),

@@ -1,27 +1,15 @@
-import { subscribe } from '@parcel/watcher'
-import type { AsyncSubscription } from '@parcel/watcher'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
-import { existsSync, lstatSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
-import {
-  mkdir,
-  open,
-  readdir,
-  readFile,
-  realpath,
-  rename,
-  rmdir,
-  stat,
-  unlink,
-  writeFile,
-} from 'node:fs/promises'
+import { existsSync, lstatSync } from 'node:fs'
+import { mkdir, open, readdir, readFile, realpath, rename, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import type { AsyncSubscription } from '@parcel/watcher'
+import { subscribe } from '@parcel/watcher'
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
-
-import { gromaDirectories, singleDirectory } from './architecture-location.ts'
 import { OKF_VERSION } from '../features/okf/okf-profile.ts'
+import { gromaDirectories, singleDirectory } from './architecture-location.ts'
 
 type AccessMode = 'read' | 'write'
 const access = new AsyncLocalStorage<ReadonlyMap<string, AccessMode>>()
@@ -50,7 +38,10 @@ async function acquire(filename: string, timeoutMs: number): Promise<() => Promi
   for (;;) {
     try {
       const lock = await open(filename, 'wx')
-      return async () => { await lock.close(); await unlink(filename) }
+      return async () => {
+        await lock.close()
+        await unlink(filename)
+      }
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
       // Windows can deny creation while the previous lock is pending deletion.
@@ -66,7 +57,9 @@ export async function replaceFile(filename: string, source: string | Uint8Array)
     await writeFile(temporary, source, { flag: 'wx' })
     await rename(temporary, filename)
   } finally {
-    await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error })
+    await unlink(temporary).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    })
   }
 }
 
@@ -86,11 +79,12 @@ async function readRevision(filename: string): Promise<string | undefined> {
 async function markWrite(root: string): Promise<void> {
   const filename = revisionFile(root)
   const state = path.dirname(filename)
-  if (lstatSync(state, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('Unsafe architecture state directory')
+  if (lstatSync(state, { throwIfNoEntry: false })?.isSymbolicLink())
+    throw new Error('Unsafe architecture state directory')
   await mkdir(state, { recursive: true })
   const ignore = path.join(state, '.gitignore')
   if (!existsSync(ignore)) await writeFile(ignore, '*\n', { flag: 'wx' })
-  const revision = BigInt(await readRevision(filename) ?? '0') + 1n
+  const revision = BigInt((await readRevision(filename)) ?? '0') + 1n
   await replaceFile(filename, revision.toString())
 }
 
@@ -111,12 +105,12 @@ async function readConsistently<T>(root: string, operation: () => Promise<T>, ti
   for (;;) {
     // Read the revision before checking the lock, and check the lock before rereading the revision.
     const revision = await readRevision(filename)
-    if (!await lockExists(lock)) {
+    if (!(await lockExists(lock))) {
       const result = await operation().then(
         value => ({ ok: true as const, value }),
         error => ({ ok: false as const, error }),
       )
-      if (!await lockExists(lock) && revision === await readRevision(filename)) {
+      if (!(await lockExists(lock)) && revision === (await readRevision(filename))) {
         if (!result.ok) throw result.error
         return result.value
       }
@@ -151,7 +145,7 @@ function indexFrontmatter(index: string): string {
 /** The one sentence every command prints when the repository has no Groma directory. */
 export const NOT_INITIALIZED = 'DevKit Architecture is not initialized here. Run devkit architecture init.'
 
-export type GromaDirectory = typeof gromaDirectories[number]
+export type GromaDirectory = (typeof gromaDirectories)[number]
 
 function isGromaDirectory(value: string): value is GromaDirectory {
   return gromaDirectories.includes(value as GromaDirectory)
@@ -171,7 +165,10 @@ function selectedDirectory(repositoryRoot: string): GromaDirectory | undefined {
 }
 
 function checkRelative(relative: string): void {
-  if (relative && (/[\\:\0]/.test(relative) || relative.split('/').some(part => !part || part === '..' || part === '.'))) {
+  if (
+    relative &&
+    (/[\\:\0]/.test(relative) || relative.split('/').some(part => !part || part === '..' || part === '.'))
+  ) {
     throw new Error(`Unsafe architecture path: ${relative}`)
   }
 }
@@ -201,10 +198,7 @@ export class GromaFileSystem {
     return filesystem
   }
 
-  static initialize(
-    repositoryRoot: string,
-    requestedDirectory?: string,
-  ): GromaFileSystem {
+  static initialize(repositoryRoot: string, requestedDirectory?: string): GromaFileSystem {
     const root = path.resolve(repositoryRoot)
     const existing = selectedDirectory(root)
     if (existing !== undefined) {
@@ -221,9 +215,7 @@ export class GromaFileSystem {
 
   sourceFilename(relative = ''): string {
     checkRelative(relative)
-    return relative === ''
-      ? this.directory
-      : path.posix.join(this.directory, relative)
+    return relative === '' ? this.directory : path.posix.join(this.directory, relative)
   }
 
   relative(sourceFilename: string): string {
@@ -258,14 +250,11 @@ export class GromaFileSystem {
     return this.withProjectAccess('read', operation, timeoutMs)
   }
 
-  private async withProjectAccess<T>(
-    mode: AccessMode,
-    operation: () => Promise<T>,
-    timeoutMs: number,
-  ): Promise<T> {
+  private async withProjectAccess<T>(mode: AccessMode, operation: () => Promise<T>, timeoutMs: number): Promise<T> {
     const held = access.getStore()
     const selected = selectedDirectory(this.repositoryRoot)
-    if (selected !== undefined && selected !== this.directory) throw new Error('Architecture location changed; reopen the project')
+    if (selected !== undefined && selected !== this.directory)
+      throw new Error('Architecture location changed; reopen the project')
     const absolute = this.absolute()
     let root = absolute
     if (!held?.has(absolute)) {
@@ -275,16 +264,22 @@ export class GromaFileSystem {
 
     const existing = held?.get(root)
     if (existing !== undefined) {
-      if (mode === 'write' && existing === 'read') throw new Error('DevKit Architecture writes require a write operation.')
+      if (mode === 'write' && existing === 'read')
+        throw new Error('DevKit Architecture writes require a write operation.')
       return operation()
     }
 
-    const scope = new Map<string, AccessMode>([...held ?? [], [root, mode], [absolute, mode]])
+    const scope = new Map<string, AccessMode>([...(held ?? []), [root, mode], [absolute, mode]])
     const run = async () => access.run(scope, operation)
-    if (mode === 'read') return readConsistently(root, async () => {
-      await validateBundle(this)
-      return run()
-    }, timeoutMs)
+    if (mode === 'read')
+      return readConsistently(
+        root,
+        async () => {
+          await validateBundle(this)
+          return run()
+        },
+        timeoutMs,
+      )
 
     const release = await acquire(path.join(root, LOCK_FILENAME), timeoutMs)
     try {
@@ -301,7 +296,8 @@ export class GromaFileSystem {
   }
 
   requireVacant(sourceFilename: string): void {
-    if (this.exists(this.relative(sourceFilename))) throw new Error(`Cannot create ${sourceFilename}: the file already exists.`)
+    if (this.exists(this.relative(sourceFilename)))
+      throw new Error(`Cannot create ${sourceFilename}: the file already exists.`)
   }
 
   /** OKF leaves names that start with a dot out of a bundle. Groma's own lock and state folder are such names. */
@@ -320,8 +316,8 @@ export class GromaFileSystem {
 
   async write(relative: string, source: string): Promise<void> {
     await this.withAccess(async () => {
-      const addsIndexEntry = relative !== 'index.md' && relative.endsWith('.md')
-        && !this.exists(relative.split('/')[0]!)
+      const addsIndexEntry =
+        relative !== 'index.md' && relative.endsWith('.md') && !this.exists(relative.split('/')[0]!)
       const filename = this.absolute(relative)
       await mkdir(path.dirname(filename), { recursive: true })
       await replaceFile(filename, source)
@@ -352,7 +348,9 @@ export class GromaFileSystem {
 
   private async writeIndex(): Promise<void> {
     const entries = (await this.list(''))
-      .filter(entry => entry.isDirectory() || (entry.isFile() && entry.name.endsWith('.md') && entry.name !== 'index.md'))
+      .filter(
+        entry => entry.isDirectory() || (entry.isFile() && entry.name.endsWith('.md') && entry.name !== 'index.md'),
+      )
       .map(entry => `${entry.name}${entry.isDirectory() ? '/' : ''}`)
       .sort()
     const links = entries.map(name => {

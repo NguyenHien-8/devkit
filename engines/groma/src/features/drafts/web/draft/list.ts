@@ -1,8 +1,8 @@
-import { draftState } from '../../progress.ts'
 import type { AnnotatedArchitectureModel, ArchitectureDraft } from '../../../model/types.ts'
 import { menuButton } from '../../../visualization/web/atoms/floating-bar.ts'
 import { bindPopover } from '../../../visualization/web/atoms/popover.ts'
 import { node, showIdOnHover } from '../../../visualization/web/atoms/text.ts'
+import { draftState } from '../../progress.ts'
 import { draftMiniature } from './miniature.ts'
 
 type Elements = AnnotatedArchitectureModel['elements']
@@ -12,7 +12,11 @@ function draftOption(draft: ArchitectureDraft, elements: Elements, isCurrent: bo
   option.type = 'button'
   option.setAttribute('aria-current', String(isCurrent))
   showIdOnHover(option, draft.id)
-  option.append(draftMiniature(draft, elements), node('span', draft.title, 'title'), node('span', draftState(draft, elements), 'state'))
+  option.append(
+    draftMiniature(draft, elements),
+    node('span', draft.title, 'title'),
+    node('span', draftState(draft, elements), 'state'),
+  )
   return option
 }
 
@@ -55,7 +59,7 @@ export function bindDraftList(host: HTMLElement, { open, draw }: DraftListAction
       })
       return option
     })
-    list.replaceChildren(...options, ...canDraw ? [newDraftOption()] : [])
+    list.replaceChildren(...options, ...(canDraw ? [newDraftOption()] : []))
   }
 
   function newDraftOption(): HTMLButtonElement {
@@ -86,13 +90,17 @@ export function bindDraftList(host: HTMLElement, { open, draw }: DraftListAction
     if (event.relatedTarget instanceof Node && !host.contains(event.relatedTarget)) close()
   })
   // Caught before the map gets it: there Escape would also close the open draft.
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !isOpen) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    close()
-    button.focus()
-  }, true)
+  document.addEventListener(
+    'keydown',
+    event => {
+      if (event.key !== 'Escape' || !isOpen) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      close()
+      button.focus()
+    },
+    true,
+  )
 
   return {
     close,

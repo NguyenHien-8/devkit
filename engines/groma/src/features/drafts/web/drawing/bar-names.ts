@@ -15,8 +15,12 @@ function middle(element: Element): number {
 export function bindBarNames(bar: HTMLElement): { close(): void } {
   const tools = [...bar.querySelectorAll<HTMLElement>('.tool')]
   let waiting: ReturnType<typeof setTimeout> | undefined
-  const later = (act: () => void, wait: number): void => { clearTimeout(waiting); waiting = setTimeout(act, wait) }
-  const toolAt = (target: EventTarget | null): HTMLElement | undefined => tools.find(tool => tool.contains(target as Node | null))
+  const later = (act: () => void, wait: number): void => {
+    clearTimeout(waiting)
+    waiting = setTimeout(act, wait)
+  }
+  const toolAt = (target: EventTarget | null): HTMLElement | undefined =>
+    tools.find(tool => tool.contains(target as Node | null))
 
   /** How far the open bar has to step aside so that `tool` stays where it is, measured without showing it. */
   function stepAside(tool: HTMLElement): number {

@@ -30,7 +30,7 @@ export class Traffic {
   }
 
   on(cell: number): readonly Pass[] {
-    return this.counts[cell] === 0 ? NOBODY : this.passing.get(cell) ?? NOBODY
+    return this.counts[cell] === 0 ? NOBODY : (this.passing.get(cell) ?? NOBODY)
   }
 
   /** Whether a route that this wire may not share a line with runs across, or down, over a cell. */
@@ -52,16 +52,22 @@ export class Traffic {
   }
 
   private hidesEndpoint(cell: number, across: boolean, wire: Wire, end: 'source' | 'target'): boolean {
-    return this.on(cell).some(pass => (end === 'source' ? pass.toSource : pass.toTarget) === 0
-      && (pass.route[end].key !== wire[end].key || !(across ? pass.across : pass.down)))
+    return this.on(cell).some(
+      pass =>
+        (end === 'source' ? pass.toSource : pass.toTarget) === 0 &&
+        (pass.route[end].key !== wire[end].key || !(across ? pass.across : pass.down)),
+    )
   }
 
   add(route: Route): void {
     for (const [index, point] of route.cells.entries()) {
       const ways = [route.cells[index - 1] ?? route.leaves, route.cells[index + 1] ?? route.arrives]
       const pass = {
-        route, across: ways.some(way => way.y === point.y), down: ways.some(way => way.x === point.x),
-        toSource: index, toTarget: route.cells.length - 1 - index,
+        route,
+        across: ways.some(way => way.y === point.y),
+        down: ways.some(way => way.x === point.x),
+        toSource: index,
+        toTarget: route.cells.length - 1 - index,
       }
       const cell = this.obstacles.cellAt(point)
       this.set(cell, [...this.on(cell), pass])
@@ -71,7 +77,10 @@ export class Traffic {
   remove(route: Route): void {
     for (const point of route.cells) {
       const cell = this.obstacles.cellAt(point)
-      this.set(cell, this.on(cell).filter(pass => pass.route !== route))
+      this.set(
+        cell,
+        this.on(cell).filter(pass => pass.route !== route),
+      )
     }
   }
 
@@ -86,8 +95,10 @@ export class Traffic {
  * sides for all its routes, so there they need not be of one bundle.
  */
 function comeTogether({ route, toSource, toTarget }: Pass, wire: Wire): boolean {
-  return (toSource < COMING_TOGETHER && isSameRow(route.source, wire.source))
-    || (toTarget < COMING_TOGETHER && isSameRow(route.target, wire.target))
+  return (
+    (toSource < COMING_TOGETHER && isSameRow(route.source, wire.source)) ||
+    (toTarget < COMING_TOGETHER && isSameRow(route.target, wire.target))
+  )
 }
 
 function isSameRow(a: End, b: End): boolean {

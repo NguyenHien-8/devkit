@@ -1,14 +1,16 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-
-import { initializeGroma } from '../../src/features/setup/cli/initialize.ts'
-import { readRelative, writeTree } from '../../test/cli-helpers.ts'
-import { firstScanAgentNote, initializeAgentInstructions, refreshAgentInstructions } from '../../src/features/agent-instructions/agent-instructions.ts'
+import {
+  firstScanAgentNote,
+  initializeAgentInstructions,
+  refreshAgentInstructions,
+} from '../../src/features/agent-instructions/agent-instructions.ts'
 import { firstScanHint, firstScanTitle } from '../../src/features/model/empty-world.ts'
 import type { PluginSettings } from '../../src/features/settings/plugins/settings-model.ts'
+import { initializeGroma } from '../../src/features/setup/cli/initialize.ts'
 import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
 import type { TerminalViewModel } from '../../src/features/visualization/tui/model.ts'
 import { initialState } from '../../src/features/visualization/tui/navigation.ts'
@@ -16,7 +18,8 @@ import { shownMap } from '../../src/features/visualization/tui/navigation-map.ts
 import { linksLine } from '../../src/features/visualization/tui/panes/bands.ts'
 import { emptyState } from '../../src/features/visualization/web/chrome/empty.ts'
 import type { WebBootPayload } from '../../src/features/visualization/web/payload.ts'
-import { SCREEN, box, worldOf } from '../support/helpers.ts'
+import { readRelative, writeTree } from '../../test/cli-helpers.ts'
+import { box, SCREEN, worldOf } from '../support/helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }
 const cli = process.env.DEVKIT_TEST_CLI_BUNDLE || path.resolve(import.meta.dir, '../../../../src/app/cli.ts')
@@ -31,7 +34,10 @@ function firstScan() {
 
 function withProse(prose: { description?: string; overview?: string }) {
   const world = firstScan()
-  return { ...world, elements: world.elements.map(element => element.id === 'cart' ? { ...element, ...prose } : element) }
+  return {
+    ...world,
+    elements: world.elements.map(element => (element.id === 'cart' ? { ...element, ...prose } : element)),
+  }
 }
 
 function notice(world: ReturnType<typeof firstScan>, revision: string | null = null): string {
@@ -43,7 +49,10 @@ test.concurrent('the browser shows the first-scan notice only on a live first sc
   assert.match(shown, /<section id="empty" aria-label="Map notice" class="has-architecture first-scan">/)
   assert.ok(shown.includes(`<h1>${firstScanTitle}</h1>`))
   assert.ok(shown.includes(`<p class="hint">${firstScanHint}</p>`))
-  assert.match(notice(withProse({ description: 'Holds what a customer wants to buy' })), /<section id="empty"[^>]* hidden>/)
+  assert.match(
+    notice(withProse({ description: 'Holds what a customer wants to buy' })),
+    /<section id="empty"[^>]* hidden>/,
+  )
   assert.match(notice(firstScan(), 'a1b2c3'), /<section id="empty"[^>]* hidden>/)
 })
 
@@ -57,7 +66,10 @@ function terminalNotice(world: TerminalViewModel): string {
 
 test.concurrent('the terminal shows the first-scan notice only on a live first scan, and a scanner that needs attention before it', () => {
   const withScanners = (tone: PluginSettings['notice']['tone']) =>
-    terminalNotice({ ...firstScan(), pluginSettings: { notice: { tone, message: 'About the scanners' } } as PluginSettings })
+    terminalNotice({
+      ...firstScan(),
+      pluginSettings: { notice: { tone, message: 'About the scanners' } } as PluginSettings,
+    })
   const revision = { id: 'a1b2c3', shortId: 'a1b2c3', date: '2026-12-25', subject: 'Scan the shop', body: '' }
   assert.ok(terminalNotice(firstScan()).includes(firstScanTitle))
   assert.ok(!terminalNotice(withProse({ description: 'Holds what a customer wants to buy' })).includes(firstScanTitle))
@@ -90,8 +102,9 @@ test.concurrent('explicit refresh updates only older instructions in the selecte
   const shop = path.join(workspace, 'shop')
   const block = (version: string) =>
     `<!-- groma:start -->\n<!-- groma-instructions-version: ${version} -->\nOld\n<!-- groma:end -->`
-  const header = 'Keep <!-- groma:start --> and <!-- groma:end -->.\n'
-    + '<!-- DEVKIT GUIDELINES START -->\nKeep this\n<!-- DEVKIT GUIDELINES END -->\n'
+  const header =
+    'Keep <!-- groma:start --> and <!-- groma:end -->.\n' +
+    '<!-- DEVKIT GUIDELINES START -->\nKeep this\n<!-- DEVKIT GUIDELINES END -->\n'
   try {
     await writeTree(workspace, {
       'groma/config.json': '{"scanners":[]}',
@@ -124,23 +137,28 @@ test.concurrent('explicit refresh updates only older instructions in the selecte
 test.concurrent('a scan and the agent guide index point to curation while nobody has curated the scan', async () => {
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'groma-first-scan-cli-'))
   const root = path.join(workspace, 'shop')
-  const component = (prose: string) => `---\ntype: C4 Component\ntitle: Cart\nstatus: stable\ngroma:\n  id: cart\n  parent: app\n  code:\n    - scanner: fixture\n      file: src/cart.ts\n${prose}---\n`
+  const component = (prose: string) =>
+    `---\ntype: C4 Component\ntitle: Cart\nstatus: stable\ngroma:\n  id: cart\n  parent: app\n  code:\n    - scanner: fixture\n      file: src/cart.ts\n${prose}---\n`
   try {
     await writeTree(root, {
       'groma/index.md': '---\nokf_version: "0.3"\n---\n',
-      'groma/project.md': '---\ntype: Groma Project\ntitle: Shop\ngroma:\n  profile: architecture\n---\n\nArchitecture for Shop.\n',
+      'groma/project.md':
+        '---\ntype: Groma Project\ntitle: Shop\ngroma:\n  profile: architecture\n---\n\nArchitecture for Shop.\n',
       'groma/config.json': '{ "scanners": [] }\n',
       'groma/systems/shop/system.md': '---\ntype: C4 System\ntitle: Shop\nstatus: stable\ngroma:\n  id: shop\n---\n',
-      'groma/systems/shop/containers/app/container.md': '---\ntype: C4 Container\ntitle: app\nstatus: stable\ngroma:\n  id: app\n  parent: shop\n---\n',
+      'groma/systems/shop/containers/app/container.md':
+        '---\ntype: C4 Container\ntitle: app\nstatus: stable\ngroma:\n  id: app\n  parent: shop\n---\n',
       'groma/systems/shop/containers/app/components/cart.md': component(''),
       'src/cart.ts': 'export const cart = []\n',
     })
-    await writeTree(workspace, { 'groma/config.json': '{"scanners":[]}',
+    await writeTree(workspace, {
+      'groma/config.json': '{"scanners":[]}',
       'devkit/config.yml': 'devkit_data_version: v2.2.0\nproject_name: Workspace\nprojects: [./shop]\n',
-      'shop/devkit/config.yml': 'devkit_data_version: v2.2.0\nproject_name: Shop\n' })
+      'shop/devkit/config.yml': 'devkit_data_version: v2.2.0\nproject_name: Shop\n',
+    })
     const notice = await run(root, 'view', '--plain')
     assert.match(notice, /Uncurated first scan: 1 scanned part/)
-    assert.match(notice, /app  app  \(1 part\)/)
+    assert.match(notice, /app {2}app {2}\(1 part\)/)
     assert.ok(!notice.includes('src/cart.ts'))
     const guide = await run(root, 'agent-instructions')
     assert.ok(guide.startsWith(`${firstScanAgentNote}\n\n# DevKit Architecture agent guides`))
@@ -148,9 +166,15 @@ test.concurrent('a scan and the agent guide index point to curation while nobody
     assert.ok(!(await run(root, 'agent-instructions', 'inspect')).includes(firstScanAgentNote))
     assert.ok((await run(root, 'scan')).includes(`${firstScanTitle}. ${firstScanHint}`))
 
-    await writeTree(root, { 'groma/systems/shop/containers/app/components/cart.md': component('description: Holds what a customer wants to buy\n') })
+    await writeTree(root, {
+      'groma/systems/shop/containers/app/components/cart.md': component(
+        'description: Holds what a customer wants to buy\n',
+      ),
+    })
     assert.ok((await run(root, 'agent-instructions')).startsWith('# DevKit Architecture agent guides'))
-    assert.ok((await run(workspace, '--in', 'shop', 'agent-instructions')).startsWith('# DevKit Architecture agent guides'))
+    assert.ok(
+      (await run(workspace, '--in', 'shop', 'agent-instructions')).startsWith('# DevKit Architecture agent guides'),
+    )
     assert.ok(!(await run(root, 'scan')).includes(firstScanTitle))
     const page = await run(root, 'view', '--plain')
     assert.ok(!page.includes('Uncurated first scan'))

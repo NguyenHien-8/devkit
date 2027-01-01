@@ -27,16 +27,20 @@ const cases = [
   ['dynamic', "export const load = () => import('./target.ts')", true],
   ['comment', "// import { Value } from './target.ts'\nexport const answer = 1", false],
   // Augmenting a package the checkout lacks declares that module here; the file does not import itself.
-  ['augmented', "import { Value } from 'absent'; declare module 'absent' { interface Extra {} }\nexport const answer = Value", false],
+  [
+    'augmented',
+    "import { Value } from 'absent'; declare module 'absent' { interface Extra {} }\nexport const answer = Value",
+    false,
+  ],
 ] as const
 
 test.concurrent('exported abstract classes retain class symbol identity', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-ts-symbols-'))
   try {
-    await writeFile(path.join(root, 'classes.ts'), [
-      'export class Concrete {}',
-      'export abstract class Abstract {}',
-    ].join('\n'))
+    await writeFile(
+      path.join(root, 'classes.ts'),
+      ['export class Concrete {}', 'export abstract class Abstract {}'].join('\n'),
+    )
     const git = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stderr: 'pipe' })
     expect(await git.exited).toBe(0)
     const graph = await buildImportGraph(root, await scannerFiles(root, manifest.groma.scanner))
@@ -52,36 +56,51 @@ test.concurrent('exported abstract classes retain class symbol identity', async 
 test.concurrent('export symbols come from declarations rather than generated source text', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-ts-exports-'))
   try {
-    await writeFile(path.join(root, 'source.ts'), [
-      'const generated = `',
-      'export const Imaginary = {}',
-      '`',
-      'export async function run() {}',
-      'export default class Service {}',
-      'export interface Input {}',
-      'export type Output = string',
-      'export enum Mode { One }',
-      'export const fixed = 1',
-      'export let mutable = 2',
-      'export var older = 3',
-      'export declare class Declared {}',
-      // An export list names a declaration of the file, and a destructured export declares each name.
-      'const listed = 1',
-      'function named() {}',
-      'type Listed = string',
-      'export { listed as renamed, named }',
-      'export type { Listed }',
-      'export const { left, right: [inner] } = { left: 1, right: [2] }',
-    ].join('\n'))
+    await writeFile(
+      path.join(root, 'source.ts'),
+      [
+        'const generated = `',
+        'export const Imaginary = {}',
+        '`',
+        'export async function run() {}',
+        'export default class Service {}',
+        'export interface Input {}',
+        'export type Output = string',
+        'export enum Mode { One }',
+        'export const fixed = 1',
+        'export let mutable = 2',
+        'export var older = 3',
+        'export declare class Declared {}',
+        // An export list names a declaration of the file, and a destructured export declares each name.
+        'const listed = 1',
+        'function named() {}',
+        'type Listed = string',
+        'export { listed as renamed, named }',
+        'export type { Listed }',
+        'export const { left, right: [inner] } = { left: 1, right: [2] }',
+      ].join('\n'),
+    )
     const git = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stderr: 'pipe' })
     expect(await git.exited).toBe(0)
     const graph = await buildImportGraph(root, await scannerFiles(root, manifest.groma.scanner))
-    expect(graph.files.find(file => file.file === 'source.ts')?.symbols).toEqual([
-      ['run', 'function'], ['Service', 'class'], ['Input', 'interface'],
-      ['Output', 'type'], ['Mode', 'enum'], ['fixed', 'const'],
-      ['mutable', 'let'], ['older', 'var'], ['Declared', 'class'],
-      ['listed', 'const'], ['named', 'function'], ['Listed', 'type'], ['left', 'const'], ['inner', 'const'],
-    ].map(([name, kind]) => ({ id: `source.ts#${name}`, name, kind })))
+    expect(graph.files.find(file => file.file === 'source.ts')?.symbols).toEqual(
+      [
+        ['run', 'function'],
+        ['Service', 'class'],
+        ['Input', 'interface'],
+        ['Output', 'type'],
+        ['Mode', 'enum'],
+        ['fixed', 'const'],
+        ['mutable', 'let'],
+        ['older', 'var'],
+        ['Declared', 'class'],
+        ['listed', 'const'],
+        ['named', 'function'],
+        ['Listed', 'type'],
+        ['left', 'const'],
+        ['inner', 'const'],
+      ].map(([name, kind]) => ({ id: `source.ts#${name}`, name, kind })),
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -100,8 +119,12 @@ test.concurrent('source dependencies follow bindings and explicit module executi
       const node = graph.files.find(file => file.file === `${name}.ts`)
       expect(node?.imports, name).toEqual(used ? ['target.ts'] : [])
     }
-    expect(graph.files.find(file => file.file === 'target.ts')?.importedBy)
-      .toEqual(cases.filter(([, , used]) => used).map(([name]) => `${name}.ts`).sort())
+    expect(graph.files.find(file => file.file === 'target.ts')?.importedBy).toEqual(
+      cases
+        .filter(([, , used]) => used)
+        .map(([name]) => `${name}.ts`)
+        .sort(),
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }

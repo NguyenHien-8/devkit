@@ -1,8 +1,8 @@
-import type { ProjectProfile } from '../../../workspaces/project-profile.ts'
+import { shownTheme, type ThemeDefinition } from '../../../settings/themes/definition.ts'
 import { escaped } from '../../../visualization/web/atoms/escape.ts'
 import { defaultTheme } from '../../../visualization/web/atoms/theme.ts'
-import { shownTheme, type ThemeDefinition } from '../../../settings/themes/definition.ts'
 import { readTheme } from '../../../visualization/web/url.ts'
+import type { ProjectProfile } from '../../../workspaces/project-profile.ts'
 import { COVER_SIZE } from './cover.ts'
 
 /** The cover image of one theme, by its id. */
@@ -31,6 +31,8 @@ export function sharingMetadata(project: ProjectProfile | null, themes: readonly
   ]
   if (url !== undefined) fields.push(['og:url', url.href])
   if (project?.description) fields.push(['og:description', project.description])
-  return fields.map(([property, content]) => `<meta property="${property}" content="${escaped(content)}">`).join('')
-    + '<meta name="twitter:card" content="summary_large_image">'
+  return (
+    fields.map(([property, content]) => `<meta property="${property}" content="${escaped(content)}">`).join('') +
+    '<meta name="twitter:card" content="summary_large_image">'
+  )
 }

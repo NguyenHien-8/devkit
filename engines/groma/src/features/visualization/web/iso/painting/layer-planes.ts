@@ -1,30 +1,35 @@
-import { node, pointsAttribute, type SvgNode } from './svg.ts'
 import type { LayeredScene } from '../projection/separation.ts'
+import { node, pointsAttribute, type SvgNode } from './svg.ts'
 
 /** The three aligned blueprint planes and the risers that show their separation. */
 export function layerPlanesSvg(scene: LayeredScene): SvgNode[] {
   if (scene.layerPlanes.length === 0) return []
   const risers = scene.layerPlanes.slice(1).flatMap((plane, index) => {
     const below = scene.layerPlanes[index]!
-    return plane.polygon.map((point, corner) => node('line', {
-      x1: below.polygon[corner]!.x,
-      y1: below.polygon[corner]!.y,
-      x2: point.x,
-      y2: point.y,
-    }))
+    return plane.polygon.map((point, corner) =>
+      node('line', {
+        x1: below.polygon[corner]!.x,
+        y1: below.polygon[corner]!.y,
+        x2: point.x,
+        y2: point.y,
+      }),
+    )
   })
   return [
     node('g', {}, 'layer-risers', risers),
-    ...scene.layerPlanes.map(plane => node('g', { opacity: plane.opacity }, `layer-plane ${plane.layer}`, [
-      node('polygon', { points: pointsAttribute(plane.polygon) }),
-    ])),
+    ...scene.layerPlanes.map(plane =>
+      node('g', { opacity: plane.opacity }, `layer-plane ${plane.layer}`, [
+        node('polygon', { points: pointsAttribute(plane.polygon) }),
+      ]),
+    ),
   ]
 }
 
 /** Plane names stay above architecture bodies while their sheets remain behind them. */
 export function layerLabelsSvg(scene: LayeredScene): SvgNode[] {
   return scene.layerPlanes.map(plane =>
-    node('text', { x: plane.label.at.x, y: plane.label.at.y, opacity: plane.opacity }, 'layer-label', plane.label.text))
+    node('text', { x: plane.label.at.x, y: plane.label.at.y, opacity: plane.opacity }, 'layer-label', plane.label.text),
+  )
 }
 
 /** Theme-neutral layer treatment; every color comes from the active shared palette. */

@@ -1,15 +1,15 @@
 import type { Point } from '../../model/types.ts'
+import { closeWork } from '../../work/tui/work/model.ts'
 import { mapRoom, mapWindow } from './layout.ts'
 import { fits, type Size } from './map/bounds.ts'
-import { stopInTheMiddle, type MapView } from './map/camera.ts'
+import { type MapView, stopInTheMiddle } from './map/camera.ts'
 import { idsInFocus, type Lit } from './map/lit.ts'
 import { mapOf, type ZoomedMap } from './map/map.ts'
-import { choiceAt, firstInside, nextStop, type MapDirection } from './map/stops.ts'
-import { ZOOMS, nextZoom, type Zoom } from './map/zoom.ts'
+import { choiceAt, firstInside, type MapDirection, nextStop } from './map/stops.ts'
+import { nextZoom, ZOOMS, type Zoom } from './map/zoom.ts'
 import type { TerminalViewModel } from './model.ts'
 import type { ViewerAction, ViewerState } from './navigation.ts'
 import { withChosen } from './navigation-selection.ts'
-import { closeWork } from '../../work/tui/work/model.ts'
 
 /** Cells that Shift with an arrow key moves the map. */
 const PANS: Partial<Record<ViewerAction, Point>> = {
@@ -50,13 +50,20 @@ export function zoomTo(world: TerminalViewModel, state: ViewerState, zoom: Zoom)
   const drawn = wanted === undefined ? undefined : shownMap(world, { ...state, zoom }).layout.places.get(wanted)?.key
   if (drawn === state.currentId) return { ...state, zoom }
   return withChosen(world, state, {
-    zoom, currentId: drawn, returnId: drawn === wanted ? undefined : wanted,
-    flowReading: state.flowReading, activeActionId: state.activeActionId,
+    zoom,
+    currentId: drawn,
+    returnId: drawn === wanted ? undefined : wanted,
+    flowReading: state.flowReading,
+    activeActionId: state.activeActionId,
   })
 }
 
 /** Zooming, and moving the map without choosing anything. Both work from every pane. */
-export function reduceZoomAndPan(world: TerminalViewModel, state: ViewerState, action: ViewerAction): ViewerState | undefined {
+export function reduceZoomAndPan(
+  world: TerminalViewModel,
+  state: ViewerState,
+  action: ViewerAction,
+): ViewerState | undefined {
   if (action === 'closer') return zoomTo(world, state, nextZoom(state.zoom, 1))
   if (action === 'out') return zoomTo(world, state, nextZoom(state.zoom, -1))
   const zoom = ZOOMS.find(name => name === action)
@@ -98,7 +105,11 @@ function chooseFirstInside(world: TerminalViewModel, state: ViewerState): Viewer
 
 /** The panes follow what is chosen on the map: the tasks, the revision list, the project profile and the keys box make room. */
 function chooseOnMap(world: TerminalViewModel, state: ViewerState, currentId: string | undefined): ViewerState {
-  return withChosen(world, { ...closeWork(state), history: undefined, overlay: undefined }, { currentId, focus: 'architecture' })
+  return withChosen(
+    world,
+    { ...closeWork(state), history: undefined, overlay: undefined },
+    { currentId, focus: 'architecture' },
+  )
 }
 
 /** The element or the group at a cell of the map's window. */

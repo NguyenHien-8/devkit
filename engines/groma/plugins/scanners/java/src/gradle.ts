@@ -111,7 +111,7 @@ function chain(nodes: Node[]): { names: string[]; rest: Node[] } {
     names.push(node.value)
     index += 1
     while (isTree(nodes[index], '[') || (isTree(nodes[index], '(') && isOperator(nodes[index + 1], '.'))) {
-      names.push(...selector(names.at(-1), nodes[index]!))
+      names.push(...selector(names.at(-1), nodes[index]))
       index += 1
     }
     if (!isOperator(nodes[index], '.')) break
@@ -175,7 +175,7 @@ function literalStrings(nodes: Node[]): { values: string[]; complete: boolean } 
   const result = { values: [] as string[], complete: true }
   for (const element of elements(nodes)) {
     const inner = literalElement(element)
-    result.values.push(...inner?.values ?? [])
+    result.values.push(...(inner?.values ?? []))
     result.complete &&= inner?.complete ?? false
   }
   return result
@@ -208,7 +208,7 @@ function versionParts(nodes: Node[]): string[] | undefined {
 /** `17`, `'17'`, `1.8`, `JavaVersion.VERSION_17` or `JavaLanguageVersion.of(17)`. */
 function literalVersion(nodes: Node[]): string | undefined {
   const parts = versionParts(nodes)
-  const version = parts?.length === 1 ? parts[0]!.replace(/^1\./, '') : undefined
+  const version = parts?.length === 1 ? parts[0].replace(/^1\./, '') : undefined
   return version !== undefined && /^\d+$/.test(version) ? version : undefined
 }
 
@@ -224,20 +224,28 @@ function versionReader(key: keyof Versions): Reader {
 type Readers = [matches: (path: string[]) => boolean, read: Reader][]
 
 const settingsReaders: Readers = [
-  [path => path.join('.') === 'rootProject.name', (script, _versions, { values }) => {
-    const { values: names, complete } = literalStrings(values)
-    if (!complete || names.length !== 1) return unresolved
-    script.name = names[0]
-    return undefined
-  }],
-  [path => path.at(-1) === 'include', (script, _versions, { values }) => {
-    const found = literalStrings(values)
-    script.includes.push(...found.values)
-    return found.complete ? undefined : unresolved
-  }],
+  [
+    path => path.join('.') === 'rootProject.name',
+    (script, _versions, { values }) => {
+      const { values: names, complete } = literalStrings(values)
+      if (!complete || names.length !== 1) return unresolved
+      script.name = names[0]
+      return undefined
+    },
+  ],
+  [
+    path => path.at(-1) === 'include',
+    (script, _versions, { values }) => {
+      const found = literalStrings(values)
+      script.includes.push(...found.values)
+      return found.complete ? undefined : unresolved
+    },
+  ],
   // Even a literal value is reported: the scanner does not relocate projects.
-  [path => path.at(-1) === 'projectDir' || path.at(-1) === 'buildFileName',
-    () => "is not applied; the scan uses Gradle's default project directory and build script name."],
+  [
+    path => path.at(-1) === 'projectDir' || path.at(-1) === 'buildFileName',
+    () => "is not applied; the scan uses Gradle's default project directory and build script name.",
+  ],
 ]
 
 /** A source set the scanner cannot name, such as `named(name)` or every source set in `all { }`, may be `main`. */
@@ -254,13 +262,16 @@ function mainSources(path: string[]): boolean {
 }
 
 const buildReaders: Readers = [
-  [mainSources, (script, _versions, statement) => {
-    if (unnamedSourceSet(statement.path)) return unresolved
-    const found = literalStrings(statement.values)
-    const replace = statement.assigned || statement.path.at(-1) === 'setSrcDirs'
-    script.sourceRoots = replace ? found.values : [...script.sourceRoots, ...found.values]
-    return found.complete ? undefined : unresolved
-  }],
+  [
+    mainSources,
+    (script, _versions, statement) => {
+      if (unnamedSourceSet(statement.path)) return unresolved
+      const found = literalStrings(statement.values)
+      const replace = statement.assigned || statement.path.at(-1) === 'setSrcDirs'
+      script.sourceRoots = replace ? found.values : [...script.sourceRoots, ...found.values]
+      return found.complete ? undefined : unresolved
+    },
+  ],
   [path => path.at(-1) === 'release' && path.includes('options'), versionReader('release')],
   [path => path.at(-1) === 'sourceCompatibility', versionReader('source')],
   [path => path.at(-1) === 'languageVersion' && path.includes('toolchain'), versionReader('toolchain')],
@@ -271,7 +282,8 @@ const buildReaders: Readers = [
  * declaration for other projects, such as in `subprojects`, `rootProject` or `project(...)`, only in their runs.
  */
 function conditional(path: string[], settings: boolean): boolean {
-  const others = !settings && path.some(name => name === otherProjects || name === 'subprojects' || name === 'rootProject')
+  const others =
+    !settings && path.some(name => name === otherProjects || name === 'subprojects' || name === 'rootProject')
   return others || path.some(name => controlFlow.has(name) || name === functionBody)
 }
 
@@ -288,7 +300,10 @@ export function readGradleScript(source: string, file: string): GradleScript {
     const reason = conditional(statement.path, settings) ? unresolved : (reader(script, versions, statement) ?? others)
     if (reason === undefined) return
     script.diagnostics.push({
-      severity: 'warning', code: 'JAVA_GRADLE_UNRESOLVED', file, line: statement.line,
+      severity: 'warning',
+      code: 'JAVA_GRADLE_UNRESOLVED',
+      file,
+      line: statement.line,
       message: `${statement.path.join('.')} ${reason}`,
     })
   })
@@ -301,7 +316,8 @@ export function readGradleScript(source: string, file: string): GradleScript {
  * of each literal include in a settings script when it holds any of the files.
  */
 export async function gradleProjects(
-  root: string, files: readonly string[],
+  root: string,
+  files: readonly string[],
 ): Promise<{ directories: string[]; diagnostics: ScanDiagnostic[] }> {
   const scripts = [...buildScripts, ...settingsScripts]
   const directories = new Set<string>()
@@ -344,10 +360,18 @@ export async function readGradleProject(directory: string, files: readonly strin
   return project
 }
 
-const scriptReader = { id: 'java', technology: 'java', engine: 'good-enough-parser', engineVersion: parserPackage.version }
+const scriptReader = {
+  id: 'java',
+  technology: 'java',
+  engine: 'good-enough-parser',
+  engineVersion: parserPackage.version,
+}
 
 /** Gradle warnings join the Java evidence, and still reach the scan report when no project produced any. */
-export function withGradleDiagnostics(observation: ScanObservation | undefined, diagnostics: ScanDiagnostic[]): ScanObservation | undefined {
+export function withGradleDiagnostics(
+  observation: ScanObservation | undefined,
+  diagnostics: ScanDiagnostic[],
+): ScanObservation | undefined {
   if (diagnostics.length === 0) return observation
   const base = observation ?? { scanner: scriptReader, roots: [], files: [], diagnostics: [] }
   return createScanObservation({ ...base, diagnostics: [...base.diagnostics, ...diagnostics] })

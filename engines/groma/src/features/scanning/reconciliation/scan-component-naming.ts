@@ -29,10 +29,7 @@ const MAX_COMPONENT_ID_BYTES = 160
 function fitComponentId(readable: string, sourceHash?: string): string {
   const id = sourceHash === undefined ? readable : `${readable}-${sourceHash}`
   if (Buffer.byteLength(id) <= MAX_COMPONENT_ID_BYTES) return id
-  const hash = sourceHash ?? createHash('sha256')
-    .update(readable)
-    .digest('hex')
-    .slice(0, 8)
+  const hash = sourceHash ?? createHash('sha256').update(readable).digest('hex').slice(0, 8)
   let bytesLeft = MAX_COMPONENT_ID_BYTES - hash.length - 1
   let prefix = ''
   for (const character of readable) {
@@ -60,7 +57,7 @@ export function componentNames(
     hashLength: 0,
     hash: createHash('sha256').update(source.file).digest('hex'),
   }))
-  const idFor = (candidate: typeof candidates[number]) => {
+  const idFor = (candidate: (typeof candidates)[number]) => {
     const name = candidate.names[candidate.position]!
     const sourceHash = candidate.hashLength === 0 ? undefined : candidate.hash.slice(0, candidate.hashLength)
     return fitComponentId(name, sourceHash)
@@ -78,8 +75,13 @@ export function componentNames(
     if (collisions.length === 0) break
     for (const candidate of collisions) advance(candidate)
   }
-  return new Map(candidates.map(candidate => [candidate.file, {
-    id: idFor(candidate),
-    name: displayName(path.posix.parse(candidate.file).name.replace(/[_.]/g, '-')),
-  }]))
+  return new Map(
+    candidates.map(candidate => [
+      candidate.file,
+      {
+        id: idFor(candidate),
+        name: displayName(path.posix.parse(candidate.file).name.replace(/[_.]/g, '-')),
+      },
+    ]),
+  )
 }

@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createScanObservation, type ScannerPlugin } from '@groma/scanner'
+import { commandTargets, phpEntries } from './entries.ts'
 import { phpEvidence } from './evidence.ts'
 import { moduleOperation, phpHttpFacts, resolveEndpoints } from './http.ts'
 import { readCodeStructure } from './outline.ts'
 import { parsePhp } from './syntax.ts'
-import { commandTargets, phpEntries } from './entries.ts'
 
 /**
  * The files a Composer manifest names as commands. A manifest that is not JSON names none, so the source listing, which
@@ -14,7 +14,11 @@ import { commandTargets, phpEntries } from './entries.ts'
 async function commandFiles(root: string, declaration: string): Promise<string[]> {
   const text = await readFile(path.join(root, declaration), 'utf8')
   let manifest: Record<string, unknown>
-  try { manifest = JSON.parse(text) } catch { return [] }
+  try {
+    manifest = JSON.parse(text)
+  } catch {
+    return []
+  }
   return commandTargets(manifest).map(target => path.posix.join(path.posix.dirname(declaration), target))
 }
 
@@ -39,7 +43,8 @@ export default {
   readCodeStructure,
   listSourceFiles: async (root, _settings, candidates) => (await inventory(root, candidates)).sources,
   async checkReadiness(root, _settings, files) {
-    if (!(await inventory(root, files)).sources.length) throw new Error('php: No PHP source files were found in the Git repository.')
+    if (!(await inventory(root, files)).sources.length)
+      throw new Error('php: No PHP source files were found in the Git repository.')
   },
   async scan(root, _settings, files) {
     const { sources, manifests } = await inventory(root, files)
@@ -64,8 +69,14 @@ export default {
       invocations: evidence.flatMap(file => file.invocations),
       httpEndpoints,
       httpRequests,
-      diagnostics: [{ severity: 'info', code: 'PHP_SOURCE_SCOPE',
-        message: 'PHP syntax through 8.4. Runtime loading, external symbols, dynamic calls, framework hooks and protocol wiring remain unresolved.' }],
+      diagnostics: [
+        {
+          severity: 'info',
+          code: 'PHP_SOURCE_SCOPE',
+          message:
+            'PHP syntax through 8.4. Runtime loading, external symbols, dynamic calls, framework hooks and protocol wiring remain unresolved.',
+        },
+      ],
     })
   },
 } satisfies ScannerPlugin

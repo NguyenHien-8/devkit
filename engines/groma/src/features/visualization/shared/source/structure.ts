@@ -1,14 +1,15 @@
 import { lstat, realpath } from 'node:fs/promises'
 import path from 'node:path'
-import { inside, scanSource } from '../../../../../../../shared/external-storage.ts'
 import type { CodeFile, SourceReference } from '@groma/scanner'
-import { configuredScannerModules, type FoundScannerModule } from '../../../scanning/runtime/modules/inventory.ts'
-import { importScanner } from '../../../scanning/runtime/import-scanner.ts'
+import { inside, scanSource } from '../../../../../../../shared/external-storage.ts'
 import { readGromaConfig } from '../../../../infrastructure/config.ts'
-import { configuredSelection, selectedFiles } from '../../../scanning/runtime/modules/selection.ts'
-import { listGitRevisionFiles, withSourceRevision } from '../../../history/revisions.ts'
 import { repositoryListing } from '../../../../infrastructure/repository-listing.ts'
+import { listGitRevisionFiles, withSourceRevision } from '../../../history/revisions.ts'
 import type { ArchitectureGraph, CodeReference } from '../../../model/types.ts'
+import { importScanner } from '../../../scanning/runtime/import-scanner.ts'
+import { configuredScannerModules, type FoundScannerModule } from '../../../scanning/runtime/modules/inventory.ts'
+import { configuredSelection, selectedFiles } from '../../../scanning/runtime/modules/selection.ts'
+
 export type { CodeDeclaration, CodeFile, CodeSymbol, CodeVisibility } from '@groma/scanner'
 
 interface OutlineRequest {
@@ -85,34 +86,39 @@ export async function readSnapshotCodeStructure(
   elementId: string,
   sourceFiles: readonly string[],
 ): Promise<CodeFile[] | undefined> {
-  const element = world.elements.find(candidate => (
-    candidate.kind === 'component' && candidate.representationId === elementId
-  ))
+  const element = world.elements.find(
+    candidate => candidate.kind === 'component' && candidate.representationId === elementId,
+  )
   if (element === undefined) return undefined
-  const modules = (await configuredScannerModules(repositoryRoot))
-    .filter((module): module is FoundScannerModule => module.status === 'found')
+  const modules = (await configuredScannerModules(repositoryRoot)).filter(
+    (module): module is FoundScannerModule => module.status === 'found',
+  )
   const candidates = outlineRequests(element.code, new Set(modules.map(module => module.id)))
   if (!candidates.length) return []
   const source = scanSource(snapshotRoot)
   const physical = await realpath(source)
-  const requests = (await Promise.all(candidates.map(async request => {
-    return await insideSnapshot(physical, request.reference.file) ? request : undefined
-  }))).filter(request => request !== undefined)
+  const requests = (
+    await Promise.all(
+      candidates.map(async request => {
+        return (await insideSnapshot(physical, request.reference.file)) ? request : undefined
+      }),
+    )
+  ).filter(request => request !== undefined)
   const order = requests.map(request => request.reference.file)
   const config = await readGromaConfig(repositoryRoot)
-  const files = await Promise.all(modules.map(async module => {
-    const references = requests
-      .filter(request => request.scanner === module.id)
-      .map(request => request.reference)
-    if (references.length === 0) return []
-    // A scanner that cannot load or outline here, such as one missing its worker, contributes no outline, like one without the hook.
-    try {
-      const scanner = await importScanner(module.entry, module.id)
-      const context = selectedFiles(sourceFiles, configuredSelection(config, module.id))
-      return await scanner.readCodeStructure?.(source, references, module.settings, context) ?? []
-    } catch {
-      return []
-    }
-  }))
+  const files = await Promise.all(
+    modules.map(async module => {
+      const references = requests.filter(request => request.scanner === module.id).map(request => request.reference)
+      if (references.length === 0) return []
+      // A scanner that cannot load or outline here, such as one missing its worker, contributes no outline, like one without the hook.
+      try {
+        const scanner = await importScanner(module.entry, module.id)
+        const context = selectedFiles(sourceFiles, configuredSelection(config, module.id))
+        return (await scanner.readCodeStructure?.(source, references, module.settings, context)) ?? []
+      } catch {
+        return []
+      }
+    }),
+  )
   return files.flat().sort((left, right) => order.indexOf(left.file) - order.indexOf(right.file))
 }

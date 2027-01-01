@@ -1,19 +1,15 @@
-import { buildArchitectureModel, resolveParent } from '../model/architecture-model.ts'
 import { architectureElementPath } from '../../infrastructure/architecture-path.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import {
-  renderArchitectureDocument,
-  validateElementSource,
-  writeDocument,
-} from '../okf/markdown-emitter.ts'
-import { addGroup, groupContext } from './group.ts'
-import type { StructuralResult } from './curate.ts'
 import { requireText } from '../../shared/naming.ts'
-import { addRelation } from '../relationships/relation.ts'
-import { addFlow } from '../relationships/flow-authoring.ts'
-import { freeId } from '../okf/record-ids.ts'
+import { buildArchitectureModel, resolveParent } from '../model/architecture-model.ts'
 import type { ArchitectureElement } from '../model/types.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
+import { renderArchitectureDocument, validateElementSource, writeDocument } from '../okf/markdown-emitter.ts'
+import { freeId } from '../okf/record-ids.ts'
+import { addFlow } from '../relationships/flow-authoring.ts'
+import { addRelation } from '../relationships/relation.ts'
+import type { StructuralResult } from './curate.ts'
+import { addGroup, groupContext } from './group.ts'
 
 /** The declaration made by the add command or a pane on the live map. */
 export interface AddInput {
@@ -38,14 +34,20 @@ type DeclaredThing = 'actor' | 'external' | 'component'
 function requireThing(thing: string): DeclaredThing {
   if (thing === 'actor' || thing === 'external' || thing === 'component') return thing
   if (thing === 'system' || thing === 'container') {
-    throw new Error(`a scan finds each ${thing} that exists; to plan one, write it on a draft page and send it with devkit architecture draft (devkit architecture agent-instructions draft)`)
+    throw new Error(
+      `a scan finds each ${thing} that exists; to plan one, write it on a draft page and send it with devkit architecture draft (devkit architecture agent-instructions draft)`,
+    )
   }
   throw new Error('thing must be actor, external, component, flow, relation or group')
 }
 
 /** The path and the content of a declared element, which follow from its kind and its parent. */
 function declaredDocument(
-  root: string, elements: readonly ArchitectureElement[], id: string, thing: DeclaredThing, input: AddInput,
+  root: string,
+  elements: readonly ArchitectureElement[],
+  id: string,
+  thing: DeclaredThing,
+  input: AddInput,
 ): { destination: string; source: string } {
   const overview = requireText(input.overview, '--overview')
   if (input.technology !== undefined && thing !== 'external' && thing !== 'component') {
@@ -81,7 +83,10 @@ function declaredDocument(
 }
 
 /** Declares the elements, records and relationships people add to explain the architecture. */
-export function addThing(repositoryRoot: string, input: AddInput & { thing: DeclaredThing | 'relation' | 'flow' }): Promise<string>
+export function addThing(
+  repositoryRoot: string,
+  input: AddInput & { thing: DeclaredThing | 'relation' | 'flow' },
+): Promise<string>
 export function addThing(repositoryRoot: string, input: AddInput): Promise<string | StructuralResult>
 export async function addThing(repositoryRoot: string, input: AddInput): Promise<string | StructuralResult> {
   if (input.thing === 'flow') return addFlow(repositoryRoot, requireText(input.name, 'name'), input)

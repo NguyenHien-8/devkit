@@ -3,15 +3,15 @@ import { cp, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
-import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
 import { removeThing } from '../../src/features/authoring/remove.ts'
+import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
+import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { addRelation } from '../../src/features/relationships/relation.ts'
 import { storedConnections, storedRelationships } from '../../src/features/relationships/relationship-markdown.ts'
-import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 
 const paths = ['emitter.ts', 'handler.ts', 'alternate.ts', 'host.html']
 
@@ -23,8 +23,16 @@ function observation() {
     files: paths.map(file => ({ file, roots: ['app'], symbols: [] })),
     sourceUnits: [{ primary: 'emitter.ts', files: ['emitter.ts', 'host.html'] }],
     operations: paths.slice(0, 2).map(file => ({ id: file, file, name: file, position: 0 })),
-    invocations: [{ source: 'emitter.ts', targets: ['handler.ts'], unresolved: false, line: 2,
-      member: 'saved', binding: { file: 'host.html', line: 1 } }],
+    invocations: [
+      {
+        source: 'emitter.ts',
+        targets: ['handler.ts'],
+        unresolved: false,
+        line: 2,
+        member: 'saved',
+        binding: { file: 'host.html', line: 1 },
+      },
+    ],
     diagnostics: [],
   })
 }
@@ -47,16 +55,22 @@ function pairs(model: AnnotatedArchitectureModel): string[] {
 
 async function storedRowsNaming(root: string, file: string): Promise<number> {
   const records = await loadArchitecture(root)
-  const connections = storedConnections(records.documents, buildArchitectureModel(records.documents).elements, (_code, _file, message) => {
-    throw new Error(message)
-  })
+  const connections = storedConnections(
+    records.documents,
+    buildArchitectureModel(records.documents).elements,
+    (_code, _file, message) => {
+      throw new Error(message)
+    },
+  )
   return connections.filter(connection => connection.source === file || connection.target === file).length
 }
 
 async function storedSource(root: string, source: string) {
   const records = await loadArchitecture(root)
   const model = buildArchitectureModel(records.documents)
-  const rows = storedRelationships(records.documents, model.elements, (_code, _file, message) => { throw new Error(message) })
+  const rows = storedRelationships(records.documents, model.elements, (_code, _file, message) => {
+    throw new Error(message)
+  })
   return { rows: rows.filter(row => row.source === source), elements: model.elements }
 }
 
@@ -67,14 +81,19 @@ test.concurrent('a detached file keeps its relationships, gets its own component
     const survivor = ownerId(initial, 'alternate.ts')!
     const emitter = ownerId(initial, 'emitter.ts')!
     await editArchitecture(root, { id: survivor, combine: [ownerId(initial, 'handler.ts')!] })
-    await addRelation(root, { source: 'handler.ts', target: 'emitter.ts', description: 'Reports the result', technology: 'Callback' })
+    await addRelation(root, {
+      source: 'handler.ts',
+      target: 'emitter.ts',
+      description: 'Reports the result',
+      technology: 'Callback',
+    })
     const combined = await loadAnnotatedArchitecture(root)
     const authored = await storedSource(root, 'handler.ts')
     const survivorDocument = authored.elements.find(element => element.id === survivor)!.sourceFilename
     expect(authored.rows.map(row => row.document)).toEqual([survivorDocument])
     expect(pairs(combined)).toEqual([`${emitter}->${survivor}`, `${survivor}->${emitter}`].sort())
 
-    const result = await editArchitecture(root, { id: survivor, detach: ['handler.ts'] }) as StructuralResult
+    const result = (await editArchitecture(root, { id: survivor, detach: ['handler.ts'] })) as StructuralResult
     expect(result.changed).toHaveLength(1)
     expect(result.affectedIds).toEqual([survivor])
     const detached = await loadAnnotatedArchitecture(root, { reviewLinks: true })
@@ -87,22 +106,27 @@ test.concurrent('a detached file keeps its relationships, gets its own component
     expect(await storedRowsNaming(root, 'handler.ts')).toBe(2)
     expect((await storedSource(root, 'handler.ts')).rows).toEqual(authored.rows)
 
-    const bytes = await readFile(path.join(root, result.changed[0]!), 'utf8')
-    await expect(editArchitecture(root, { id: survivor, detach: ['alternate.ts', 'handler.ts'] })).rejects.toThrow('does not own')
-    await expect(editArchitecture(root, { id: survivor, detach: ['alternate.ts'], combine: [ownerId(detached, 'emitter.ts')!] }))
-      .rejects.toThrow('separate edits')
-    expect(await readFile(path.join(root, result.changed[0]!), 'utf8')).toBe(bytes)
+    const bytes = await readFile(path.join(root, result.changed[0]), 'utf8')
+    await expect(editArchitecture(root, { id: survivor, detach: ['alternate.ts', 'handler.ts'] })).rejects.toThrow(
+      'does not own',
+    )
+    await expect(
+      editArchitecture(root, { id: survivor, detach: ['alternate.ts'], combine: [ownerId(detached, 'emitter.ts')!] }),
+    ).rejects.toThrow('separate edits')
+    expect(await readFile(path.join(root, result.changed[0]), 'utf8')).toBe(bytes)
 
     await reconcileScanObservations(root, [observation()])
     const rescanned = await loadAnnotatedArchitecture(root)
     const separate = ownerId(rescanned, 'handler.ts')!
     expect(separate).not.toBe(survivor)
     const moved = await storedSource(root, 'handler.ts')
-    expect(moved.rows.map(row => row.document)).toEqual([moved.elements.find(element => element.id === separate)!.sourceFilename])
+    expect(moved.rows.map(row => row.document)).toEqual([
+      moved.elements.find(element => element.id === separate)!.sourceFilename,
+    ])
     expect(moved.rows[0]).toMatchObject({ description: 'Reports the result', technology: 'Callback', authored: true })
     const untouched = path.join(root, survivorDocument)
     const previous = await stat(untouched)
-    const relationshipsDocument = path.join(root, moved.rows[0]!.document)
+    const relationshipsDocument = path.join(root, moved.rows[0].document)
     const previousRelationship = await stat(relationshipsDocument)
     await reconcileScanObservations(root, [observation()])
     expect((await stat(untouched)).mtimeMs).toBe(previous.mtimeMs)
@@ -122,10 +146,12 @@ test.concurrent('a detached file keeps its relationships, gets its own component
     const restored = await storedSource(root, 'handler.ts')
     expect(restored.rows).toHaveLength(1)
     expect(restored.rows[0]).toMatchObject({ source: 'handler.ts', target: 'emitter.ts', authored: true })
-    expect(restored.rows[0]!.document).not.toBe(survivorDocument)
+    expect(restored.rows[0].document).not.toBe(survivorDocument)
     await removeThing(root, { id: survivor })
     expect((await storedSource(root, 'handler.ts')).rows).toEqual(restored.rows)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a source unit returns to its owner unless every file of the unit is detached', async () => {
@@ -151,7 +177,9 @@ test.concurrent('a source unit returns to its owner unless every file of the uni
     const before = await stat(filename)
     await reconcileScanObservations(root, [observation()])
     expect((await stat(filename)).mtimeMs).toBe(before.mtimeMs)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a virtual component can take source files after its document relationships are removed', async () => {
@@ -175,7 +203,9 @@ test.concurrent('a virtual component can take source files after its document re
     const after = await loadAnnotatedArchitecture(root)
     expect(ownerId(after, 'handler.ts')).toBe(id)
     expect(after.elements.find(element => element.id === id)?.origin).toBe('observed')
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('detaching the file behind a flow step is refused and writes nothing', async () => {
@@ -183,14 +213,16 @@ test.concurrent('detaching the file behind a flow step is refused and writes not
   try {
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/flows'), root, { recursive: true })
     const world = await loadAnnotatedArchitecture(root)
-    const flow = world.flows[0]!
-    const step = world.relationships.find(relationship => relationship.id === flow.steps[1]!.relationshipId)!
+    const flow = world.flows[0]
+    const step = world.relationships.find(relationship => relationship.id === flow.steps[1].relationshipId)!
     const owner = world.elements.find(element => element.id === step.target)!
     const document = path.join(root, 'groma/systems/service/containers/api/components/worker.md')
     const bytes = await readFile(document, 'utf8')
 
-    await expect(editArchitecture(root, { id: owner.id, detach: [owner.code[0]!.file] })).rejects.toThrow(flow.id)
+    await expect(editArchitecture(root, { id: owner.id, detach: [owner.code[0].file] })).rejects.toThrow(flow.id)
     expect(await readFile(document, 'utf8')).toBe(bytes)
     expect((await loadAnnotatedArchitecture(root)).flows).toHaveLength(1)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

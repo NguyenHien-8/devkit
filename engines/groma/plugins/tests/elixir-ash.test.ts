@@ -5,28 +5,58 @@ import { buildPackage as buildJavaScript } from '../../plugins/scanners/javascri
 import { httpRelationships } from '../../src/features/relationships/http-relationships.ts'
 import { blocked, endpointRows, observe, withFixture } from './elixir-fixture.ts'
 
-const domain = 'lib/desk/support.ex', ticket = 'lib/desk/support/ticket.ex'
+const domain = 'lib/desk/support.ex'
+const ticket = 'lib/desk/support/ticket.ex'
 
 test.concurrent('Ash actions are operations and code interfaces are functions of the module that hosts them', async () => {
   await withFixture('elixir-ash', { elixir: buildElixir }, async (root, { elixir }) => {
     const observation = await observe(root, elixir)
-    const actions = observation.operations!.filter(operation => operation.file === ticket && operation.name.endsWith('(action)'))
+    const actions = observation
+      .operations!.filter(operation => operation.file === ticket && operation.name.endsWith('(action)'))
       .map(operation => operation.name)
     // The names in `defaults` and each action entity; `summary/1` is a plain function, not an action.
-    expect(actions.sort()).toEqual(['destroy', 'escalate', 'open', 'read', 'update'].map(name => `Desk.Support.Ticket.${name} (action)`))
+    expect(actions.sort()).toEqual(
+      ['destroy', 'escalate', 'open', 'read', 'update'].map(name => `Desk.Support.Ticket.${name} (action)`),
+    )
 
-    const members = (declarations: CodeDeclaration[]) => declarations.map(declaration =>
-      [declaration.name, declaration.kind === 'type' ? declaration.members.map(member => [member.name, member.visibility, member.entry]) : []])
+    const members = (declarations: CodeDeclaration[]) =>
+      declarations.map(declaration => [
+        declaration.name,
+        declaration.kind === 'type'
+          ? declaration.members.map(member => [member.name, member.visibility, member.entry])
+          : [],
+      ])
     const outline = await elixir.scanner.readCodeStructure!(root, [
-      { file: domain, symbols: ['Desk.Support.open_ticket'] }, { file: ticket, symbols: [] },
+      { file: domain, symbols: ['Desk.Support.open_ticket'] },
+      { file: ticket, symbols: [] },
     ])
     expect(outline.map(file => members(file.declarations))).toEqual([
       // Defined on the domain for its Ticket resource. A `?` name and a calculation interface are not read.
-      [['Desk.Support', [['open_ticket', 'public', true], ['list_tickets', 'public', false]]]],
-      [['Desk.Support.Ticket', [['close', 'public', false], ['summary/1', 'public', false]]]],
+      [
+        [
+          'Desk.Support',
+          [
+            ['open_ticket', 'public', true],
+            ['list_tickets', 'public', false],
+          ],
+        ],
+      ],
+      [
+        [
+          'Desk.Support.Ticket',
+          [
+            ['close', 'public', false],
+            ['summary/1', 'public', false],
+          ],
+        ],
+      ],
     ])
     // An interface function is a declaration only: it has no operation of its own.
-    expect(observation.operations!.some(operation => operation.name.includes('open_ticket') || operation.name.includes('close'))).toBeFalse()
+    expect(
+      observation.operations!.some(
+        operation => operation.name.includes('open_ticket') || operation.name.includes('close'),
+      ),
+    ).toBeFalse()
   })
 }, 60000)
 
@@ -64,6 +94,8 @@ test.concurrent('a browser request derives a row to the Ash resource whose actio
     const combined = [await observe(root, scanners.elixir), await observe(root, scanners.javascript)]
     const owners = new Map(combined.flatMap(observation => observation.files.map(file => [file.file, file.file])))
     // The schema document and the route registered after the mount, under its path, stay unproven.
-    expect(httpRelationships(combined, owners).map(row => [row.source, row.target])).toEqual([['assets/js/app.js', ticket]])
+    expect(httpRelationships(combined, owners).map(row => [row.source, row.target])).toEqual([
+      ['assets/js/app.js', ticket],
+    ])
   })
 }, 60000)

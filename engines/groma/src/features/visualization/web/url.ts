@@ -1,17 +1,23 @@
-import type { ComponentChange } from '../../history/comparison.ts'
-import { tagFocusInUse, type TagFocus } from '../../authoring/tag-selection.ts'
-import { comparisonDefaultTab } from '../../history/web/comparison/details.ts'
-import type { Comparison } from '../../history/comparison.ts'
+import { type TagFocus, tagFocusInUse } from '../../authoring/tag-selection.ts'
+import type { Comparison, ComponentChange } from '../../history/comparison.ts'
 import type { GitRevision } from '../../history/revisions.ts'
-import type { AnnotatedArchitectureModel, AnnotatedElement, AnnotatedRelationship, ArchitectureGraph, C4Kind, WorkItem } from '../../model/types.ts'
-import type { FlowRef } from '../shared/flows.ts'
+import { comparisonDefaultTab } from '../../history/web/comparison/details.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  AnnotatedRelationship,
+  ArchitectureGraph,
+  C4Kind,
+  WorkItem,
+} from '../../model/types.ts'
+import { flowSelection } from '../../relationships/web/flow/state.ts'
 import { bundledThemes } from '../../settings/themes/bundled.ts'
 import { AUTO_THEME, isThemeMode, type ThemeDefinition } from '../../settings/themes/definition.ts'
-import { mapControlEntries, readMapControls, type MapControls } from './chrome/map-view.ts'
+import type { FlowRef } from '../shared/flows.ts'
+import { type MapControls, mapControlEntries, readMapControls } from './chrome/map-view.ts'
 import type { DetailsTab } from './organisms/details.ts'
-import { flowSelection } from '../../relationships/web/flow/state.ts'
-import { draftWithId, noSelection, selectArchitecture, selectedArchitecture, selectTask } from './selection.ts'
 import type { Selection } from './selection.ts'
+import { draftWithId, noSelection, selectArchitecture, selectedArchitecture, selectTask } from './selection.ts'
 
 /** What the page's query string carries, so a view opens again from its link. */
 export interface ViewState extends MapControls {
@@ -94,10 +100,7 @@ function architectureId(
   return name === 'relationship' ? relationshipFor(value, byId, world)?.id : undefined
 }
 
-function architectureSelection(
-  params: URLSearchParams,
-  world: ArchitectureGraph,
-): Selection {
+function architectureSelection(params: URLSearchParams, world: ArchitectureGraph): Selection {
   const byId = new Map(world.elements.map(element => [element.id, element]))
   let selection: Selection = noSelection
   for (const [name, value] of params) {
@@ -111,12 +114,14 @@ function architectureSelection(
 
 function activeFlows(params: URLSearchParams, world: ArchitectureGraph): FlowRef[] {
   const flows: FlowRef[] = [...new Set(params.getAll('flow'))]
-    .filter(id => world.flows.some(item => item.id === id)).map(id => ({ id }))
+    .filter(id => world.flows.some(item => item.id === id))
+    .map(id => ({ id }))
   const active = flows.at(-1)
   const flow = world.flows.find(item => item.id === active?.id)
   if (flow === undefined || active === undefined) return flows
   const requested = Number(params.get('step'))
-  const step = Number.isInteger(requested) && requested >= 1 && requested <= flow.steps.length ? requested - 1 : undefined
+  const step =
+    Number.isInteger(requested) && requested >= 1 && requested <= flow.steps.length ? requested - 1 : undefined
   if (step !== undefined) active.step = step
   return flows
 }
@@ -142,12 +147,12 @@ function sourceState(
 ): Pick<ViewState, 'file' | 'line'> {
   if (selected?.kind !== 'component') return {}
   const requestedFile = params.get('file')
-  const file = (comparison?.components[selected.id]?.files ?? selected.code).find(reference => reference.file === requestedFile)?.file
+  const file = (comparison?.components[selected.id]?.files ?? selected.code).find(
+    reference => reference.file === requestedFile,
+  )?.file
   if (file === undefined) return {}
   const requestedLine = Number(params.get('line'))
-  return Number.isInteger(requestedLine) && requestedLine > 0
-    ? { file, line: requestedLine }
-    : { file }
+  return Number.isInteger(requestedLine) && requestedLine > 0 ? { file, line: requestedLine } : { file }
 }
 
 function appendSourceState(
@@ -157,7 +162,9 @@ function appendSourceState(
   comparison?: Comparison,
 ): void {
   if (state.file === undefined || selected?.kind !== 'component') return
-  const file = (comparison?.components[selected.id]?.files ?? selected.code).find(reference => reference.file === state.file)?.file
+  const file = (comparison?.components[selected.id]?.files ?? selected.code).find(
+    reference => reference.file === state.file,
+  )?.file
   if (file === undefined) return
   pairs.push(['file', file])
   if (state.line !== undefined) pairs.push(['line', String(state.line)])
@@ -179,7 +186,7 @@ export function readTheme(
   themes: readonly ThemeDefinition[] = bundledThemes,
 ): string {
   const selected = new URLSearchParams(url.search).get('theme')
-  return isThemeMode(selected, themes) ? selected : pathTheme(url.pathname, themes) ?? defaultTheme
+  return isThemeMode(selected, themes) ? selected : (pathTheme(url.pathname, themes) ?? defaultTheme)
 }
 
 function readTab(params: URLSearchParams, file: string | undefined, change: ComponentChange | undefined): DetailsTab {
@@ -219,9 +226,10 @@ export function readView(
   const revision = revisions.find(candidate => candidate.id === params.get('revision'))?.id
   const flows = activeFlows(params, world)
   const selection = readSelection(params, world, work, flows)
-  const selected = selection.kind === 'architecture'
-    ? world.elements.find(element => element.representationId === selection.ids.at(-1))
-    : undefined
+  const selected =
+    selection.kind === 'architecture'
+      ? world.elements.find(element => element.representationId === selection.ids.at(-1))
+      : undefined
   const source = sourceState(params, selected, comparison)
   return {
     ...readMapControls(params, defaultControls),
@@ -242,7 +250,10 @@ export function readView(
 
 /** The architecture named by the link owns the pane first, then a task, then a draft, then the last checked flow. */
 function readSelection(
-  params: URLSearchParams, world: AnnotatedArchitectureModel, work: readonly WorkItem[], flows: readonly FlowRef[],
+  params: URLSearchParams,
+  world: AnnotatedArchitectureModel,
+  work: readonly WorkItem[],
+  flows: readonly FlowRef[],
 ): Selection {
   const architecture = architectureSelection(params, world)
   if (architecture.kind !== 'none') return architecture
@@ -304,9 +315,7 @@ export function writeView(
   themes: readonly ThemeDefinition[] = bundledThemes,
 ): string {
   const elements = new Map(world.elements.map(element => [element.representationId, element]))
-  const selected = state.selection.kind === 'architecture'
-    ? elements.get(state.selection.ids.at(-1) ?? '')
-    : undefined
+  const selected = state.selection.kind === 'architecture' ? elements.get(state.selection.ids.at(-1) ?? '') : undefined
   const pairs: [string, string][] = []
   if (state.revision !== undefined) pairs.push(['revision', state.revision])
   if (state.from !== undefined) pairs.push(['from', state.from])

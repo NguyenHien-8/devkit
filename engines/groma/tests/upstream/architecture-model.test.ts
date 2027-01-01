@@ -1,10 +1,10 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { test } from 'bun:test'
 
 import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
 import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { elementDocument, withRelationships, repositoryRoot } from './architecture-model-helpers.ts'
+import { elementDocument, repositoryRoot, withRelationships } from './architecture-model-helpers.ts'
 
 const validateRoot = path.join(repositoryRoot, 'test', 'fixtures', 'validate')
 
@@ -31,13 +31,15 @@ for (const { from, href } of [
       kind: 'actor',
       sourceFilename: 'groma/actors/architect.md',
     })
-    const connected = withRelationships(source, [{
+    const connected = withRelationships(source, [
+      {
         sourceHref: 'architect.md',
         href,
         label: 'Readable platform name',
         description: 'Uses the platform',
         technology: 'Browser',
-      }])
+      },
+    ])
     const target = elementDocument({
       id: 'stable-platform-id',
       kind: 'system',
@@ -46,7 +48,10 @@ for (const { from, href } of [
 
     const model = buildArchitectureModel([target, connected])
 
-    assert.deepEqual(model.relationships.map(row => [row.sourceId, row.targetId]), [['architect', 'stable-platform-id']])
+    assert.deepEqual(
+      model.relationships.map(row => [row.sourceId, row.targetId]),
+      [['architect', 'stable-platform-id']],
+    )
   })
 }
 
@@ -96,25 +101,28 @@ test.concurrent('orders equivalent unchanged trees deterministically', () => {
     sourceFilename: 'groma/actors/a.md',
   })
   const connected = withRelationships(actor, [
-      {
-        sourceHref: 'a.md',
-        href: '../systems/z/system.md',
-        description: 'Second alphabetically',
-        technology: 'Two',
-      },
-      {
-        sourceHref: 'a.md',
-        href: '../systems/b/system.md',
-        description: 'First alphabetically',
-        technology: 'One',
-      },
-    ])
+    {
+      sourceHref: 'a.md',
+      href: '../systems/z/system.md',
+      description: 'Second alphabetically',
+      technology: 'Two',
+    },
+    {
+      sourceHref: 'a.md',
+      href: '../systems/b/system.md',
+      description: 'First alphabetically',
+      technology: 'One',
+    },
+  ])
 
   const first = buildArchitectureModel([system, other, connected])
   const second = buildArchitectureModel([connected, other, system])
 
   assert.deepEqual(first, second)
-  assert.deepEqual(first.elements.map(element => element.id), ['a-actor', 'b-system', 'z-system'])
+  assert.deepEqual(
+    first.elements.map(element => element.id),
+    ['a-actor', 'b-system', 'z-system'],
+  )
   assert.deepEqual(
     first.relationships.map(relationship => relationship.targetId),
     ['b-system', 'z-system'],

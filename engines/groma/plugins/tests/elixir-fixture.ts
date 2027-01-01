@@ -3,7 +3,7 @@ import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { HttpEndpointSegment, ScanObservation, ScannerPlugin } from '@groma/scanner'
+import type { HttpEndpointSegment, ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
@@ -20,8 +20,11 @@ export interface BuiltScanner {
  * scanner package built beside it, as a repository that configures those scanners together would
  * have them. Each call owns its temporary directory and removes it afterwards.
  */
-export async function withFixture<Id extends string>(fixture: string, builds: Record<Id, (destination: string) => Promise<void>>,
-  use: (root: string, scanners: Record<Id, BuiltScanner>) => Promise<void>): Promise<void> {
+export async function withFixture<Id extends string>(
+  fixture: string,
+  builds: Record<Id, (destination: string) => Promise<void>>,
+  use: (root: string, scanners: Record<Id, BuiltScanner>) => Promise<void>,
+): Promise<void> {
   const temporary = await mkdtemp(path.join(os.tmpdir(), `groma-${fixture}-`))
   try {
     const root = path.join(temporary, 'project')
@@ -34,11 +37,14 @@ export async function withFixture<Id extends string>(fixture: string, builds: Re
       const artifact = path.join(temporary, id)
       await builds[id](artifact)
       const manifest = JSON.parse(await readFile(path.join(artifact, 'package.json'), 'utf8'))
-      const scanner = (await import(pathToFileURL(path.join(artifact, manifest.groma.scanner.entry)).href)).default as ScannerPlugin
+      const scanner = (await import(pathToFileURL(path.join(artifact, manifest.groma.scanner.entry)).href))
+        .default as ScannerPlugin
       scanners[id] = { artifact, scanner, selected: await scannerFiles(root, manifest.groma.scanner) }
     }
     await use(root, scanners)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }
 
 /** What one built scanner observes in the fixture copy. */
@@ -56,7 +62,10 @@ function segmentText(segment: HttpEndpointSegment): string {
 export function endpointRows(observation: ScanObservation): unknown[][] {
   const names = new Map(observation.operations!.map(operation => [operation.id, operation.name]))
   return observation.httpEndpoints!.map(endpoint => [
-    endpoint.order!.position, endpoint.method, `/${endpoint.path.map(segmentText).join('/')}`, names.get(endpoint.operation),
+    endpoint.order!.position,
+    endpoint.method,
+    `/${endpoint.path.map(segmentText).join('/')}`,
+    names.get(endpoint.operation),
   ])
 }
 

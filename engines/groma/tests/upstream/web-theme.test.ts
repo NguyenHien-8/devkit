@@ -1,9 +1,8 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-
-import { test } from 'bun:test'
 
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
@@ -15,7 +14,9 @@ async function loadTestWorld() {
   try {
     await cp(fixture, root, { recursive: true })
     return await loadAnnotatedArchitecture(root)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }
 
 test.concurrent('publication paths select a theme before the saved browser preference', async () => {

@@ -1,6 +1,6 @@
-import { gitEnvironment } from '../../infrastructure/git-environment.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { gitEnvironment } from '../../infrastructure/git-environment.ts'
 
 async function runGit(repositoryRoot: string, args: readonly string[]): Promise<string | undefined> {
   const child = Bun.spawn(['git', '-C', repositoryRoot, ...args], {
@@ -16,7 +16,7 @@ async function runGit(repositoryRoot: string, args: readonly string[]): Promise<
 // NUL-separated name-status records contain one path for a deletion and two for a rename.
 function* fileMoves(output: string) {
   const fields = output.split('\0')
-  for (let i = 0; i < fields.length - 1;) {
+  for (let i = 0; i < fields.length - 1; ) {
     const status = fields[i++]
     const from = fields[i++]
     const to = status?.startsWith('R') ? fields[i++] : undefined
@@ -24,16 +24,15 @@ function* fileMoves(output: string) {
   }
 }
 
-async function baseCommitsForMissingFiles(
-  repositoryRoot: string,
-  missingFiles: readonly string[],
-): Promise<string[]> {
+async function baseCommitsForMissingFiles(repositoryRoot: string, missingFiles: readonly string[]): Promise<string[]> {
   const bases = new Set<string>()
   const head = (await runGit(repositoryRoot, ['rev-parse', '--verify', 'HEAD']))?.trim()
   if (!head) return []
   bases.add(head)
   for (const file of missingFiles) {
-    const parents = (await runGit(repositoryRoot, ['log', '--diff-filter=D', '-n', '1', '--format=%P', '--', file]))?.trim()
+    const parents = (
+      await runGit(repositoryRoot, ['log', '--diff-filter=D', '-n', '1', '--format=%P', '--', file])
+    )?.trim()
     const firstParent = parents?.split(/\s+/)[0]
     if (firstParent) bases.add(firstParent)
   }
@@ -80,7 +79,16 @@ export async function detectGitFileRenames(
   const bases = await baseCommitsForMissingFiles(repositoryRoot, [...missingFiles])
   const pairs: Array<{ from: string; to: string }> = []
   for (const base of bases) {
-    const out = await runGit(repositoryRoot, ['diff', '--cached', '--relative', '--find-renames', '--diff-filter=R', '-z', '--name-status', base])
+    const out = await runGit(repositoryRoot, [
+      'diff',
+      '--cached',
+      '--relative',
+      '--find-renames',
+      '--diff-filter=R',
+      '-z',
+      '--name-status',
+      base,
+    ])
     for (const { from, to } of fileMoves(out ?? '')) {
       if (to) pairs.push({ from, to })
     }

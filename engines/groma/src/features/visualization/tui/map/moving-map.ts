@@ -5,7 +5,7 @@ import type { MapColors } from '../atoms/colors.ts'
 import { CellGrid } from './drawing/cells.ts'
 import { drawEmptyWorld } from './drawing/empty.ts'
 import { paintMorph } from './drawing/morph.ts'
-import { paintMap, type MapPicture } from './drawing/paint.ts'
+import { type MapPicture, paintMap } from './drawing/paint.ts'
 import { ZOOMS } from './zoom.ts'
 
 /** How long the way to another zoom or to a changed map takes, and the way over the same map. */
@@ -36,7 +36,8 @@ export class MovingMap {
     this.shown = next
     if (!moves || last === undefined) this.rest(next)
     else if (last.map !== next.map) this.move(next, MORPH_MS, morphBetween(last, next))
-    else if (last.camera.x !== next.camera.x || last.camera.y !== next.camera.y) this.move(next, GLIDE_MS, glideBetween(last, next))
+    else if (last.camera.x !== next.camera.x || last.camera.y !== next.camera.y)
+      this.move(next, GLIDE_MS, glideBetween(last, next))
     else this.rest(next)
   }
 

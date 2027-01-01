@@ -1,16 +1,25 @@
-import { componentReasons, comparisonDefaultTab, textChanges } from '../../src/features/history/web/comparison/details.ts'
 import { expect, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import { compareArchitecture, type SourceTexts } from '../../src/features/history/comparison.ts'
 import { filterComparisonScene } from '../../src/features/history/web/comparison/control.ts'
-import { presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
-import { NESTED_POSE } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
+import {
+  comparisonDefaultTab,
+  componentReasons,
+  textChanges,
+} from '../../src/features/history/web/comparison/details.ts'
 import { comparisonTree, nextChange } from '../../src/features/history/web/comparison/tree.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
+import { NESTED_POSE } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
+import { presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
 import { box, sheetScene, uses, worldOf } from '../support/helpers.ts'
 
-async function fixture(): Promise<{ before: AnnotatedArchitectureModel; after: AnnotatedArchitectureModel; oldSources: SourceTexts; newSources: SourceTexts }> {
+async function fixture(): Promise<{
+  before: AnnotatedArchitectureModel
+  after: AnnotatedArchitectureModel
+  oldSources: SourceTexts
+  newSources: SourceTexts
+}> {
   return JSON.parse(await readFile(new URL('../../test/fixtures/revision-comparison.json', import.meta.url), 'utf8'))
 }
 
@@ -19,12 +28,21 @@ test.concurrent('comparison retains removed context, matches stable IDs, and kee
   const inputs = JSON.stringify([before, after])
   const compared = compareArchitecture(before, after, oldSources, newSources)
   expect(Object.fromEntries(Object.entries(compared.components).map(([id, item]) => [id, item.status]))).toEqual({
-    checkout: 'modified', payment: 'unchanged', 'receipt-sender': 'removed', 'receipt-worker': 'added',
+    checkout: 'modified',
+    payment: 'unchanged',
+    'receipt-sender': 'removed',
+    'receipt-worker': 'added',
   })
-  expect(compared.components['receipt-sender']!.files).toMatchObject([{ file: 'src/receipt.ts', status: 'unchanged', additions: 0, deletions: 0 }])
-  expect(compared.components.checkout!.files).toMatchObject([{ additions: 1, deletions: 1 }])
-  expect(compared.components['receipt-worker']!.files).toMatchObject([{ status: 'added', additions: 1, deletions: 0 }])
-  expect(compared.relationships).toEqual({ 'relationship:9': 'modified', 'relationship:0': 'added', 'removed:relationship:1': 'removed' })
+  expect(compared.components['receipt-sender'].files).toMatchObject([
+    { file: 'src/receipt.ts', status: 'unchanged', additions: 0, deletions: 0 },
+  ])
+  expect(compared.components.checkout.files).toMatchObject([{ additions: 1, deletions: 1 }])
+  expect(compared.components['receipt-worker'].files).toMatchObject([{ status: 'added', additions: 1, deletions: 0 }])
+  expect(compared.relationships).toEqual({
+    'relationship:9': 'modified',
+    'relationship:0': 'added',
+    'removed:relationship:1': 'removed',
+  })
   expect(compared.world.elements.find(item => item.id === 'mail')?.children).toEqual(['receipt-sender'])
   expect(compared.world.elements.find(item => item.id === 'shop')?.children).toEqual(['api', 'mail'])
   expect(compared.components.shop).toBeUndefined()
@@ -52,34 +70,53 @@ test.concurrent('source-only and own-content changes modify only their owner; fl
   next.elements.find(item => item.id === 'checkout')!.parent = 'mail'
   const payment = next.elements.find(item => item.id === 'payment')!
   payment.codeLines = 999
-  payment.code[0]!.dependencies = 15
+  payment.code[0].dependencies = 15
   next.flows = [{ id: 'purchase', title: 'Buy', overview: '', sourceFilename: 'flow.md', steps: [] }]
-  const comparison = compareArchitecture(before, next, oldSources, { ...oldSources, 'src/receipt.ts': 'new implementation' })
-  expect(comparison.components.checkout!.status).toBe('modified')
-  expect(comparison.components.payment!.status).toBe('unchanged')
-  expect(comparison.components['receipt-sender']!.status).toBe('modified')
+  const comparison = compareArchitecture(before, next, oldSources, {
+    ...oldSources,
+    'src/receipt.ts': 'new implementation',
+  })
+  expect(comparison.components.checkout.status).toBe('modified')
+  expect(comparison.components.payment.status).toBe('unchanged')
+  expect(comparison.components['receipt-sender'].status).toBe('modified')
   expect(comparison.world.flows).toBe(next.flows)
-  expect(Object.values(comparison.components).some(item => item.status === 'added' || item.status === 'removed')).toBe(false)
+  expect(Object.values(comparison.components).some(item => item.status === 'added' || item.status === 'removed')).toBe(
+    false,
+  )
 })
 
 test.concurrent('an id that changes kind keeps both elements, so both comparison directions place everything', () => {
   // `export` is a component in the older world and a container holding revision-control in the newer one.
   const unit = { x: 0, y: 0, width: 1, height: 1 }
-  const older = worldOf([
-    box('shop', 'system', unit), box('web', 'container', unit, { parent: 'observed:shop' }),
-    box('export', 'component', unit, { parent: 'observed:web' }), box('developer', 'actor', unit),
-  ], [uses('uses-export', 'developer', 'export')])
-  const newer = worldOf([
-    box('shop', 'system', unit), box('export', 'container', unit, { parent: 'observed:shop' }),
-    box('revision-control', 'component', unit, { parent: 'observed:export' }), box('developer', 'actor', unit),
-  ], [uses('uses-revision-control', 'developer', 'revision-control')])
-  for (const [before, after] of [[older, newer], [newer, older]] as const) {
+  const older = worldOf(
+    [
+      box('shop', 'system', unit),
+      box('web', 'container', unit, { parent: 'observed:shop' }),
+      box('export', 'component', unit, { parent: 'observed:web' }),
+      box('developer', 'actor', unit),
+    ],
+    [uses('uses-export', 'developer', 'export')],
+  )
+  const newer = worldOf(
+    [
+      box('shop', 'system', unit),
+      box('export', 'container', unit, { parent: 'observed:shop' }),
+      box('revision-control', 'component', unit, { parent: 'observed:export' }),
+      box('developer', 'actor', unit),
+    ],
+    [uses('uses-revision-control', 'developer', 'revision-control')],
+  )
+  for (const [before, after] of [
+    [older, newer],
+    [newer, older],
+  ] as const) {
     const scene = sheetScene(compareArchitecture(before, after, {}, {}).world)
     const placed = [...scene.buildings, ...scene.slabs].map(item => item.representationId)
-    expect(placed).toEqual(expect.arrayContaining(['observed:revision-control', 'observed:export', 'removed:observed:export']))
+    expect(placed).toEqual(
+      expect.arrayContaining(['observed:revision-control', 'observed:export', 'removed:observed:export']),
+    )
   }
 })
-
 
 test.concurrent('comparison hierarchy includes changed paths and independent relationships, with counts owned by ancestors', async () => {
   const { before, after, oldSources, newSources } = await fixture()
@@ -95,7 +132,6 @@ test.concurrent('comparison hierarchy includes changed paths and independent rel
   const empty = compareArchitecture(after, after, newSources, newSources)
   expect(comparisonTree(empty.world, { ...empty, from: null }).order).toEqual([])
 })
-
 
 test.concurrent('comparison filters share list counts and navigation while removing only deleted map context', async () => {
   const { before, after, oldSources, newSources } = await fixture()
@@ -119,7 +155,6 @@ test.concurrent('comparison filters share list counts and navigation while remov
   expect(filtered.bounds).toBe(scene.bounds)
   expect(scene).toEqual(original)
 })
-
 
 test.concurrent('comparison details explain owned changes and respect explicit tabs for source-only changes', async () => {
   const { before, after, oldSources, newSources } = await fixture()
@@ -150,9 +185,17 @@ test.concurrent('a removed component keeps the zone of a group the destination n
 })
 
 test.concurrent('prose presentation separates replacements and keeps large rewrites readable', () => {
-  expect(textChanges('Writes', 'Packages').parts.map(part => part.value).join('')).toBe('Writes Packages')
-  expect(textChanges('This service writes the current order.', 'This service reads the current order.').mode).toBe('words')
-  expect(textChanges('The queue stores pending email.', 'Payment requests go directly to the provider.').mode).toBe('rewrite')
+  expect(
+    textChanges('Writes', 'Packages')
+      .parts.map(part => part.value)
+      .join(''),
+  ).toBe('Writes Packages')
+  expect(textChanges('This service writes the current order.', 'This service reads the current order.').mode).toBe(
+    'words',
+  )
+  expect(textChanges('The queue stores pending email.', 'Payment requests go directly to the provider.').mode).toBe(
+    'rewrite',
+  )
   expect(textChanges('', 'New explanation').mode).toBe('added')
   expect(textChanges('Old explanation', '').mode).toBe('removed')
 })

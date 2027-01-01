@@ -1,7 +1,8 @@
 import { crossingRouteIdsFor, routesCross, sharedPathMeasure } from './checks.ts'
 import { BEND } from './costs.ts'
-import { EPSILON, visibleObstacle, type Endpoint, type FlatRoute, type Point } from './geometry.ts'
-import { BUNDLE_SPACING, ROUTE_CLEARANCE, portStretch } from './space.ts'
+import { type Endpoint, EPSILON, type FlatRoute, type Point, visibleObstacle } from './geometry.ts'
+import { BUNDLE_SPACING, portStretch, ROUTE_CLEARANCE } from './space.ts'
+
 interface RouteEndRun {
   route: FlatRoute
   indices: number[]
@@ -14,7 +15,8 @@ interface RouteEndRun {
 
 function routeEndRun(route: FlatRoute, fromStart: boolean): RouteEndRun | undefined {
   const indices = Array.from({ length: route.points.length }, (_, index) =>
-    fromStart ? index : route.points.length - 1 - index)
+    fromStart ? index : route.points.length - 1 - index,
+  )
   const end = route.points[indices[0]!]!
   const next = route.points[indices[1]!]!
   const slotAxis = Math.abs(next.y - end.y) > EPSILON ? 'x' : 'y'
@@ -44,24 +46,33 @@ function endDirection(end: RouteEndRun): number {
 function wallSpan(endpoint: Endpoint, end: RouteEndRun): [number, number] {
   const polygon = visibleObstacle(endpoint)
   const direction = endDirection(end)
-  const edge = end.slotAxis === 'x'
-    ? direction < 0 ? [polygon[0]!, polygon[1]!] : [polygon[3]!, polygon[4]!]
-    : direction < 0 ? [polygon[5]!, polygon[0]!] : [polygon[2]!, polygon[3]!]
+  const edge =
+    end.slotAxis === 'x'
+      ? direction < 0
+        ? [polygon[0]!, polygon[1]!]
+        : [polygon[3]!, polygon[4]!]
+      : direction < 0
+        ? [polygon[5]!, polygon[0]!]
+        : [polygon[2]!, polygon[3]!]
   const values = edge.map(point => point[end.slotAxis])
   return portStretch(Math.min(...values), Math.max(...values))
 }
 
-function facingRoutePoints(
-  endpoints: ReadonlyMap<string, Endpoint>,
-  route: FlatRoute,
-): Point[] | undefined {
+function facingRoutePoints(endpoints: ReadonlyMap<string, Endpoint>, route: FlatRoute): Point[] | undefined {
   if (route.points.length !== 4) return undefined
   const source = routeEndRun(route, true)
   const target = routeEndRun(route, false)
   const sourceEndpoint = endpoints.get(route.source)
   const targetEndpoint = endpoints.get(route.target)
-  if (!source || !target || sourceEndpoint?.kind !== 'building' || targetEndpoint?.kind !== 'building'
-    || source.slotAxis !== target.slotAxis || endDirection(source) !== -endDirection(target)) return undefined
+  if (
+    !source ||
+    !target ||
+    sourceEndpoint?.kind !== 'building' ||
+    targetEndpoint?.kind !== 'building' ||
+    source.slotAxis !== target.slotAxis ||
+    endDirection(source) !== -endDirection(target)
+  )
+    return undefined
   const runAxis = source.slotAxis === 'x' ? 'y' : 'x'
   const start = route.points[0]!
   const finish = route.points.at(-1)!
@@ -82,13 +93,13 @@ function fanKey(endpointId: string, end: RouteEndRun): string {
   return `${endpointId}\0${end.slotAxis}\0${endDirection(end)}`
 }
 
-function buildingFans(
-  endpoints: ReadonlyMap<string, Endpoint>,
-  routes: FlatRoute[],
-): Map<string, RouteEndRun[]> {
+function buildingFans(endpoints: ReadonlyMap<string, Endpoint>, routes: FlatRoute[]): Map<string, RouteEndRun[]> {
   const groups = new Map<string, RouteEndRun[]>()
   for (const route of routes) {
-    for (const [endpointId, fromStart] of [[route.source, true], [route.target, false]] as const) {
+    for (const [endpointId, fromStart] of [
+      [route.source, true],
+      [route.target, false],
+    ] as const) {
       if (endpoints.get(endpointId)?.kind !== 'building') continue
       const end = routeEndRun(route, fromStart)
       if (!end || end.turn === 0) continue
@@ -126,7 +137,11 @@ function fanCrossings(group: readonly RouteEndRun[]): number {
   return crossings
 }
 
-function safeRoutes(endpoints: ReadonlyMap<string, Endpoint>, routes: readonly FlatRoute[], changed: readonly FlatRoute[]): boolean {
+function safeRoutes(
+  endpoints: ReadonlyMap<string, Endpoint>,
+  routes: readonly FlatRoute[],
+  changed: readonly FlatRoute[],
+): boolean {
   if (crossingRouteIdsFor(endpoints)(changed).length > 0) return false
   const routeIds = new Set(changed.map(route => route.id))
   return sharedPathMeasure(routes, routeIds)(changed) <= EPSILON
@@ -136,7 +151,11 @@ function safeRoutes(endpoints: ReadonlyMap<string, Endpoint>, routes: readonly F
  * Whether routes changed from `before` to `after` run closer than the bundle spacing to other routes along no more length
  * than before, so a finishing pass never undoes the spacing nudging gave the bundles.
  */
-function keepsSpacing(routes: readonly FlatRoute[], before: readonly FlatRoute[], after: readonly FlatRoute[]): boolean {
+function keepsSpacing(
+  routes: readonly FlatRoute[],
+  before: readonly FlatRoute[],
+  after: readonly FlatRoute[],
+): boolean {
   const near = sharedPathMeasure(routes, new Set(after.map(route => route.id)), BUNDLE_SPACING)
   return near(after) <= near(before) + EPSILON
 }
@@ -145,53 +164,52 @@ function routeCrossings(route: FlatRoute, routes: readonly FlatRoute[]): number 
   return routes.filter(other => other.id !== route.id && routesCross(route, other)).length
 }
 
-export function alignFacingRoutes(
-  endpoints: ReadonlyMap<string, Endpoint>,
-  routes: FlatRoute[],
-): void {
+export function alignFacingRoutes(endpoints: ReadonlyMap<string, Endpoint>, routes: FlatRoute[]): void {
   for (const route of routes) {
     const points = facingRoutePoints(endpoints, route)
     if (!points) continue
     const candidate = { ...route, points }
-    const changed = routes.map(other => other.id === route.id ? candidate : other)
-    if (routeCrossings(candidate, changed) <= routeCrossings(route, routes) && safeRoutes(endpoints, changed, [candidate])
-      && keepsSpacing(routes, [route], [candidate])) {
+    const changed = routes.map(other => (other.id === route.id ? candidate : other))
+    if (
+      routeCrossings(candidate, changed) <= routeCrossings(route, routes) &&
+      safeRoutes(endpoints, changed, [candidate]) &&
+      keepsSpacing(routes, [route], [candidate])
+    ) {
       route.points = points
     }
   }
 }
 
-function improveFan(
-  endpoints: ReadonlyMap<string, Endpoint>,
-  routes: FlatRoute[],
-  group: RouteEndRun[],
-): void {
+function improveFan(endpoints: ReadonlyMap<string, Endpoint>, routes: FlatRoute[], group: RouteEndRun[]): void {
   const before = fanCrossings(group)
   if (before === 0) return
   const originals = new Map(group.map(end => [end.route, end.route.points.map(point => ({ ...point }))]))
   orderFan(group)
   const changed = [...originals.keys()]
   const unchanged = [...originals].map(([route, points]) => ({ ...route, points }))
-  if (fanCrossings(group) < before && safeRoutes(endpoints, routes, changed) && keepsSpacing(routes, unchanged, changed)) return
+  if (
+    fanCrossings(group) < before &&
+    safeRoutes(endpoints, routes, changed) &&
+    keepsSpacing(routes, unchanged, changed)
+  )
+    return
   for (const [route, points] of originals) route.points = points
 }
 
 /** Orders equivalent pins so nested routes fan out instead of crossing beside their shared building. */
-export function orderBuildingFans(
-  endpoints: ReadonlyMap<string, Endpoint>,
-  routes: FlatRoute[],
-): void {
+export function orderBuildingFans(endpoints: ReadonlyMap<string, Endpoint>, routes: FlatRoute[]): void {
   for (const group of buildingFans(endpoints, routes).values()) improveFan(endpoints, routes, group)
 }
-
 
 function same(a: Point, b: Point): boolean {
   return Math.abs(a.x - b.x) < EPSILON && Math.abs(a.y - b.y) < EPSILON
 }
 
 function collinear(a: Point, b: Point, c: Point): boolean {
-  return Math.abs(a.x - b.x) < EPSILON && Math.abs(b.x - c.x) < EPSILON
-    || Math.abs(a.y - b.y) < EPSILON && Math.abs(b.y - c.y) < EPSILON
+  return (
+    (Math.abs(a.x - b.x) < EPSILON && Math.abs(b.x - c.x) < EPSILON) ||
+    (Math.abs(a.y - b.y) < EPSILON && Math.abs(b.y - c.y) < EPSILON)
+  )
 }
 
 export function compactPath(points: readonly Point[]): Point[] {
@@ -208,8 +226,7 @@ export function compactPath(points: readonly Point[]): Point[] {
 function routeCost(points: readonly Point[]): number {
   let cost = (points.length - 2) * BEND
   for (let index = 1; index < points.length; index += 1) {
-    cost += Math.abs(points[index]!.x - points[index - 1]!.x)
-      + Math.abs(points[index]!.y - points[index - 1]!.y)
+    cost += Math.abs(points[index]!.x - points[index - 1]!.x) + Math.abs(points[index]!.y - points[index - 1]!.y)
   }
   return cost
 }
@@ -226,19 +243,26 @@ interface Wall {
 function walls(endpoint: Endpoint | undefined): Wall[] {
   if (endpoint?.kind !== 'building') return []
   const polygon = visibleObstacle(endpoint)
-  return ([
-    [polygon[0]!, polygon[1]!, 'x', 'y', -1],
-    [polygon[2]!, polygon[3]!, 'y', 'x', 1],
-    [polygon[3]!, polygon[4]!, 'x', 'y', 1],
-    [polygon[5]!, polygon[0]!, 'y', 'x', -1],
-  ] as const).map(([from, to, along, run, sign]) => {
-    const [lower, upper] = portStretch(Math.min(from[along], to[along]), Math.max(from[along], to[along]))
-    return {
-      along, run, sign,
-      position: from[run],
-      lower, upper,
-    }
-  }).filter(wall => wall.lower <= wall.upper)
+  return (
+    [
+      [polygon[0]!, polygon[1]!, 'x', 'y', -1],
+      [polygon[2]!, polygon[3]!, 'y', 'x', 1],
+      [polygon[3]!, polygon[4]!, 'x', 'y', 1],
+      [polygon[5]!, polygon[0]!, 'y', 'x', -1],
+    ] as const
+  )
+    .map(([from, to, along, run, sign]) => {
+      const [lower, upper] = portStretch(Math.min(from[along], to[along]), Math.max(from[along], to[along]))
+      return {
+        along,
+        run,
+        sign,
+        position: from[run],
+        lower,
+        upper,
+      }
+    })
+    .filter(wall => wall.lower <= wall.upper)
 }
 
 function wallPoint(wall: Wall, coordinate: number): Point {
@@ -292,7 +316,7 @@ export function shortenEnds(endpoints: ReadonlyMap<string, Endpoint>, routes: Fl
     for (const fromStart of [true, false]) {
       const points = fromStart ? route.points : [...route.points].reverse()
       const endpoint = endpoints.get(fromStart ? route.source : route.target)
-      const candidates = endShortcuts(points, endpoint).map(path => fromStart ? path : path.reverse())
+      const candidates = endShortcuts(points, endpoint).map(path => (fromStart ? path : path.reverse()))
       acceptShortest(endpoints, routes, route, candidates)
     }
   }
@@ -303,8 +327,11 @@ function directShortcut(source: Wall, target: Wall): Point[] | undefined {
   const start = wallPoint(source, target.position)
   const end = wallPoint(target, source.position)
   const bend = { ...start, [source.run]: end[source.run] }
-  if ((bend[source.run] - start[source.run]) * source.sign < ROUTE_CLEARANCE
-    || (bend[source.along] - end[source.along]) * target.sign < ROUTE_CLEARANCE) return undefined
+  if (
+    (bend[source.run] - start[source.run]) * source.sign < ROUTE_CLEARANCE ||
+    (bend[source.along] - end[source.along]) * target.sign < ROUTE_CLEARANCE
+  )
+    return undefined
   return [start, bend, end]
 }
 

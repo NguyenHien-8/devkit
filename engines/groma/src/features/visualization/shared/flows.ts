@@ -1,5 +1,5 @@
-import { ancestorIds, parentOfElements } from './relationship-text.ts'
 import type { ArchitectureFlow, ArchitectureGraph } from '../../model/types.ts'
+import { ancestorIds, parentOfElements } from './relationship-text.ts'
 
 /** One authored scenario, optionally focused on its zero-based step. */
 export interface FlowRef {
@@ -9,15 +9,20 @@ export interface FlowRef {
 
 export function flowRouteIds(flow: FlowRef | undefined, world: ArchitectureGraph): Set<string> {
   const steps = world.flows.find(item => item.id === flow?.id)?.steps ?? []
-  return new Set((flow?.step === undefined ? steps : steps.slice(flow.step, flow.step + 1)).map(step => step.relationshipId))
+  return new Set(
+    (flow?.step === undefined ? steps : steps.slice(flow.step, flow.step + 1)).map(step => step.relationshipId),
+  )
 }
 
 /** Membership includes the visible ancestors of the exact authored endpoints. */
 export function elementOnPath(elementId: string, pathIds: ReadonlySet<string>, world: ArchitectureGraph): boolean {
   const parentOf = parentOfElements(world.elements)
-  return world.relationships.some(relationship => pathIds.has(relationship.id)
-    && (ancestorIds(relationship.source, parentOf).includes(elementId)
-      || ancestorIds(relationship.target, parentOf).includes(elementId)))
+  return world.relationships.some(
+    relationship =>
+      pathIds.has(relationship.id) &&
+      (ancestorIds(relationship.source, parentOf).includes(elementId) ||
+        ancestorIds(relationship.target, parentOf).includes(elementId)),
+  )
 }
 
 export function flowsThrough(elementId: string, world: ArchitectureGraph): ArchitectureFlow[] {

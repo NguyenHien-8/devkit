@@ -1,11 +1,31 @@
 import { expect, test } from 'bun:test'
 import { subsetByTags } from '../../src/features/authoring/tag-selection.ts'
-import type { AnnotatedArchitectureModel, AnnotatedElement, AnnotatedRelationship, C4Kind } from '../../src/features/model/types.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  AnnotatedRelationship,
+  C4Kind,
+} from '../../src/features/model/types.ts'
 
-function element(id: string, kind: C4Kind, parent: string | null, children: string[], tags?: string[]): AnnotatedElement {
+function element(
+  id: string,
+  kind: C4Kind,
+  parent: string | null,
+  children: string[],
+  tags?: string[],
+): AnnotatedElement {
   return {
-    representationId: id, id, kind, title: id, overview: '', parent, children, external: false, code: [],
-    origin: 'observed', ...(tags === undefined ? {} : { tags }),
+    representationId: id,
+    id,
+    kind,
+    title: id,
+    overview: '',
+    parent,
+    children,
+    external: false,
+    code: [],
+    origin: 'observed',
+    ...(tags === undefined ? {} : { tags }),
   }
 }
 
@@ -31,10 +51,22 @@ function shop(): AnnotatedArchitectureModel {
     ],
     relationships: [relationship('orders', 'billing'), relationship('cart', 'orders')],
     flows: [
-      { id: 'pay', title: 'Pay', overview: '', sourceFilename: '', tags: ['internal'],
-        steps: [{ relationshipId: 'orders>billing', source: 'orders', target: 'billing', action: '' }] },
-      { id: 'buy', title: 'Buy', overview: '', sourceFilename: '', tags: ['purchase'],
-        steps: [{ relationshipId: 'cart>orders', source: 'cart', target: 'orders', action: '' }] },
+      {
+        id: 'pay',
+        title: 'Pay',
+        overview: '',
+        sourceFilename: '',
+        tags: ['internal'],
+        steps: [{ relationshipId: 'orders>billing', source: 'orders', target: 'billing', action: '' }],
+      },
+      {
+        id: 'buy',
+        title: 'Buy',
+        overview: '',
+        sourceFilename: '',
+        tags: ['purchase'],
+        steps: [{ relationshipId: 'cart>orders', source: 'cart', target: 'orders', action: '' }],
+      },
     ],
   }
 }

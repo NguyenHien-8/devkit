@@ -39,7 +39,11 @@ const OFFERED = 8
  * The chips the field shows, each with the number of records that will carry its tag: a carried tag keeps
  * its count until it is given to all records or taken from all. A count below `recordCount` is a partial chip.
  */
-function chipCounts(carried: ReadonlyMap<string, number>, recordCount: number, pending: PendingTags): Map<string, number> {
+function chipCounts(
+  carried: ReadonlyMap<string, number>,
+  recordCount: number,
+  pending: PendingTags,
+): Map<string, number> {
   const counts = new Map(carried)
   for (const tag of pending.removed) counts.delete(tag)
   for (const tag of pending.added) counts.set(tag, recordCount)
@@ -179,7 +183,9 @@ export function tagsField({ label, carried, recordCount, suggestions }: TagsFiel
   }
 
   // A click anywhere in the box types into it, as in any input.
-  box.addEventListener('click', event => { if (event.target === box) typing.focus() })
+  box.addEventListener('click', event => {
+    if (event.target === box) typing.focus()
+  })
   typing.addEventListener('input', () => {
     // Pasted or typed commas end a tag each; the text after the last comma stays in the field.
     const comma = typing.value.lastIndexOf(',')

@@ -7,7 +7,8 @@
  * and `align` as `[sectalign 16]` followed by a `times` line, so none is the first word of a line.
  * The list repeats the keyword table in NASM's asm/tokhash.c; build.ts rejects a NASM source that differs.
  */
-export const reservedWords: ReadonlySet<string> = new Set(`
+export const reservedWords: ReadonlySet<string> = new Set(
+  `
 ? __?bfloat16?__ __?float128h?__ __?float128l?__ __?float16?__ __?float32?__ __?float64?__ __?float80e?__
 __?float80m?__ __?float8?__ __?ilog2c?__ __?ilog2e?__ __?ilog2f?__ __?ilog2w?__ __?infinity?__ __?masm_flat?__
 __?masm_ptr?__ __?nan?__ __?qnan?__ __?snan?__ __?utf16?__ __?utf16be?__ __?utf16le?__ __?utf32?__ __?utf32be?__
@@ -235,4 +236,7 @@ xsaves xsaves64 xsetbv xsha1 xsha256 xstore xsusldtrk xtest ymm0 ymm1 ymm10 ymm1
 ymm17 ymm18 ymm19 ymm2 ymm20 ymm21 ymm22 ymm23 ymm24 ymm25 ymm26 ymm27 ymm28 ymm29 ymm3 ymm30 ymm31 ymm4 ymm5 ymm6
 ymm7 ymm8 ymm9 yword zmm0 zmm1 zmm10 zmm11 zmm12 zmm13 zmm14 zmm15 zmm16 zmm17 zmm18 zmm19 zmm2 zmm20 zmm21 zmm22
 zmm23 zmm24 zmm25 zmm26 zmm27 zmm28 zmm29 zmm3 zmm30 zmm31 zmm4 zmm5 zmm6 zmm7 zmm8 zmm9 zword
-`.trim().split(/\s+/))
+`
+    .trim()
+    .split(/\s+/),
+)

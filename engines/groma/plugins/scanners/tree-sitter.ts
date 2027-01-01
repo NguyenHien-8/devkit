@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { Language, Parser, type Node } from 'web-tree-sitter'
+import { Language, type Node, Parser } from 'web-tree-sitter'
 
 // File imports are absolute during development and relative to the scanner entry after bundling.
 export function lazyLanguage(moduleUrl: string, runtime: string, grammar: string) {
@@ -10,7 +10,7 @@ export function lazyLanguage(moduleUrl: string, runtime: string, grammar: string
     await Parser.init({ wasmBinary: await asset(runtime) })
     return Language.load(await asset(grammar))
   }
-  return () => language ??= load()
+  return () => (language ??= load())
 }
 
 function syntaxError(node: Node): Node | undefined {
@@ -38,7 +38,11 @@ export function sourceParser(id: string, load: () => Promise<Language>, message:
           throw new Error(`${id}: ${file}:${row + 1}:${column + 1}: ${message}`)
         }
         return inspect(tree.rootNode)
-      } finally { tree.delete() }
-    } finally { parser.delete() }
+      } finally {
+        tree.delete()
+      }
+    } finally {
+      parser.delete()
+    }
   }
 }

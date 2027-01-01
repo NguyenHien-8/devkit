@@ -1,11 +1,7 @@
-import { isBetween, type Ends } from '../../edit.ts'
-import { plannedFlowId } from '../../graph.ts'
-import { isOnlySurface } from '../../names.ts'
-import { draftState } from '../../progress.ts'
 import type { AnnotatedArchitectureModel, ArchitectureDraft, DraftConnection, DraftFlow } from '../../../model/types.ts'
+import { createFlowList } from '../../../relationships/web/flow/list.ts'
 import type { FlowRef } from '../../../visualization/shared/flows.ts'
 import { node, paintPaneTitle, paragraph } from '../../../visualization/web/atoms/text.ts'
-import { createFlowList } from '../../../relationships/web/flow/list.ts'
 import { markdownBlock } from '../../../visualization/web/markdown/render-markdown.ts'
 import { approveEntries } from '../../../visualization/web/organisms/commands.ts'
 import { repositoryRow } from '../../../visualization/web/organisms/record-rows.ts'
@@ -13,9 +9,13 @@ import { replaceTreeChildren } from '../../../visualization/web/organisms/sideba
 import { sectionHeading } from '../../../visualization/web/organisms/sidebar-section.ts'
 import { isWriteViewOpen, paintWriteEntries } from '../../../visualization/web/organisms/write-view.ts'
 import type { DraftWrites } from '../../../visualization/web/organisms/writes.ts'
+import { type Ends, isBetween } from '../../edit.ts'
+import { plannedFlowId } from '../../graph.ts'
+import { isOnlySurface } from '../../names.ts'
+import { draftState } from '../../progress.ts'
 import { draftMiniature } from './miniature.ts'
 import { draftTree } from './parts-tree.ts'
-import { paintDraftTree, toggle, type Toggled } from './tree.ts'
+import { paintDraftTree, type Toggled, toggle } from './tree.ts'
 
 /** The pane of a part lists its connections, so a draft starts with all of them open only while they are few. */
 const FEW_CONNECTIONS = 8
@@ -36,7 +36,7 @@ function stateLine(draft: ArchitectureDraft, world: AnnotatedArchitectureModel):
 
 /** The names of the parts that are gone. They have no record any more, so nothing can be selected. */
 function goneRows({ parts }: ArchitectureDraft): HTMLElement[] {
-  return parts.flatMap(part => part.state === 'gone' ? [node('div', part.title, 'gone')] : [])
+  return parts.flatMap(part => (part.state === 'gone' ? [node('div', part.title, 'gone')] : []))
 }
 
 export function endsText({ source, target }: Ends, { elements }: AnnotatedArchitectureModel): string {
@@ -45,7 +45,11 @@ export function endsText({ source, target }: Ends, { elements }: AnnotatedArchit
 }
 
 /** One connection as a sentence. A click selects it on the map, while the map draws it. */
-function connectionRow(connection: DraftConnection, world: AnnotatedArchitectureModel, onSelect: (id: string) => void): HTMLElement {
+function connectionRow(
+  connection: DraftConnection,
+  world: AnnotatedArchitectureModel,
+  onSelect: (id: string) => void,
+): HTMLElement {
   const { description } = connection
   const relationship = world.relationships.find(isBetween(connection))
   const row = node('button', '', 'draft-row')
@@ -81,13 +85,24 @@ export function createDraftPane() {
     const paint = (): void => {
       const isOpen = startsOpen !== toggledSections.has(name)
       list.hidden = !isOpen
-      replaceTreeChildren(host, sectionHeading(`${name} (${count})`, isOpen, () => { toggle(toggledSections, name); paint() }), list)
+      replaceTreeChildren(
+        host,
+        sectionHeading(`${name} (${count})`, isOpen, () => {
+          toggle(toggledSections, name)
+          paint()
+        }),
+        list,
+      )
     }
     paint()
     return host
   }
 
-  function partsSection(draft: ArchitectureDraft, world: AnnotatedArchitectureModel, onSelect: (id: string) => void): HTMLElement[] {
+  function partsSection(
+    draft: ArchitectureDraft,
+    world: AnnotatedArchitectureModel,
+    onSelect: (id: string) => void,
+  ): HTMLElement[] {
     const count = draft.parts.filter(part => !isOnlySurface(part)).length
     if (count === 0) return []
     const tree = node('div', '', 'draft-tree')
@@ -95,21 +110,34 @@ export function createDraftPane() {
     return [section('Parts', count, true, [tree, ...goneRows(draft)])]
   }
 
-  function connectionsSection({ connections }: ArchitectureDraft, world: AnnotatedArchitectureModel, onSelect: (id: string) => void): HTMLElement[] {
+  function connectionsSection(
+    { connections }: ArchitectureDraft,
+    world: AnnotatedArchitectureModel,
+    onSelect: (id: string) => void,
+  ): HTMLElement[] {
     if (connections.length === 0) return []
     const rows = connections.map(connection => connectionRow(connection, world, onSelect))
     return [section('Connections', rows.length, rows.length <= FEW_CONNECTIONS, rows)]
   }
 
-  function flowsSections(draft: ArchitectureDraft, world: AnnotatedArchitectureModel, { activeFlows, onToggleFlow }: DraftReading): HTMLElement[] {
-    const storedFlow = ({ title }: DraftFlow) => world.flows.find(flow => flow.draft === undefined && flow.id === plannedFlowId(draft, title))
+  function flowsSections(
+    draft: ArchitectureDraft,
+    world: AnnotatedArchitectureModel,
+    { activeFlows, onToggleFlow }: DraftReading,
+  ): HTMLElement[] {
+    const storedFlow = ({ title }: DraftFlow) =>
+      world.flows.find(flow => flow.draft === undefined && flow.id === plannedFlowId(draft, title))
     const planned = world.flows.filter(flow => flow.draft === draft.id)
     const stored = draft.flows.flatMap(flow => storedFlow(flow) ?? [])
     const visibleFlows = [...planned, ...stored].map(({ id, title }) => ({ flow: { id }, title }))
     const drawn = node('div')
     flowList.paint(drawn, world, activeFlows, onToggleFlow, { title: 'Flows', visibleFlows })
-    const undrawn = draft.flows.filter(flow => storedFlow(flow) === undefined).flatMap(flow => undrawnFlowRow(flow, world))
-    return undrawn.length === 0 ? [drawn] : [drawn, section('Flows without a connection', undrawn.length, true, undrawn)]
+    const undrawn = draft.flows
+      .filter(flow => storedFlow(flow) === undefined)
+      .flatMap(flow => undrawnFlowRow(flow, world))
+    return undrawn.length === 0
+      ? [drawn]
+      : [drawn, section('Flows without a connection', undrawn.length, true, undrawn)]
   }
 
   /** Everything that a draft holds, below what it is for. */
@@ -121,7 +149,7 @@ export function createDraftPane() {
     draftId = draft.id
     return [
       stateLine(draft, world),
-      ...draft.problem === undefined ? [] : [paragraph('draft-problem', draft.problem)],
+      ...(draft.problem === undefined ? [] : [paragraph('draft-problem', draft.problem)]),
       ...partsSection(draft, world, reading.onSelect),
       ...connectionsSection(draft, world, reading.onSelect),
       ...flowsSections(draft, world, reading),
@@ -131,17 +159,27 @@ export function createDraftPane() {
   return {
     contents,
     /** With `writes`, the pane offers Approve while the draft waits for it. An open approval stays across repaints. */
-    paint(host: HTMLElement, draft: ArchitectureDraft, world: AnnotatedArchitectureModel, reading: DraftReading, writes: DraftWrites | undefined): void {
+    paint(
+      host: HTMLElement,
+      draft: ArchitectureDraft,
+      world: AnnotatedArchitectureModel,
+      reading: DraftReading,
+      writes: DraftWrites | undefined,
+    ): void {
       if (writes !== undefined && isWriteViewOpen(host, draft.id)) return
       host.querySelector('.meta')!.textContent = 'Draft'
       paintPaneTitle(host.querySelector('h1')!, draft.title)
       host.querySelector('.tabs')!.replaceChildren()
       const { projectKey, projectTitle, domainTitle } = draft.project ?? {}
-      host.querySelector('.body')!.replaceChildren(
-        ...projectKey === undefined || projectTitle === undefined ? [] : [repositoryRow(projectKey, projectTitle, domainTitle)],
-        ...draft.outcome === '' ? [] : [markdownBlock(draft.outcome)],
-        ...contents(draft, world, reading),
-      )
+      host
+        .querySelector('.body')!
+        .replaceChildren(
+          ...(projectKey === undefined || projectTitle === undefined
+            ? []
+            : [repositoryRow(projectKey, projectTitle, domainTitle)]),
+          ...(draft.outcome === '' ? [] : [markdownBlock(draft.outcome)]),
+          ...contents(draft, world, reading),
+        )
       if (writes !== undefined) paintWriteEntries(host, draft.id, approveEntries(draft, writes), writes.onRead)
     },
   }

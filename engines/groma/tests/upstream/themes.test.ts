@@ -3,13 +3,13 @@ import { existsSync } from 'node:fs'
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { createProjectSite } from '../../src/features/export/web/project-site.ts'
 import { bundledTheme } from '../../src/features/settings/themes/bundled.ts'
 import { loadThemes } from '../../src/features/settings/themes/configured.ts'
 import { AUTO_THEME, shownTheme } from '../../src/features/settings/themes/definition.ts'
 import { cloneTheme, disableTheme, enableTheme } from '../../src/features/settings/themes/management.ts'
 import { renderPage } from '../../src/features/visualization/web/page.ts'
 import type { WebBootPayload } from '../../src/features/visualization/web/payload.ts'
-import { createProjectSite } from '../../src/features/export/web/project-site.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/empty-project')
 
@@ -31,8 +31,8 @@ test.concurrent('a cloned theme with one changed value loads beside the bundled 
 
     const themes = await loadThemes(root)
     expect(themes.map(theme => theme.id)).toEqual(['light', 'dark', 'midnight', 'devkit-light', 'devkit-dark'])
-    expect(themes[2]!.palette.paper).toBe('#0B1020')
-    expect(themes[2]!.palette.ink).toBe(themes[1]!.palette.ink)
+    expect(themes[2].palette.paper).toBe('#0B1020')
+    expect(themes[2].palette.ink).toBe(themes[1].palette.ink)
 
     // A theme taken out of the picker keeps its file, and a later clone of the same id must not replace it.
     await disableTheme(root, 'midnight')
@@ -48,7 +48,9 @@ test.concurrent('a cloned theme with one changed value loads beside the bundled 
     // A slip in the JSON says which file to open.
     await writeFile(file, '{ "title": "Midnight",, }')
     await expect(loadThemes(root)).rejects.toThrow(cloned.source!)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('the picker offers exactly the enabled themes, and Auto shows the first one of each appearance', async () => {
@@ -58,14 +60,24 @@ test.concurrent('the picker offers exactly the enabled themes, and Auto shows th
     await disableTheme(root, 'dark')
     const themes = await loadThemes(root)
     const page = renderPage({
-      project: { title: 'Shop' }, world: { elements: [], relationships: [], flows: [], drafts: [] }, work: { items: [] }, pins: [],
-      revisions: [], revision: null, delivery: { kind: 'live' }, themes,
+      project: { title: 'Shop' },
+      world: { elements: [], relationships: [], flows: [], drafts: [] },
+      work: { items: [] },
+      pins: [],
+      revisions: [],
+      revision: null,
+      delivery: { kind: 'live' },
+      themes,
     } as unknown as WebBootPayload)
-    const offered = [...page.matchAll(/class="[^"]*theme-option[^"]*"[^>]*data-theme-mode="([^"]+)"/g)].map(match => match[1])
+    const offered = [...page.matchAll(/class="[^"]*theme-option[^"]*"[^>]*data-theme-mode="([^"]+)"/g)].map(
+      match => match[1],
+    )
     expect(offered).toEqual([AUTO_THEME, 'light', 'blueprint', 'midnight', 'devkit-light', 'devkit-dark'])
     expect(shownTheme(AUTO_THEME, themes, false).id).toBe('light')
     expect(shownTheme(AUTO_THEME, themes, true).id).toBe('blueprint')
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('ephemeral session theme files serve both uninitialized setup and embedded map pages without changing config.json', async () => {
@@ -75,19 +87,24 @@ test.concurrent('ephemeral session theme files serve both uninitialized setup an
   try {
     const baseDark = bundledTheme('dark')!
     const customDarkFile = path.join(tempThemes, 'custom-dark.theme.json')
-    await writeFile(customDarkFile, JSON.stringify({
-      title: 'Custom dark',
-      scheme: 'dark',
-      chromeOpacity: 0.72,
-      palette: { ...baseDark.palette, paper: '#08121B', highlight: '#00C0C9' },
-    }))
+    await writeFile(
+      customDarkFile,
+      JSON.stringify({
+        title: 'Custom dark',
+        scheme: 'dark',
+        chromeOpacity: 0.72,
+        palette: { ...baseDark.palette, paper: '#08121B', highlight: '#00C0C9' },
+      }),
+    )
     const configPath = path.join(root, 'groma', 'config.json')
     expect(existsSync(configPath)).toBe(false)
 
     // Uninitialized repository serves Groma setup with the ephemeral theme CSS and query-theme selector.
     const setupSite = await createProjectSite(uninitialized, { scan: false, themeFiles: [customDarkFile] })
     await setupSite.open()
-    const setupHtml = await (await setupSite.fetch(new Request('http://127.0.0.1:4747/?embed=devkit&theme=custom-dark'))).text()
+    const setupHtml = await (
+      await setupSite.fetch(new Request('http://127.0.0.1:4747/?embed=devkit&theme=custom-dark'))
+    ).text()
     await setupSite.close()
     expect(setupHtml).toContain('[data-theme="custom-dark"]')
     expect(setupHtml).toContain('#08121B')
@@ -95,7 +112,9 @@ test.concurrent('ephemeral session theme files serve both uninitialized setup an
     // Initialized repository serves the embedded map with the ephemeral theme and hides #theme without writing config.json.
     const mapSite = await createProjectSite(root, { scan: false, themeFiles: [customDarkFile] })
     await mapSite.open()
-    const mapHtml = await (await mapSite.fetch(new Request('http://127.0.0.1:4747/?embed=devkit&theme=custom-dark'))).text()
+    const mapHtml = await (
+      await mapSite.fetch(new Request('http://127.0.0.1:4747/?embed=devkit&theme=custom-dark'))
+    ).text()
     await mapSite.close()
     expect(mapHtml).toContain('data-embed="devkit"')
     // The map must already use the requested palette while render.js is still loading.

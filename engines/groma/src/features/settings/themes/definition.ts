@@ -1,5 +1,5 @@
-import { isMapping as isRecord } from '../../../shared/values.ts'
 import { COLOR_NAMES, type ColorName } from '../../../shared/colors.ts'
+import { isMapping as isRecord } from '../../../shared/values.ts'
 
 /** Every colour the page and the map use; the map's level tints mix paper and ink in its stylesheet. */
 export interface Palette {
@@ -53,9 +53,25 @@ export const AUTO_THEME = 'auto'
 
 /** Every palette field except colors; `satisfies` fails the build when the list and the Palette interface differ. */
 const paletteFields = {
-  paper: true, ink: true, muted: true, accentText: true, highlight: true, highlightText: true, hairline: true, hover: true,
-  line: true, hatch: true, syntaxComment: true, syntaxFunction: true, syntaxKeyword: true, syntaxNumber: true,
-  syntaxString: true, syntaxType: true, diffAdded: true, diffModified: true, diffRemoved: true,
+  paper: true,
+  ink: true,
+  muted: true,
+  accentText: true,
+  highlight: true,
+  highlightText: true,
+  hairline: true,
+  hover: true,
+  line: true,
+  hatch: true,
+  syntaxComment: true,
+  syntaxFunction: true,
+  syntaxKeyword: true,
+  syntaxNumber: true,
+  syntaxString: true,
+  syntaxType: true,
+  diffAdded: true,
+  diffModified: true,
+  diffRemoved: true,
 } satisfies Record<Exclude<keyof Palette, 'colors'>, true>
 
 const hex = /^#[0-9a-fA-F]{6}$/
@@ -63,7 +79,10 @@ const hex = /^#[0-9a-fA-F]{6}$/
 /** Covers mix these values by channel, so each is a six-digit hex colour; hover alone is free CSS. */
 function colour(value: unknown, field: string, source: string): string {
   const valid = typeof value === 'string' && (field === 'palette.hover' ? value.trim() !== '' : hex.test(value))
-  if (!valid) throw new Error(`${source} ${field} must be ${field === 'palette.hover' ? 'a CSS colour' : 'a colour such as #1D9E75'}`)
+  if (!valid)
+    throw new Error(
+      `${source} ${field} must be ${field === 'palette.hover' ? 'a CSS colour' : 'a colour such as #1D9E75'}`,
+    )
   return value as string
 }
 
@@ -84,10 +103,17 @@ export function themeDefinition(id: string, value: unknown, source: string): The
   const fields = Object.keys(paletteFields) as (keyof typeof paletteFields)[]
   const colors = palette.colors as Record<string, unknown>
   return {
-    id, title, scheme, chromeOpacity,
+    id,
+    title,
+    scheme,
+    chromeOpacity,
     palette: {
-      ...Object.fromEntries(fields.map(field => [field, colour((palette as Record<string, unknown>)[field], `palette.${field}`, source)])),
-      colors: Object.fromEntries(COLOR_NAMES.map(name => [name, colour(colors[name], `palette.colors.${name}`, source)])),
+      ...Object.fromEntries(
+        fields.map(field => [field, colour((palette as Record<string, unknown>)[field], `palette.${field}`, source)]),
+      ),
+      colors: Object.fromEntries(
+        COLOR_NAMES.map(name => [name, colour(colors[name], `palette.colors.${name}`, source)]),
+      ),
     } as Palette,
   }
 }

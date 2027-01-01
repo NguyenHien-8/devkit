@@ -1,11 +1,7 @@
 import { disclosureChevron } from './sidebar-row.ts'
 
 /** One foldable heading shared by the hierarchy pane's sections. */
-export function sectionHeading(
-  name: string,
-  expanded: boolean,
-  onToggle: () => void,
-): HTMLButtonElement {
+export function sectionHeading(name: string, expanded: boolean, onToggle: () => void): HTMLButtonElement {
   const heading = document.createElement('button')
   heading.type = 'button'
   heading.className = 'section tree-section'

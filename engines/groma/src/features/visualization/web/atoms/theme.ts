@@ -1,8 +1,8 @@
 import { GROMA_ACCENT } from '../../../../shared/brand.ts'
 import { COLOR_NAMES } from '../../../../shared/colors.ts'
-import { embeddedThemeKey } from '../../../settings/themes/devkit.ts'
 import { bundledThemes } from '../../../settings/themes/bundled.ts'
 import { AUTO_THEME, shownTheme, type ThemeDefinition } from '../../../settings/themes/definition.ts'
+import { embeddedThemeKey } from '../../../settings/themes/devkit.ts'
 import { mixColour } from '../../../settings/themes/mix.ts'
 
 /** Shared typography for the interactive map and its published cover. */
@@ -61,8 +61,10 @@ export function defaultTheme(themes: readonly ThemeDefinition[]): ThemeDefinitio
 
 export function themeCss(themes: readonly ThemeDefinition[]): string {
   const fallback = defaultTheme(themes)
-  return [`:root { ${cssBlock(fallback)} color-scheme: ${fallback.scheme}; }`,
-    ...themes.map(theme => `[data-theme="${theme.id}"] { ${cssBlock(theme)} color-scheme: ${theme.scheme}; }`)].join('\n')
+  return [
+    `:root { ${cssBlock(fallback)} color-scheme: ${fallback.scheme}; }`,
+    ...themes.map(theme => `[data-theme="${theme.id}"] { ${cssBlock(theme)} color-scheme: ${theme.scheme}; }`),
+  ].join('\n')
 }
 
 export function setupThemesCss(extraThemes: readonly ThemeDefinition[] = []): string {
@@ -89,10 +91,14 @@ export function themeScript(themes: readonly ThemeDefinition[], setup = false): 
     };
     if (embedded && params.has('hostTheme')) apply(params.get('hostTheme'), params.get('theme'));
     else apply(params.get('theme'));
-    ${setup ? `if (embedded) window.addEventListener('message', event => {
+    ${
+      setup
+        ? `if (embedded) window.addEventListener('message', event => {
       if (event.source !== window.parent || event.origin !== location.origin) return;
       if (allowed(event.data?.gromaTheme)) apply(event.data.gromaTheme);
-    });` : ''}
+    });`
+        : ''
+    }
   })();`
 }
 

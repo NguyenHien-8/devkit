@@ -1,6 +1,6 @@
 export interface SavedElement {
   id: string
-  kind: "actor" | "system" | "container" | "component"
+  kind: 'actor' | 'system' | 'container' | 'component'
   title: string
   status: string
   description: string
@@ -26,4 +26,4 @@ export interface ReferenceQuery {
   renamed?(paths: string[]): Promise<string[]>
 }
 export function hasArchitecture(root: string): boolean
-export function queryReferences(query: ReferenceQuery): Promise<{elements: SavedElement[]; flows: SavedFlow[]}>
+export function queryReferences(query: ReferenceQuery): Promise<{ elements: SavedElement[]; flows: SavedFlow[] }>

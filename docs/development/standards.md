@@ -27,7 +27,8 @@ to plan `full` and `platform`. Match the CI environment when comparing results, 
 the bundled CLI and `RUN_INTERACTIVE_TUI_TESTS=1` with Expect on the full Linux job.
 Compare native exit codes, diagnostics and test counts on unchanged inputs. Request
 `--coverage` and compare LCOV only when required by the task or gate.
-See [test preparation](../../scripts/ci/prepare-tests.sh) for independent gates.
+See [test preparation](../../scripts/ci/prepare-tests.sh) for independent gates and
+[quality checks and coverage](QUALITY.md) for source ownership and artifact validation.
 
 ### Inspect a quality report
 

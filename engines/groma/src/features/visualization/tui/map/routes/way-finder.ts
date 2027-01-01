@@ -1,7 +1,7 @@
-import { SearchQueue } from '../../../layout/route/queue.ts'
 import type { Bounds, Point } from '../../../../model/types.ts'
+import { SearchQueue } from '../../../layout/route/queue.ts'
 import { holds } from '../bounds.ts'
-import { DIRECTIONS, DOWN, LEFT, RIGHT, UP, opposite, runsAcross, stepFrom } from './directions.ts'
+import { DIRECTIONS, DOWN, LEFT, opposite, RIGHT, runsAcross, stepFrom, UP } from './directions.ts'
 import type { Obstacles } from './obstacles.ts'
 import type { Route } from './router.ts'
 import type { Traffic } from './traffic.ts'
@@ -66,7 +66,9 @@ export class WayFinder {
     this.obstacles = obstacles
     this.traffic = traffic
     const targets = new Set(wires.map(wire => wire.target.key))
-    this.usedBothWays = new Set(wires.filter(({ source }) => source.isRow && targets.has(source.key)).map(({ source }) => source.key))
+    this.usedBothWays = new Set(
+      wires.filter(({ source }) => source.isRow && targets.has(source.key)).map(({ source }) => source.key),
+    )
     this.costs = new Float64Array(obstacles.cells * 4)
     this.previous = new Int32Array(obstacles.cells * 4)
     this.written = new Uint32Array(obstacles.cells * 4)
@@ -77,7 +79,8 @@ export class WayFinder {
     const [a, b] = [wire.source.bounds, wire.target.bounds]
     const [x, y] = [Math.min(a.x, b.x) - NEAR.x, Math.min(a.y, b.y) - NEAR.y]
     const near = {
-      x, y,
+      x,
+      y,
       width: Math.max(a.x + a.width, b.x + b.width) + NEAR.x - x,
       height: Math.max(a.y + a.height, b.y + b.height) + NEAR.y - y,
     }
@@ -94,12 +97,12 @@ export class WayFinder {
     }
     const ends = this.endsOf(wire)
     let last: number | undefined
-    let total = Infinity
+    let total = Number.POSITIVE_INFINITY
     while (search.queue.size > 0) {
       const step = search.queue.pop()
       const [cost, point] = [this.costs[step]!, this.obstacles.pointAt(step >> 2)]
       if (cost + straightTo(wire.target, point) >= total) break
-      const ending = cost + (ends.get(step) ?? Infinity)
+      const ending = cost + (ends.get(step) ?? Number.POSITIVE_INFINITY)
       if (ending < total) [total, last] = [ending, step]
       this.goOn(search, step, point)
     }
@@ -108,11 +111,15 @@ export class WayFinder {
 
   /** The steps with which a route may arrive, and what each adds to its cost. */
   private endsOf(wire: Wire): Map<number, number> {
-    return new Map(this.portsOf(wire, 'target').flatMap(port => {
-      const straight = opposite(port.outward)
-      return DIRECTIONS.filter(way => way !== port.outward).map(way =>
-        [this.obstacles.cellAt(port) * 4 + way, port.cost + (way === straight ? 0 : TURN_ON_ARROWHEAD)] as const)
-    }))
+    return new Map(
+      this.portsOf(wire, 'target').flatMap(port => {
+        const straight = opposite(port.outward)
+        return DIRECTIONS.filter(way => way !== port.outward).map(
+          way =>
+            [this.obstacles.cellAt(port) * 4 + way, port.cost + (way === straight ? 0 : TURN_ON_ARROWHEAD)] as const,
+        )
+      }),
+    )
   }
 
   /** Reaches the cells around a step. */
@@ -122,14 +129,20 @@ export class WayFinder {
       const next = stepFrom(point, direction)
       if (!this.obstacles.holds(next) || (search.area !== undefined && !holds(search.area, next))) continue
       const turn = direction === before ? 0 : BEND
-      this.reach(search, next, direction, this.costs[step]! + turn + this.enter(this.obstacles.cellAt(next), direction, search.wire), step)
+      this.reach(
+        search,
+        next,
+        direction,
+        this.costs[step]! + turn + this.enter(this.obstacles.cellAt(next), direction, search.wire),
+        step,
+      )
     }
   }
 
   /** Notes the way to a cell when it is the cheapest one so far. */
   private reach({ wire, queue }: Search, point: Point, direction: number, cost: number, before: number): void {
     const step = this.obstacles.cellAt(point) * 4 + direction
-    const known = this.written[step] === this.searches ? this.costs[step]! : Infinity
+    const known = this.written[step] === this.searches ? this.costs[step]! : Number.POSITIVE_INFINITY
     if (cost >= known) return
     this.costs[step] = cost
     this.previous[step] = before
@@ -146,21 +159,23 @@ export class WayFinder {
   private enter(cell: number, direction: number, wire: Wire): number {
     const across = runsAcross(direction)
     const kind = this.obstacles.kindOf(cell)
-    if (kind === 'blocked' || kind === (across ? 'line across' : 'line down')) return Infinity
+    if (kind === 'blocked' || kind === (across ? 'line across' : 'line down')) return Number.POSITIVE_INFINITY
     const cost = (across ? CELL_ACROSS : CELL_DOWN) + (kind === 'open' ? 0 : OVER_FRAME)
     if (this.traffic.on(cell).length > 0) return this.among(cell, across, wire, cost)
     const aside = across ? this.obstacles.columns : 1
-    const beside = this.traffic.hasOther(cell - aside, across, wire) || this.traffic.hasOther(cell + aside, across, wire)
+    const beside =
+      this.traffic.hasOther(cell - aside, across, wire) || this.traffic.hasOther(cell + aside, across, wire)
     return beside ? cost + BESIDE_ROUTE : cost
   }
 
   /** What the other routes on a cell make of its cost. */
   private among(cell: number, across: boolean, wire: Wire, cost: number): number {
-    if (this.traffic.hasOther(cell, across, wire) || this.traffic.hidesArrowhead(cell, across, wire)) return Infinity
+    if (this.traffic.hasOther(cell, across, wire) || this.traffic.hidesArrowhead(cell, across, wire))
+      return Number.POSITIVE_INFINITY
     if (this.traffic.hidesStart(cell, across, wire)) return cost + OVER_START
     const here = this.traffic.on(cell)
     if (here.some(({ route }) => route.bundle !== wire.bundle)) return cost + OVER_ROUTE
-    return here.some(pass => across ? pass.across : pass.down) ? cost * TOGETHER : cost
+    return here.some(pass => (across ? pass.across : pass.down)) ? cost * TOGETHER : cost
   }
 
   /** The cells beside an end of a wire where its route may leave or arrive. */
@@ -168,12 +183,14 @@ export class WayFinder {
     const { key } = wire[side]
     const passing = (port: Port) => this.traffic.on(this.obstacles.cellAt(port))
     const isCrossed = (port: Port) => passing(port).some(pass => pass.route[side].key !== key)
-    const free = portsAround(wire[side])
-      .filter(port => this.obstacles.holds(port) && this.obstacles.kindOf(this.obstacles.cellAt(port)) !== 'blocked')
+    const free = portsAround(wire[side]).filter(
+      port => this.obstacles.holds(port) && this.obstacles.kindOf(this.obstacles.cellAt(port)) !== 'blocked',
+    )
     // An arrowhead needs a cell that no other route crosses.
-    const open = side === 'target'
-      ? free.filter(port => !isCrossed(port))
-      : free.map(port => isCrossed(port) ? { ...port, cost: port.cost + OVER_START } : port)
+    const open =
+      side === 'target'
+        ? free.filter(port => !isCrossed(port))
+        : free.map(port => (isCrossed(port) ? { ...port, cost: port.cost + OVER_START } : port))
     if (!this.usedBothWays.has(key)) return open
     // A row has two sides. Its routes leave on one of them, so that others can arrive on the other.
     const taken = open.filter(port => passing(port).some(pass => pass.across && pass.route[side].key === key))

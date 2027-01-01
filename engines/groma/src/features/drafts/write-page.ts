@@ -1,10 +1,9 @@
 import { renderFrontmatter } from 'comark/render'
-
-import { elementLink, escapedTitle } from '../model/element-links.ts'
 import { oneLine } from '../../shared/naming.ts'
-import { DRAFT_TYPE } from '../okf/okf-profile.ts'
+import { elementLink, escapedTitle } from '../model/element-links.ts'
 import type { ArchitectureDraft, DraftConnection, DraftPart, ExistingPart, PlannedPart } from '../model/types.ts'
-import { isOnlySurface, sameName, type CurrentParts } from './names.ts'
+import { DRAFT_TYPE } from '../okf/okf-profile.ts'
+import { type CurrentParts, isOnlySurface, sameName } from './names.ts'
 import { idFromName, kindWord } from './new-parts.ts'
 
 /*
@@ -32,7 +31,7 @@ function surfacesOf(part: Exclude<DraftPart, { state: 'gone' }>, current: Curren
 
 /** The lines of the page with a line for every surface, so that each new part can be indented below its own. */
 function withSurfaces(parts: readonly DraftPart[], current: CurrentParts): DraftPart[] {
-  const onPage = new Set(parts.flatMap(part => part.state === 'gone' ? [] : part.id))
+  const onPage = new Set(parts.flatMap(part => (part.state === 'gone' ? [] : part.id)))
   return parts.flatMap(part => {
     const surface = part.state === 'planned' ? surfacesOf(part, current)[0] : undefined
     if (surface === undefined || onPage.has(surface)) return part
@@ -47,7 +46,7 @@ function idText(part: PlannedPart): string {
 }
 
 function plannedText(part: PlannedPart): string {
-  const facts = [kindWord(part), ...part.technology === undefined ? [] : [escapedFact(part.technology)]]
+  const facts = [kindWord(part), ...(part.technology === undefined ? [] : [escapedFact(part.technology)])]
   return `**${escapedTitle(part.title)}**${idText(part)} (${facts.join(', ')})${textAfterColon(part.description)}`
 }
 
@@ -95,15 +94,21 @@ class PageWriter {
    */
   partLines(): string[] {
     const parts = withSurfaces(this.draft.parts, this.current)
-    const onPage = new Set(parts.flatMap(part => part.state === 'gone' ? [] : part.id))
+    const onPage = new Set(parts.flatMap(part => (part.state === 'gone' ? [] : part.id)))
     const below = Map.groupBy(parts, part =>
-      part.state === 'gone' ? undefined : surfacesOf(part, this.current).find(id => onPage.has(id)))
-    const linesBelow = (surface: string | undefined, indent: string): string[] => (below.get(surface) ?? []).flatMap(part => {
-      const inside = part.state === 'gone' ? [] : linesBelow(part.id, `${indent}  `)
-      if (inside.length === 0 && isOnlySurface(part)) return []
-      const overview = part.state === 'planned' && part.overview !== '' ? part.overview.split('\n') : []
-      return [`${indent}- ${this.partText(part)}`, ...overview.map(line => `${indent}  > ${line}`.trimEnd()), ...inside]
-    })
+      part.state === 'gone' ? undefined : surfacesOf(part, this.current).find(id => onPage.has(id)),
+    )
+    const linesBelow = (surface: string | undefined, indent: string): string[] =>
+      (below.get(surface) ?? []).flatMap(part => {
+        const inside = part.state === 'gone' ? [] : linesBelow(part.id, `${indent}  `)
+        if (inside.length === 0 && isOnlySurface(part)) return []
+        const overview = part.state === 'planned' && part.overview !== '' ? part.overview.split('\n') : []
+        return [
+          `${indent}- ${this.partText(part)}`,
+          ...overview.map(line => `${indent}  > ${line}`.trimEnd()),
+          ...inside,
+        ]
+      })
     return linesBelow(undefined, '')
   }
 
@@ -115,10 +120,18 @@ class PageWriter {
   frontmatter(): string {
     const { id, title, approved, parts, places, otherFields } = this.draft
     const planned = parts.filter(part => part.state === 'planned')
-    const looks = (field: 'icon' | 'color' | 'tags') => Object.fromEntries(planned.flatMap(part => part[field] === undefined ? [] : [[part.id, part[field]]]))
-    const maps = Object.entries({ icons: looks('icon'), colors: looks('color'), tags: looks('tags'), places })
-      .filter(([, map]) => Object.keys(map).length > 0)
-    const fields = { type: DRAFT_TYPE, title, ...otherFields, status: approved ? 'stable' : 'draft', groma: { id, ...Object.fromEntries(maps) } }
+    const looks = (field: 'icon' | 'color' | 'tags') =>
+      Object.fromEntries(planned.flatMap(part => (part[field] === undefined ? [] : [[part.id, part[field]]])))
+    const maps = Object.entries({ icons: looks('icon'), colors: looks('color'), tags: looks('tags'), places }).filter(
+      ([, map]) => Object.keys(map).length > 0,
+    )
+    const fields = {
+      type: DRAFT_TYPE,
+      title,
+      ...otherFields,
+      status: approved ? 'stable' : 'draft',
+      groma: { id, ...Object.fromEntries(maps) },
+    }
     // The looks and places are one line each, below the text a person reads and edits.
     return renderFrontmatter(fields, undefined, { flowLevel: 2, lineWidth: -1 })
   }
@@ -128,11 +141,19 @@ class PageWriter {
     const parts = this.partLines()
     const sections = [
       outcome,
-      ...parts.length === 0 ? [] : ['## Parts', parts.join('\n')],
-      ...connections.length === 0 ? [] : ['## Connections', connections.map(connection => this.connectionLine(connection)).join('\n')],
+      ...(parts.length === 0 ? [] : ['## Parts', parts.join('\n')]),
+      ...(connections.length === 0
+        ? []
+        : ['## Connections', connections.map(connection => this.connectionLine(connection)).join('\n')]),
       ...flows.flatMap(({ title, overview, steps }) => [
-        `## Flow: ${oneLine(title)}`, overview,
-        steps.map(({ source, target, action }, index) => `${index + 1}. ${this.end(source)} → ${this.end(target)}${textAfterColon(action)}`).join('\n'),
+        `## Flow: ${oneLine(title)}`,
+        overview,
+        steps
+          .map(
+            ({ source, target, action }, index) =>
+              `${index + 1}. ${this.end(source)} → ${this.end(target)}${textAfterColon(action)}`,
+          )
+          .join('\n'),
       ]),
     ]
     const page = [`---\n${this.frontmatter()}\n---`, ...sections.filter(section => section !== '')]

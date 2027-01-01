@@ -1,13 +1,14 @@
 import { ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, realpathSync } from "node:fs";
-import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { examples, prepareFiles } from "../../engines/groma/plugins/tests/scanner-examples.ts";
 import { loadAnnotatedArchitecture } from "../../engines/groma/src/app/core.ts";
 import { previewRepository } from "../../engines/groma/src/features/scanning/scanner.ts";
 import { readGromaConfig, writeGromaConfig } from "../../engines/groma/src/infrastructure/config.ts";
+import { runScannerTests, scannerTestPlan } from "./scanner-tests.ts";
 import pin from "./upstream.json";
 
 const plugins = path.resolve(import.meta.dir, "../../engines/groma/plugins");
@@ -25,7 +26,11 @@ export function affected(files: string[] | undefined, platform = `${process.plat
 			selected.add(scanner);
 			continue;
 		}
-		if (file === "engines/groma/package.json" || file.startsWith("engines/groma/src/features/settings/plugins/"))
+		if (
+			file === "engines/groma/package.json" ||
+			file === "scripts/ci/test-suites.ts" ||
+			file.startsWith("engines/groma/src/features/settings/plugins/")
+		)
 			return supported;
 		if (file === "engines/groma/src/shared/display-name.ts") selected.add("typescript");
 		else if (file === "engines/groma/src/shared/repository-path.ts") {
@@ -100,6 +105,9 @@ async function smoke(binary: string, id: string) {
 }
 
 async function qualify(binary: string, ids: string[]) {
+	const host = `${process.platform}-${process.arch}`;
+	const paired = process.env.DEVKIT_TEST_FULL_PROFILE === "1";
+	const passes = scannerTestPlan(ids, host, paired);
 	const env = {
 		...process.env,
 		TMPDIR: temporary,
@@ -116,25 +124,11 @@ async function qualify(binary: string, ids: string[]) {
 	const run = (...args: string[]) => execFileSync(process.execPath, args, { cwd: plugins, env, stdio: "inherit" });
 	run("run", "build", ...ids);
 	if (ids.includes("csharp")) run("run", "test:csharp");
-	if (ids.length === pin.scanners.length && process.platform === "linux" && process.arch === "x64") run("run", "test");
-	else {
-		const tests = (await readdir(path.join(plugins, "tests"))).filter(
-			(name) =>
-				name.endsWith(".test.ts") &&
-				ids.some(
-					(id) => name.startsWith(`${id}-`) || name.startsWith(`scanner-${id}.`) || name.startsWith(`scanner-${id}-`),
-				),
-		);
-		if (ids.includes("vue") && !ids.includes("ruby")) tests.push("ruby-vue.test.ts");
-		if (ids.some((id) => ["javascript", "typescript", "react", "php", "vue", "angular"].includes(id)))
-			tests.push("execution-evidence.test.ts");
-		const test = (...args: string[]) => run("test", "--max-concurrency", "1", "--timeout", "60000", ...args);
-		if (tests.length) test(...tests.map((name) => `./tests/${name}`));
-		const native = ["Python", "Swift", "Java", "Go", "Rust"].filter((name) => ids.includes(name.toLowerCase()));
-		if (native.length) test("./tests/execution-evidence-native.test.ts", "-t", `^(${native.join("|")}) `);
-		if (ids.some((id) => id !== "r"))
-			test("./tests/scanner-fresh-checkout.test.ts", "-t", `^(${ids.join("|")}) package scans`);
-	}
+	await runScannerTests(
+		passes,
+		run,
+		paired && host === "linux-x64" ? process.env.DEVKIT_SCANNER_COVERAGE_DIR : undefined,
+	);
 	for (const id of ids) await smoke(path.resolve(binary), id);
 }
 

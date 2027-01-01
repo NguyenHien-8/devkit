@@ -60,11 +60,7 @@ function projectHunk(hunk: {
 }
 
 /** Projects two file versions into the small unified-diff shape the browser needs. */
-export function projectFileDiff(
-  file: string,
-  before: string | undefined,
-  after: string | undefined,
-): FileDiff {
+export function projectFileDiff(file: string, before: string | undefined, after: string | undefined): FileDiff {
   const status = statusOf(before, after)
   if (status === 'unchanged') return { file, status, additions: 0, deletions: 0, hunks: [] }
   const patch = structuredPatch(file, file, before ?? '', after ?? '', undefined, undefined, {

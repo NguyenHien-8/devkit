@@ -1,10 +1,13 @@
 import type { WorkItem } from '@devkit/work-source'
 import Fuse from 'fuse.js/basic'
-
-import {
-  createArchitectureSearch, createGroupSearch, fuzzyMatching, type ArchitectureSearchResult, type GroupSearchResult,
-} from '../../search.ts'
 import type { AnnotatedElement, AnnotatedGroup } from '../../../model/types.ts'
+import {
+  type ArchitectureSearchResult,
+  createArchitectureSearch,
+  createGroupSearch,
+  fuzzyMatching,
+  type GroupSearchResult,
+} from '../../search.ts'
 
 export type WebSearchResult =
   | ({ kind: 'architecture' } & ArchitectureSearchResult)
@@ -23,7 +26,9 @@ function taskIndex(tasks: readonly WorkItem[]) {
 
 /** Combines core architecture search with the stored groups and with summaries supplied by an optional work plugin. */
 export function createWebSearch(
-  elements: readonly AnnotatedElement[], groups: readonly AnnotatedGroup[], tasks: readonly WorkItem[],
+  elements: readonly AnnotatedElement[],
+  groups: readonly AnnotatedGroup[],
+  tasks: readonly WorkItem[],
 ) {
   const architecture = createArchitectureSearch(elements)
   const storedGroups = createGroupSearch(groups, elements)

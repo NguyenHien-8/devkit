@@ -23,8 +23,10 @@ function publishedBy(assignment: ts.BinaryExpression): string[] {
   const { left } = assignment
   const right = assignedValue(assignment.right)
   // `exports.label = label` and `module.exports.label = label` publish the assigned local name.
-  if (ts.isPropertyAccessExpression(left) && !(ts.isIdentifier(left.expression)
-    && left.expression.text === 'module' && left.name.text === 'exports')) {
+  if (
+    ts.isPropertyAccessExpression(left) &&
+    !(ts.isIdentifier(left.expression) && left.expression.text === 'module' && left.name.text === 'exports')
+  ) {
     return ts.isIdentifier(right) ? [right.text] : []
   }
   return assignedNames(right)
@@ -33,7 +35,8 @@ function publishedBy(assignment: ts.BinaryExpression): string[] {
 function usesRequire(source: ts.SourceFile): boolean {
   let found = false
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'require') found = true
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'require')
+      found = true
     else if (!found) ts.forEachChild(node, visit)
   }
   ts.forEachChild(source, visit)
@@ -41,10 +44,17 @@ function usesRequire(source: ts.SourceFile): boolean {
 }
 
 function statesModuleBoundary(source: ts.SourceFile): boolean {
-  return usesRequire(source) || source.statements.some(statement => ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
-    || ts.isExportAssignment(statement)
-    || (ts.canHaveModifiers(statement)
-      && (ts.getModifiers(statement) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)))
+  return (
+    usesRequire(source) ||
+    source.statements.some(
+      statement =>
+        ts.isImportDeclaration(statement) ||
+        ts.isExportDeclaration(statement) ||
+        ts.isExportAssignment(statement) ||
+        (ts.canHaveModifiers(statement) &&
+          (ts.getModifiers(statement) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)),
+    )
+  )
 }
 
 /**
@@ -75,10 +85,12 @@ export async function readJavaScriptOutline(
       const assignment = commonJsExport(statement)
       const value = assignment && assignedValue(assignment.right)
       return value && ts.isClassExpression(value)
-        ? outlineClassExpression(ts, source, value, { symbols: reference.symbols, exported }) : []
+        ? outlineClassExpression(ts, source, value, { symbols: reference.symbols, exported })
+        : []
     })
-    const declarations = [...outlineSource(ts, source, { symbols: reference.symbols, exported }), ...classes]
-      .sort((left, right) => left.line - right.line)
+    const declarations = [...outlineSource(ts, source, { symbols: reference.symbols, exported }), ...classes].sort(
+      (left, right) => left.line - right.line,
+    )
     if (declarations.length > 0) files.push({ file: reference.file, declarations })
   }
   return files

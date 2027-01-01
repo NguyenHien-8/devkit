@@ -3,10 +3,9 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
-import { writes } from '../../src/features/authoring/authoring.ts'
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import type { StructuralResult } from '../../src/features/authoring/curate.ts'
-import { renderPlainRecord } from '../../src/features/visualization/cli/plain-world.ts'
 import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { repositoryRoot, storeElement } from '../support/helpers.ts'
 
@@ -19,10 +18,12 @@ async function shop(): Promise<string> {
 
 /** Each group id with the ids of the components that name it. */
 function membership(world: AnnotatedArchitectureModel): Record<string, string[]> {
-  return Object.fromEntries(world.groups.map(group => [
-    group.id,
-    world.elements.filter(element => element.group === group.id).map(element => element.id),
-  ]))
+  return Object.fromEntries(
+    world.groups.map(group => [
+      group.id,
+      world.elements.filter(element => element.group === group.id).map(element => element.id),
+    ]),
+  )
 }
 
 /** A component with no meaning and no code, which may be removed and moved. */
@@ -33,8 +34,10 @@ function emptyComponent(root: string, name: string, parent: string): Promise<str
 async function writeGroup(root: string, id: string, members: string[]): Promise<void> {
   await mkdir(path.join(root, 'groma/groups'), { recursive: true })
   const links = members.map(target => `- [member](${target})`).join('\n')
-  await writeFile(path.join(root, `groma/groups/${id}.md`),
-    `---\ntype: Groma Group\ntitle: ${id}\ngroma:\n  id: ${id}\n---\n\n## Members\n\n${links}\n`)
+  await writeFile(
+    path.join(root, `groma/groups/${id}.md`),
+    `---\ntype: Groma Group\ntitle: ${id}\ngroma:\n  id: ${id}\n---\n\n## Members\n\n${links}\n`,
+  )
 }
 
 const api = '../systems/shop/containers/api'
@@ -45,45 +48,70 @@ test.concurrent('a group is one record that lists its members, and its commands 
     const stockDocument = path.join(root, 'groma/systems/shop/containers/api/components/stock.md')
     const stock = await readFile(stockDocument, 'utf8')
 
-    const added = await writes.add(root, { thing: 'group', name: 'Checks', members: ['stock', 'orders'] }) as StructuralResult
+    const added = (await writes.add(root, {
+      thing: 'group',
+      name: 'Checks',
+      members: ['stock', 'orders'],
+    })) as StructuralResult
     expect(added.created).toEqual([`groma/groups/${added.id}.md`])
     expect(membership(await loadAnnotatedArchitecture(root))).toEqual({ [added.id]: ['orders', 'stock'] })
 
     await writes.edit(root, { id: added.id, addTags: 'checkout, internal' })
     await writes.edit(root, {
-      id: added.id, title: 'Order checks', description: 'What runs before an order.', overview: 'Both run first.',
-      removeTags: 'internal', color: 'blue', icon: 'board',
+      id: added.id,
+      title: 'Order checks',
+      description: 'What runs before an order.',
+      overview: 'Both run first.',
+      removeTags: 'internal',
+      color: 'blue',
+      icon: 'board',
     })
     // An unknown name is refused and leaves the stored color as it was.
     await expect(writes.edit(root, { id: added.id, color: 'sky' })).rejects.toThrow()
     await writes.edit(root, { id: 'orders', ungroup: true })
     const edited = await loadAnnotatedArchitecture(root)
-    expect(edited.groups).toEqual([{
-      id: added.id, title: 'Order checks', description: 'What runs before an order.', overview: 'Both run first.',
-      tags: ['checkout'], color: 'blue', icon: 'board',
-    }])
+    expect(edited.groups).toEqual([
+      {
+        id: added.id,
+        title: 'Order checks',
+        description: 'What runs before an order.',
+        overview: 'Both run first.',
+        tags: ['checkout'],
+        color: 'blue',
+        icon: 'board',
+      },
+    ])
     expect(membership(edited)).toEqual({ [added.id]: ['stock'] })
 
     await writes.edit(root, { id: added.id, color: '', icon: '' })
-    const cleared = (await loadAnnotatedArchitecture(root)).groups[0]!
+    const cleared = (await loadAnnotatedArchitecture(root)).groups[0]
     expect(cleared).not.toHaveProperty('color')
     expect(cleared).not.toHaveProperty('icon')
 
     // Grouping under a title the container already has joins that group, as Group as does in the web map.
-    const rejoined = await writes.add(root, { thing: 'group', name: 'Order checks', members: ['orders'] }) as StructuralResult
+    const rejoined = (await writes.add(root, {
+      thing: 'group',
+      name: 'Order checks',
+      members: ['orders'],
+    })) as StructuralResult
     expect(rejoined.id).toBe(added.id)
     expect(membership(await loadAnnotatedArchitecture(root))).toEqual({ [added.id]: ['orders', 'stock'] })
 
-    const second = await writes.add(root, { thing: 'group', name: 'Intake', members: ['orders'] }) as StructuralResult
+    const second = (await writes.add(root, { thing: 'group', name: 'Intake', members: ['orders'] })) as StructuralResult
     await writes.edit(root, { id: 'stock', group: second.id })
-    expect(membership(await loadAnnotatedArchitecture(root))).toEqual({ [added.id]: [], [second.id]: ['orders', 'stock'] })
+    expect(membership(await loadAnnotatedArchitecture(root))).toEqual({
+      [added.id]: [],
+      [second.id]: ['orders', 'stock'],
+    })
 
     await writes.remove(root, { id: second.id })
     const dissolved = await loadAnnotatedArchitecture(root)
     expect(membership(dissolved)).toEqual({ [added.id]: [] })
     expect(dissolved.elements.some(element => element.group !== undefined)).toBe(false)
     expect(await readFile(stockDocument, 'utf8')).toBe(stock)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('loading refuses a group whose members are not components of one container, each in one group', async () => {
@@ -103,7 +131,9 @@ test.concurrent('loading refuses a group whose members are not components of one
     await writeGroup(root, 'broken', [`${api}/components/stock.md`])
     await writeGroup(root, 'second', [`${api}/components/stock.md`])
     await expect(loadAnnotatedArchitecture(root)).rejects.toThrow(/belongs to one group/)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('removing, renaming and moving keep every group loadable', async () => {
@@ -111,7 +141,11 @@ test.concurrent('removing, renaming and moving keep every group loadable', async
   try {
     const leaving = await emptyComponent(root, 'Leaving check', 'api')
     const moving = await emptyComponent(root, 'Moving check', 'api')
-    const group = await writes.add(root, { thing: 'group', name: 'Checks', members: ['stock', leaving, moving] }) as StructuralResult
+    const group = (await writes.add(root, {
+      thing: 'group',
+      name: 'Checks',
+      members: ['stock', leaving, moving],
+    })) as StructuralResult
     const members = async () => membership(await loadAnnotatedArchitecture(root))[group.id]
 
     await writes.remove(root, { id: leaving })
@@ -131,24 +165,32 @@ test.concurrent('removing, renaming and moving keep every group loadable', async
     await storeElement(root, { kind: 'container', name: 'Web', parent: 'depot' })
     await writes.edit(root, { id: moving, parent: 'web' })
     expect(await members()).toEqual(['inventory'])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a scan never gives a new component the id of a group', async () => {
   const root = await shop()
   try {
-    const group = await writes.add(root, { thing: 'group', name: 'Checks', members: ['stock'] }) as StructuralResult
+    const group = (await writes.add(root, { thing: 'group', name: 'Checks', members: ['stock'] })) as StructuralResult
     const file = `src/${group.id}.ts`
-    await reconcileScanObservations(root, [createScanObservation({
-      scanner: { id: 'typescript', technology: 'fixture', engine: 'fixture', engineVersion: '1' },
-      roots: [{ id: 'app', kind: 'project', name: 'Shop' }],
-      files: [{ file, roots: ['app'], symbols: [] }],
-      diagnostics: [],
-    })])
-    const owner = (await loadAnnotatedArchitecture(root)).elements.find(element => element.code.some(code => code.file === file))
+    await reconcileScanObservations(root, [
+      createScanObservation({
+        scanner: { id: 'typescript', technology: 'fixture', engine: 'fixture', engineVersion: '1' },
+        roots: [{ id: 'app', kind: 'project', name: 'Shop' }],
+        files: [{ file, roots: ['app'], symbols: [] }],
+        diagnostics: [],
+      }),
+    ])
+    const owner = (await loadAnnotatedArchitecture(root)).elements.find(element =>
+      element.code.some(code => code.file === file),
+    )
     expect(owner).toBeDefined()
     expect(owner!.id).not.toBe(group.id)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 /** Names a group the way groma 0.7 did: in a `group` field of the document's own groma mapping. */
@@ -173,5 +215,7 @@ test.concurrent('unsupported inline group and draft fields are rejected without 
       await expect(loadAnnotatedArchitecture(root)).rejects.toThrow('unsupported groma field')
       expect(await readFile(file, 'utf8')).toBe(source)
     }
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

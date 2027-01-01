@@ -1,9 +1,8 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
-
-import { test } from 'bun:test'
-
+import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import {
   noSelection,
   ownsDetails,
@@ -11,12 +10,11 @@ import {
   retainLiveSelection,
   retainSelection,
   selectArchitecture,
-  selectMapArchitecture,
   selectedArchitecture,
+  selectMapArchitecture,
   selectTask,
 } from '../../src/features/visualization/web/selection.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
-import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 
 test.concurrent('a system map click clears a selected component before a second click selects the system', async () => {
   const world = await loadAnnotatedArchitecture(path.resolve(import.meta.dir, '../../test/fixtures/relationship-pairs'))
@@ -27,12 +25,18 @@ test.concurrent('a system map click clears a selected component before a second 
   const cleared = selectMapArchitecture(selected, system.representationId, false, world)
   assert.deepEqual(cleared, noSelection)
   assert.equal(ownsDetails(cleared), false)
-  assert.deepEqual(selectMapArchitecture(cleared, system.representationId, false, world),
-    { kind: 'architecture', ids: [system.representationId] })
-  assert.deepEqual(selectMapArchitecture(selected, system.representationId, true, world),
-    { kind: 'architecture', ids: [component.representationId, system.representationId] })
-  assert.deepEqual(selectArchitecture(selected, system.representationId, false, world.groups),
-    { kind: 'architecture', ids: [system.representationId] })
+  assert.deepEqual(selectMapArchitecture(cleared, system.representationId, false, world), {
+    kind: 'architecture',
+    ids: [system.representationId],
+  })
+  assert.deepEqual(selectMapArchitecture(selected, system.representationId, true, world), {
+    kind: 'architecture',
+    ids: [component.representationId, system.representationId],
+  })
+  assert.deepEqual(selectArchitecture(selected, system.representationId, false, world.groups), {
+    kind: 'architecture',
+    ids: [system.representationId],
+  })
 })
 
 test.concurrent('a plain architecture pick replaces the current selection', () => {
@@ -78,10 +82,20 @@ test.concurrent('a group is selected alone on either side of an additive pick', 
 test.concurrent('a group link restores and shares only an id that names a group', () => {
   // One component and one group: enough for a link to tell a group's id from an element's.
   const world: AnnotatedArchitectureModel = {
-    elements: [{
-      representationId: 'cart', id: 'cart', kind: 'component', title: 'Cart', overview: '', parent: null,
-      children: [], external: false, code: [], origin: 'observed',
-    }],
+    elements: [
+      {
+        representationId: 'cart',
+        id: 'cart',
+        kind: 'component',
+        title: 'Cart',
+        overview: '',
+        parent: null,
+        children: [],
+        external: false,
+        code: [],
+        origin: 'observed',
+      },
+    ],
     groups: [{ id: 'basket', title: 'Basket', overview: '' }],
     relationships: [],
     flows: [],
@@ -101,11 +115,24 @@ test.concurrent('a group link restores and shares only an id that names a group'
 
 test.concurrent('a draft link opens the draft it names, and a draft that is gone is closed', () => {
   const world: AnnotatedArchitectureModel = {
-    elements: [], groups: [], relationships: [], flows: [],
-    drafts: [{
-      id: 'reviews', title: 'Reviews', outcome: '', approved: false, parts: [], connections: [], flows: [], places: {},
-      otherFields: {}, sourceFilename: 'groma/drafts/reviews.md',
-    }],
+    elements: [],
+    groups: [],
+    relationships: [],
+    flows: [],
+    drafts: [
+      {
+        id: 'reviews',
+        title: 'Reviews',
+        outcome: '',
+        approved: false,
+        parts: [],
+        connections: [],
+        flows: [],
+        places: {},
+        otherFields: {},
+        sourceFilename: 'groma/drafts/reviews.md',
+      },
+    ],
   }
   const url = new URL('https://example.test/?draft=reviews')
   const opened = readView(url, world, [])
@@ -136,10 +163,19 @@ test.concurrent('live selection keeps known targets in their original order', ()
     ids: ['observed:a', 'relationship:0', 'observed:b'],
   }
 
-  assert.deepEqual(retainSelection(selected, id => id !== 'relationship:0'), {
-    kind: 'architecture',
-    ids: ['observed:a', 'observed:b'],
-  })
-  assert.deepEqual(retainSelection(selected, () => false), noSelection)
-  assert.deepEqual(retainSelection(selectTask('TASK-7'), () => false), noSelection)
+  assert.deepEqual(
+    retainSelection(selected, id => id !== 'relationship:0'),
+    {
+      kind: 'architecture',
+      ids: ['observed:a', 'observed:b'],
+    },
+  )
+  assert.deepEqual(
+    retainSelection(selected, () => false),
+    noSelection,
+  )
+  assert.deepEqual(
+    retainSelection(selectTask('TASK-7'), () => false),
+    noSelection,
+  )
 })

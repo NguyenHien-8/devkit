@@ -1,4 +1,9 @@
-import { inlineLinkTarget, markdownHref, relationshipTargetFilename, sectionOfEachLine } from '../okf/architecture-markdown.ts'
+import {
+  inlineLinkTarget,
+  markdownHref,
+  relationshipTargetFilename,
+  sectionOfEachLine,
+} from '../okf/architecture-markdown.ts'
 
 /** What a link to an element shows and where it leads. */
 export interface LinkedElement {
@@ -12,7 +17,10 @@ export interface LinkedElement {
  * characters that would start or end markup, or a table cell, are escaped.
  */
 export function escapedTitle(title: string): string {
-  return title.trim().replace(/\s+/g, ' ').replace(/[\\[\]`*_<|]/g, character => `\\${character}`)
+  return title
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[\\[\]`*_<|]/g, character => `\\${character}`)
 }
 
 /**
@@ -37,7 +45,13 @@ function endsAndRest(line: string): [ends: string, rest: string] {
   if (text.startsWith('- ')) return [line, '']
   if (!text.startsWith('|')) return ['', line]
   const cells = line.split(/(?<!\\)\|/)
-  return [cells.slice(0, 3).join('|'), cells.slice(3).map(cell => `|${cell}`).join('')]
+  return [
+    cells.slice(0, 3).join('|'),
+    cells
+      .slice(3)
+      .map(cell => `|${cell}`)
+      .join(''),
+  ]
 }
 
 /**
@@ -63,7 +77,13 @@ export function withElementLinksAcceptingIds(
   sections: ReadonlySet<string>,
   elements: readonly LinkedElement[],
 ): string {
-  return linkEndpoints(source, sourceFilename, sections, elements, new Map(elements.map(element => [element.id, element])))
+  return linkEndpoints(
+    source,
+    sourceFilename,
+    sections,
+    elements,
+    new Map(elements.map(element => [element.id, element])),
+  )
 }
 
 function linkEndpoints(
@@ -77,12 +97,16 @@ function linkEndpoints(
   // Keep the carriage returns in the text we write, but not when recognizing headings and fences.
   const lines = source.split('\n')
   const sectionOf = sectionOfEachLine(lines.map(line => line.trimEnd()))
-  return lines.map((line, index) => {
-    if (!sections.has(sectionOf[index] ?? '')) return line
-    const [ends, rest] = endsAndRest(line)
-    return ends.replace(inlineLink, (link, target: string) => {
-      const element = byId?.get(target) ?? byDocument.get(relationshipTargetFilename(sourceFilename, target) ?? '')
-      return element === undefined ? link : elementLink(sourceFilename, element)
-    }) + rest
-  }).join('\n')
+  return lines
+    .map((line, index) => {
+      if (!sections.has(sectionOf[index] ?? '')) return line
+      const [ends, rest] = endsAndRest(line)
+      return (
+        ends.replace(inlineLink, (link, target: string) => {
+          const element = byId?.get(target) ?? byDocument.get(relationshipTargetFilename(sourceFilename, target) ?? '')
+          return element === undefined ? link : elementLink(sourceFilename, element)
+        }) + rest
+      )
+    })
+    .join('\n')
 }

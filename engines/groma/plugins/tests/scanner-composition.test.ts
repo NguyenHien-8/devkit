@@ -3,21 +3,19 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createScanObservation, type ScanObservation } from '@groma/scanner'
-
+import typescriptManifest from '../../plugins/scanners/typescript/package.json'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
 import { editArchitecture } from '../../src/features/authoring/edit.ts'
+import { buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
+import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { addRelation } from '../../src/features/relationships/relation.ts'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { composeInvocations } from '../../src/features/scanning/reconciliation/scan-evidence.ts'
-import { scanRepository, formatScanReport } from '../../src/features/scanning/scanner.ts'
-
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
-import typescriptManifest from '../../plugins/scanners/typescript/package.json'
-import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
+import { formatScanReport, scanRepository } from '../../src/features/scanning/scanner.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/scanner-composition')
 const ends = { source: 'src/emitter.ts', target: 'src/handler.ts' }
@@ -35,13 +33,22 @@ async function observation(language: string, target = 'handler', unresolved = fa
     ],
     files: files.map(file => ({ roots: [`${language}-scope`], file, symbols: [] })),
     operations: ['emitter', 'handler', 'alternate'].map(name => ({
-      id: id(name), file: `src/${name}.ts`, name, position: 0,
+      id: id(name),
+      file: `src/${name}.ts`,
+      name,
+      position: 0,
     })),
-    invocations: [{
-      source: id('emitter'), targets: unresolved ? [] : [id(target)], unresolved,
-      line: 2, position: emitter.indexOf('output.emit'), member: 'saved',
-      binding: { file: 'src/host.html', line: 1, position: host.indexOf('(saved)') },
-    }],
+    invocations: [
+      {
+        source: id('emitter'),
+        targets: unresolved ? [] : [id(target)],
+        unresolved,
+        line: 2,
+        position: emitter.indexOf('output.emit'),
+        member: 'saved',
+        binding: { file: 'src/host.html', line: 1, position: host.indexOf('(saved)') },
+      },
+    ],
     diagnostics: [],
   })
 }
@@ -63,7 +70,7 @@ async function repository(): Promise<string> {
 function owner(model: AnnotatedArchitectureModel, file: string) {
   const matches = model.elements.filter(element => element.code.some(reference => reference.file === file))
   expect(matches).toHaveLength(1)
-  return matches[0]!
+  return matches[0]
 }
 
 async function storedArchitecture(root: string) {
@@ -73,19 +80,20 @@ async function storedArchitecture(root: string) {
 test.concurrent('a complementary named binding survives unresolved observations from another compiler', async () => {
   const typescript = await observation('typescript', 'handler', true)
   const angular = await observation('angular')
-  typescript.invocations!.push({ ...typescript.invocations![0]!, binding: undefined })
-  for (const scans of [[typescript, angular], [angular, typescript]]) {
+  typescript.invocations!.push({ ...typescript.invocations![0], binding: undefined })
+  for (const scans of [
+    [typescript, angular],
+    [angular, typescript],
+  ]) {
     expect(composeInvocations(scans).conflicts).toEqual([])
-    expect(inferRelationships(scans, owners(angular))).toEqual([
-      expect.objectContaining({ ...ends, authored: false }),
-    ])
+    expect(inferRelationships(scans, owners(angular))).toEqual([expect.objectContaining({ ...ends, authored: false })])
   }
 })
 
 test.concurrent('agreeing source providers combine across compiler IDs without multiplying interactions', async () => {
   const typescript = await observation('typescript')
   const angular = await observation('angular')
-  expect(typescript.operations![0]!.id).not.toBe(angular.operations![0]!.id)
+  expect(typescript.operations![0].id).not.toBe(angular.operations![0].id)
   const forward = inferRelationships([typescript, angular, typescript], owners(typescript))
   expect(forward).toEqual(inferRelationships([angular, typescript], owners(typescript)))
   expect(forward).toEqual([expect.objectContaining({ ...ends, technology: 'angular, typescript' })])
@@ -99,7 +107,7 @@ test.concurrent('incompatible certain providers are reported and cannot establis
   ownership.set('src/alternate.ts', ownership.get('src/handler.ts')!)
   const forward = composeInvocations([typescript, angular])
   expect(forward.conflicts).toHaveLength(1)
-  expect(forward.conflicts[0]!.code).toBe('conflicting-providers')
+  expect(forward.conflicts[0].code).toBe('conflicting-providers')
   expect(forward.conflicts).toEqual(composeInvocations([angular, typescript]).conflicts)
   expect(inferRelationships([typescript, angular], ownership)).toEqual([])
   expect(inferRelationships([angular, typescript], ownership)).toEqual([])
@@ -135,19 +143,26 @@ test.concurrent('overlapping observations preserve curated membership and author
     expect(owner(current, ends.source).id).toBe(source.id)
     expect(owner(current, 'src/host.html').id).toBe(source.id)
     expect(current.relationships).toEqual(authored)
-    expect(current.relationships.flatMap(relationship => relationship.connections ?? []).every(connection => connection.authored)).toBe(true)
+    expect(
+      current.relationships
+        .flatMap(relationship => relationship.connections ?? [])
+        .every(connection => connection.authored),
+    ).toBe(true)
     await reconcileScanObservations(root, [angular, typescript])
     const agreeing = await storedArchitecture(root)
     await reconcileScanObservations(root, [typescript, angular])
     expect(await storedArchitecture(root)).toEqual(agreeing)
     expect((await loadAnnotatedArchitecture(root)).relationships).toEqual(authored)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('healthy scanners update overlapping evidence while failed scanners retain saved Code and relationships', async () => {
   const root = await repository()
   try {
-    const typescript = await observation('typescript'), angular = await observation('angular')
+    const typescript = await observation('typescript')
+    const angular = await observation('angular')
     const prior = 'src/prior.ts'
     await writeFile(path.join(root, prior), 'export const prior = 1')
     typescript.files.push({ file: prior, roots: ['typescript-scope'], symbols: [] })
@@ -158,22 +173,35 @@ test.concurrent('healthy scanners update overlapping evidence while failed scann
     for (const id of ['typescript', 'angular', 'broken']) {
       const plugin = path.join(root, id)
       await mkdir(plugin)
-      await writeFile(path.join(plugin, 'package.json'), JSON.stringify({
-        name: `fixture-${id}`, version: '1.0.0', type: 'module', groma: { scanner: { id, entry: './index.js', include: ['**/*.ts', '**/*.html'] } },
-      }))
-      await writeFile(path.join(plugin, 'index.js'), id === 'broken' ? 'export default {}' : `
+      await writeFile(
+        path.join(plugin, 'package.json'),
+        JSON.stringify({
+          name: `fixture-${id}`,
+          version: '1.0.0',
+          type: 'module',
+          groma: { scanner: { id, entry: './index.js', include: ['**/*.ts', '**/*.html'] } },
+        }),
+      )
+      await writeFile(
+        path.join(plugin, 'index.js'),
+        id === 'broken'
+          ? 'export default {}'
+          : `
         import { readFile, stat } from 'node:fs/promises'
         export default { id: '${id}', async scan(root) {
           if (await stat(root + '/${id}.fail').then(() => true, () => false)) throw new Error('tool unavailable')
           return JSON.parse(await readFile(root + '/${id}.json', 'utf8'))
         } }
-      `)
+      `,
+      )
       await addScanner(root, `./${id}`)
     }
     await writeFile(path.join(root, 'angular.json'), JSON.stringify(angular))
     await writeFile(path.join(root, 'angular.fail'), '')
     typescript.files.push({ file: 'src/new.ts', roots: ['typescript-scope'], symbols: [] })
-    typescript.entryPoints = [{ file: 'src/new.ts', name: 'Service', declaration: 'package.json', files: ['src/new.ts'] }]
+    typescript.entryPoints = [
+      { file: 'src/new.ts', name: 'Service', declaration: 'package.json', files: ['src/new.ts'] },
+    ]
     typescript.invocations = []
     await writeFile(path.join(root, 'src/new.ts'), 'export const added = 1')
     await writeFile(path.join(root, 'typescript.json'), JSON.stringify(typescript))
@@ -183,13 +211,16 @@ test.concurrent('healthy scanners update overlapping evidence while failed scann
     const after = await loadAnnotatedArchitecture(root)
     expect(owner(after, prior).id).toBe(owner(before, prior).id)
     expect(owner(after, 'src/new.ts').code.some(code => code.scanner === 'typescript')).toBe(true)
-    expect(after.elements.flatMap(element => element.code).filter(code => code.scanner === 'angular'))
-      .toEqual(before.elements.flatMap(element => element.code).filter(code => code.scanner === 'angular'))
+    expect(after.elements.flatMap(element => element.code).filter(code => code.scanner === 'angular')).toEqual(
+      before.elements.flatMap(element => element.code).filter(code => code.scanner === 'angular'),
+    )
     expect(after.relationships).toEqual(before.relationships)
     await rm(path.join(root, 'angular.fail'))
     const recovered = await scanRepository(root)
     expect(recovered.scannerFailures?.map(error => error.scanner)).toEqual(['broken'])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('TypeScript locates declarations and invocations using source offsets', async () => {
@@ -202,5 +233,7 @@ test.concurrent('TypeScript locates declarations and invocations using source of
     expect(source.slice(operation.position, operation.position! + 15)).toBe('export function')
     expect(source.slice(call.position, call.position! + 11)).toBe('output.emit')
     expect(call.unresolved).toBe(true)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

@@ -1,18 +1,15 @@
-import { currentGitRevision } from '../../history/revisions.ts'
-import { scanSource } from '../../../../../../shared/external-storage.ts'
 import type { ScannerPlugin, ScannerSettings, ScanObservation } from '@groma/scanner'
+import { scanSource } from '../../../../../../shared/external-storage.ts'
+import { exclusion, readGromaConfig } from '../../../infrastructure/config.ts'
 
 import { repositoryListing } from '../../../infrastructure/repository-listing.ts'
-import { exclusion, readGromaConfig } from '../../../infrastructure/config.ts'
-import { configuredScannerModules } from './modules/inventory.ts'
-import { configuredSelection, selectedFiles, type ScannerSelection } from './modules/selection.ts'
-import type {
-  FoundScannerModule,
-  ScannerResolutionOptions,
-} from './modules/inventory.ts'
-import { officialScannerCatalog } from './modules/official-catalog.ts'
-import { discoverScanners } from './modules/discovery.ts'
+import { currentGitRevision } from '../../history/revisions.ts'
 import { importScanner } from './import-scanner.ts'
+import { discoverScanners } from './modules/discovery.ts'
+import type { FoundScannerModule, ScannerResolutionOptions } from './modules/inventory.ts'
+import { configuredScannerModules } from './modules/inventory.ts'
+import { officialScannerCatalog } from './modules/official-catalog.ts'
+import { configuredSelection, type ScannerSelection, selectedFiles } from './modules/selection.ts'
 import { scanInThread } from './scan-thread.ts'
 import { compileWatchPatterns } from './watch-patterns.ts'
 
@@ -42,15 +39,13 @@ export interface ScannerRegistry {
 
 /** One scanner invocation starts once, may report progress details, and ends on success or failure; skipped scanners emit none. */
 export type ScanEvent =
-  | { scanner: string; type: 'start' | 'end' }
-  | { scanner: string; type: 'progress'; detail: string }
+  { scanner: string; type: 'start' | 'end' } | { scanner: string; type: 'progress'; detail: string }
 
 export interface FileReaders {
   byFile: Map<string, string[]>
   /** Each scanner whose listing threw, with the first line of its error. */
   failures: { scanner: string; message: string }[]
 }
-
 
 export interface ScanBatch {
   source?: { root: string; revision: string | null }
@@ -75,7 +70,7 @@ function threadedScanner({ entry, id }: FoundScannerModule): ConfiguredPlugin['p
     scan: (root, settings, files, context = {}) => scanInThread({ entry, id, root, settings, files }, context),
     async listSourceFiles(root, settings, candidates) {
       const scanner = await importScanner(entry, id)
-      return await scanner.listSourceFiles?.(root, settings, candidates) ?? []
+      return (await scanner.listSourceFiles?.(root, settings, candidates)) ?? []
     },
   }
 }
@@ -91,7 +86,11 @@ function excludeEvidence(
   excluded: (file: string) => boolean,
 ): ScanObservation | undefined {
   const files = observation.files.filter(file => !excluded(file.file))
-  if (files.length === observation.files.length && !observation.entryPoints?.some(entry => excluded(entry.file) || excluded(entry.declaration))) return observation
+  if (
+    files.length === observation.files.length &&
+    !observation.entryPoints?.some(entry => excluded(entry.file) || excluded(entry.declaration))
+  )
+    return observation
   if (files.length === 0) return undefined
   const paths = new Set(files.map(file => file.file))
   const rootIds = new Set(files.flatMap(file => file.roots))
@@ -103,24 +102,35 @@ function excludeEvidence(
   const roots = observation.roots.filter(root => rootIds.has(root.id))
   const operations = observation.operations?.filter(operation => paths.has(operation.file))
   const operationIds = new Set(operations?.map(operation => operation.id))
-  const httpFacts = <Fact extends { operation: string }>(facts: Fact[]) => facts.filter(fact => operationIds.has(fact.operation))
+  const httpFacts = <Fact extends { operation: string }>(facts: Fact[]) =>
+    facts.filter(fact => operationIds.has(fact.operation))
   // Drop the whole claim: pruning targets could turn an uncertain call into a certain one.
   const invocations = observation.invocations?.filter(invocation => {
-    return operationIds.has(invocation.source)
-      && invocation.targets.every(target => operationIds.has(target))
-      && (invocation.binding === undefined || paths.has(invocation.binding.file))
+    return (
+      operationIds.has(invocation.source) &&
+      invocation.targets.every(target => operationIds.has(target)) &&
+      (invocation.binding === undefined || paths.has(invocation.binding.file))
+    )
   })
   return {
-    ...observation, files, roots,
-    ...(observation.sourceUnits === undefined ? {} : {
-      sourceUnits: observation.sourceUnits.filter(unit => paths.has(unit.primary))
-        .map(unit => ({ ...unit, files: unit.files.filter(file => paths.has(file)) })),
-    }),
-    ...(observation.entryPoints === undefined ? {} : {
-      entryPoints: observation.entryPoints.filter(entry => !excluded(entry.file) && !excluded(entry.declaration))
-        .map(entry => ({ ...entry, files: entry.files.filter(file => paths.has(file)) }))
-        .filter(entry => entry.files.length > 0),
-    }),
+    ...observation,
+    files,
+    roots,
+    ...(observation.sourceUnits === undefined
+      ? {}
+      : {
+          sourceUnits: observation.sourceUnits
+            .filter(unit => paths.has(unit.primary))
+            .map(unit => ({ ...unit, files: unit.files.filter(file => paths.has(file)) })),
+        }),
+    ...(observation.entryPoints === undefined
+      ? {}
+      : {
+          entryPoints: observation.entryPoints
+            .filter(entry => !excluded(entry.file) && !excluded(entry.declaration))
+            .map(entry => ({ ...entry, files: entry.files.filter(file => paths.has(file)) }))
+            .filter(entry => entry.files.length > 0),
+        }),
     ...(operations === undefined ? {} : { operations, invocations }),
     // An excluded file is outside the architecture, so its endpoints stop competing for a request.
     // A remaining match can become unique; that follows the exclusion, unlike a pruned call target.
@@ -138,19 +148,27 @@ export async function loadScannerRegistry(
   const modules = await configuredScannerModules(repositoryRoot, options)
   const found = modules.filter((module): module is FoundScannerModule => module.status === 'found')
   const proposal = found.some(module => module.discovery?.compatibility)
-    ? await discoverScanners(repositoryRoot, options) : undefined
+    ? await discoverScanners(repositoryRoot, options)
+    : undefined
   const blocked = new Set(proposal?.recommendations.filter(item => item.status === 'incompatible').map(item => item.id))
-  const scanners = found.filter(module => !blocked.has(module.id)).map((module): ConfiguredPlugin => ({
-    plugin: threadedScanner(module),
-    ...(module.settings === undefined ? {} : { settings: module.settings }),
-    ...configuredSelection(config, module.id),
-  }))
+  const scanners = found
+    .filter(module => !blocked.has(module.id))
+    .map(
+      (module): ConfiguredPlugin => ({
+        plugin: threadedScanner(module),
+        ...(module.settings === undefined ? {} : { settings: module.settings }),
+        ...configuredSelection(config, module.id),
+      }),
+    )
   const registry = createScannerRegistry(scanners, config.useGitignore ?? true)
   const discovery = compileWatchPatterns([
     ...officialScannerCatalog.flatMap(scanner => scanner.rules.flatMap(rule => rule.files)),
     ...found.flatMap(module => module.discovery?.rules.flatMap(rule => rule.files) ?? []),
   ])
-  return { ...registry, watchesFile: file => registry.watchesFile(file) || (!globallyExcluded(file) && discovery(file)) }
+  return {
+    ...registry,
+    watchesFile: file => registry.watchesFile(file) || (!globallyExcluded(file) && discovery(file)),
+  }
 }
 
 function firstLine(error: unknown): string {
@@ -213,8 +231,12 @@ export function createScannerRegistry(scanners: readonly ConfiguredPlugin[], use
     async sourceReaders(root, listing) {
       const answer: FileReaders = { byFile: new Map(), failures: [] }
       const byId = [...scanners].sort((left, right) => (left.plugin.id < right.plugin.id ? -1 : 1))
-      const listings = await Promise.allSettled(byId.map(async ({ plugin, settings = {}, included }) =>
-        await plugin.listSourceFiles?.(scanSource(root), settings, listing.filter(included))))
+      const listings = await Promise.allSettled(
+        byId.map(
+          async ({ plugin, settings = {}, included }) =>
+            await plugin.listSourceFiles?.(scanSource(root), settings, listing.filter(included)),
+        ),
+      )
       for (const [index, result] of listings.entries()) {
         const scanner = byId[index]!.plugin.id
         if (result.status === 'rejected') {
@@ -238,17 +260,26 @@ export function createScannerRegistry(scanners: readonly ConfiguredPlugin[], use
       }
       const selected = [...pending]
       const checkout = scanSource(root)
-      const source = checkout === root ? undefined : { root: checkout, revision: await currentGitRevision(checkout, true).catch(() => null) }
+      const source =
+        checkout === root
+          ? undefined
+          : { root: checkout, revision: await currentGitRevision(checkout, true).catch(() => null) }
       // A collection with no scanner to run reads no repository listing, so it needs no Git repository.
-      const listing = selected.length ? inputs ?? await repositoryListing(root, useGitignore) : []
+      const listing = selected.length ? (inputs ?? (await repositoryListing(root, useGitignore))) : []
       // Every scanner finishes before a failure surfaces, so none keeps a child process in the repository.
-      const results = await Promise.allSettled(selected.map(async scanner => {
-        const observation = await runSelectedScanner(checkout, listing, scanner, onScan, signal)
-        if (observation) observations.set(scanner, observation)
-        else observations.delete(scanner)
-        pending.delete(scanner)
-      }))
-      if (source && (checkout !== scanSource(root) || source.revision !== await currentGitRevision(checkout, true).catch(() => null))) {
+      const results = await Promise.allSettled(
+        selected.map(async scanner => {
+          const observation = await runSelectedScanner(checkout, listing, scanner, onScan, signal)
+          if (observation) observations.set(scanner, observation)
+          else observations.delete(scanner)
+          pending.delete(scanner)
+        }),
+      )
+      if (
+        source &&
+        (checkout !== scanSource(root) ||
+          source.revision !== (await currentGitRevision(checkout, true).catch(() => null)))
+      ) {
         observations.clear()
         for (const scanner of scanners) pending.add(scanner)
         throw new Error('Source checkout changed during scan. Reopen the workspace and retry.')
@@ -256,7 +287,9 @@ export function createScannerRegistry(scanners: readonly ConfiguredPlugin[], use
       const failures = collectScanFailures(selected, results, observations, signal)
       return {
         ...(source ? { source } : {}),
-        observations: scanners.map(scanner => observations.get(scanner)).filter(observation => observation !== undefined),
+        observations: scanners
+          .map(scanner => observations.get(scanner))
+          .filter(observation => observation !== undefined),
         failures,
       }
     },

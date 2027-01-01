@@ -1,12 +1,12 @@
-import { scanSource } from '../../../../../../shared/external-storage.ts'
-import { subscribe } from '@parcel/watcher'
 import { once } from 'node:events'
 import { statSync, watch } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
+import { subscribe } from '@parcel/watcher'
+import { scanSource } from '../../../../../../shared/external-storage.ts'
 
 import { gromaDirectories } from '../../../infrastructure/architecture-location.ts'
-import type { ScannerRegistry, ScanBatch, ScanEvent } from './registry.ts'
+import type { ScanBatch, ScanEvent, ScannerRegistry } from './registry.ts'
 
 const SETTLE_MS = 150
 
@@ -70,11 +70,22 @@ export function repositoryFile(root: string, eventPath: string): string | undefi
 }
 
 /** Subscribes to changes below the root. The listener receives repository files only: see `repositoryFile`. */
-async function subscribeSources(root: string, skipped: string[], listener: (error: Error | null, files: string[]) => void) {
+async function subscribeSources(
+  root: string,
+  skipped: string[],
+  listener: (error: Error | null, files: string[]) => void,
+) {
   if (process.platform !== 'win32') {
-    return subscribe(root, (error, events) => {
-      listener(error, events.map(event => repositoryFile(root, event.path)).filter(file => file !== undefined))
-    }, { ignore: skipped })
+    return subscribe(
+      root,
+      (error, events) => {
+        listener(
+          error,
+          events.map(event => repositoryFile(root, event.path)).filter(file => file !== undefined),
+        )
+      },
+      { ignore: skipped },
+    )
   }
 
   // Bun's Windows fs.watch registers ReadDirectoryChangesW before returning.
@@ -84,7 +95,7 @@ async function subscribeSources(root: string, skipped: string[], listener: (erro
     // A change without a name, or with an empty one, names no file.
     if (!filename) return
     const file = filename.split(path.sep).join('/')
-    if (!skipped.some(dir => file === dir || file.startsWith(dir + '/'))) listener(null, [file])
+    if (!skipped.some(dir => file === dir || file.startsWith(`${dir}/`))) listener(null, [file])
   })
   watcher.on('error', error => listener(error, []))
   return {
@@ -131,8 +142,9 @@ export async function watchObservations(
     const files = [...changed]
     changed.clear()
     try {
-      if (options.canScan && !await options.canScan()) return
-      if (scanSource(repositoryRoot) !== source) throw new Error('Source moved. Reopen the workspace to resume watching.')
+      if (options.canScan && !(await options.canScan())) return
+      if (scanSource(repositoryRoot) !== source)
+        throw new Error('Source moved. Reopen the workspace to resume watching.')
       if (options.onChange) return await options.onChange(files, signal)
       const observations = await registry.collectObservations(repositoryRoot, files, options.onScan, signal)
       if (!signal.aborted) await options.onObservations?.(observations, files)

@@ -1,11 +1,11 @@
-import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import type { ScanHttpEndpoint, ScanHttpRequest } from '@groma/scanner'
 import ts from 'typescript'
-import { axiosRequest, fetchRequest, runtimeFetch, type FetchClient } from '../../http-clients.ts'
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { classicChecker } from '../../http-checker.ts'
-import { declarationOf, heldAt, urlContext, type UrlContext } from '../../http-values.ts'
+import { axiosRequest, type FetchClient, fetchRequest, runtimeFetch } from '../../http-clients.ts'
+import { declarationOf, heldAt, type UrlContext, urlContext } from '../../http-values.ts'
 import { enclosingOperation, type Operation } from './evidence.ts'
-import { type VueProject } from './project.ts'
+import type { VueProject } from './project.ts'
 import { serverRoute } from './server-routes.ts'
 
 /** The two clients Nuxt supplies by auto-import, which are ofetch. */
@@ -38,7 +38,9 @@ function projectSource(projectRoot: string, fileName: string): boolean {
 async function vueClient(context: UrlContext, projectRoot: string, callee: ts.Node): Promise<FetchClient | undefined> {
   if (!ts.isIdentifier(callee) || !NUXT_CLIENTS.has(callee.text)) return runtimeFetch(context, callee)
   const declaration = await declarationOf(context, callee)
-  return declaration !== undefined && !projectSource(projectRoot, declaration.getSourceFile().fileName) ? 'ofetch' : undefined
+  return declaration !== undefined && !projectSource(projectRoot, declaration.getSourceFile().fileName)
+    ? 'ofetch'
+    : undefined
 }
 
 function isOperation(node: ts.Node): node is Operation {
@@ -47,11 +49,15 @@ function isOperation(node: ts.Node): node is Operation {
 }
 
 /** A function written in place, or one this file declares under the name, as a function or held by a variable. */
-async function localFunction(context: UrlContext, node: ts.Node, source: ts.SourceFile): Promise<Operation | undefined> {
+async function localFunction(
+  context: UrlContext,
+  node: ts.Node,
+  source: ts.SourceFile,
+): Promise<Operation | undefined> {
   if (isOperation(node)) return node
   if (!ts.isIdentifier(node)) return undefined
   const held = await heldAt(context, node)
-  const value = typeof held === 'object' ? held.node as ts.Node : undefined
+  const value = typeof held === 'object' ? (held.node as ts.Node) : undefined
   return value !== undefined && isOperation(value) && value.getSourceFile() === source ? value : undefined
 }
 
@@ -85,11 +91,17 @@ function calls(source: ts.SourceFile): ts.CallExpression[] {
   return found
 }
 
-async function fileRequests(context: UrlContext, source: ts.SourceFile, file: string, input: VueHttpInput): Promise<ScanHttpRequest[]> {
+async function fileRequests(
+  context: UrlContext,
+  source: ts.SourceFile,
+  file: string,
+  input: VueHttpInput,
+): Promise<ScanHttpRequest[]> {
   const requests: ScanHttpRequest[] = []
   for (const call of calls(source)) {
-    const fact = await fetchRequest(context, call, callee => vueClient(context, input.projectRoot, callee as ts.Node))
-      ?? await axiosRequest(context, call)
+    const fact =
+      (await fetchRequest(context, call, callee => vueClient(context, input.projectRoot, callee as ts.Node))) ??
+      (await axiosRequest(context, call))
     if (fact === undefined) continue
     // A call in a component's own top-level code runs on setup, which the module operation names.
     const caller = enclosingOperation(call)
@@ -104,12 +116,16 @@ async function fileRequests(context: UrlContext, source: ts.SourceFile, file: st
  * the scan cannot resolve the handler: the file's module operation then names it.
  */
 async function fileEndpoint(
-  context: UrlContext, source: ts.SourceFile, files: { project: string; owned: string }, input: VueHttpInput,
+  context: UrlContext,
+  source: ts.SourceFile,
+  files: { project: string; owned: string },
+  input: VueHttpInput,
 ): Promise<ScanHttpEndpoint | undefined> {
   const route = input.nuxt ? serverRoute(files.project) : undefined
   if (route === undefined) return undefined
   const handler = await routeHandler(context, source)
-  const operation = (handler === undefined ? undefined : input.operationId(handler)) ?? input.moduleOperation(files.owned)
+  const operation =
+    (handler === undefined ? undefined : input.operationId(handler)) ?? input.moduleOperation(files.owned)
   return { operation, ...route }
 }
 
@@ -118,15 +134,21 @@ async function fileEndpoint(
  * from the project, so a fact from a single-file component names an operation in that `.vue` file.
  */
 export async function vueHttpFacts(input: VueHttpInput): Promise<{
-  httpRequests: ScanHttpRequest[]; httpEndpoints: ScanHttpEndpoint[]
+  httpRequests: ScanHttpRequest[]
+  httpEndpoints: ScanHttpEndpoint[]
 }> {
   const context = urlContext(ts, classicChecker(ts, input.project.checker), input.project.files)
   const httpRequests: ScanHttpRequest[] = []
   const httpEndpoints: ScanHttpEndpoint[] = []
   for (const source of input.project.files) {
     const owned = relative(input.project.root, source.fileName)
-    httpRequests.push(...await fileRequests(context, source, owned, input))
-    const endpoint = await fileEndpoint(context, source, { project: relative(input.projectRoot, source.fileName), owned }, input)
+    httpRequests.push(...(await fileRequests(context, source, owned, input)))
+    const endpoint = await fileEndpoint(
+      context,
+      source,
+      { project: relative(input.projectRoot, source.fileName), owned },
+      input,
+    )
     if (endpoint !== undefined) httpEndpoints.push(endpoint)
   }
   return { httpRequests, httpEndpoints }

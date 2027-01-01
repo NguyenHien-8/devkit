@@ -1,11 +1,11 @@
-import { toPosixRelative as repositoryPath } from '../../../../src/shared/repository-path.ts'
-import { optionalPositiveInteger } from '../../worker-process.ts'
 import { execFile } from 'node:child_process'
 import { access, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { ScannerSettings } from '@groma/scanner'
 import { promisify } from 'node:util'
+import type { ScannerSettings } from '@groma/scanner'
+import { toPosixRelative as repositoryPath } from '../../../../src/shared/repository-path.ts'
 import { isUnder } from '../../projects.ts'
+import { optionalPositiveInteger } from '../../worker-process.ts'
 
 export const execute = promisify(execFile)
 
@@ -19,7 +19,12 @@ interface DependencyTables {
 }
 interface Manifest extends DependencyTables {
   package?: { name: string; edition?: string | { workspace: boolean }; autobins?: boolean }
-  workspace?: { members?: string[]; exclude?: string[]; package?: { edition?: string }; dependencies?: Record<string, Dependency> }
+  workspace?: {
+    members?: string[]
+    exclude?: string[]
+    package?: { edition?: string }
+    dependencies?: Record<string, Dependency>
+  }
   lib?: { path?: string; name?: string }
   bin?: { path?: string; name: string; 'required-features'?: string[] }[]
   target?: Record<string, DependencyTables>
@@ -27,26 +32,42 @@ interface Manifest extends DependencyTables {
 }
 type Dependency = string | { path?: string; workspace?: boolean }
 interface Crate {
-  root_module: string; display_name: string; edition: string
-  deps: { crate: number; name: string }[]; cfg: string[]
+  root_module: string
+  display_name: string
+  edition: string
+  deps: { crate: number; name: string }[]
+  cfg: string[]
   source: { include_dirs: string[]; exclude_dirs: string[] }
 }
 export interface RustInput {
-  root: string; manifest: string; name: string; targets: string[]; crates: Crate[]
+  root: string
+  manifest: string
+  name: string
+  targets: string[]
+  crates: Crate[]
   executables: { file: string; declaration: string; name: string }[]
 }
 export async function exists(file: string): Promise<boolean> {
-  try { await access(file); return true } catch { return false }
+  try {
+    await access(file)
+    return true
+  } catch {
+    return false
+  }
 }
 
 function manifestAt(root: string, settings: ScannerSettings): string {
   if (settings.manifest === undefined) return path.join(root, 'Cargo.toml')
-  if (typeof settings.manifest !== 'string') throw new Error('RUST_PROJECT_SELECTION: settings.manifest must be a Cargo.toml path.')
+  if (typeof settings.manifest !== 'string')
+    throw new Error('RUST_PROJECT_SELECTION: settings.manifest must be a Cargo.toml path.')
   return path.resolve(root, settings.manifest)
 }
 
 export function rustTimeoutSeconds(settings: ScannerSettings = {}): number | undefined {
-  return optionalPositiveInteger(settings.timeoutSeconds, 'RUST_PROJECT_SELECTION: settings.timeoutSeconds must be a positive integer.')
+  return optionalPositiveInteger(
+    settings.timeoutSeconds,
+    'RUST_PROJECT_SELECTION: settings.timeoutSeconds must be a positive integer.',
+  )
 }
 
 async function read(file: string): Promise<Manifest> {
@@ -73,7 +94,11 @@ async function members(root: string, manifest: string, model: Manifest, files: F
 
 /** Adds the local path dependencies among the scanner's files, which Cargo also makes workspace members, including test and platform ones. */
 async function includePathMembers(
-  root: string, manifest: string, model: Manifest, selected: Set<string>, files: Files,
+  root: string,
+  manifest: string,
+  model: Manifest,
+  selected: Set<string>,
+  files: Files,
 ): Promise<void> {
   const directory = path.dirname(manifest)
   for (const file of selected) {
@@ -89,12 +114,19 @@ async function includePathMembers(
 
 function pathDependencies(pkg: Package, manifest: string, model: Manifest): string[] {
   const tables = [pkg.model, ...Object.values(pkg.model.target ?? {})]
-  return tables.flatMap(table => [table.dependencies, table['dev-dependencies'], table['build-dependencies']])
+  return tables
+    .flatMap(table => [table.dependencies, table['dev-dependencies'], table['build-dependencies']])
     .flatMap(declarations => Object.entries(declarations ?? {}))
     .flatMap(([name, declaration]) => dependencyManifest(pkg, manifest, model, name, declaration) ?? [])
 }
 
-function dependencyManifest(pkg: Package, manifest: string, model: Manifest, name: string, declaration: Dependency): string | undefined {
+function dependencyManifest(
+  pkg: Package,
+  manifest: string,
+  model: Manifest,
+  name: string,
+  declaration: Dependency,
+): string | undefined {
   const inherited = typeof declaration === 'object' && declaration.workspace
   const dependency = inherited ? model.workspace?.dependencies?.[name] : declaration
   if (typeof dependency !== 'object' || !dependency.path) return undefined
@@ -127,13 +159,17 @@ function packageFeatures(packages: Package[], manifest: string, model: Manifest)
 }
 
 function activateDependencyFeature(
-  pkg: Package, value: string, active: Map<string, Set<string>>, manifest: string, model: Manifest,
+  pkg: Package,
+  value: string,
+  active: Map<string, Set<string>>,
+  manifest: string,
+  model: Manifest,
 ): boolean {
   const [dependency, feature, extra] = value.split('/')
-  if (!feature || extra || dependency!.endsWith('?')) return false
-  const declaration = pkg.model.dependencies?.[dependency!]
+  if (!feature || extra || dependency.endsWith('?')) return false
+  const declaration = pkg.model.dependencies?.[dependency]
   if (!declaration) return false
-  const target = dependencyManifest(pkg, manifest, model, dependency!, declaration)
+  const target = dependencyManifest(pkg, manifest, model, dependency, declaration)
   const enabled = target && active.get(target)
   if (!enabled || enabled.has(feature)) return false
   enabled.add(feature)
@@ -152,14 +188,16 @@ function conventionalBins(directory: string, model: Manifest, files: Files): Non
   const bins = []
   if (files.has(`${prefix}src/main.rs`)) bins.push({ name: model.package!.name, path: 'src/main.rs' })
   for (const file of files) {
-    const match = file.startsWith(prefix) ? /^src\/bin\/(?:([^/]+)\.rs|([^/]+)\/main\.rs)$/.exec(file.slice(prefix.length)) : null
-    if (match) bins.push({ name: match[1] ?? match[2]!, path: match[0] })
+    const match = file.startsWith(prefix)
+      ? /^src\/bin\/(?:([^/]+)\.rs|([^/]+)\/main\.rs)$/.exec(file.slice(prefix.length))
+      : null
+    if (match) bins.push({ name: match[1] ?? match[2], path: match[0] })
   }
   return bins
 }
 
 function binaryDeclarations(model: Manifest, conventional: NonNullable<Manifest['bin']>): NonNullable<Manifest['bin']> {
-  const bins = [...model.bin ?? []]
+  const bins = [...(model.bin ?? [])]
   if (model.package?.autobins !== false) {
     for (const bin of conventional) if (!bins.some(item => item.name === bin.name)) bins.push(bin)
   }
@@ -172,7 +210,8 @@ function targets(root: string, manifest: string, model: Manifest, enabled: Set<s
   const listed = (file: string) => files.has(repositoryPath(root, file))
   const result: SourceTarget[] = []
   const library = path.resolve(directory, model.lib?.path ?? 'src/lib.rs')
-  if (listed(library)) result.push({ file: library, name: model.lib?.name ?? model.package!.name.replaceAll('-', '_'), library: true })
+  if (listed(library))
+    result.push({ file: library, name: model.lib?.name ?? model.package!.name.replaceAll('-', '_'), library: true })
   const conventional = conventionalBins(repositoryPath(root, directory), model, files)
   for (const bin of binaryDeclarations(model, conventional)) {
     if (bin['required-features']?.some(feature => !enabled.has(feature))) continue
@@ -195,7 +234,13 @@ function sharedSourceDirectory(root: string, files: Files): string {
   return path.resolve(root, directory ?? '')
 }
 
-function sourceCrates(root: string, packages: Package[], model: Manifest, active: Map<string, Set<string>>, files: Files) {
+function sourceCrates(
+  root: string,
+  packages: Package[],
+  model: Manifest,
+  active: Map<string, Set<string>>,
+  files: Files,
+) {
   const sourceDirectory = sharedSourceDirectory(root, files)
   const crates: Crate[] = []
   const libraries = new Map<string, number>()
@@ -205,14 +250,23 @@ function sourceCrates(root: string, packages: Package[], model: Manifest, active
     const enabled = active.get(pkg.file)!
     for (const target of targets(root, pkg.file, pkg.model, enabled, files)) {
       const declaredEdition = pkg.model.package?.edition
-      const edition = typeof declaredEdition === 'object' && declaredEdition.workspace
-        ? model.workspace?.package?.edition : declaredEdition
+      const edition =
+        typeof declaredEdition === 'object' && declaredEdition.workspace
+          ? model.workspace?.package?.edition
+          : declaredEdition
       if (target.library) libraries.set(pkg.file, crates.length)
       else executables.push({ file: target.file, declaration: pkg.file, name: target.name })
-      crates.push({ root_module: target.file, display_name: target.name,
-        edition: typeof edition === 'string' ? edition : '2015', deps: [],
-        cfg: [...enabled].filter(name => !name.includes('/') && !name.startsWith('dep:')).sort().map(name => `feature="${name}"`),
-        source: { include_dirs: [sourceDirectory], exclude_dirs: [] } })
+      crates.push({
+        root_module: target.file,
+        display_name: target.name,
+        edition: typeof edition === 'string' ? edition : '2015',
+        deps: [],
+        cfg: [...enabled]
+          .filter(name => !name.includes('/') && !name.startsWith('dep:'))
+          .sort()
+          .map(name => `feature="${name}"`),
+        source: { include_dirs: [sourceDirectory], exclude_dirs: [] },
+      })
       owners.push(pkg)
     }
   }
@@ -233,9 +287,13 @@ function dependencies(pkg: Package, manifest: string, model: Manifest, libraries
 /** The workspace a member's manifest belongs to: its build context, read as Cargo reads it, whatever the scanner's files. */
 async function workspaceContext(root: string, manifest: string, model: Manifest, files: Files): Promise<Package> {
   if (model.workspace) return { file: manifest, model }
-  for (let directory = path.dirname(path.dirname(manifest)); directory === root || directory.startsWith(`${root}${path.sep}`); directory = path.dirname(directory)) {
+  for (
+    let directory = path.dirname(path.dirname(manifest));
+    directory === root || directory.startsWith(`${root}${path.sep}`);
+    directory = path.dirname(directory)
+  ) {
     const candidate = path.join(directory, 'Cargo.toml')
-    if (!await exists(candidate)) continue
+    if (!(await exists(candidate))) continue
     const ancestor = await read(candidate)
     if (ancestor.workspace && (await members(root, candidate, ancestor, files)).includes(manifest)) {
       return { file: candidate, model: ancestor }
@@ -245,7 +303,11 @@ async function workspaceContext(root: string, manifest: string, model: Manifest,
 }
 
 /** The worker's crate graph for one Cargo project, from the manifests and target root modules among the scanner's files. */
-export async function readRustProject(root: string, settings: ScannerSettings, files: readonly string[]): Promise<RustInput> {
+export async function readRustProject(
+  root: string,
+  settings: ScannerSettings,
+  files: readonly string[],
+): Promise<RustInput> {
   const listed = new Set(files)
   const manifest = manifestAt(root, settings)
   const model = await read(manifest)
@@ -257,17 +319,30 @@ export async function readRustProject(root: string, settings: ScannerSettings, f
   const active = packageFeatures(packages, contextManifest, contextModel)
   const { crates, libraries, owners, executables } = sourceCrates(root, packages, contextModel, active, listed)
   for (const [index, crate] of crates.entries()) {
-    const pkg = owners[index]!
+    const pkg = owners[index]
     crate.deps = dependencies(pkg, contextManifest, contextModel, libraries)
     const library = libraries.get(pkg.file)
-    if (library !== undefined && library !== index) crate.deps.push({ crate: library, name: crates[library]!.display_name })
+    if (library !== undefined && library !== index)
+      crate.deps.push({ crate: library, name: crates[library].display_name })
   }
-  if (!crates.length) throw new Error('RUST_TARGET_MISSING: The selected Cargo project needs a library or binary target.')
-  return { root, manifest, name: model.package?.name ?? path.basename(path.dirname(manifest)), targets: crates.map(crate => crate.root_module).sort(), crates, executables }
+  if (!crates.length)
+    throw new Error('RUST_TARGET_MISSING: The selected Cargo project needs a library or binary target.')
+  return {
+    root,
+    manifest,
+    name: model.package?.name ?? path.basename(path.dirname(manifest)),
+    targets: crates.map(crate => crate.root_module).sort(),
+    crates,
+    executables,
+  }
 }
 
 /** The candidates in target root module directories plus literal path modules shared outside them, before exclusions. */
-export async function rustSourceFiles(root: string, settings: ScannerSettings, candidates: readonly string[]): Promise<string[]> {
+export async function rustSourceFiles(
+  root: string,
+  settings: ScannerSettings,
+  candidates: readonly string[],
+): Promise<string[]> {
   const directories: string[] = []
   for (const manifest of await rustProjects(root, settings, candidates)) {
     // Cargo builds nothing from a project whose manifests it cannot read or that has no library or binary target.
@@ -279,7 +354,7 @@ export async function rustSourceFiles(root: string, settings: ScannerSettings, c
   for (const file of selected) {
     const source = await readFile(path.join(root, file), 'utf8')
     for (const match of source.matchAll(/#\s*\[\s*path\s*=\s*"([^"]+)"\s*\]/g)) {
-      const shared = path.posix.normalize(path.posix.join(path.posix.dirname(file), match[1]!))
+      const shared = path.posix.normalize(path.posix.join(path.posix.dirname(file), match[1]))
       if (sources.includes(shared)) selected.add(shared)
     }
   }
@@ -290,20 +365,26 @@ export async function rustSourceFiles(root: string, settings: ScannerSettings, c
  * The Cargo projects to scan: the manifest `settings.manifest` names when it is among the scanner's files, or else
  * each `Cargo.toml` among them that no other workspace among them has as a member.
  */
-export async function rustProjects(root: string, settings: ScannerSettings, files: readonly string[]): Promise<string[]> {
+export async function rustProjects(
+  root: string,
+  settings: ScannerSettings,
+  files: readonly string[],
+): Promise<string[]> {
   const listed = new Set(files)
   if (settings.manifest !== undefined) {
     const manifest = manifestAt(root, settings)
     return listed.has(repositoryPath(root, manifest)) ? [manifest] : []
   }
-  const manifests = files.filter(file => path.posix.basename(file) === 'Cargo.toml').map(file => path.resolve(root, file))
+  const manifests = files
+    .filter(file => path.posix.basename(file) === 'Cargo.toml')
+    .map(file => path.resolve(root, file))
   // Every workspace claims its members before any project is chosen, so the projects do not depend on the order of
   // the files. A member directory such as `0-tool` or `Alpha` sorts before its workspace's `Cargo.toml`.
   const claimed = new Set<string>()
   for (const manifest of manifests) {
     // Only a workspace has members. A manifest Cargo cannot read claims none; reading it as a project reports why.
     const claims = await read(manifest)
-      .then(model => model.workspace ? members(root, manifest, model, listed) : [])
+      .then(model => (model.workspace ? members(root, manifest, model, listed) : []))
       .catch(() => [])
     // `members` also names the workspace's own package. A manifest does not claim itself, so that root stays a project.
     // A workspace that another workspace claims still claims its own members, so they are in no project; Cargo

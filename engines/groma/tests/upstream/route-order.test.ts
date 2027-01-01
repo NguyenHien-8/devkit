@@ -9,7 +9,10 @@ const east: RunEnds = { joinedAtLow: true, left: -1 }
 test.concurrent('routes that turn a corner together keep their order round it', () => {
   const placed = new LineRuns()
   // Comes from the west at y = 10, turns east at (100, 0) and turns north again at x = 200.
-  placed.add(0, [{ line: 0, low: 0, high: 10, lowSide: 1, highSide: -1 }, { line: 1, low: 100, high: 200, lowSide: 1, highSide: -1 }])
+  placed.add(0, [
+    { line: 0, low: 0, high: 10, lowSide: 1, highSide: -1 },
+    { line: 1, low: 100, high: 200, lowSide: 1, highSide: -1 },
+  ])
   // Comes from the east at y = 5, so it runs on the east side of the placed route, and takes the same corner.
   expect(placed.crossings({ line: 0, low: 0, high: 5, lowSide: 1, highSide: 1 }, north, undefined)).toBe(0)
   const carried = placed.carry

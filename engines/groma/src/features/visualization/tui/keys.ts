@@ -82,5 +82,8 @@ export const KEYS_BOX: readonly KeysBoxRow[] = [
 ]
 
 /** The keys box also explains the marks, as the map draws them. */
-export const MARKS_BOX: readonly KeysBoxRow[] = [...Object.values(ROLE_MARKS), ...Object.values(TASK_MARKS), DRAFT_MARK]
-  .map(({ glyph, meaning }) => ({ label: glyph, meaning }))
+export const MARKS_BOX: readonly KeysBoxRow[] = [
+  ...Object.values(ROLE_MARKS),
+  ...Object.values(TASK_MARKS),
+  DRAFT_MARK,
+].map(({ glyph, meaning }) => ({ label: glyph, meaning }))

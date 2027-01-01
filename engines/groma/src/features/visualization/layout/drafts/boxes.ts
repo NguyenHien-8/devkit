@@ -58,19 +58,21 @@ function sheetAround(islands: readonly Island[]): CellRect {
 
 export function placementOf(boxes: Boxes): Placement {
   const all = [...boxes.values()]
-  const islands = all.flatMap(box => box.kind === 'island' ? [box.item] : [])
+  const islands = all.flatMap(box => (box.kind === 'island' ? [box.item] : []))
   return {
     sheet: sheetAround(islands),
     islands,
-    zones: all.flatMap(box => box.kind === 'zone' ? [{ ...box.item, members: box.contents.map(part => part.key) }] : []),
-    slabs: all.flatMap(box => box.kind === 'slab' ? [box.item] : []),
-    buildings: all.flatMap(box => box.kind === 'building' ? [box.item] : []),
+    zones: all.flatMap(box =>
+      box.kind === 'zone' ? [{ ...box.item, members: box.contents.map(part => part.key) }] : [],
+    ),
+    slabs: all.flatMap(box => (box.kind === 'slab' ? [box.item] : [])),
+    buildings: all.flatMap(box => (box.kind === 'building' ? [box.item] : [])),
   }
 }
 
 /** The name of a box in the places of a draft: the id of its part, or its key when it is an island that many parts share. */
 export function placeKey(box: Box): string {
-  return box.kind === 'zone' ? box.item.groupId ?? box.key : box.key
+  return box.kind === 'zone' ? (box.item.groupId ?? box.key) : box.key
 }
 
 export function stand(box: Box, holder: Box): void {

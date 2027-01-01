@@ -1,8 +1,8 @@
 import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
-import { collectNodes, elementOverview, nodeText, relationshipTargetFilename } from '../okf/architecture-markdown.ts'
-import { ArchitectureModelError, appearanceOf, tagsOf } from './architecture-model.ts'
 import { isArchitectureId } from '../../shared/naming.ts'
+import { collectNodes, elementOverview, nodeText, relationshipTargetFilename } from '../okf/architecture-markdown.ts'
 import { requireGromaMapping } from '../okf/okf-profile.ts'
+import { ArchitectureModelError, appearanceOf, tagsOf } from './architecture-model.ts'
 import type {
   ArchitectureDocument,
   ArchitectureElement,
@@ -33,19 +33,28 @@ function memberItems(document: ArchitectureDocument): MarkdownElement[] {
   return items
 }
 
-function resolveMember(document: ArchitectureDocument, item: MarkdownElement, model: ArchitectureModel): ArchitectureElement {
+function resolveMember(
+  document: ArchitectureDocument,
+  item: MarkdownElement,
+  model: ArchitectureModel,
+): ArchitectureElement {
   const links = collectNodes(item, 'a')
   if (links.length !== 1) invalid(document, 'each member is exactly one Markdown link')
   const href = links[0]![1].href
   const filename = relationshipTargetFilename(document.sourceFilename, href)
   const element = model.elements.find(candidate => candidate.sourceFilename === filename)
   if (element === undefined) invalid(document, `member does not resolve to an element: ${String(href)}`)
-  if (element.kind !== 'component') invalid(document, `"${element.id}" is a ${element.kind}; only components form a group`)
+  if (element.kind !== 'component')
+    invalid(document, `"${element.id}" is a ${element.kind}; only components form a group`)
   return element
 }
 
 /** A group draws one zone on one container, so its members are components of that container. */
-function requireOneContainer(document: ArchitectureDocument, members: readonly ArchitectureElement[], model: ArchitectureModel): void {
+function requireOneContainer(
+  document: ArchitectureDocument,
+  members: readonly ArchitectureElement[],
+  model: ArchitectureModel,
+): void {
   const first = members[0]
   if (first === undefined) return
   if (members.some(member => member.parentId !== first.parentId)) {
@@ -91,7 +100,10 @@ function documentToGroup(document: ArchitectureDocument, model: ArchitectureMode
  * Resolves each group document's member links against this revision's elements.
  * Two rules hold across groups: an id names one thing, and a component belongs to one group.
  */
-export function resolveGroups(documents: readonly ArchitectureDocument[], model: ArchitectureModel): ArchitectureGroup[] {
+export function resolveGroups(
+  documents: readonly ArchitectureDocument[],
+  model: ArchitectureModel,
+): ArchitectureGroup[] {
   const ids = new Set(model.elements.map(element => element.id))
   const groupOfMember = new Map<string, string>()
   return documents.map(document => {
@@ -100,7 +112,8 @@ export function resolveGroups(documents: readonly ArchitectureDocument[], model:
     ids.add(group.id)
     for (const memberId of group.memberIds) {
       const other = groupOfMember.get(memberId)
-      if (other !== undefined) invalid(document, `"${memberId}" is already in group "${other}"; a component belongs to one group`)
+      if (other !== undefined)
+        invalid(document, `"${memberId}" is already in group "${other}"; a component belongs to one group`)
       groupOfMember.set(memberId, group.id)
     }
     return group

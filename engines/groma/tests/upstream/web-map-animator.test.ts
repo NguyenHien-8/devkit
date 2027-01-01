@@ -1,14 +1,18 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 
 import type { SheetScene } from '../../src/features/visualization/layout/types.ts'
 import { MORPH_DURATION_MS } from '../../src/features/visualization/web/iso/view-motion/morph.ts'
-import { createMapAnimator, createMapMotion } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
+import {
+  createMapAnimator,
+  createMapMotion,
+} from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 
 // Like web-camera-layer.test.ts, these browser stubs are isolated by bun test --parallel.
 // Each requested frame owns its timer and arrives after the transition deadline, without a real 700 ms wait.
 Object.assign(globalThis, {
-  requestAnimationFrame: (frame: FrameRequestCallback) => setTimeout(() => frame(performance.now() + MORPH_DURATION_MS), 0),
+  requestAnimationFrame: (frame: FrameRequestCallback) =>
+    setTimeout(() => frame(performance.now() + MORPH_DURATION_MS), 0),
   cancelAnimationFrame: (frame: ReturnType<typeof setTimeout>) => clearTimeout(frame),
   matchMedia: () => ({ matches: false }),
 })
@@ -16,8 +20,13 @@ Object.assign(globalThis, {
 function sheet(width: number): SheetScene {
   return {
     sheet: { gx: 0, gy: 0, w: width, d: 20 },
-    islands: [{ key: 'system', kind: 'system', name: 'System', element: null, rect: { gx: 0, gy: 0, w: width, d: 20 } }],
-    zones: [], slabs: [], buildings: [], routes: [],
+    islands: [
+      { key: 'system', kind: 'system', name: 'System', element: null, rect: { gx: 0, gy: 0, w: width, d: 20 } },
+    ],
+    zones: [],
+    slabs: [],
+    buildings: [],
+    routes: [],
   }
 }
 

@@ -1,8 +1,5 @@
 import type { ArchitectureFinding, ArchitectureFindingInstance, CodeReference } from '../../../model/types.ts'
-import {
-  copiesOfSymbol,
-  type OperationCopies,
-} from '../../../validation/architecture-findings.ts'
+import { copiesOfSymbol, type OperationCopies } from '../../../validation/architecture-findings.ts'
 import type { CodeDeclaration, CodeFile, CodeSymbol, CodeVisibility } from '../../shared/source/structure.ts'
 import { sidebarBranches } from './sidebar-row.ts'
 
@@ -26,10 +23,7 @@ interface CodeGroup {
   declarations: readonly CodeDeclaration[]
 }
 
-function groupedCode(
-  references: readonly CodeReference[],
-  structure: readonly CodeFile[],
-): CodeGroup[] {
+function groupedCode(references: readonly CodeReference[], structure: readonly CodeFile[]): CodeGroup[] {
   const byFile = new Map(structure.map(file => [file.file, file.declarations]))
   const seen = new Set<string>()
   const groups: CodeGroup[] = []
@@ -46,9 +40,7 @@ function groupedCode(
 }
 
 function codeFacts(entry: boolean, visibility: CodeVisibility, line: number, kind?: string): string {
-  return [entry ? 'entry' : undefined, visibility, kind, `line ${line}`]
-    .filter(fact => fact !== undefined)
-    .join(' · ')
+  return [entry ? 'entry' : undefined, visibility, kind, `line ${line}`].filter(fact => fact !== undefined).join(' · ')
 }
 
 let expandedCopiesKey: string | undefined
@@ -224,7 +216,12 @@ function declarationItem(
     file,
     declaration.name,
     declaration.line,
-    codeFacts(declaration.entry, declaration.visibility, declaration.line, declaration.kind === 'function' ? undefined : declaration.kind),
+    codeFacts(
+      declaration.entry,
+      declaration.visibility,
+      declaration.line,
+      declaration.kind === 'function' ? undefined : declaration.kind,
+    ),
     declaration.kind === 'function',
     [follows],
     copies,
@@ -234,12 +231,7 @@ function declarationItem(
     const members = document.createElement('ul')
     members.className = 'code-members'
     declaration.members.forEach((member, index) => {
-      members.append(memberItem(
-        file,
-        member,
-        [follows, index < declaration.members.length - 1],
-        context,
-      ))
+      members.append(memberItem(file, member, [follows, index < declaration.members.length - 1], context))
     })
     host.append(members)
   }
@@ -275,12 +267,7 @@ export function codeList(
       const methods = document.createElement('ul')
       methods.className = 'code-methods'
       group.declarations.forEach((declaration, index) => {
-        methods.append(declarationItem(
-          group.file,
-          declaration,
-          index < group.declarations.length - 1,
-          context,
-        ))
+        methods.append(declarationItem(group.file, declaration, index < group.declarations.length - 1, context))
       })
       item.append(methods)
     }

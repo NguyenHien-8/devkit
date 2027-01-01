@@ -1,33 +1,41 @@
-import type { TaskDiffPayload } from '../shared/source/diff.ts'
+import { compareSemanticElements } from '../../model/element-order.ts'
+import type { AnnotatedRelationship, ArchitectureFlow, Point, WorkItemDetails } from '../../model/types.ts'
+import type { WorkFocus, WorkListSettings } from '../../work/tui/work/model.ts'
+import { initialWorkFocus, reconcileWorkFocus } from '../../work/tui/work/model.ts'
+import { reduceComponentTasks, reduceWorkFocus } from '../../work/tui/work/navigation.ts'
 import { flowsThrough } from '../shared/flows.ts'
+import type { TaskDiffPayload } from '../shared/source/diff.ts'
 import { choicesById } from './choices.ts'
 import { clearFlow, keepLit, reduceFlowReading, toggleFlow } from './flow-navigation.ts'
 import type { PaneVisibility } from './layout.ts'
 import type { Size } from './map/bounds.ts'
 import type { MapDirection } from './map/stops.ts'
 import type { Zoom } from './map/zoom.ts'
-import { goIn, moveChosen, openingZoom, reduceZoomAndPan } from './navigation-map.ts'
-import { compareSemanticElements } from '../../model/element-order.ts'
-import { detailsTabs, elementsById, goToChoice, pickedCommandId, selectionPairs, shownFlow, withChosen } from './navigation-selection.ts'
-import { initialTree } from './tree.ts'
-import type { TreeState } from './tree.ts'
 import type { TerminalViewModel } from './model.ts'
-import { searchAgain, type MapSearch, type SearchState } from './navigation-search.ts'
-import { leaveRevision, onOtherRevision, reduceHistoryNavigation, type HistoryState } from './navigation-history.ts'
 import {
-  reduceDetailsNavigation,
-  reduceOverlay,
-  toggleOverlay,
   type CodeStructureState,
   type DetailsOverlay,
   type DiffViewState,
+  reduceDetailsNavigation,
+  reduceOverlay,
   type SourceViewState,
+  toggleOverlay,
 } from './navigation-details.ts'
-import { initialWorkFocus, reconcileWorkFocus } from '../../work/tui/work/model.ts'
-import type { WorkFocus, WorkListSettings } from '../../work/tui/work/model.ts'
-import { reduceComponentTasks, reduceWorkFocus } from '../../work/tui/work/navigation.ts'
+import { type HistoryState, leaveRevision, onOtherRevision, reduceHistoryNavigation } from './navigation-history.ts'
+import { goIn, moveChosen, openingZoom, reduceZoomAndPan } from './navigation-map.ts'
+import { type MapSearch, type SearchState, searchAgain } from './navigation-search.ts'
+import {
+  detailsTabs,
+  elementsById,
+  goToChoice,
+  pickedCommandId,
+  selectionPairs,
+  shownFlow,
+  withChosen,
+} from './navigation-selection.ts'
 import { reduceTree } from './navigation-tree.ts'
-import type { AnnotatedRelationship, ArchitectureFlow, Point, WorkItemDetails } from '../../model/types.ts'
+import type { TreeState } from './tree.ts'
+import { initialTree } from './tree.ts'
 
 export type ViewerFocus = 'architecture' | 'hierarchy' | 'details'
 export type DetailsTab = 'what' | 'how' | 'tasks'
@@ -125,9 +133,10 @@ function reduceMapNavigation(world: TerminalViewModel, current: ViewerState, act
   if (action === 'toggle-details' || action === 'toggle-hierarchy') return reducePaneKeys(world, current, action)
   if (action === 'toggle-keys') return toggleOverlay(current, 'keys')
   if (action === 'toggle-profile') return world.project === undefined ? current : toggleOverlay(current, 'profile')
-  const handled = reduceOverlay(current, action)
-    ?? (current.work === undefined ? undefined : reduceWorkFocus(world, current, action))
-    ?? reduceShortcuts(world, current, action)
+  const handled =
+    reduceOverlay(current, action) ??
+    (current.work === undefined ? undefined : reduceWorkFocus(world, current, action)) ??
+    reduceShortcuts(world, current, action)
   if (handled !== undefined) return handled
   if (current.focus === 'architecture') return reduceMapKeys(world, current, action)
   if (action === 'dismiss') return { ...current, focus: 'architecture' }
@@ -153,28 +162,49 @@ function isMapDirection(action: ViewerAction): action is MapDirection {
   return action === 'up' || action === 'down' || action === 'left' || action === 'right'
 }
 
-function reduceShortcuts(world: TerminalViewModel, current: ViewerState, action: ViewerAction): ViewerState | undefined {
+function reduceShortcuts(
+  world: TerminalViewModel,
+  current: ViewerState,
+  action: ViewerAction,
+): ViewerState | undefined {
   if (action === 'toggle-work') {
     return {
-      ...current, work: initialWorkFocus(world.work, current, current.workList), focus: 'hierarchy',
-      panes: { hierarchy: true, details: true }, overlay: undefined, detailsScroll: 0, actionCursor: undefined,
+      ...current,
+      work: initialWorkFocus(world.work, current, current.workList),
+      focus: 'hierarchy',
+      panes: { hierarchy: true, details: true },
+      overlay: undefined,
+      detailsScroll: 0,
+      actionCursor: undefined,
     }
   }
   if (action === 'tab') {
     if (current.flowReading || current.focus !== 'details' || current.taskRecord || current.sourceView) return current
     const tabs = detailsTabs(world, current.currentId)
     if (tabs.length < 2) return current
-    return { ...current, detailsTab: tabs[(tabs.indexOf(current.detailsTab) + 1) % tabs.length]!, detailsScroll: 0, actionCursor: undefined }
+    return {
+      ...current,
+      detailsTab: tabs[(tabs.indexOf(current.detailsTab) + 1) % tabs.length]!,
+      detailsScroll: 0,
+      actionCursor: undefined,
+    }
   }
   // A source is the only thing to read here that Escape closes: a task record and its diffs belong to Work focus.
-  if (action === 'dismiss' && current.sourceView !== undefined) return { ...current, sourceView: undefined, detailsScroll: current.sourceView.returnScroll }
+  if (action === 'dismiss' && current.sourceView !== undefined)
+    return { ...current, sourceView: undefined, detailsScroll: current.sourceView.returnScroll }
   return reduceFlowReading(world, current, action)
 }
 
 function reduceSelectionDetails(world: TerminalViewModel, current: ViewerState, action: ViewerAction): ViewerState {
-  if (current.detailsTab === 'tasks' && current.taskRecord === undefined) return reduceComponentTasks(world, current, action)
+  if (current.detailsTab === 'tasks' && current.taskRecord === undefined)
+    return reduceComponentTasks(world, current, action)
   const commands = detailsCommands(world, current)
-  const handled = reduceDetailsNavigation(world, current, action, commands.map(item => item.id))
+  const handled = reduceDetailsNavigation(
+    world,
+    current,
+    action,
+    commands.map(item => item.id),
+  )
   if (handled !== undefined) return handled
   if (action !== 'enter' && action !== 'toggle-selection') return current
   const picked = commands.find(item => item.id === current.actionCursor)
@@ -188,9 +218,11 @@ function reduceSelectionDetails(world: TerminalViewModel, current: ViewerState, 
 
 /** The one terminal reducer: zooming and moving the map work everywhere, history owns its modal rules, and the rest goes to the map and the panes. */
 export function reduceViewer(world: TerminalViewModel, state: ViewerState, action: ViewerAction): ViewerState {
-  return reduceZoomAndPan(world, state, action)
-    ?? reduceHistoryNavigation(world, state, action)
-    ?? reduceMapNavigation(world, state, action)
+  return (
+    reduceZoomAndPan(world, state, action) ??
+    reduceHistoryNavigation(world, state, action) ??
+    reduceMapNavigation(world, state, action)
+  )
 }
 
 /** The pane keys open and focus their pane, or fold it when already focused, which gives the keys to the map. */
@@ -213,7 +245,9 @@ function reducePaneKeys(
 function withSubject(world: TerminalViewModel, current: ViewerState): ViewerState {
   if (current.currentId !== undefined || current.work !== undefined) return current
   if (shownFlow(world, current) !== undefined) return { ...current, flowReading: true }
-  const system = [...world.elements].sort(compareSemanticElements).find(element => element.kind === 'system' && !element.external)
+  const system = [...world.elements]
+    .sort(compareSemanticElements)
+    .find(element => element.kind === 'system' && !element.external)
   return system === undefined ? current : goToChoice(world, current, system)
 }
 
@@ -221,9 +255,18 @@ function withSubject(world: TerminalViewModel, current: ViewerState): ViewerStat
  * The peer a relationship row names becomes the selection, and the relationship stays lit. A details command exists only
  * while something is chosen, and a relationship command is its pair's first relationship.
  */
-function followRelationship(world: TerminalViewModel, current: ViewerState, relationship: AnnotatedRelationship): ViewerState {
-  const pair = selectionPairs(world, current.currentId!).find(candidate => candidate.relationships[0]!.id === relationship.id)!
-  return goToChoice(world, current, elementsById(world).get(pair.peerId)!, { actionCursor: undefined, activeActionId: current.activeActionId })
+function followRelationship(
+  world: TerminalViewModel,
+  current: ViewerState,
+  relationship: AnnotatedRelationship,
+): ViewerState {
+  const pair = selectionPairs(world, current.currentId!).find(
+    candidate => candidate.relationships[0]!.id === relationship.id,
+  )!
+  return goToChoice(world, current, elementsById(world).get(pair.peerId)!, {
+    actionCursor: undefined,
+    activeActionId: current.activeActionId,
+  })
 }
 
 /** A click on a hierarchy row: the cursor lands there and Enter follows. */

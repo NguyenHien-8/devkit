@@ -7,8 +7,10 @@ export function menuButton(label: string, icon: string): HTMLButtonElement {
   const name = document.createElement('span')
   name.textContent = label
   button.append(name)
-  button.insertAdjacentHTML('afterbegin',
-    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`)
+  button.insertAdjacentHTML(
+    'afterbegin',
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`,
+  )
   return button
 }
 

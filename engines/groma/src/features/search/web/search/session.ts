@@ -2,9 +2,9 @@ import type { WorkItem } from '@devkit/work-source'
 
 import type { AnnotatedElement, AnnotatedGroup, Point } from '../../../model/types.ts'
 import type { MapFrame } from '../../../visualization/web/chrome/frame.ts'
-import { pan, type Camera } from '../../../visualization/web/iso/camera/camera.ts'
-import { detailsTabAfterSelection, type DetailsTab } from '../../../visualization/web/organisms/details.ts'
-import { primarySelection, selectOne, type Selection } from '../../../visualization/web/selection.ts'
+import { type Camera, pan } from '../../../visualization/web/iso/camera/camera.ts'
+import { type DetailsTab, detailsTabAfterSelection } from '../../../visualization/web/organisms/details.ts'
+import { primarySelection, type Selection, selectOne } from '../../../visualization/web/selection.ts'
 import { createSearchControl } from './control.ts'
 import type { WebSearchResult } from './model.ts'
 
@@ -35,16 +35,18 @@ function reveal(camera: Camera, point: Point | undefined, frame: MapFrame): Came
   if (point === undefined) return undefined
   const margin = Math.min(80, frame.width / 4, frame.height / 4)
   const screen = { x: point.x * camera.k + camera.x, y: point.y * camera.k + camera.y }
-  const dx = screen.x < frame.x + margin
-    ? frame.x + margin - screen.x
-    : screen.x > frame.x + frame.width - margin
-      ? frame.x + frame.width - margin - screen.x
-      : 0
-  const dy = screen.y < frame.y + margin
-    ? frame.y + margin - screen.y
-    : screen.y > frame.y + frame.height - margin
-      ? frame.y + frame.height - margin - screen.y
-      : 0
+  const dx =
+    screen.x < frame.x + margin
+      ? frame.x + margin - screen.x
+      : screen.x > frame.x + frame.width - margin
+        ? frame.x + frame.width - margin - screen.x
+        : 0
+  const dy =
+    screen.y < frame.y + margin
+      ? frame.y + margin - screen.y
+      : screen.y > frame.y + frame.height - margin
+        ? frame.y + frame.height - margin - screen.y
+        : 0
   return dx === 0 && dy === 0 ? undefined : pan(camera, dx, dy)
 }
 
@@ -72,7 +74,7 @@ export function createSearchSession(options: SearchSessionOptions) {
       }
       const ids = result.kind === 'task' ? options.taskElements(result.task) : [selectionId(result)]
       const current = options.snapshot()
-      const point = ids.length === 0 ? undefined : options.anchorOf(ids[0]!)
+      const point = ids.length === 0 ? undefined : options.anchorOf(ids[0])
       const camera = reveal(current.camera, point, options.viewport())
       options.previewMap(ids, camera)
     },
@@ -87,11 +89,14 @@ export function createSearchSession(options: SearchSessionOptions) {
         return
       }
       const id = selectionId(result)
-      options.apply({
-        ...current,
-        selection: selectOne(id),
-        detailsTab: detailsTabAfterSelection(current.detailsTab, primarySelection(current.selection), id),
-      }, true)
+      options.apply(
+        {
+          ...current,
+          selection: selectOne(id),
+          detailsTab: detailsTabAfterSelection(current.detailsTab, primarySelection(current.selection), id),
+        },
+        true,
+      )
     },
     onCancel() {
       const previous = returnState

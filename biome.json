@@ -8,21 +8,11 @@
 	"files": {
 		"ignoreUnknown": false,
 		"includes": [
-			"src/**/*.ts",
-			"src/**/*.tsx",
-			"tests/**/*.ts",
-			"tests/**/*.tsx",
-			"shared/**/*.ts",
-			"shared/**/*.tsx",
-			"scripts/**/*.tsx",
-			"scripts/**/*.ts",
-			"scripts/**/*.cjs",
-			"scripts/**/*.mjs",
-			"*.json",
-			"**/*.json",
+			"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json}",
 			"!.claude",
 			"!docs/architecture/groma",
-			"!!engines"
+			"!!engines/groma/test/fixtures",
+			"!engines/groma/plugins/scanners/csharp/dotnet/packages.lock.json"
 		]
 	},
 	"formatter": {
@@ -30,7 +20,13 @@
 		"indentStyle": "tab",
 		"lineWidth": 120
 	},
-	"assist": { "actions": { "source": { "organizeImports": "on" } } },
+	"assist": {
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
 	"linter": {
 		"enabled": true,
 		"rules": {
@@ -60,6 +56,20 @@
 			"formatter": {
 				"indentStyle": "space",
 				"indentWidth": 2
+			}
+		},
+		{
+			"includes": ["engines/groma/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+			"formatter": {
+				"indentStyle": "space",
+				"indentWidth": 2
+			},
+			"javascript": {
+				"formatter": {
+					"quoteStyle": "single",
+					"semicolons": "asNeeded",
+					"arrowParentheses": "asNeeded"
+				}
 			}
 		}
 	]

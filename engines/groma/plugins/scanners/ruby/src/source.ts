@@ -1,4 +1,11 @@
-import type { CodeDeclaration, CodeSymbol, CodeVisibility, ScanInvocation, ScanOperation, ScanSymbol } from '@groma/scanner'
+import type {
+  CodeDeclaration,
+  CodeSymbol,
+  CodeVisibility,
+  ScanInvocation,
+  ScanOperation,
+  ScanSymbol,
+} from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
 import { statements } from './syntax.ts'
 import { comparedMethod } from './tokens.ts'
@@ -29,15 +36,31 @@ function qualified(owner: string, name: string, separator = '::'): string {
 }
 
 function codeSymbol(node: Node, name: string, visibility: CodeVisibility, entries: readonly string[]): CodeSymbol {
-  return { name, line: node.childForFieldName('name')!.startPosition.row + 1, visibility, entry: entries.includes(name) }
+  return {
+    name,
+    line: node.childForFieldName('name')!.startPosition.row + 1,
+    visibility,
+    entry: entries.includes(name),
+  }
 }
 
 /** Only explicit calls in a method body are evidence; dynamic Ruby binding stays unresolved. */
 function calls(node: Node, source: string, output: ScanInvocation[]): void {
-  if (types.has(node.type) || methods.has(node.type) || ['singleton_class', 'lambda', 'block', 'do_block'].includes(node.type)) return
+  if (
+    types.has(node.type) ||
+    methods.has(node.type) ||
+    ['singleton_class', 'lambda', 'block', 'do_block'].includes(node.type)
+  )
+    return
   if (node.type === 'call') {
-    output.push({ source, targets: [], unresolved: true, line: node.startPosition.row + 1,
-      position: node.startIndex, member: node.childForFieldName('method')?.text })
+    output.push({
+      source,
+      targets: [],
+      unresolved: true,
+      line: node.startPosition.row + 1,
+      position: node.startIndex,
+      member: node.childForFieldName('method')?.text,
+    })
   }
   for (const child of node.namedChildren) calls(child, source, output)
 }
@@ -45,7 +68,8 @@ function calls(node: Node, source: string, output: ScanInvocation[]): void {
 function methodName(node: Node, scope: Scope): string | undefined {
   const name = node.childForFieldName('name')?.text
   if (!name) return undefined
-  if (node.type === 'singleton_method' && (scope.singleton || node.childForFieldName('object')?.type !== 'self')) return undefined
+  if (node.type === 'singleton_method' && (scope.singleton || node.childForFieldName('object')?.type !== 'self'))
+    return undefined
   if (!scope.owner) return node.type === 'method' ? name : undefined
   const separator = scope.singleton || node.type === 'singleton_method' ? '.' : '#'
   return qualified(scope.owner, name, separator)
@@ -57,8 +81,13 @@ function methodVisibility(node: Node, scope: Scope, visibility: CodeVisibility):
   return visibility
 }
 
-function addMethod(node: Node, scope: Scope, visibility: CodeVisibility, result: RubySource,
-  entries: readonly string[]): void {
+function addMethod(
+  node: Node,
+  scope: Scope,
+  visibility: CodeVisibility,
+  result: RubySource,
+  entries: readonly string[],
+): void {
   const name = methodName(node, scope)
   if (!name) return
   const symbol = codeSymbol(node, name, methodVisibility(node, scope, visibility), entries)
@@ -67,7 +96,8 @@ function addMethod(node: Node, scope: Scope, visibility: CodeVisibility, result:
   // ERB output also depends on the markup omitted from the parsed Ruby.
   const comparison = result.file.endsWith('.erb') ? {} : comparedMethod(node)
   result.operations.push({ id, file: result.file, name, position: node.startIndex, ...comparison })
-  if (symbol.visibility === 'public' && !scope.singleton && node.type === 'method') result.publicInstanceMethods.push(id)
+  if (symbol.visibility === 'public' && !scope.singleton && node.type === 'method')
+    result.publicInstanceMethods.push(id)
   const methodBody = node.childForFieldName('body')
   if (methodBody) calls(methodBody, id, result.invocations)
   if (scope.members) scope.members.push({ ...symbol, name: node.childForFieldName('name')!.text })
@@ -75,9 +105,13 @@ function addMethod(node: Node, scope: Scope, visibility: CodeVisibility, result:
 }
 
 function isConcern(nodes: Node[]): boolean {
-  return nodes.some(node => node.type === 'call' && !node.childForFieldName('receiver') &&
-    node.childForFieldName('method')?.text === 'extend' &&
-    node.childForFieldName('arguments')?.namedChildren.some(argument => argument.text === 'ActiveSupport::Concern'))
+  return nodes.some(
+    node =>
+      node.type === 'call' &&
+      !node.childForFieldName('receiver') &&
+      node.childForFieldName('method')?.text === 'extend' &&
+      node.childForFieldName('arguments')?.namedChildren.some(argument => argument.text === 'ActiveSupport::Concern'),
+  )
 }
 
 function concernMethods(node: Node, scope: Scope): Node | undefined {
@@ -95,8 +129,19 @@ function nestedDeclarations(node: Node, scope: Scope, result: RubySource, entrie
     declarations(statements(node), { ...scope, singleton: true, outlineTypes: false, concern: false }, result, entries)
   } else if (node.type === 'call') {
     const block = concernMethods(node, scope)
-    if (block) declarations(statements(block), { ...scope, owner: qualified(scope.owner, 'ClassMethods'),
-      singleton: false, outlineTypes: false, concern: false }, result, entries)
+    if (block)
+      declarations(
+        statements(block),
+        {
+          ...scope,
+          owner: qualified(scope.owner, 'ClassMethods'),
+          singleton: false,
+          outlineTypes: false,
+          concern: false,
+        },
+        result,
+        entries,
+      )
   } else if (node.type === 'assignment') {
     constructedMethods(node, scope, result, entries)
   }
@@ -109,16 +154,26 @@ function constructedMethods(node: Node, scope: Scope, result: RubySource, entrie
   if (!name || !['identifier', 'constant'].includes(name.type)) return
   if (value?.type === 'lambda' && !scope.owner) {
     result.symbols.push({ id: `${result.file}:${node.startIndex}`, name: name.text, kind: 'function' })
-    result.declarations.push({ kind: 'function', name: name.text, line: name.startPosition.row + 1,
-      visibility: 'private', entry: entries.includes(name.text) })
+    result.declarations.push({
+      kind: 'function',
+      name: name.text,
+      line: name.startPosition.row + 1,
+      visibility: 'private',
+      entry: entries.includes(name.text),
+    })
     return
   }
   if (value?.type !== 'call') return
   if (!['Module', 'Class'].includes(value.childForFieldName('receiver')?.text ?? '')) return
   if (value.childForFieldName('method')?.text !== 'new') return
   const block = value.childForFieldName('block')
-  if (block) declarations(statements(block), { owner: qualified(scope.owner, `(${name.text})`), singleton: false,
-    outlineTypes: false, concern: false }, result, entries)
+  if (block)
+    declarations(
+      statements(block),
+      { owner: qualified(scope.owner, `(${name.text})`), singleton: false, outlineTypes: false, concern: false },
+      result,
+      entries,
+    )
 }
 
 function declarations(nodes: Node[], scope: Scope, result: RubySource, entries: readonly string[]): void {
@@ -143,12 +198,29 @@ function addType(node: Node, parent: Scope, result: RubySource, entries: readonl
   result.symbols.push({ id: `${result.file}:${node.startIndex}`, name: owner, kind: node.type })
   if (members) result.declarations.push({ ...codeSymbol(node, owner, 'public', entries), kind: 'type', members })
   const nodes = statements(node)
-  declarations(nodes, { owner, members, singleton: false, outlineTypes: parent.outlineTypes && node.type === 'module',
-    concern: node.type === 'module' && isConcern(nodes) }, result, entries)
+  declarations(
+    nodes,
+    {
+      owner,
+      members,
+      singleton: false,
+      outlineTypes: parent.outlineTypes && node.type === 'module',
+      concern: node.type === 'module' && isConcern(nodes),
+    },
+    result,
+    entries,
+  )
 }
 
 export function analyzeRuby(root: Node, file: string, entries: readonly string[] = []): RubySource {
-  const result: RubySource = { file, symbols: [], declarations: [], operations: [], invocations: [], publicInstanceMethods: [] }
+  const result: RubySource = {
+    file,
+    symbols: [],
+    declarations: [],
+    operations: [],
+    invocations: [],
+    publicInstanceMethods: [],
+  }
   declarations(root.namedChildren, { owner: '', singleton: false, outlineTypes: true, concern: false }, result, entries)
   return result
 }

@@ -1,16 +1,15 @@
-import { withFileLock, assertActiveLocksHeld } from '../../../../../../../shared/file-lock.ts'
-import { containedFile, csharpRuntime, packageAssets, publishDirectory, verifyAssets } from './package-assets.ts'
-import { supports } from './published.ts'
-import { gitEnvironment } from '../../../../infrastructure/git-environment.ts'
-import { requireObject as object } from '@groma/scanner'
-import { parseScannerDiscovery, type ScannerDiscoveryMetadata } from '@groma/scanner'
 import { createHash } from 'node:crypto'
-import { homedir } from 'node:os'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import path from 'node:path'
+import { requireObject as object, parseScannerDiscovery, type ScannerDiscoveryMetadata } from '@groma/scanner'
+import { assertActiveLocksHeld, withFileLock } from '../../../../../../../shared/file-lock.ts'
 import { exactVersion, stringArray } from '../../../../infrastructure/config.ts'
+import { gitEnvironment } from '../../../../infrastructure/git-environment.ts'
+import { containedFile, csharpRuntime, packageAssets, publishDirectory, verifyAssets } from './package-assets.ts'
 import { installDependencies } from './package-manager.ts'
 import { isNpmPackageName } from './package-name.ts'
+import { supports } from './published.ts'
 
 export interface NpmScannerSource {
   kind: 'npm'
@@ -82,7 +81,9 @@ export function parseScannerSource(repositoryRoot: string, input: string): Scann
   const npm = npmSource(source)
   if (npm !== undefined) return npm
   if (!source.startsWith('.') && !path.isAbsolute(source)) {
-    throw new Error('scanner source must be an exact package@version, git+https://repository#tag-or-commit, or a local ./path')
+    throw new Error(
+      'scanner source must be an exact package@version, git+https://repository#tag-or-commit, or a local ./path',
+    )
   }
   const packageRoot = path.resolve(repositoryRoot, source)
   return {
@@ -138,12 +139,19 @@ async function scannerPackage(packageRoot: string): Promise<ResolvedScannerPacka
     throw error
   }
   const manifest = object(JSON.parse(source), 'scanner package.json')
-  if (!supports(manifest.os as string[] | undefined, process.platform) || !supports(manifest.cpu as string[] | undefined, process.arch)) {
+  if (
+    !supports(manifest.os as string[] | undefined, process.platform) ||
+    !supports(manifest.cpu as string[] | undefined, process.arch)
+  ) {
     throw new Error(`scanner does not support ${process.platform}/${process.arch}`)
   }
-  if (manifest.devkitAssets) await verifyAssets(packageRoot, object(manifest.devkitAssets, 'scanner assets') as Record<string, string>)
+  if (manifest.devkitAssets)
+    await verifyAssets(packageRoot, object(manifest.devkitAssets, 'scanner assets') as Record<string, string>)
   if (manifest.name === '@groma/scanner-csharp' && manifest.devkitRuntime) {
-    await verifyAssets(csharpRuntime(packageRoot), object(manifest.devkitRuntime, 'scanner runtime') as Record<string, string>)
+    await verifyAssets(
+      csharpRuntime(packageRoot),
+      object(manifest.devkitRuntime, 'scanner runtime') as Record<string, string>,
+    )
   }
   const groma = object(manifest.groma, 'scanner package.json groma')
   const scanner = object(groma.scanner, 'scanner package.json groma.scanner')
@@ -174,11 +182,16 @@ async function scannerPackage(packageRoot: string): Promise<ResolvedScannerPacka
 
 async function git(directory: string, ...args: string[]): Promise<string> {
   const child = Bun.spawn(['git', ...args], {
-    cwd: directory, env: { ...gitEnvironment(true), GIT_TERMINAL_PROMPT: '0' },
-    stdout: 'pipe', stderr: 'pipe', stdin: 'ignore',
+    cwd: directory,
+    env: { ...gitEnvironment(true), GIT_TERMINAL_PROMPT: '0' },
+    stdout: 'pipe',
+    stderr: 'pipe',
+    stdin: 'ignore',
   })
   const [code, stdout, stderr] = await Promise.all([
-    child.exited, new Response(child.stdout).text(), new Response(child.stderr).text(),
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
   ])
   if (code !== 0) throw new Error(`could not install Git scanner: ${stderr.trim()}`)
   return stdout.trim()
@@ -226,51 +239,69 @@ export async function resolveScannerPackage(
   return checkedPackage(root, source)
 }
 
-async function publish(source: RemoteSource, stage: string, cacheRoot: string, registry?: string, signal?: AbortSignal) {
+async function publish(
+  source: RemoteSource,
+  stage: string,
+  cacheRoot: string,
+  registry?: string,
+  signal?: AbortSignal,
+) {
   const key = cacheIdentity(source)
   const destination = installDirectory(cacheRoot, key)
-  return withFileLock(`${destination}.lock`, {
-    staleMs: 30000, retries: 240, retryDelayMs: 50, maxRetryDelayMs: 500, randomizeRetry: true,
-  }, async () => {
-    signal?.throwIfAborted()
-    const existing = await resolveScannerPackage(source, cacheRoot)
-    if (existing) return existing
-    const payload = path.join(stage, 'payload')
-    if (source.kind === 'npm') {
-      await writeFile(path.join(payload, 'package.json'), JSON.stringify({
-        private: true, dependencies: { [source.name]: source.version },
-      }))
-    }
-    await installDependencies(payload, source.source, registry, signal)
-    const root = packageRoot(payload, source)
-    await containedFile(payload, root)
-    const resolved = await checkedPackage(root, source)
-    if (!resolved) throw new Error(`installed scanner is missing: ${source.source}`)
-    const assets = await packageAssets(root)
-    let runtime
-    if (resolved.name === '@groma/scanner-csharp') {
-      const directory = csharpRuntime(root)
-      await containedFile(payload, directory)
-      const executable = process.platform === 'win32' ? 'Groma.CSharpScanner.exe' : 'Groma.CSharpScanner'
-      await containedFile(directory, path.join(directory, 'worker', executable))
-      runtime = await packageAssets(directory)
-    }
-    await writeFile(path.join(stage, 'receipt.json'), JSON.stringify({ key, assets, runtime }))
-    signal?.throwIfAborted()
-    assertActiveLocksHeld()
-    await publishDirectory(stage, destination)
-    return { ...resolved, entry: path.join(destination, path.relative(stage, resolved.entry)) }
-  })
+  return withFileLock(
+    `${destination}.lock`,
+    {
+      staleMs: 30000,
+      retries: 240,
+      retryDelayMs: 50,
+      maxRetryDelayMs: 500,
+      randomizeRetry: true,
+    },
+    async () => {
+      signal?.throwIfAborted()
+      const existing = await resolveScannerPackage(source, cacheRoot)
+      if (existing) return existing
+      const payload = path.join(stage, 'payload')
+      if (source.kind === 'npm') {
+        await writeFile(
+          path.join(payload, 'package.json'),
+          JSON.stringify({
+            private: true,
+            dependencies: { [source.name]: source.version },
+          }),
+        )
+      }
+      await installDependencies(payload, source.source, registry, signal)
+      const root = packageRoot(payload, source)
+      await containedFile(payload, root)
+      const resolved = await checkedPackage(root, source)
+      if (!resolved) throw new Error(`installed scanner is missing: ${source.source}`)
+      const assets = await packageAssets(root)
+      let runtime: typeof assets | undefined
+      if (resolved.name === '@groma/scanner-csharp') {
+        const directory = csharpRuntime(root)
+        await containedFile(payload, directory)
+        const executable = process.platform === 'win32' ? 'Groma.CSharpScanner.exe' : 'Groma.CSharpScanner'
+        await containedFile(directory, path.join(directory, 'worker', executable))
+        runtime = await packageAssets(directory)
+      }
+      await writeFile(path.join(stage, 'receipt.json'), JSON.stringify({ key, assets, runtime }))
+      signal?.throwIfAborted()
+      assertActiveLocksHeld()
+      await publishDirectory(stage, destination)
+      return { ...resolved, entry: path.join(destination, path.relative(stage, resolved.entry)) }
+    },
+  )
 }
 
 async function checkout(source: GitScannerSource, directory: string) {
   await git(directory, 'init', '--quiet')
-  const revision = /^[0-9a-f]{40}$/i.test(source.revision)
-    ? source.revision : `refs/tags/${source.revision}`
+  const revision = /^[0-9a-f]{40}$/i.test(source.revision) ? source.revision : `refs/tags/${source.revision}`
   await git(directory, 'fetch', '--depth=1', source.repository, revision)
   const commit = await git(directory, 'rev-parse', 'FETCH_HEAD^{commit}')
   await git(directory, 'checkout', '--quiet', '--detach', commit)
-  if (!await scannerPackage(directory)) throw new Error('Git repository must contain a runnable scanner package at its root')
+  if (!(await scannerPackage(directory)))
+    throw new Error('Git repository must contain a runnable scanner package at its root')
   return { ...source, revision: commit, source: `git+${source.repository}#${commit}` }
 }
 

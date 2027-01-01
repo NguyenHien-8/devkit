@@ -30,7 +30,12 @@ export function boxColors(box: MapBox, under: string, role: Role, colors: MapCol
   const text = mixColour(ground, colors.ink, CARD_TEXT)
   if (box.look === 'card' && role === 'quiet') {
     const left = (ink: string, share: number): string => mixColour(ground, ink, share)
-    return { ground, line: left(color, QUIET.bar), title: left(colors.ink, QUIET.title), text: left(colors.ink, QUIET.text) }
+    return {
+      ground,
+      line: left(color, QUIET.bar),
+      title: left(colors.ink, QUIET.title),
+      text: left(colors.ink, QUIET.text),
+    }
   }
   // The chosen card has a green ground, and a green title on it would be hard to read.
   if (role === 'chosen' && box.look === 'card') return { ground, line: colors.accent, title: colors.ink, text }
@@ -51,7 +56,11 @@ function groundOf({ look, kind, draft }: MapBox, under: string, role: Role, colo
   return mixColour(under, color, look === 'card' && role === 'quiet' ? QUIET.ground : GROUND[look])
 }
 
-export function drawBox({ look, bounds, title, text, draft }: Pick<MapBox, 'look' | 'bounds' | 'title' | 'text' | 'draft'>, { ground, line, ...ink }: BoxColors, pen: Pen): void {
+export function drawBox(
+  { look, bounds, title, text, draft }: Pick<MapBox, 'look' | 'bounds' | 'title' | 'text' | 'draft'>,
+  { ground, line, ...ink }: BoxColors,
+  pen: Pen,
+): void {
   const { x, y, height } = bounds
   pen.fill(bounds, ground)
   if (look === 'frame') {
@@ -59,7 +68,8 @@ export function drawBox({ look, bounds, title, text, draft }: Pick<MapBox, 'look
     pen.write({ x: x + 1, y }, ` ${title} `, ink.title, true)
     return
   }
-  if (draft || look === 'card') for (let row = 0; row < height; row += 1) pen.put({ x, y: y + row }, draft ? '┆' : '▌', line)
+  if (draft || look === 'card')
+    for (let row = 0; row < height; row += 1) pen.put({ x, y: y + row }, draft ? '┆' : '▌', line)
   if (look !== 'card') {
     pen.write({ x: x + 1, y }, title, ink.title, true)
     return
@@ -74,8 +84,10 @@ export const FRAME_LINES = '─│┄┆'
 function drawOutline({ x, y, width, height }: Bounds, ink: string, draft: boolean, pen: Pen): void {
   const [across, down] = draft ? '┄┆' : '─│'
   const [right, bottom] = [x + width - 1, y + height - 1]
-  for (let column = x + 1; column < right; column += 1) for (const row of [y, bottom]) pen.put({ x: column, y: row }, across!, ink)
-  for (let row = y + 1; row < bottom; row += 1) for (const column of [x, right]) pen.put({ x: column, y: row }, down!, ink)
+  for (let column = x + 1; column < right; column += 1)
+    for (const row of [y, bottom]) pen.put({ x: column, y: row }, across!, ink)
+  for (let row = y + 1; row < bottom; row += 1)
+    for (const column of [x, right]) pen.put({ x: column, y: row }, down!, ink)
   pen.put({ x, y }, '╭', ink)
   pen.put({ x: right, y }, '╮', ink)
   pen.put({ x, y: bottom }, '╰', ink)

@@ -2,7 +2,7 @@ import type { ArchitectureFlow, ArchitectureGraph } from '../../../model/types.t
 import type { FlowRef } from '../../../visualization/shared/flows.ts'
 import { replaceTreeChildren, sidebarBranches, sidebarRow } from '../../../visualization/web/organisms/sidebar-row.ts'
 import { sectionHeading } from '../../../visualization/web/organisms/sidebar-section.ts'
-import { flowRow, type FlowRowData } from './row.ts'
+import { type FlowRowData, flowRow } from './row.ts'
 
 interface FlowListOptions {
   title: string
@@ -37,9 +37,12 @@ export function createFlowList() {
     const visibleIds = visibleFlows && new Set(visibleFlows.map(row => row.flow.id))
     const flows = world.flows.filter(flow => visibleIds === undefined || visibleIds.has(flow.id))
     const contextActor = world.elements.find(element => element.kind === 'actor' && element.id === options.contextId)
-    const actors = world.elements.filter(element => element.kind === 'actor'
-      && element.id !== contextActor?.id
-      && (visibleIds === undefined || flows.some(flow => flow.steps[0]?.source === element.id)))
+    const actors = world.elements.filter(
+      element =>
+        element.kind === 'actor' &&
+        element.id !== contextActor?.id &&
+        (visibleIds === undefined || flows.some(flow => flow.steps[0]?.source === element.id)),
+    )
     if (flows.length === 0 && actors.length === 0) {
       host.replaceChildren()
       return
@@ -59,19 +62,28 @@ export function createFlowList() {
       return row
     }
     const actorRows = (
-      actor: typeof actors[number],
+      actor: (typeof actors)[number],
       actorFlows: typeof flows,
       followingActor: boolean,
       expanded: boolean,
       toggle: () => void,
     ) => {
-      const heading = sidebarRow(actor.id, actor.title, 'actor', { expanded, count: actorFlows.length, toggle }, actor.icon)
+      const heading = sidebarRow(
+        actor.id,
+        actor.title,
+        'actor',
+        { expanded, count: actorFlows.length, toggle },
+        actor.icon,
+      )
       heading.dataset.id = actor.id
       heading.classList.toggle('selected', options.selectedIds?.includes(actor.id) === true)
       heading.classList.toggle('ghost', actor.origin === 'draft')
       heading.prepend(...sidebarBranches([followingActor]))
       const selectActor = options.onSelectActor
-      heading.addEventListener('click', selectActor === undefined ? toggle : event => selectActor(actor.id, event.shiftKey))
+      heading.addEventListener(
+        'click',
+        selectActor === undefined ? toggle : event => selectActor(actor.id, event.shiftKey),
+      )
       const children = document.createElement('div')
       children.hidden = !expanded
       for (const [flowIndex, flow] of actorFlows.entries()) {
@@ -93,7 +105,8 @@ export function createFlowList() {
       list.append(...actorRows(actor, actorFlows, followingActor, expanded, toggle))
     }
     for (const [index, flow] of ungrouped.entries()) {
-      const title = contextActor?.id === flow.steps[0]!.source ? groupedTitle(flow.title, contextActor.title) : flow.title
+      const title =
+        contextActor?.id === flow.steps[0]!.source ? groupedTitle(flow.title, contextActor.title) : flow.title
       const row = listedFlowRow(flow, title)
       row.prepend(...sidebarBranches([index < ungrouped.length - 1]))
       list.append(row)

@@ -7,12 +7,12 @@ import {
   resolveSupergraphSliceRevision,
   stripSlicePrefix,
 } from '../../history/supergraph-history.ts'
+import type { ArchitectureGraph } from '../../model/types.ts'
+import { readSource, type SourcePayload } from '../../visualization/shared/source/read.ts'
+import type { WebPayload } from '../../visualization/web/payload.ts'
 import { findRecordProject, type ProjectTree } from '../project-discovery.ts'
 import { splitSupergraphId } from '../supergraph.ts'
 import { hasSuperprojectFlow } from '../supergraph-flows.ts'
-import type { ArchitectureGraph } from '../../model/types.ts'
-import type { WebPayload } from '../../visualization/web/payload.ts'
-import { readSource, type SourcePayload } from '../../visualization/shared/source/read.ts'
 
 async function readElementSource(
   repositoryRoot: string,
@@ -23,9 +23,8 @@ async function readElementSource(
   file: string,
 ): Promise<SourcePayload | undefined> {
   const fileSlash = file.indexOf('/')
-  const fileKey = tree !== undefined && fileSlash > 0
-    ? findRecordProject(tree, file.slice(0, fileSlash))?.key
-    : undefined
+  const fileKey =
+    tree !== undefined && fileSlash > 0 ? findRecordProject(tree, file.slice(0, fileSlash))?.key : undefined
   const sliceKey = fileKey ?? splitSupergraphId(elementId).projectKey
   const resolved = await resolveSupergraphSliceRevision(repositoryRoot, tree, revision, sliceKey)
   const localFile = stripSlicePrefix(sliceKey, file)
@@ -43,15 +42,14 @@ function applyComparisonCodeSelection(
 ): void {
   const change = selected.comparison?.components[element]
   if (change === undefined) return
-  const useBefore = reads === 'code'
-    ? change.after === undefined
-    : change.files.find(item => item.file === file)?.status === 'removed'
+  const useBefore =
+    reads === 'code' ? change.after === undefined : change.files.find(item => item.file === file)?.status === 'removed'
   if (useBefore) selected.revision = selected.comparison!.from
   selected.world = {
     ...selected.world,
-    elements: selected.world.elements.map(item => item.id !== element
-      ? item
-      : { ...item, code: [...(change.after?.code ?? []), ...(change.before?.code ?? [])] }),
+    elements: selected.world.elements.map(item =>
+      item.id !== element ? item : { ...item, code: [...(change.after?.code ?? []), ...(change.before?.code ?? [])] },
+    ),
   }
 }
 
@@ -70,17 +68,30 @@ export async function sourceSelectionResponse(
   if (reads === 'code') {
     try {
       const slice = tree && splitSupergraphId(element).projectKey
-      if (canScan && !await canScan(resolveSliceRoot(tree, repositoryRoot, slice))) {
+      if (canScan && !(await canScan(resolveSliceRoot(tree, repositoryRoot, slice)))) {
         return new Response('Scanner access denied', { status: 403 })
       }
-      const structure = await readElementOutlineAtRevision(repositoryRoot, tree, selected.world, selected.revision?.id ?? null, element)
+      const structure = await readElementOutlineAtRevision(
+        repositoryRoot,
+        tree,
+        selected.world,
+        selected.revision?.id ?? null,
+        element,
+      )
       return structure === undefined ? new Response('Component not found', { status: 404 }) : Response.json(structure)
     } catch (error) {
       return new Response(error instanceof Error ? error.message : String(error), { status: 500 })
     }
   }
   if (file === null) return new Response('Source selection required', { status: 400 })
-  const source = await readElementSource(repositoryRoot, tree, selected.world, selected.revision?.id ?? null, element, file).catch(() => undefined)
+  const source = await readElementSource(
+    repositoryRoot,
+    tree,
+    selected.world,
+    selected.revision?.id ?? null,
+    element,
+    file,
+  ).catch(() => undefined)
   return source === undefined ? new Response('Source file not found', { status: 404 }) : Response.json(source)
 }
 
@@ -99,13 +110,14 @@ function stripEndpointSlice(sliceKey: string, value: string): string {
   return stripSlicePrefix(sliceKey, value)
 }
 
-function relationWriteSliceKey(tree: ProjectTree, candidate: Record<string, unknown>): string | undefined | 'superproject' {
+function relationWriteSliceKey(
+  tree: ProjectTree,
+  candidate: Record<string, unknown>,
+): string | undefined | 'superproject' {
   if (typeof candidate.relation !== 'string') return undefined
   // The combined map checks parent flows before routing a stored link to its owner.
   if (candidate.relationProject !== undefined) return 'superproject'
-  const rawSource = (candidate.thing === 'relation' || candidate.kind === 'relation')
-    ? candidate.name
-    : candidate.id
+  const rawSource = candidate.thing === 'relation' || candidate.kind === 'relation' ? candidate.name : candidate.id
   if (typeof rawSource !== 'string') return 'superproject'
   const sourceSlice = endpointSliceKey(tree, rawSource)
   const targetSlice = endpointSliceKey(tree, candidate.relation)
@@ -123,7 +135,8 @@ function primaryWriteSliceKey(
   if (candidate.thing === 'flow') return 'superproject'
   if (typeof candidate.id === 'string') {
     // A superproject stores flows and drafts itself, even when it has no architecture of its own.
-    if (hasSuperprojectFlow(repositoryRoot, candidate.id) || hasDraftPage(repositoryRoot, candidate.id)) return 'superproject'
+    if (hasSuperprojectFlow(repositoryRoot, candidate.id) || hasDraftPage(repositoryRoot, candidate.id))
+      return 'superproject'
     return splitSupergraphId(candidate.id).projectKey
   }
   if (typeof candidate.parent === 'string') return splitSupergraphId(candidate.parent).projectKey

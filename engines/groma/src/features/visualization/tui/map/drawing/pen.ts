@@ -34,7 +34,8 @@ export class Pen {
       const cells = Array.from({ length: width }, (_, index) => this.cellAt({ x: column + index, y }))
       // A character of two cells is drawn whole or not at all.
       if (cells.every(cell => cell !== undefined)) {
-        for (const [index, cell] of cells.entries()) Object.assign(cell, { character: index === 0 ? character : '', ink, bold })
+        for (const [index, cell] of cells.entries())
+          Object.assign(cell, { character: index === 0 ? character : '', ink, bold })
       }
       column += width
     }

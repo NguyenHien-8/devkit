@@ -1,6 +1,6 @@
 import { GAP, ISLAND_GAP } from '../forces.ts'
 import type { CellRect } from '../types.ts'
-import { groundOf, move, type Box } from './boxes.ts'
+import { type Box, groundOf, move } from './boxes.ts'
 
 /*
  * How a surface that is arranged already makes room: everything beyond one line moves aside in one piece, as cells do
@@ -28,17 +28,24 @@ export interface Seam {
 }
 
 /** Cells between a new box and its neighbors, by what they stand on. Routes run between islands and containers. */
-export const ROOM: Record<Box['kind'], number> = { sheet: ISLAND_GAP + GAP, island: GAP + 1, slab: GAP, zone: GAP, building: GAP }
+export const ROOM: Record<Box['kind'], number> = {
+  sheet: ISLAND_GAP + GAP,
+  island: GAP + 1,
+  slab: GAP,
+  zone: GAP,
+  building: GAP,
+}
 /** Cells between a box and its neighbors that are enough for a place a person chose. */
 export const LEAST_ROOM = 1
 /** Differences below this come from adding fractions of cells. */
 export const EPSILON = 1e-6
 
-export const end = (rect: CellRect, axis: Axis): number => axis === 'gx' ? rect.gx + rect.w : rect.gy + rect.d
+export const end = (rect: CellRect, axis: Axis): number => (axis === 'gx' ? rect.gx + rect.w : rect.gy + rect.d)
 
 /** The neighbors that stand closer than `room` to a ground. */
 export function inTheWay(ground: CellRect, neighbors: readonly Box[], room: number): Box[] {
-  const reaches = (from: CellRect, to: CellRect): boolean => AXES.every(axis => end(from, axis) + room > to[axis] + EPSILON)
+  const reaches = (from: CellRect, to: CellRect): boolean =>
+    AXES.every(axis => end(from, axis) + room > to[axis] + EPSILON)
   return neighbors.filter(neighbor => {
     const other = groundOf(neighbor)
     return reaches(ground, other) && reaches(other, ground)

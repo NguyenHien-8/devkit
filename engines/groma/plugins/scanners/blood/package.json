@@ -9,18 +9,35 @@
     "scanner": {
       "id": "blood",
       "entry": "./src/index.ts",
-      "include": ["**/*.blood"],
-      "exclude": ["test/", "tests/", "tests.blood", "*_tests.blood", "*_spec.blood", "generated/"],
+      "include": [
+        "**/*.blood"
+      ],
+      "exclude": [
+        "test/",
+        "tests/",
+        "tests.blood",
+        "*_tests.blood",
+        "*_spec.blood",
+        "generated/"
+      ],
       "discovery": {
-        "technologies": ["blood"],
-        "rules": [{
-          "type": "file",
-          "files": ["**/*.blood"],
-          "technology": "blood",
-          "kind": "language",
-          "declaration": "Blood source and package files"
-        }],
-        "compatibility": { "groma": ">=0.6.6" }
+        "technologies": [
+          "blood"
+        ],
+        "rules": [
+          {
+            "type": "file",
+            "files": [
+              "**/*.blood"
+            ],
+            "technology": "blood",
+            "kind": "language",
+            "declaration": "Blood source and package files"
+          }
+        ],
+        "compatibility": {
+          "groma": ">=0.6.6"
+        }
       }
     }
   },

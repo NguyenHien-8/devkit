@@ -5,8 +5,17 @@ import { readView, writeView } from '../../src/features/visualization/web/url.ts
 
 function element(id: string, kind: C4Kind, parent: string | null, tags?: string[]): AnnotatedElement {
   return {
-    representationId: id, id, kind, title: id, overview: '', parent, children: [], external: false, code: [],
-    origin: 'observed', ...(tags === undefined ? {} : { tags }),
+    representationId: id,
+    id,
+    kind,
+    title: id,
+    overview: '',
+    parent,
+    children: [],
+    external: false,
+    code: [],
+    origin: 'observed',
+    ...(tags === undefined ? {} : { tags }),
   }
 }
 
@@ -27,13 +36,19 @@ function shop(): AnnotatedArchitectureModel {
       { id: 'submit', source: 'cart', target: 'orders', description: '', technology: '', origin: 'observed' },
       { id: 'lookup', source: 'orders', target: 'catalog', description: '', technology: '', origin: 'observed' },
     ],
-    flows: [{
-      id: 'buy', title: 'Buy', overview: '', sourceFilename: '', tags: ['purchase', 'pilot'],
-      steps: [
-        { relationshipId: 'submit', source: 'cart', target: 'orders', action: '' },
-        { relationshipId: 'lookup', source: 'orders', target: 'catalog', action: '' },
-      ],
-    }],
+    flows: [
+      {
+        id: 'buy',
+        title: 'Buy',
+        overview: '',
+        sourceFilename: '',
+        tags: ['purchase', 'pilot'],
+        steps: [
+          { relationshipId: 'submit', source: 'cart', target: 'orders', action: '' },
+          { relationshipId: 'lookup', source: 'orders', target: 'catalog', action: '' },
+        ],
+      },
+    ],
   }
 }
 
@@ -105,7 +120,11 @@ test.concurrent('exclusion leaves public ends of an excluded flow lit and an exc
 test.concurrent('a shared link carries the match mode and both lists of known tags', () => {
   const world = shop()
   const url = new URL('https://example.test/')
-  const tagFocus = { focused: ['internal', 'store team', 'purchase'], match: 'all', excluded: ['checkout flow'] } satisfies TagFocus
+  const tagFocus = {
+    focused: ['internal', 'store team', 'purchase'],
+    match: 'all',
+    excluded: ['checkout flow'],
+  } satisfies TagFocus
   url.search = writeView({ ...readView(url, world, []), tagFocus }, world, [], url.pathname)
   expect(url.searchParams.getAll('tag')).toEqual(tagFocus.focused)
   expect(url.searchParams.get('match')).toBe('all')

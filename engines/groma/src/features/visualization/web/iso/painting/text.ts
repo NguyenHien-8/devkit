@@ -1,4 +1,13 @@
-import { BASELINE, CAPITAL_MIDDLE, CONTAINER_FONT, ICON_LEAD, ICON_RATIO, PLANE, textLineHeight, textPadding } from '../../../layout/measure.ts'
+import {
+  BASELINE,
+  CAPITAL_MIDDLE,
+  CONTAINER_FONT,
+  ICON_LEAD,
+  ICON_RATIO,
+  PLANE,
+  textLineHeight,
+  textPadding,
+} from '../../../layout/measure.ts'
 import type { ProjectionView, SurfaceLabel, SurfaceText } from '../projection/project.ts'
 import { planeMatrix, project } from '../projection/project.ts'
 import { node, round, type SvgNode } from './svg.ts'
@@ -8,7 +17,7 @@ const TITLE_STEPS = [
   { below: 0.25, size: 108, padding: 12 },
   { below: 0.5, size: 84, padding: 10 },
   { below: 1, size: 64, padding: 8 },
-  { below: Infinity, size: 48, padding: 6 },
+  { below: Number.POSITIVE_INFINITY, size: 48, padding: 6 },
 ]
 /** Include the map font's full ascent and descent, not only its visible capital height. */
 const TITLE_LINE_HEIGHT = 1.3
@@ -41,11 +50,11 @@ export function surfaceLabelLayout(
   /** Font sizes the icon's box and its gap take before the title. */
   const leadShare = icon ? ICON_LEAD : 0
   const fontSize = Math.min(
-    step.size * size / CONTAINER_FONT,
-    size * (text.band.width - 2 * paddingX) / (text.width + leadShare * size),
+    (step.size * size) / CONTAINER_FONT,
+    (size * (text.band.width - 2 * paddingX)) / (text.width + leadShare * size),
     (text.band.height - 3 * paddingY) / TITLE_LINE_HEIGHT,
   )
-  const width = text.width * fontSize / size
+  const width = (text.width * fontSize) / size
   const lead = leadShare * fontSize
   const start = (text.width - width - lead) / 2
   const iconSide = fontSize * ICON_RATIO
@@ -76,12 +85,23 @@ export function surfaceText(
   drop = 0,
 ): SvgNode {
   const padding = textPadding(size)
-  return node('g', { transform: planeMatrix('ground', text.origin, view) }, className,
-    text.lines.map((line, index) => node('text', {
-      x: padding + lead,
-      y: padding + drop + size * BASELINE + index * textLineHeight(size),
-      'font-size': size,
-    }, 'text', line)))
+  return node(
+    'g',
+    { transform: planeMatrix('ground', text.origin, view) },
+    className,
+    text.lines.map((line, index) =>
+      node(
+        'text',
+        {
+          x: padding + lead,
+          y: padding + drop + size * BASELINE + index * textLineHeight(size),
+          'font-size': size,
+        },
+        'text',
+        line,
+      ),
+    ),
+  )
 }
 
 /** The label and its short leader share the surface's identity and ground plane. */
@@ -94,12 +114,17 @@ export function surfaceLabel(
   return node('g', { transform: planeMatrix('ground', text.origin, view) }, 'label surface-label', [
     node('rect', { x: layout.x, width: layout.width, height: layout.height }, 'label-hit'),
     node('line', { x1: text.width / 2, x2: text.width / 2, y1: 0, y2: layout.leader }, 'label-leader'),
-    node('text', {
-      x: layout.centre,
-      y: layout.baseline,
-      'text-anchor': 'middle',
-      'font-size': layout.fontSize,
-      'letter-spacing': `${spacing}em`,
-    }, 'text', text.lines[0]!),
+    node(
+      'text',
+      {
+        x: layout.centre,
+        y: layout.baseline,
+        'text-anchor': 'middle',
+        'font-size': layout.fontSize,
+        'letter-spacing': `${spacing}em`,
+      },
+      'text',
+      text.lines[0]!,
+    ),
   ])
 }

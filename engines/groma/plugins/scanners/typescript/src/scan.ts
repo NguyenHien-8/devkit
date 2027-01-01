@@ -1,23 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { createScanObservation, type ScanContext, type ScanObservation } from '@groma/scanner'
 import { version as typescriptVersion } from 'typescript'
-
-import {
-  createScanObservation,
-  type ScanContext,
-  type ScanObservation,
-} from '@groma/scanner'
-
-import {
-  buildImportGraph,
-  fileLabel,
-  fileStem,
-  packageName,
-  type ImportGraph,
-  type ImportGraphNode,
-} from './graph.ts'
-import { displayName, kebabCase } from './naming.ts'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
+import { buildImportGraph, fileLabel, fileStem, type ImportGraph, type ImportGraphNode, packageName } from './graph.ts'
+import { displayName, kebabCase } from './naming.ts'
 
 /** The `bin` entries of the root package, when the scanner reads its manifest. */
 async function packageBins(repositoryRoot: string, files: readonly string[]): Promise<string[]> {
@@ -27,8 +14,7 @@ async function packageBins(repositoryRoot: string, files: readonly string[]): Pr
     const bin = (JSON.parse(source) as { bin?: unknown }).bin
     if (typeof bin === 'string') return [bin.replace(/^\.\//, '')]
     if (bin !== null && typeof bin === 'object') {
-      return Object.values(bin as Record<string, string>)
-        .map(value => value.replace(/^\.\//, ''))
+      return Object.values(bin as Record<string, string>).map(value => value.replace(/^\.\//, ''))
     }
   } catch {
     return []
@@ -39,9 +25,9 @@ async function packageBins(repositoryRoot: string, files: readonly string[]): Pr
 function inferScopeFiles(graph: ImportGraph, bins: string[]): string[] {
   const declared = new Set(bins)
   // Entry candidates may own helpers; a helper's dependencies or callers do not make it an entry.
-  const scopes = new Set(graph.files
-    .filter(node => declared.has(node.file) || node.importedBy.length === 0)
-    .map(node => node.file))
+  const scopes = new Set(
+    graph.files.filter(node => declared.has(node.file) || node.importedBy.length === 0).map(node => node.file),
+  )
   if (scopes.size === 0 && graph.files[0] !== undefined) scopes.add(graph.files[0].file)
   return [...scopes].sort()
 }
@@ -77,8 +63,7 @@ function importerScope(
 
 function nearestDirectoryScope(file: string, scopeFiles: string[]): string | undefined {
   return [...scopeFiles].sort((left, right) => {
-    return commonDirectorySegments(file, right) - commonDirectorySegments(file, left)
-      || left.localeCompare(right)
+    return commonDirectorySegments(file, right) - commonDirectorySegments(file, left) || left.localeCompare(right)
   })[0]
 }
 
@@ -92,8 +77,7 @@ function placementByFile(graph: ImportGraph, scopeFiles: string[]): Map<string, 
       placements.set(node.file, node.file)
       continue
     }
-    const placed = importerScope(node.importedBy, byFile, scopeSet)
-      ?? nearestDirectoryScope(node.file, scopeFiles)
+    const placed = importerScope(node.importedBy, byFile, scopeSet) ?? nearestDirectoryScope(node.file, scopeFiles)
     if (placed !== undefined) placements.set(node.file, placed)
   }
   return placements
@@ -127,25 +111,41 @@ export async function scanTypeScriptSource(
   const names = scopeNames(scopeFiles)
   const scopeId = (file: string) => `scope:${file}`
   const name = await packageName(repositoryRoot, files)
-  return withJavaScriptEntries(repositoryRoot, createScanObservation({
-    scanner: {
-      id: 'typescript',
-      technology: 'typescript',
-      engine: 'typescript-sdk',
-      engineVersion: typescriptVersion,
+  return withJavaScriptEntries(
+    repositoryRoot,
+    createScanObservation({
+      scanner: {
+        id: 'typescript',
+        technology: 'typescript',
+        engine: 'typescript-sdk',
+        engineVersion: typescriptVersion,
+      },
+      roots: [
+        { id: 'package', kind: 'package', name, ...(files.includes('package.json') ? { file: 'package.json' } : {}) },
+        ...scopeFiles.map(file => ({
+          id: scopeId(file),
+          kind: 'module',
+          parent: 'package',
+          name: names.get(file) ?? fileLabel(file),
+          file,
+        })),
+      ],
+      files: graph.files.map(node => ({
+        file: node.file,
+        roots: [scopeId(placements.get(node.file)!)],
+        symbols: node.symbols,
+      })),
+      operations: graph.operations,
+      invocations: graph.invocations,
+      httpEndpoints: graph.httpEndpoints,
+      httpRequests: graph.httpRequests,
+      diagnostics: graph.diagnostics,
+    }),
+    {
+      imports: new Map(graph.files.map(node => [node.file, node.imports])),
+      entries: graph.entries,
+      buildOutputs: graph.buildOutputs,
     },
-    roots: [
-      { id: 'package', kind: 'package', name,
-        ...(files.includes('package.json') ? { file: 'package.json' } : {}) },
-      ...scopeFiles.map(file => ({ id: scopeId(file), kind: 'module', parent: 'package',
-        name: names.get(file) ?? fileLabel(file), file })),
-    ],
-    files: graph.files.map(node => ({ file: node.file, roots: [scopeId(placements.get(node.file)!)], symbols: node.symbols })),
-    operations: graph.operations,
-    invocations: graph.invocations,
-    httpEndpoints: graph.httpEndpoints,
-    httpRequests: graph.httpRequests,
-    diagnostics: graph.diagnostics,
-  }), { imports: new Map(graph.files.map(node => [node.file, node.imports])), entries: graph.entries, buildOutputs: graph.buildOutputs },
-  files)
+    files,
+  )
 }

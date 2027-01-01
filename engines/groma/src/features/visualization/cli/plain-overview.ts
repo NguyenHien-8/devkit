@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { defaultPageSize, listPage, listWindowFooter, type ListWindow } from '../../../shared/list-window.ts'
+import { defaultPageSize, type ListWindow, listPage, listWindowFooter } from '../../../shared/list-window.ts'
 import { awaitsCuration } from '../../model/empty-world.ts'
-import type { ProjectProfile } from '../../workspaces/project-profile.ts'
 import type { AnnotatedElement, ArchitectureGraph } from '../../model/types.ts'
+import type { ProjectProfile } from '../../workspaces/project-profile.ts'
 
 export interface PlainSection {
   title: string
@@ -57,7 +57,7 @@ export function pagedAnswer(answer: PlainAnswer, window: ListWindow, firstPageSi
     if (!pageFits([...kept, line, '…', last ?? ''].join('\n'))) break
     kept.push(line)
   }
-  return [...kept, '…', ...last ? [last] : []].join('\n')
+  return [...kept, '…', ...(last ? [last] : [])].join('\n')
 }
 
 function answerText(answer: PlainAnswer, window: ListWindow): string {
@@ -78,9 +78,9 @@ function answerText(answer: PlainAnswer, window: ListWindow): string {
     const shown = items.length > 0 || holds(start)
     return shown ? [plainBlock(section.title, items, section.empty)] : []
   })
-  const tail = holds(Math.max(0, answer.tailAfter ?? page.total)) ? answer.tail ?? [] : []
+  const tail = holds(Math.max(0, answer.tailAfter ?? page.total)) ? (answer.tail ?? []) : []
   const footer = listWindowFooter(page, window.command)
-  return [...answer.head ?? [], ...blocks, ...tail, ...footer === undefined ? [] : [footer]].join('\n\n')
+  return [...(answer.head ?? []), ...blocks, ...tail, ...(footer === undefined ? [] : [footer])].join('\n\n')
 }
 
 export function short(text: string, limit = 140): string {
@@ -110,8 +110,11 @@ function scanNotice(title: string, elements: AnnotatedElement[]): PlainAnswer {
   })
   if (outside) items.push(`  (${partCount(outside)} outside these containers)`)
   return {
-    head: [...title ? [title] : [], `Uncurated first scan: ${parts.length} scanned ${parts.length === 1 ? 'part' : 'parts'}, with no descriptions or flows yet.\n`
-      + 'Drilling deeper here lists only raw scan entries; to understand the code today, search and read the source files directly.'],
+    head: [
+      ...(title ? [title] : []),
+      `Uncurated first scan: ${parts.length} scanned ${parts.length === 1 ? 'part' : 'parts'}, with no descriptions or flows yet.\n` +
+        'Drilling deeper here lists only raw scan entries; to understand the code today, search and read the source files directly.',
+    ],
     sections: [{ title: 'Containers found by the scan', items }],
     tail: ['To curate this map later: devkit architecture agent-instructions'],
   }
@@ -152,16 +155,24 @@ function mapRows(world: ArchitectureGraph) {
   const rows = new Map<string, MapRow>()
   for (const group of world.groups) {
     rows.set(group.id, {
-      id: group.id, label: `${group.id}  group  ${short(group.title)}`, detail: short(group.description || group.overview),
-      children: [], parts: 0, draft: group.draft,
+      id: group.id,
+      label: `${group.id}  group  ${short(group.title)}`,
+      detail: short(group.description || group.overview),
+      children: [],
+      parts: 0,
+      draft: group.draft,
     })
   }
   for (const element of world.elements) {
     if (element.external || element.kind === 'actor') continue
     rows.set(element.id, {
-      id: element.id, label: `${element.id}  ${element.kind}  ${short(element.title)}`,
-      detail: short(element.description || element.overview), children: [], parts: element.kind === 'component' ? 1 : 0,
-      file: element.code[0]?.file, draft: element.draft,
+      id: element.id,
+      label: `${element.id}  ${element.kind}  ${short(element.title)}`,
+      detail: short(element.description || element.overview),
+      children: [],
+      parts: element.kind === 'component' ? 1 : 0,
+      file: element.code[0]?.file,
+      draft: element.draft,
     })
   }
   return rows
@@ -202,7 +213,8 @@ function treeRows(roots: MapRow[], depth: number, concise: boolean): string[] {
   const lines: string[] = []
   function add(row: MapRow, level: number) {
     const detail = row.detail && !(concise && level === depth) ? `: ${row.detail}` : ''
-    const inside = level === depth && row.children.length ? `  (${partCount(row.parts || row.children.length)} inside)` : ''
+    const inside =
+      level === depth && row.children.length ? `  (${partCount(row.parts || row.children.length)} inside)` : ''
     const place = row.draft === undefined ? examplePath(row) : draftToken(row.draft)
     lines.push(`${'  '.repeat(level)}${row.label}${detail}${place}${inside}`)
     if (level < depth) for (const child of row.children) add(child, level + 1)
@@ -233,23 +245,29 @@ export function hierarchyPage(
   window: ListWindow,
 ): string {
   const { rows, roots } = hierarchy(world)
-  const children = subject === undefined ? roots : rows.get(subject)?.children ?? []
+  const children = subject === undefined ? roots : (rows.get(subject)?.children ?? [])
   const { first, rest } = splitLists(sides, subject === undefined)
   const tail = [
-    children.length ? `Open a part with devkit architecture view ${children[0]!.id}.` : '',
+    children.length ? `Open a part with devkit architecture view ${children[0].id}.` : '',
     'Use devkit architecture view <path> for a file or devkit architecture view <flow-id> to see the steps.',
     'Use devkit architecture find <words> to search by name or description.',
-  ].filter(Boolean).join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
   const sideCount = first.reduce((sum, section) => sum + section.items.length, 0)
   const sectionName = subject === undefined ? 'Parts' : 'Children'
   const answer = (items: string[]): PlainAnswer => ({
-    head, sections: [{ title: sectionName, items }, ...first, ...rest], tail: [tail], tailAfter: items.length + sideCount - 1,
+    head,
+    sections: [{ title: sectionName, items }, ...first, ...rest],
+    tail: [tail],
+    tailAfter: items.length + sideCount - 1,
   })
   let selected: string[] | undefined
   // The deepest possible path is system, container, group, component.
   for (let depth = 3; depth >= 0; depth--) {
     const items = fittingLevel(children, depth, lines =>
-      pageFits(answerText(answer(lines), { ...window, count: false, skip: 0, maxCount: lines.length + sideCount })))
+      pageFits(answerText(answer(lines), { ...window, count: false, skip: 0, maxCount: lines.length + sideCount })),
+    )
     if (items) {
       selected = items
       break
@@ -257,7 +275,11 @@ export function hierarchyPage(
   }
   if (!selected) {
     const items = treeRows(children, 0, true)
-    return pagedAnswer({ head, sections: [{ title: sectionName, items }, ...sides], tail: [tail] }, window, defaultPageSize)
+    return pagedAnswer(
+      { head, sections: [{ title: sectionName, items }, ...sides], tail: [tail] },
+      window,
+      defaultPageSize,
+    )
   }
   const size = selected.length + sideCount
   if (rest.length) {

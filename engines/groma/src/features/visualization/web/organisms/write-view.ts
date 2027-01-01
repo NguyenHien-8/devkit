@@ -1,8 +1,8 @@
+import { type TagsField, tagsField } from '../../../authoring/web/tags/tags-field.ts'
 import { approvalBar } from '../atoms/write-form.ts'
 import { animateContent } from '../chrome/motion.ts'
 import { createMarkdownEditorField } from '../markdown/editor.ts'
-import { choiceField, type Choice } from './choice-field.ts'
-import { tagsField, type TagsField } from '../../../authoring/web/tags/tags-field.ts'
+import { type Choice, choiceField } from './choice-field.ts'
 
 /*
  * The one way a pane of the web map writes. A reading pane offers each write as a write entry: a button
@@ -162,8 +162,12 @@ export function hasUnsavedWriteChanges(host: HTMLElement): boolean {
   if (host.inert) return false
   const view = host.querySelector<HTMLElement>('.write-view')
   const form = view?.querySelector<HTMLFormElement>('.write-form') ?? null
-  return view !== null && form !== null && view.dataset.opened !== undefined
-    && JSON.stringify(formValues(form)) !== view.dataset.opened
+  return (
+    view !== null &&
+    form !== null &&
+    view.dataset.opened !== undefined &&
+    JSON.stringify(formValues(form)) !== view.dataset.opened
+  )
 }
 
 /** The values of the open write form, or undefined while the pane is reading. */
@@ -177,7 +181,13 @@ function formValues(form: HTMLFormElement): Record<string, string> {
 }
 
 /** The buttons for `entries`. A click opens that entry's view, unless `mayOpen` answers no. */
-function entryRow(host: HTMLElement, key: string, entries: readonly WriteEntry[], read: ReadPane, mayOpen: () => boolean): HTMLElement {
+function entryRow(
+  host: HTMLElement,
+  key: string,
+  entries: readonly WriteEntry[],
+  read: ReadPane,
+  mayOpen: () => boolean,
+): HTMLElement {
   const row = document.createElement('div')
   row.className = 'write-entries'
   for (const entry of entries) {
@@ -186,7 +196,9 @@ function entryRow(host: HTMLElement, key: string, entries: readonly WriteEntry[]
     button.className = entry.primary === true ? 'write-entry primary' : 'write-entry'
     button.textContent = entry.label
     if (entry.hint !== undefined) button.title = entry.hint
-    button.addEventListener('click', () => { if (mayOpen()) openWriteView(host, key, entry.view, read) })
+    button.addEventListener('click', () => {
+      if (mayOpen()) openWriteView(host, key, entry.view, read)
+    })
     row.append(button)
   }
   return row
@@ -196,7 +208,12 @@ function entryRow(host: HTMLElement, key: string, entries: readonly WriteEntry[]
  * Paints the write entries of a reading pane in its header. They are the pane's only controls that lead to writing. `key` names
  * what the pane shows, and `read` paints the pane's reading view again once a view closes.
  */
-export function paintWriteEntries(host: HTMLElement, key: string, entries: readonly WriteEntry[], read: ReadPane): void {
+export function paintWriteEntries(
+  host: HTMLElement,
+  key: string,
+  entries: readonly WriteEntry[],
+  read: ReadPane,
+): void {
   const row = entryRow(host, key, entries, read, () => true)
   row.classList.add('of-pane')
   // First in the body, so the keyboard reaches the entries before what the pane reads.
@@ -217,7 +234,12 @@ function errorLine(): HTMLElement {
  * the pane to reading; a failed write leaves the view as it was, with the failure's message in the bar.
  * Cancel and Escape return to reading without writing.
  */
-function openWriteView(host: HTMLElement, key: string, { approveLabel, fields, question, write, entries = [] }: WriteView, read: ReadPane): void {
+function openWriteView(
+  host: HTMLElement,
+  key: string,
+  { approveLabel, fields, question, write, entries = [] }: WriteView,
+  read: ReadPane,
+): void {
   const view = document.createElement('div')
   view.className = 'write-view'
   view.dataset.writeKey = key
@@ -260,7 +282,9 @@ function openWriteView(host: HTMLElement, key: string, { approveLabel, fields, q
   if (entries.length > 0) view.append(others)
   view.append(refusal, form)
   // Asked through mayLeaveWriteView before the pane shows something else.
-  view.addEventListener(LEAVING, event => { if (!mayLeave()) event.preventDefault() })
+  view.addEventListener(LEAVING, event => {
+    if (!mayLeave()) event.preventDefault()
+  })
 
   // While the write is in flight the record's other writes wait too, and the view holds the focus, and with it Escape.
   const approval = approvalBar(approveLabel, writing => {
@@ -269,7 +293,10 @@ function openWriteView(host: HTMLElement, key: string, { approveLabel, fields, q
   })
   form.append(approval.bar)
 
-  const close = (created?: string): void => { view.remove(); read(created) }
+  const close = (created?: string): void => {
+    view.remove()
+    read(created)
+  }
   approval.cancel.addEventListener('click', () => close())
   view.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return

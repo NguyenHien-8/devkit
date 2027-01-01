@@ -1,9 +1,14 @@
-import { scanSource } from '../../../../../shared/external-storage.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { scanSource } from '../../../../../shared/external-storage.ts'
 
 import { draftNeeding } from '../drafts/part-ids.ts'
-import type { AnnotatedArchitectureModel, AnnotatedElement, ArchitectureElement, ArchitectureGraph } from '../model/types.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  ArchitectureElement,
+  ArchitectureGraph,
+} from '../model/types.ts'
 
 /** Whether a repository has source files checked out on disk rather than an architecture-only bundle. */
 export function hasCheckedOutSourceTree(
@@ -58,9 +63,11 @@ function elementRemovalBlocker(graph: ArchitectureGraph, element: AnnotatedEleme
   if (element.children.length > 0) {
     return `cannot remove ${id}: it contains ${element.children.join(', ')}`
   }
-  const dependents = [...new Set(graph.relationships
-    .filter(relationship => relationship.target === id)
-    .map(relationship => relationship.source))]
+  const dependents = [
+    ...new Set(
+      graph.relationships.filter(relationship => relationship.target === id).map(relationship => relationship.source),
+    ),
+  ]
   if (dependents.length > 0) {
     return `cannot remove ${id}: ${dependents.join(', ')} relate to it`
   }

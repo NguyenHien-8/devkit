@@ -1,20 +1,20 @@
-import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { draftRecordPath } from '../../infrastructure/architecture-path.ts'
-import { loadArchitecture, readDraftRecords } from '../okf/architecture-reader.ts'
-import type { StructuralResult } from '../authoring/curate.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { writeDocument } from '../okf/markdown-emitter.ts'
 import { firstFreeId, isArchitectureId, isReservedId, kebabCase } from '../../shared/naming.ts'
+import type { StructuralResult } from '../authoring/curate.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
+import type { ArchitectureDraft } from '../model/types.ts'
+import { loadArchitecture, readDraftRecords } from '../okf/architecture-reader.ts'
+import { writeDocument } from '../okf/markdown-emitter.ts'
 import { hasArchitectureBundle } from '../workspaces/project-state.ts'
 import { composeSupergraph, superprojectTreeIfConfigured } from '../workspaces/supergraph.ts'
-import type { ArchitectureDraft } from '../model/types.ts'
 import { withBuiltParts, withStoredIds } from './drawn.ts'
 import { isSamePlan, plannedPart } from './edit.ts'
-import { sameName, type CurrentParts } from './names.ts'
-import { readDraftPage, type DraftPage } from './page.ts'
+import { type CurrentParts, sameName } from './names.ts'
+import { type DraftPage, readDraftPage } from './page.ts'
 import { namedPartIds } from './part-ids.ts'
 import { resolvePage } from './resolve.ts'
-import { draftsIn, idsInUse, problemText, resolvePages, storedDrafts, type StoredDrafts } from './stored-drafts.ts'
+import { draftsIn, idsInUse, problemText, resolvePages, type StoredDrafts, storedDrafts } from './stored-drafts.ts'
 import { draftPageText, draftPlanText } from './write-page.ts'
 
 /** The drafts stored in this folder. A superproject's drafts name parts of all its projects. */
@@ -40,13 +40,17 @@ export async function removeDraft(repositoryRoot: string, id: string): Promise<s
   return id
 }
 
-export async function writeDraft(repositoryRoot: string, draft: ArchitectureDraft, current: CurrentParts): Promise<void> {
+export async function writeDraft(
+  repositoryRoot: string,
+  draft: ArchitectureDraft,
+  current: CurrentParts,
+): Promise<void> {
   await writeDocument(repositoryRoot, draft.sourceFilename, draftPageText(draft, current))
 }
 
 /** The stored draft that a page replaces: the one with its id, or with its title when the page gives no id. */
 function replacedBy(page: DraftPage, drafts: readonly ArchitectureDraft[]): ArchitectureDraft | undefined {
-  return drafts.find(draft => page.id === undefined ? sameName(draft.title, page.title) : draft.id === page.id)
+  return drafts.find(draft => (page.id === undefined ? sameName(draft.title, page.title) : draft.id === page.id))
 }
 
 /** The id of a new draft. A new part with the title of its draft gets the plain id: it outlives the plan. */
@@ -60,14 +64,18 @@ function newDraftId(title: string, partIds: readonly string[], inUse: ReadonlyMa
  * are stored, so a page that only spaces its lines in another way stays approved.
  */
 async function writePage(
-  repositoryRoot: string, stored: StoredDrafts,
-  draft: ArchitectureDraft, previous: ArchitectureDraft | undefined,
+  repositoryRoot: string,
+  stored: StoredDrafts,
+  draft: ArchitectureDraft,
+  previous: ArchitectureDraft | undefined,
 ): Promise<StructuralResult> {
   const { records, current } = stored
   const { id, sourceFilename } = draft
-  const planned = draft.parts.flatMap(part => part.state === 'planned' ? part.id : [])
+  const planned = draft.parts.flatMap(part => (part.state === 'planned' ? part.id : []))
   if (planned.length > 0 && !hasArchitectureBundle(GromaFileSystem.open(repositoryRoot))) {
-    throw new Error('This superproject has no architecture of its own. Plan new parts in a draft of one of its projects: devkit architecture --in <project> draft')
+    throw new Error(
+      'This superproject has no architecture of its own. Plan new parts in a draft of one of its projects: devkit architecture --in <project> draft',
+    )
   }
   const approved = previous?.approved === true && draftPlanText(previous, current) === draftPlanText(draft, current)
   const text = draftPageText({ ...draft, approved }, current)
@@ -75,8 +83,12 @@ async function writePage(
   if (before === undefined) GromaFileSystem.open(repositoryRoot).requireVacant(sourceFilename)
   if (text !== before) await writeDocument(repositoryRoot, sourceFilename, text)
   return {
-    id, affectedIds: planned, removed: [], replacements: [],
-    created: before === undefined ? [sourceFilename] : [], changed: before === undefined || text === before ? [] : [sourceFilename],
+    id,
+    affectedIds: planned,
+    removed: [],
+    replacements: [],
+    created: before === undefined ? [sourceFilename] : [],
+    changed: before === undefined || text === before ? [] : [sourceFilename],
   }
 }
 
@@ -95,8 +107,11 @@ export async function storeDraft(repositoryRoot: string, markdown: string): Prom
   const { page } = readDraftPage(markdown)
   const previous = replacedBy(page, drafts)
   // The page takes over the ids of its stored version.
-  const taken = idsInUse(stored, drafts.filter(draft => draft !== previous))
-  const partIds = page.parts.flatMap(({ id, name }) => name.form === 'bold' ? id ?? kebabCase(name.text) : [])
+  const taken = idsInUse(
+    stored,
+    drafts.filter(draft => draft !== previous),
+  )
+  const partIds = page.parts.flatMap(({ id, name }) => (name.form === 'bold' ? (id ?? kebabCase(name.text)) : []))
   const id = previous?.id ?? page.id ?? newDraftId(page.title, partIds, taken)
   const record = { sourceFilename: pagePath(repositoryRoot, id), markdown }
   const { draft, problems } = resolvePage(record, { current, taken, ...(previous === undefined ? {} : { previous }) })
@@ -123,27 +138,37 @@ function storedVersion(opened: ArchitectureDraft, stored: StoredDrafts): Archite
 /** The page of a drawing. While a person draws, a part that the drawing needs can leave the map. */
 function drawingText(draft: ArchitectureDraft, current: CurrentParts): string {
   const missing = [...namedPartIds(draft)].find(id => !current.byId.has(id) && plannedPart(draft, id) === undefined)
-  if (missing !== undefined) throw new Error(`"${missing}" is not on the map any more. Take away what stands on it or connects to it.`)
+  if (missing !== undefined)
+    throw new Error(`"${missing}" is not on the map any more. Take away what stands on it or connects to it.`)
   return draftPageText(draft, current)
 }
 
 /** Stores what a person drew on the map: a new draft, or the next version of the one that was opened for it. */
-export async function storeDrawing(repositoryRoot: string, { draft: drawn, opened }: StoreDrawingInput): Promise<StructuralResult> {
+export async function storeDrawing(
+  repositoryRoot: string,
+  { draft: drawn, opened }: StoreDrawingInput,
+): Promise<StructuralResult> {
   const stored = await openDrafts(repositoryRoot)
   const { current } = stored
   const previous = opened === undefined ? undefined : storedVersion(opened, stored)
-  const others = resolvePages(stored).map(({ draft }) => draft).filter(draft => draft.id !== previous?.id)
-  if (others.some(other => sameName(other.title, drawn.title))) throw new Error(`There is a draft called ${drawn.title} already. Give this one another name.`)
+  const others = resolvePages(stored)
+    .map(({ draft }) => draft)
+    .filter(draft => draft.id !== previous?.id)
+  if (others.some(other => sameName(other.title, drawn.title)))
+    throw new Error(`There is a draft called ${drawn.title} already. Give this one another name.`)
 
   const taken = idsInUse(stored, others)
-  const names = drawn.parts.flatMap(part => part.state === 'planned' ? kebabCase(part.title) : [])
+  const names = drawn.parts.flatMap(part => (part.state === 'planned' ? kebabCase(part.title) : []))
   const id = previous?.id ?? newDraftId(drawn.title, names, taken)
   const sourceFilename = pagePath(repositoryRoot, id)
   const latest = previous === undefined ? drawn : withBuiltParts(drawn, previous)
   const drawing = withStoredIds({ ...latest, id, sourceFilename, otherFields: previous?.otherFields ?? {} }, taken)
 
   // Reading the page back checks a drawing by the rules for every page. The person who drew it has seen no lines.
-  const { draft, problems } = resolvePage({ sourceFilename, markdown: drawingText(drawing, current) }, { current, taken })
+  const { draft, problems } = resolvePage(
+    { sourceFilename, markdown: drawingText(drawing, current) },
+    { current, taken },
+  )
   const atFault = problems.filter(problem => !problem.tolerated)
   if (atFault.length > 0) throw new Error(atFault.map(({ message }) => message).join('\n'))
   return writePage(repositoryRoot, stored, draft, previous)
@@ -160,8 +185,10 @@ export async function approveDraft(repositoryRoot: string, { id, plan }: Approve
   const stored = await openDrafts(repositoryRoot)
   const draft = draftsIn(stored).find(candidate => candidate.id === id)
   if (draft === undefined) throw new Error(`unknown draft "${id}"`)
-  if (draft.problem !== undefined) throw new Error(`the page of ${id} does not fit the architecture; correct it first\n${draft.problem}`)
-  if (plan !== undefined && plan !== draft.plan) throw new Error('This draft changed after you opened it. Cancel, read it again, then approve it.')
+  if (draft.problem !== undefined)
+    throw new Error(`the page of ${id} does not fit the architecture; correct it first\n${draft.problem}`)
+  if (plan !== undefined && plan !== draft.plan)
+    throw new Error('This draft changed after you opened it. Cancel, read it again, then approve it.')
   await writeDraft(repositoryRoot, { ...draft, approved: true }, stored.current)
   return { id, created: [], changed: [draft.sourceFilename], removed: [], affectedIds: [], replacements: [] }
 }

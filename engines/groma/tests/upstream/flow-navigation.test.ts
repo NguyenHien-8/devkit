@@ -1,19 +1,19 @@
 import { expect, test } from 'bun:test'
 import path from 'node:path'
-import type { WorkItem } from '../../src/features/model/types.ts'
 import { loadTerminalModel } from '../../src/app/view-host.ts'
+import type { WorkItem } from '../../src/features/model/types.ts'
+import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
+import { toggleFlow } from '../../src/features/visualization/tui/flow-navigation.ts'
+import { detailsContentWidth } from '../../src/features/visualization/tui/layout.ts'
 import { rolesOf } from '../../src/features/visualization/tui/map/lit.ts'
 import type { Zoom } from '../../src/features/visualization/tui/map/zoom.ts'
 import { initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
 import { litOf } from '../../src/features/visualization/tui/navigation-lit.ts'
 import { shownMap } from '../../src/features/visualization/tui/navigation-map.ts'
 import { shownFlow } from '../../src/features/visualization/tui/navigation-selection.ts'
-import { toggleFlow } from '../../src/features/visualization/tui/flow-navigation.ts'
-import { viewerTheme } from '../../src/features/visualization/tui/atoms/theme.ts'
-import { detailsContentWidth } from '../../src/features/visualization/tui/layout.ts'
 import { taskRecordView } from '../../src/features/visualization/tui/panes/details.ts'
-import { openWorkTask } from '../../src/features/work/tui/work/navigation.ts'
 import { pinsOf } from '../../src/features/work/pins.ts'
+import { openWorkTask } from '../../src/features/work/tui/work/navigation.ts'
 import { SCREEN, withFixture } from '../../tests/support/helpers.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/flows')
@@ -53,7 +53,7 @@ test.concurrent('stepping a flow moves nothing on the map and marks each end of 
   for (const { zoom, camera, currentId } of [opened, second]) {
     expect({ zoom, camera, currentId }).toEqual({ zoom: before.zoom, camera: before.camera, currentId: 'journal' })
   }
-  const step = model.flows[0]!.steps[1]!
+  const step = model.flows[0].steps[1]
   expect([...litOf(model, second)!.relationshipIds]).toEqual([step.relationshipId])
   const rolesAt = (zoom: Zoom) => {
     const { layout } = shownMap(model, { ...second, zoom })
@@ -66,30 +66,54 @@ test.concurrent('stepping a flow moves nothing on the map and marks each end of 
   expect(rolesAt('containers')).toEqual(['step target', 'step target'])
 })
 
-test.concurrent('a flow reference in a task record lights the flow of the task\'s own project and opens its reader', async () => {
+test.concurrent("a flow reference in a task record lights the flow of the task's own project and opens its reader", async () => {
   const base = await withFixture(fixture, loadTerminalModel)
-  const flow = base.flows[0]!
+  const flow = base.flows[0]
   const task = (id: string, projectKey?: string): WorkItem => ({
-    id, title: id, status: 'In Progress', assignees: [], references: [flow.id], modifiedFiles: [],
-    acceptanceCriteriaCompleted: 0, acceptanceCriteriaCount: 0, updatedAt: '', ...(projectKey === undefined ? {} : { projectKey }),
+    id,
+    title: id,
+    status: 'In Progress',
+    assignees: [],
+    references: [flow.id],
+    modifiedFiles: [],
+    acceptanceCriteriaCompleted: 0,
+    acceptanceCriteriaCount: 0,
+    updatedAt: '',
+    ...(projectKey === undefined ? {} : { projectKey }),
   })
   // A combined map keys a mounted project's flow as shop::<local id>, so both projects can own the same local ID.
   const model = {
     ...base,
     flows: [...base.flows, { ...flow, id: `shop::${flow.id}` }],
-    work: { statuses: ['To Do', 'In Progress', 'Done'], defaultStatus: 'To Do', items: [task('TASK-1'), task('shop:TASK-1', 'shop')] },
+    work: {
+      statuses: ['To Do', 'In Progress', 'Done'],
+      defaultStatus: 'To Do',
+      items: [task('TASK-1'), task('shop:TASK-1', 'shop')],
+    },
   }
   const enterReference = (state: ViewerState, item: WorkItem): ViewerState => {
     // The record lists its rows once the reader has delivered the task's details.
-    const details = { id: item.id, description: '', acceptanceCriteria: [], definitionOfDone: [], implementationPlan: '', implementationNotes: '', comments: [] }
+    const details = {
+      id: item.id,
+      description: '',
+      acceptanceCriteria: [],
+      definitionOfDone: [],
+      implementationPlan: '',
+      implementationNotes: '',
+      comments: [],
+    }
     const opened = openWorkTask(model, state, item.id)
     let record: ViewerState = { ...opened, taskRecord: { ...opened.taskRecord!, details } }
-    const row = taskRecordView(viewerTheme(), item, details, detailsContentWidth(record), undefined).links
-      .findIndex(link => link !== undefined && 'reference' in link)
+    const row = taskRecordView(viewerTheme(), item, details, detailsContentWidth(record), undefined).links.findIndex(
+      link => link !== undefined && 'reference' in link,
+    )
     while (record.taskRecord!.row < row) record = reduceViewer(model, record, 'down')
     return reduceViewer(model, record, 'enter')
   }
-  for (const [item, flowId] of [[model.work.items[0]!, flow.id], [model.work.items[1]!, `shop::${flow.id}`]] as const) {
+  for (const [item, flowId] of [
+    [model.work.items[0], flow.id],
+    [model.work.items[1], `shop::${flow.id}`],
+  ] as const) {
     const opened = enterReference(initialState(model, SCREEN), item)
     expect(opened.work).toBeUndefined()
     expect(opened.flowReading).toBe(true)

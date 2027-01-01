@@ -31,8 +31,10 @@ export interface FrameHosts {
 /** A task opened from the bar will occupy the details dock, even before DevKit has painted its panel. */
 export function taskPinTarget(hosts: FrameHosts, barTop: number): Point {
   const width = hosts.host.clientWidth
-  const x = width < MOBILE_MAP_WIDTH ? width / 2
-    : (hosts.hierarchyHost.getBoundingClientRect().right + hosts.detailsDock.getBoundingClientRect().left) / 2
+  const x =
+    width < MOBILE_MAP_WIDTH
+      ? width / 2
+      : (hosts.hierarchyHost.getBoundingClientRect().right + hosts.detailsDock.getBoundingClientRect().left) / 2
   return { x, y: (hosts.headerHost.getBoundingClientRect().bottom + barTop) / 2 }
 }
 
@@ -44,7 +46,10 @@ export function pinArea(hosts: FrameHosts & { mapToolbar: HTMLElement; filters: 
     // In landscape the filters sit in the toolbar row, leaving the full map width below them.
     left: filters.top < top ? 0 : filters.right,
     top,
-    right: hosts.detailsHost.inert || hosts.host.clientWidth < MOBILE_MAP_WIDTH ? hosts.host.clientWidth : hosts.detailsDock.offsetLeft,
+    right:
+      hosts.detailsHost.inert || hosts.host.clientWidth < MOBILE_MAP_WIDTH
+        ? hosts.host.clientWidth
+        : hosts.detailsDock.offsetLeft,
     bottom: barTop || hosts.host.clientHeight,
   }
 }

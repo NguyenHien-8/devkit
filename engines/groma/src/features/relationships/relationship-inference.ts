@@ -1,13 +1,12 @@
 import type { ScanDiagnostic, ScanInvocation, ScanObservation, ScanOperation } from '@groma/scanner'
-
-import { loadArchitecture } from '../okf/architecture-reader.ts'
 import { buildArchitectureModel } from '../model/architecture-model.ts'
-import { httpRelationships } from './http-relationships.ts'
-import { storedRelationships, type StoredRelationship } from './relationship-markdown.ts'
-import { placeRelationships, saveRelationships } from './relationship-storage.ts'
 import { sourceIndex } from '../model/source-index.ts'
-import { composeInvocations, type InvocationEvidence } from '../scanning/reconciliation/scan-evidence.ts'
 import type { RelationshipConnection } from '../model/types.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
+import { composeInvocations, type InvocationEvidence } from '../scanning/reconciliation/scan-evidence.ts'
+import { httpRelationships } from './http-relationships.ts'
+import { type StoredRelationship, storedRelationships } from './relationship-markdown.ts'
+import { placeRelationships, saveRelationships } from './relationship-storage.ts'
 
 /** The supplied-operation rule requires one known provider owner for each concrete binding. */
 function suppliedNamedCallback(
@@ -21,7 +20,8 @@ function suppliedNamedCallback(
   if (!source || targets.length !== invocation.targets.length) return undefined
   const sourceOwner = owners.get(source.file)
   const targetOwners = new Set(targets.map(target => owners.get(target.file)))
-  if (!sourceOwner || targetOwners.size !== 1 || targetOwners.has(undefined) || targetOwners.has(sourceOwner)) return undefined
+  if (!sourceOwner || targetOwners.size !== 1 || targetOwners.has(undefined) || targetOwners.has(sourceOwner))
+    return undefined
   return { source, targets, member: invocation.member }
 }
 
@@ -43,13 +43,22 @@ function derivedRows(
   for (const row of [...relationshipsFromClaims(claims, owners), ...httpRelationships(observations, owners)]) {
     const key = `${row.source}\0${row.target}`
     const existing = rows.get(key)
-    rows.set(key, existing === undefined ? row : {
-      ...existing,
-      description: `${existing.description}; ${row.description}`,
-      technology: [...new Set([...existing.technology.split(', '), ...row.technology.split(', ')])].sort().join(', '),
-    })
+    rows.set(
+      key,
+      existing === undefined
+        ? row
+        : {
+            ...existing,
+            description: `${existing.description}; ${row.description}`,
+            technology: [...new Set([...existing.technology.split(', '), ...row.technology.split(', ')])]
+              .sort()
+              .join(', '),
+          },
+    )
   }
-  return [...rows.values()].sort((left, right) => `${left.source}\0${left.target}`.localeCompare(`${right.source}\0${right.target}`))
+  return [...rows.values()].sort((left, right) =>
+    `${left.source}\0${left.target}`.localeCompare(`${right.source}\0${right.target}`),
+  )
 }
 
 function relationshipsFromClaims(
@@ -63,18 +72,26 @@ function relationshipsFromClaims(
     for (const target of interaction.targets) {
       const source = interaction.source.file
       const key = `${source}\0${target.file}`
-      const pair = pairs.get(key) ?? { source, target: target.file, members: new Set<string>(), scanners: new Set<string>() }
+      const pair = pairs.get(key) ?? {
+        source,
+        target: target.file,
+        members: new Set<string>(),
+        scanners: new Set<string>(),
+      }
       pair.members.add(interaction.member)
       for (const scanner of scanners) pair.scanners.add(scanner)
       pairs.set(key, pair)
     }
   }
-  return [...pairs.values()].map(({ source, target, members, scanners }): RelationshipConnection => ({
-    source, target,
-    description: `Invokes supplied callback${members.size === 1 ? '' : 's'}: ${[...members].sort().join(', ')}`,
-    technology: [...scanners].sort().join(', '),
-    authored: false,
-  }))
+  return [...pairs.values()].map(
+    ({ source, target, members, scanners }): RelationshipConnection => ({
+      source,
+      target,
+      description: `Invokes supplied callback${members.size === 1 ? '' : 's'}: ${[...members].sort().join(', ')}`,
+      technology: [...scanners].sort().join(', '),
+      authored: false,
+    }),
+  )
 }
 
 /** Refresh available scanner claims, then place all rows with their current source owners. */

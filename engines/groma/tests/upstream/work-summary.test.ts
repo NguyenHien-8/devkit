@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 import type { WorkItem, WorkSnapshot } from '../../src/features/model/types.ts'
 import { pinsOf } from '../../src/features/work/pins.ts'
 import { latestWorkChange, summarizeWork } from '../../src/features/work/web/work/summary.ts'
@@ -7,9 +7,16 @@ import { box, worldOf } from '../support/helpers.ts'
 
 function task(id: string, extra: Partial<WorkItem> = {}): WorkItem {
   return {
-    id, title: id, status: 'In Progress', assignees: ['@one', '@two'], references: ['api'],
-    modifiedFiles: [], acceptanceCriteriaCompleted: 0, acceptanceCriteriaCount: 2,
-    updatedAt: '2026-09-05T12:00:00Z', ...extra,
+    id,
+    title: id,
+    status: 'In Progress',
+    assignees: ['@one', '@two'],
+    references: ['api'],
+    modifiedFiles: [],
+    acceptanceCriteriaCompleted: 0,
+    acceptanceCriteriaCount: 2,
+    updatedAt: '2026-09-05T12:00:00Z',
+    ...extra,
   }
 }
 
@@ -25,7 +32,10 @@ test.concurrent('the filtered count deduplicates assignee pins and excludes unma
   assert.equal(summary(items, ['To Do']).count, 1)
   assert.equal(summary(items, ['In Progress', 'To Do']).count, 3)
   assert.equal(summary(items, []).count, 0)
-  assert.deepEqual(summary(items).counts.map(row => row.count), [1, 2, 0])
+  assert.deepEqual(
+    summary(items).counts.map(row => row.count),
+    [1, 2, 0],
+  )
 })
 
 test.concurrent('initial snapshots, unchanged repaints and filter changes do not invent task activity', () => {

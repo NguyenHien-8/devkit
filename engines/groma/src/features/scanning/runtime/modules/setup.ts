@@ -1,5 +1,5 @@
-import type { ScannerRecommendation } from './catalog.ts'
 import { readGromaConfig } from '../../../../infrastructure/config.ts'
+import type { ScannerRecommendation } from './catalog.ts'
 import { discoverScanners, formatDiscovery, type ScannerDiscovery } from './discovery.ts'
 import { addScanner, type ScannerInstallOptions } from './inventory.ts'
 import { checkScannerReadiness, formatReadiness } from './readiness.ts'
@@ -22,11 +22,13 @@ export async function installSelectedScanners(
 ): Promise<void> {
   const candidates = installableScanners(proposal)
   const configured = new Set((await readGromaConfig(root)).scanners.map(scanner => scanner.id))
-  const sources = [...new Set(selected)].filter(id => !configured.has(id)).map(id => {
-    const candidate = candidates.find(item => item.id === id)
-    if (candidate === undefined) throw new Error(`Scanner ${id} is not an installable recommendation.`)
-    return candidate.installSource!
-  })
+  const sources = [...new Set(selected)]
+    .filter(id => !configured.has(id))
+    .map(id => {
+      const candidate = candidates.find(item => item.id === id)
+      if (candidate === undefined) throw new Error(`Scanner ${id} is not an installable recommendation.`)
+      return candidate.installSource!
+    })
   for (const source of sources) await addScanner(root, source, options)
 }
 
@@ -38,7 +40,7 @@ export async function setupScanners(
   output: (message: string) => void,
 ): Promise<boolean> {
   const proposal = await discoverScanners(root)
-  const report = (message: string, title: string) => interactive ? ui.note(message, title) : output(message)
+  const report = (message: string, title: string) => (interactive ? ui.note(message, title) : output(message))
   report(formatDiscovery(proposal), 'Project scanners')
   if (interactive) {
     const candidates = installableScanners(proposal)

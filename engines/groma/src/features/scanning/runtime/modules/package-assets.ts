@@ -31,7 +31,11 @@ async function digest(file: string) {
 }
 
 // Cover the package's own workers, libraries and adapters. Dependencies have a separate package manager lock.
-export async function packageAssets(root: string, mode: 'inspect' | 'bundle' = 'inspect', directory = ''): Promise<Record<string, string>> {
+export async function packageAssets(
+  root: string,
+  mode: 'inspect' | 'bundle' = 'inspect',
+  directory = '',
+): Promise<Record<string, string>> {
   const assets: Record<string, string> = Object.create(null)
   for (const item of await readdir(path.join(root, directory), { withFileTypes: true })) {
     if (item.name === '.git' || item.name === 'node_modules') continue
@@ -59,7 +63,7 @@ export async function verifyAssets(root: string, assets: Record<string, string>)
   async function checkFiles() {
     for (const [name, expected] of pending) {
       const file = await resolveInside(canonical, path.resolve(root, name))
-      if (await digest(file) !== expected) throw new Error(`scanner integrity mismatch: ${name}`)
+      if ((await digest(file)) !== expected) throw new Error(`scanner integrity mismatch: ${name}`)
     }
   }
   // Bound open file handles even for SDKs containing hundreds of runtime libraries.

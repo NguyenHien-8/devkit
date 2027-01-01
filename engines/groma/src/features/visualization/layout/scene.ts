@@ -1,7 +1,7 @@
 import type { AnnotatedArchitectureModel } from '../../model/types.ts'
 import { placeMap } from './drafts/lay.ts'
 import { mapRelationships } from './route/relationships.ts'
-import { routeAll, type Endpoint } from './route/route.ts'
+import { type Endpoint, routeAll } from './route/route.ts'
 import type { SheetScene } from './types.ts'
 
 export interface SheetSceneTimings {

@@ -22,7 +22,12 @@ export interface Choice {
  * For records that differ neither part is on. A long field needs the clearing choice, and each of its other
  * choices needs a heading.
  */
-export function choiceField(name: string, label: string, value: string | undefined, choices: readonly Choice[]): HTMLElement {
+export function choiceField(
+  name: string,
+  label: string,
+  value: string | undefined,
+  choices: readonly Choice[],
+): HTMLElement {
   const field = document.createElement('div')
   field.className = 'choice-field'
   field.setAttribute('role', 'radiogroup')
@@ -44,7 +49,9 @@ export function choiceField(name: string, label: string, value: string | undefin
     appendRows(list, name, listed, value)
     field.append(listSwitch(name, label, choices.find(choice => choice.value === '')!, value, list), list)
   }
-  const namePick = (): void => { pick.textContent = pickedLabel(field, value) }
+  const namePick = (): void => {
+    pick.textContent = pickedLabel(field, value)
+  }
   field.addEventListener('change', namePick)
   namePick()
   return field
@@ -116,7 +123,13 @@ function choiceOption(name: string, choice: Choice, value: string | undefined): 
  * on from the start when the records share a pick from it. Pressing the button turns it on and picks the stored
  * value again, or nothing when the records have none in common; picking the clearing choice turns it off.
  */
-function listSwitch(name: string, label: string, clear: Choice, value: string | undefined, list: HTMLElement): HTMLElement {
+function listSwitch(
+  name: string,
+  label: string,
+  clear: Choice,
+  value: string | undefined,
+  list: HTMLElement,
+): HTMLElement {
   const row = document.createElement('div')
   row.className = 'choice-switch'
   const off = document.createElement('label')
@@ -125,7 +138,9 @@ function listSwitch(name: string, label: string, clear: Choice, value: string | 
   const on = document.createElement('button')
   on.type = 'button'
   on.textContent = label
-  const stored = [...list.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(radio => radio.value === value)
+  const stored = [...list.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+    radio => radio.value === value,
+  )
   const showList = (shown: boolean): void => on.setAttribute('aria-pressed', String(shown))
   showList(stored !== undefined)
   clearing.addEventListener('change', () => showList(false))

@@ -30,11 +30,17 @@ test.concurrent('the Java listing reads each Maven source root the way the scan 
     // basedir, property, entity and CDATA roots, the project directory itself and a root inside a build directory
     // are listed, because the listing comes before exclusions; an aggregator has none.
     expect(await java.listSourceFiles(root, {}, await candidates(root, javaManifest))).toEqual([
-      'basedir/source/A.java', 'cdata/src/cd/D.java', 'entity/src/a&b/E.java', 'gen/build/generated/java/G.java',
-      'property/code/B.java', 'whole/W.java',
+      'basedir/source/A.java',
+      'cdata/src/cd/D.java',
+      'entity/src/a&b/E.java',
+      'gen/build/generated/java/G.java',
+      'property/code/B.java',
+      'whole/W.java',
     ])
     expect(await java.listSourceFiles(top, {}, await candidates(top, javaManifest))).toEqual(['Root.java'])
-  } finally { await Promise.all([root, top].map(directory => rm(directory, { recursive: true, force: true }))) }
+  } finally {
+    await Promise.all([root, top].map(directory => rm(directory, { recursive: true, force: true })))
+  }
 })
 
 test.concurrent('the Java scan reads the files its listing names', async () => {
@@ -48,26 +54,40 @@ test.concurrent('the Java scan reads the files its listing names', async () => {
       scanned.push(...(input?.files ?? []).map(file => `${project}/${file}`))
     }
     expect(scanned.sort()).toEqual(await java.listSourceFiles(root, {}, await candidates(root, javaManifest)))
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a Maven POM supplies its language version, encoding and name without Maven', () => {
-  const compiler = '<build><plugins><plugin><artifactId>maven-surefire-plugin</artifactId></plugin>'
-    + '<plugin><artifactId>maven-compiler-plugin</artifactId><configuration><release>17</release>'
-    + '<encoding>ISO-8859-1</encoding></configuration></plugin></plugins></build>'
-  expect(readMavenProject('/app', `<project><artifactId>shop</artifactId>${compiler}</project>`))
-    .toEqual({ release: '17', encoding: 'ISO-8859-1', name: 'shop', sourceRoots: ['src/main/java'] })
+  const compiler =
+    '<build><plugins><plugin><artifactId>maven-surefire-plugin</artifactId></plugin>' +
+    '<plugin><artifactId>maven-compiler-plugin</artifactId><configuration><release>17</release>' +
+    '<encoding>ISO-8859-1</encoding></configuration></plugin></plugins></build>'
+  expect(readMavenProject('/app', `<project><artifactId>shop</artifactId>${compiler}</project>`)).toEqual({
+    release: '17',
+    encoding: 'ISO-8859-1',
+    name: 'shop',
+    sourceRoots: ['src/main/java'],
+  })
   const properties = '<properties><maven.compiler.source>1.8</maven.compiler.source></properties>'
-  expect(readMavenProject('/app', `<project><artifactId>legacy</artifactId>${properties}</project>`))
-    .toEqual({ release: '8', encoding: 'UTF-8', name: 'legacy', sourceRoots: ['src/main/java'] })
+  expect(readMavenProject('/app', `<project><artifactId>legacy</artifactId>${properties}</project>`)).toEqual({
+    release: '8',
+    encoding: 'UTF-8',
+    name: 'legacy',
+    sourceRoots: ['src/main/java'],
+  })
 })
 
 test.concurrent('the Rust listing follows the selected manifest to every target root module', async () => {
   const root = await repository('rust-declared-roots')
   try {
-    expect(await rust.listSourceFiles(root, { manifest: 'app/Cargo.toml' }, await candidates(root, rustManifest)))
-      .toEqual(['app/core/lib.rs', 'app/core/model.rs', 'app/src/bin/extra.rs', 'app/tools/cli.rs'])
-  } finally { await rm(root, { recursive: true, force: true }) }
+    expect(
+      await rust.listSourceFiles(root, { manifest: 'app/Cargo.toml' }, await candidates(root, rustManifest)),
+    ).toEqual(['app/core/lib.rs', 'app/core/model.rs', 'app/src/bin/extra.rs', 'app/tools/cli.rs'])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('the Rust listing names no file of a manifest Cargo cannot build', async () => {
@@ -81,7 +101,13 @@ test.concurrent('the Rust listing names no file of a manifest Cargo cannot build
     await mkdir(path.join(root, 'vendor/empty'))
     await writeFile(path.join(root, 'vendor/empty/Cargo.toml'), '[package]\nname = "empty"\n')
     expect(await rust.listSourceFiles(root, {}, await candidates(root, rustManifest))).toEqual([
-      'app/core/lib.rs', 'app/core/model.rs', 'app/src/bin/extra.rs', 'app/tools/cli.rs', 'worker/src/lib.rs',
+      'app/core/lib.rs',
+      'app/core/model.rs',
+      'app/src/bin/extra.rs',
+      'app/tools/cli.rs',
+      'worker/src/lib.rs',
     ])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

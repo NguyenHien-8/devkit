@@ -1,5 +1,5 @@
-import type { LayeredScene } from '../projection/separation.ts'
 import { planeMatrix } from '../projection/project.ts'
+import type { LayeredScene } from '../projection/separation.ts'
 import { node, pointsAttribute, type SvgNode } from './svg.ts'
 
 /** Neutral strokes are batched by origin; each route keeps its own interaction overlay and identity. */
@@ -7,8 +7,7 @@ export function routesSvg(scene: LayeredScene): SvgNode[] {
   const basePathsByOrigin = new Map<string, string[]>()
   const interactiveRoutes = scene.routes.map(({ route, points, arrow, lifts }) => {
     const originPaths = basePathsByOrigin.get(route.origin) ?? []
-    const liftPath = lifts.map(({ from, to }) =>
-      `M${pointsAttribute([from])}L${pointsAttribute([to])}`).join('')
+    const liftPath = lifts.map(({ from, to }) => `M${pointsAttribute([from])}L${pointsAttribute([to])}`).join('')
     originPaths.push(`M${pointsAttribute(points)}`, liftPath)
     basePathsByOrigin.set(route.origin, originPaths)
     const planned = route.origin === 'draft' ? ' planned' : ''

@@ -37,10 +37,7 @@ export async function closeCompilerApi(api: API, graceMs = DEFAULT_TEARDOWN_GRAC
   const internal = api as unknown as InternalCompilerApi
   const child = internal.client?.process
   api.clearSourceFileCache()
-  await Promise.all([
-    internal.client?.close?.().catch(() => {}),
-    terminateChildProcess(child, graceMs),
-  ])
+  await Promise.all([internal.client?.close?.().catch(() => {}), terminateChildProcess(child, graceMs)])
 }
 
 /**
@@ -54,7 +51,10 @@ export async function disposeProgramSafely(
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
-      program.dispose().then(() => true, () => false),
+      program.dispose().then(
+        () => true,
+        () => false,
+      ),
       new Promise<boolean>(resolve => {
         timer = setTimeout(() => resolve(false), timeoutMs)
         timer.unref?.()

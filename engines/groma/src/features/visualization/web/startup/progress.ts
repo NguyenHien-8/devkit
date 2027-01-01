@@ -33,9 +33,8 @@ export function startupUpdate(progress: StartupProgress) {
   return {
     ...progress,
     ...startupPhases[progress.phase],
-    scannerNames: progress.phase === 'scanning'
-      ? progress.scanners.map(id => formatScannerProgress(id, progress.details))
-      : [],
+    scannerNames:
+      progress.phase === 'scanning' ? progress.scanners.map(id => formatScannerProgress(id, progress.details)) : [],
   }
 }
 
@@ -47,8 +46,12 @@ export function createStartupProgress() {
   const event = (next: StartupProgress) => encoder.encode(`data: ${JSON.stringify(startupUpdate(next))}\n\n`)
 
   return {
-    get current() { return current },
-    clear() { current = undefined },
+    get current() {
+      return current
+    },
+    clear() {
+      current = undefined
+    },
     report(next: StartupProgress) {
       current = next
       for (const client of clients) client.enqueue(event(next))

@@ -1,7 +1,5 @@
 /** Whether the command-line tool a work source reads through is installed, and which version. */
-export type WorkSourceReadiness =
-  | { status: 'found'; version: string }
-  | { status: 'missing' }
+export type WorkSourceReadiness = { status: 'found'; version: string } | { status: 'missing' }
 
 export interface WorkChecklistItem {
   text: string
@@ -64,7 +62,9 @@ export const EMPTY_WORK_SNAPSHOT: WorkSnapshot = {
 
 export const EMPTY_WORK_SOURCE: WorkSource = {
   read: async () => EMPTY_WORK_SNAPSHOT,
-  readItem: async id => { throw new Error(`Task not found: ${id}`) },
+  readItem: async id => {
+    throw new Error(`Task not found: ${id}`)
+  },
   watch: () => ({ close() {} }),
 }
 
@@ -74,9 +74,10 @@ interface SliceWork {
   source?: WorkSource
 }
 
-export function mergeSupergraphSnapshots(
-  slices: readonly SliceWork[],
-): { snapshot: WorkSnapshot; owners: Map<string, { source: WorkSource; rawId: string }> } {
+export function mergeSupergraphSnapshots(slices: readonly SliceWork[]): {
+  snapshot: WorkSnapshot
+  owners: Map<string, { source: WorkSource; rawId: string }>
+} {
   const owners = new Map<string, { source: WorkSource; rawId: string }>()
   const activeSlices = slices.filter(slice => slice.snapshot.statuses.length > 0)
   if (activeSlices.length === 0) return { snapshot: EMPTY_WORK_SNAPSHOT, owners }

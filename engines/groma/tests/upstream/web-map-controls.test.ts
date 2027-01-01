@@ -1,14 +1,23 @@
 import { expect, test } from 'bun:test'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
 import { bindC4Filter, type MapFilter } from '../../src/features/visualization/web/chrome/c4-filter.ts'
-import { readMapControls, readSavedMapControls, saveMapControls } from '../../src/features/visualization/web/chrome/map-view.ts'
+import {
+  readMapControls,
+  readSavedMapControls,
+  saveMapControls,
+} from '../../src/features/visualization/web/chrome/map-view.ts'
 import { createMapMotion, presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 import { readView, writeView } from '../../src/features/visualization/web/url.ts'
 import { sheetScene, viewerFixtureRoot } from '../../tests/support/helpers.ts'
 
 function storage() {
   const values = new Map<string, string>()
-  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) } }
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value)
+    },
+  }
 }
 
 test.concurrent('saved controls restore the last projection and filters when the URL omits them', () => {
@@ -27,7 +36,12 @@ test.concurrent('shared projections and filters override different browser prefe
   const filters: MapFilter[] = ['actor', 'system', 'container', 'component', 'relationship']
   const recipient = { mapView: 'layers' as const, hiddenFilters: new Set(filters) }
   for (const mapView of ['iso', '2d', 'layers'] as const) {
-    for (const hidden of [[], ...filters.map(filter => [filter]), ['container', 'relationship'] as MapFilter[], filters]) {
+    for (const hidden of [
+      [],
+      ...filters.map(filter => [filter]),
+      ['container', 'relationship'] as MapFilter[],
+      filters,
+    ]) {
       const hiddenFilters = new Set(hidden)
       const controls = { mapView, hiddenFilters }
       const url = new URL(`https://example.test/?component=${component.id}&tab=how&theme=dark`)
@@ -44,14 +58,27 @@ test.concurrent('shared projections and filters override different browser prefe
 test.concurrent('restored filter buttons and clicks drive the same visible scene and saved configuration', async () => {
   const world = await loadAnnotatedArchitecture(viewerFixtureRoot)
   const scene = presentScene(sheetScene(world), undefined, createMapMotion().pose)
-  const buttons = new Map<string, { pressed?: string; click?: () => void; setAttribute(name: string, value: string): void; addEventListener(name: string, listener: () => void): void }>()
+  const buttons = new Map<
+    string,
+    {
+      pressed?: string
+      click?: () => void
+      setAttribute(name: string, value: string): void
+      addEventListener(name: string, listener: () => void): void
+    }
+  >()
   const host = {
     querySelector(selector: string) {
-      const name = selector.match(/data-filter="([^"]+)"/)![1]!
-      if (!buttons.has(name)) buttons.set(name, {
-        setAttribute(_name, value) { this.pressed = value },
-        addEventListener(_name, listener) { this.click = listener },
-      })
+      const name = selector.match(/data-filter="([^"]+)"/)![1]
+      if (!buttons.has(name))
+        buttons.set(name, {
+          setAttribute(_name, value) {
+            this.pressed = value
+          },
+          addEventListener(_name, listener) {
+            this.click = listener
+          },
+        })
       return buttons.get(name)
     },
   } as unknown as HTMLElement

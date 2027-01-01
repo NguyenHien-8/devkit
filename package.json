@@ -56,16 +56,18 @@
     "@devkit/architecture": "workspace:*"
   },
   "scripts": {
-    "test": "bun test --timeout=10000",
+    "test": "bun scripts/ci/run-ci-tests.ts --profile=full --parallel=2 --isolate --timeout=10000 --max-concurrency=2",
+    "test:platform": "bun scripts/ci/run-ci-tests.ts --profile=platform --parallel=1 --isolate --timeout=10000 --max-concurrency=1",
+    "test:focused": "bun test --timeout=10000",
     "quality:plan:full": "bun scripts/ci/run-ci-tests.ts --plan --profile=full --parallel=2 --isolate --timeout=10000 --max-concurrency=2",
     "quality:plan:platform": "bun scripts/ci/run-ci-tests.ts --plan --profile=platform --parallel=1 --isolate --timeout=10000 --max-concurrency=1",
-    "test:tooling": "node --test \"scripts/*/tests/*.test.cjs\" \"scripts/*/tests/*.test.mjs\"",
+    "test:tooling": "node --test \"scripts/**/tests/**/*{.test,.spec,_test,_spec}.{js,cjs,mjs,ts,mts,cts}\"",
     "test:archive-links": "bun test tests/cli/cli-task-delete.test.ts tests/cli/cli-task-restore.test.ts tests/api/server-drafts-endpoint.test.ts --timeout=10000 -t \"symlinked archived task|existing archive symlink\"",
     "benchmark:task-loading": "bun scripts/benchmarks/benchmark-task-loading.ts",
     "format": "biome format --write .",
     "lint": "biome lint --write .",
     "check": "bun lint --no-script --quiet src tests scripts shared && biome check .",
-    "check:types": "bun --check && bun run --cwd engines/groma typecheck",
+    "check:types": "bun --check && bun run --cwd engines/groma typecheck && bun run --cwd engines/groma/plugins typecheck",
     "check:types:incremental": "bun check --no-script --incremental",
     "prepare": "husky",
     "build": "bun scripts/build/build.ts",
@@ -76,14 +78,8 @@
     "devkit": "bun src/app/cli.ts"
   },
   "lint-staged": {
-    "./package.json": [
-      "biome check --write --files-ignore-unknown=true"
-    ],
-    "*.json": [
+    "*.{ts,tsx,mts,cts,js,jsx,cjs,mjs,json}": [
       "biome check --write --files-ignore-unknown=true --no-errors-on-unmatched"
-    ],
-    "{src,tests,scripts,shared}/**/*.{ts,tsx,js,cjs,mjs}": [
-      "biome check --write --files-ignore-unknown=true"
     ]
   },
   "author": "NguyenHien-8 (https://github.com/NguyenHien-8)",

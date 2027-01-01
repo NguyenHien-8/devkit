@@ -41,7 +41,7 @@ export class Cutter {
   constructor(web: readonly Bounds[], folds: boolean) {
     this.web = web
     this.folds = folds
-    this.pairs = Math.max(1, web.length * (web.length - 1) / 2)
+    this.pairs = Math.max(1, (web.length * (web.length - 1)) / 2)
     this.reach = { x: reachesPast(web, 'x'), y: reachesPast(web, 'y') }
   }
 
@@ -61,8 +61,9 @@ export class Cutter {
       const middle = (index: number): number => this.web[index]![order] + this.web[index]![LENGTH[order]] / 2
       const ordered = [...members].sort((a, b) => middle(a) - middle(b))
       const axes = this.folds ? AXES : [order]
-      return ordered.slice(1).flatMap((_, index) => axes.map(axis =>
-        this.cut(ordered.slice(0, index + 1), ordered.slice(index + 1), axis)))
+      return ordered
+        .slice(1)
+        .flatMap((_, index) => axes.map(axis => this.cut(ordered.slice(0, index + 1), ordered.slice(index + 1), axis)))
     })
   }
 
@@ -76,8 +77,10 @@ export class Cutter {
 /** How far each box reaches past the start of each other one, measured in the smaller of the two: 0 when it ends before the other one starts. */
 function reachesPast(web: readonly Bounds[], axis: Axis): number[][] {
   const length = LENGTH[axis]
-  return web.map(a => web.map(b => {
-    const past = Math.max(0, a[axis] + a[length] - b[axis])
-    return past / Math.max(1, Math.min(a[length], b[length]))
-  }))
+  return web.map(a =>
+    web.map(b => {
+      const past = Math.max(0, a[axis] + a[length] - b[axis])
+      return past / Math.max(1, Math.min(a[length], b[length]))
+    }),
+  )
 }

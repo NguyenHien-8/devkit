@@ -1,6 +1,6 @@
 import type { Bounds, Point } from '../../../../model/types.ts'
 import type { MapFrame } from '../../chrome/frame.ts'
-import { centreOf, fitCamera, pan, reveal, toPane, zoomAbout, zoomReadout, type Camera, type Room } from './camera.ts'
+import { type Camera, centreOf, fitCamera, pan, type Room, reveal, toPane, zoomAbout, zoomReadout } from './camera.ts'
 import { createCameraAnimator } from './motion.ts'
 
 export interface CameraSessionOptions {
@@ -47,27 +47,39 @@ export function createCameraSession(options: CameraSessionOptions) {
   new ResizeObserver(() => {
     const next = options.frame()
     if (touched) {
-      animator.navigate(pan(
-        animator.target,
-        next.x + next.width / 2 - last.x - last.width / 2,
-        next.y + next.height / 2 - last.y - last.height / 2,
-      ))
+      animator.navigate(
+        pan(
+          animator.target,
+          next.x + next.width / 2 - last.x - last.width / 2,
+          next.y + next.height / 2 - last.y - last.height / 2,
+        ),
+      )
       fitted = fitTo(next)
     } else refit()
     last = next
   }).observe(options.host)
 
   return {
-    get current() { return animator.current },
-    get target() { return animator.target },
+    get current() {
+      return animator.current
+    },
+    get target() {
+      return animator.target
+    },
     navigate: animator.navigate,
     track: animator.track,
     frame: animator.frame,
     hold: animator.hold,
     glide: animator.glide,
-    get fitted() { return fitted },
-    get touched() { return touched },
-    set touched(value: boolean) { touched = value },
+    get fitted() {
+      return fitted
+    },
+    get touched() {
+      return touched
+    },
+    set touched(value: boolean) {
+      touched = value
+    },
     paint,
     refit,
     /** Fits the scene to a frame measured by the caller, without moving the camera. */
@@ -78,7 +90,9 @@ export function createCameraSession(options: CameraSessionOptions) {
     /** Zooms about the centre of the frame, starting from where the camera is heading. */
     zoomBy(factor: number): void {
       const frame = options.frame()
-      animator.navigate(zoomAbout(animator.target, factor, { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 }, fitted))
+      animator.navigate(
+        zoomAbout(animator.target, factor, { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 }, fitted),
+      )
       touched = true
     },
     zoomAt(factor: number, point: Point): void {

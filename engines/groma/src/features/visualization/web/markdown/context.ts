@@ -112,7 +112,8 @@ export function lookupRecordMap(records: readonly MarkdownRecordTarget[]): Map<s
 }
 
 // Read the project and task together. An unknown project must never link by its task suffix.
-export const RECORD_TOKEN = /(?<![A-Za-z0-9_./=:-])(@?(?:[\p{L}\p{N}\p{M}-]+:)?[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9.-]*|@[a-z][a-z0-9-]*|[a-z][a-z0-9]*)(?![A-Za-z0-9_.-])/gu
+export const RECORD_TOKEN =
+  /(?<![A-Za-z0-9_./=:-])(@?(?:[\p{L}\p{N}\p{M}-]+:)?[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9.-]*|@[a-z][a-z0-9-]*|[a-z][a-z0-9]*)(?![A-Za-z0-9_.-])/gu
 
 export function resolveRecordToken(
   rawToken: string,

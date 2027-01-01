@@ -1,30 +1,33 @@
-import { mountProjects, withRegistry } from '../support/helpers.ts'
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { EMPTY_WORK_SOURCE } from '@devkit/work-source'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-
-import { architectureElementPath } from '../../src/infrastructure/architecture-path.ts'
-import { writes } from '../../src/features/authoring/authoring.ts'
-import { readGromaConfig } from '../../src/infrastructure/config.ts'
+import { EMPTY_WORK_SOURCE } from '@devkit/work-source'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
-import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import { renderArchitectureDocument, writeDocument } from '../../src/features/okf/markdown-emitter.ts'
-import { findGromaRoot, resolveProjectTree, selectMountedProject } from '../../src/features/workspaces/project-discovery.ts'
-import { buildMarkdownRecords, lookupRecordMap } from '../../src/features/visualization/web/markdown/context.ts'
-import { autolinkTextNodes } from '../../src/features/visualization/web/markdown/render-markdown.ts'
-import { noSelection, retainLiveSelection, selectTask } from '../../src/features/visualization/web/selection.ts'
-import { readView, writeView } from '../../src/features/visualization/web/url.ts'
 import { createWebDataSource } from '../../src/features/visualization/web/data.ts'
 import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
+import { buildMarkdownRecords, lookupRecordMap } from '../../src/features/visualization/web/markdown/context.ts'
+import { autolinkTextNodes } from '../../src/features/visualization/web/markdown/render-markdown.ts'
 import type { WebBootPayload, WebPayload } from '../../src/features/visualization/web/payload.ts'
+import { noSelection, retainLiveSelection, selectTask } from '../../src/features/visualization/web/selection.ts'
 import { startWebViewer } from '../../src/features/visualization/web/server.ts'
-import { workSourceSession } from '../../src/features/work/sources.ts'
+import { readView, writeView } from '../../src/features/visualization/web/url.ts'
 import { elementWorkGroups, pinsOf, touchedElements } from '../../src/features/work/pins.ts'
+import { workSourceSession } from '../../src/features/work/sources.ts'
 import { createSupergraphWorkSource } from '../../src/features/work/supergraph-work.ts'
+import {
+  findGromaRoot,
+  resolveProjectTree,
+  selectMountedProject,
+} from '../../src/features/workspaces/project-discovery.ts'
+import { architectureElementPath } from '../../src/infrastructure/architecture-path.ts'
+import { readGromaConfig } from '../../src/infrastructure/config.ts'
+import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
+import { mountProjects, withRegistry } from '../support/helpers.ts'
 
 async function withWorkspaceFolder<T>(read: (folder: string) => Promise<T>): Promise<T> {
   const folder = await mkdtemp(path.join(os.tmpdir(), 'groma-workspace-'))
@@ -46,23 +49,41 @@ async function addCodeComponent(
   await mkdir(path.dirname(path.join(repoRoot, relFile)), { recursive: true })
   await writeFile(path.join(repoRoot, relFile), `export const ${componentId.replaceAll('-', '_')} = true\n`)
   const sysPath = architectureElementPath({ root: 'groma', kind: 'system', id: 'app' })
-  const contPath = architectureElementPath({ root: 'groma', kind: 'container', id: containerId, parentSourceFilename: sysPath })
-  await writeDocument(repoRoot, contPath, renderArchitectureDocument({
-    id: containerId,
+  const contPath = architectureElementPath({
+    root: 'groma',
     kind: 'container',
-    parent: 'app',
-    name: containerId,
-    overview: 'Service container.',
-  }))
-  const compPath = architectureElementPath({ root: 'groma', kind: 'component', id: componentId, parentSourceFilename: contPath })
-  await writeDocument(repoRoot, compPath, renderArchitectureDocument({
-    id: componentId,
+    id: containerId,
+    parentSourceFilename: sysPath,
+  })
+  await writeDocument(
+    repoRoot,
+    contPath,
+    renderArchitectureDocument({
+      id: containerId,
+      kind: 'container',
+      parent: 'app',
+      name: containerId,
+      overview: 'Service container.',
+    }),
+  )
+  const compPath = architectureElementPath({
+    root: 'groma',
     kind: 'component',
-    parent: containerId,
-    name,
-    overview: `${name} implementation.`,
-    code: [{ scanner: 'typescript', file: relFile }],
-  }))
+    id: componentId,
+    parentSourceFilename: contPath,
+  })
+  await writeDocument(
+    repoRoot,
+    compPath,
+    renderArchitectureDocument({
+      id: componentId,
+      kind: 'component',
+      parent: containerId,
+      name,
+      overview: `${name} implementation.`,
+      code: [{ scanner: 'typescript', file: relFile }],
+    }),
+  )
   await GromaFileSystem.open(repoRoot).refreshIndex()
 }
 
@@ -107,20 +128,27 @@ test.concurrent('a combined task link and selection stay with the same project a
       async read() {
         const project = path.basename(folder)
         const task = {
-          id: 'TASK-1', title: project, status: 'To Do', assignees: [], updatedAt: '',
-          references: ['app'], modifiedFiles: [], acceptanceCriteriaCount: 0, acceptanceCriteriaCompleted: 0,
+          id: 'TASK-1',
+          title: project,
+          status: 'To Do',
+          assignees: [],
+          updatedAt: '',
+          references: ['app'],
+          modifiedFiles: [],
+          acceptanceCriteriaCount: 0,
+          acceptanceCriteriaCompleted: 0,
         }
         return { statuses: ['To Do', 'Done'], defaultStatus: 'To Do', items: active.has(project) ? [task] : [] }
       },
     }))
     const initial = (await source.read()).items
     const [pin] = pinsOf(initial, world, 'Done')
-    expect(pin).toMatchObject({ taskId: initial[0]!.id, taskLabel: 'TASK-1' })
-    const selected = selectTask(initial[0]!.id)
+    expect(pin).toMatchObject({ taskId: initial[0].id, taskLabel: 'TASK-1' })
+    const selected = selectTask(initial[0].id)
     const url = new URL('http://localhost/')
     url.search = writeView({ ...readView(url, world, initial), selection: selected }, world, initial, url.pathname)
     const mention = lookupRecordMap(buildMarkdownRecords(world, initial)).get('TASK-1')
-    expect(mention?.representationId).toBe(initial[0]!.id)
+    expect(mention?.representationId).toBe(initial[0].id)
 
     active.add('second')
     const both = (await source.read()).items
@@ -157,22 +185,36 @@ test.concurrent('combined tasks keep their local references and link only to the
       ...EMPTY_WORK_SOURCE,
       async reconfigure() {},
       async read() {
-        return { statuses: ['To Do', 'Done'], defaultStatus: 'To Do', items: [{
-          id: 'TASK-1', title: 'Review cart', status: 'To Do', assignees: [], updatedAt: '',
-          references: ['app', 'src/cart.ts', 'https://example.test/issue'], modifiedFiles: [],
-          acceptanceCriteriaCount: 0, acceptanceCriteriaCompleted: 0,
-        }] }
+        return {
+          statuses: ['To Do', 'Done'],
+          defaultStatus: 'To Do',
+          items: [
+            {
+              id: 'TASK-1',
+              title: 'Review cart',
+              status: 'To Do',
+              assignees: [],
+              updatedAt: '',
+              references: ['app', 'src/cart.ts', 'https://example.test/issue'],
+              modifiedFiles: [],
+              acceptanceCriteriaCount: 0,
+              acceptanceCriteriaCompleted: 0,
+            },
+          ],
+        }
       },
     }))
     const { items } = await source.read()
-    expect(items[0]!.id).toBe('root:TASK-1')
-    expect(items[1]!.id).not.toBe(items[0]!.id)
-    expect(touchedElements({ ...items[1]!, references: ['buyer'] }, world)).toEqual(['buyer'])
+    expect(items[0].id).toBe('root:TASK-1')
+    expect(items[1].id).not.toBe(items[0].id)
+    expect(touchedElements({ ...items[1], references: ['buyer'] }, world)).toEqual(['buyer'])
     for (const item of items) {
       expect(item.references).toEqual(['app', 'src/cart.ts', 'https://example.test/issue'])
       const prefix = item.projectKey === 'root' ? '' : `${item.projectKey}::`
       expect(touchedElements(item, world)).toEqual([`${prefix}app`, `${prefix}cart`])
-      expect(touchedElements({ ...item, references: [], modifiedFiles: ['src/cart.ts'] }, world)).toEqual([`${prefix}cart`])
+      expect(touchedElements({ ...item, references: [], modifiedFiles: ['src/cart.ts'] }, world)).toEqual([
+        `${prefix}cart`,
+      ])
     }
   })
 })
@@ -207,27 +249,42 @@ test.concurrent('related tasks follow Git moves in their own project without cha
       await addCodeComponent(folder, 'web', 'other', 'Other', 'other/retired.ts')
     }
     const task = {
-      id: 'TASK-1', title: 'Update cart', status: 'Doing', assignees: [], updatedAt: '',
-      references: ['inventory'], modifiedFiles: [original, 'src/retired.ts'],
-      acceptanceCriteriaCount: 0, acceptanceCriteriaCompleted: 0,
+      id: 'TASK-1',
+      title: 'Update cart',
+      status: 'Doing',
+      assignees: [],
+      updatedAt: '',
+      references: ['inventory'],
+      modifiedFiles: [original, 'src/retired.ts'],
+      acceptanceCriteriaCount: 0,
+      acceptanceCriteriaCompleted: 0,
     }
-    const source = await createSupergraphWorkSource(await resolveProjectTree(root), folder => workSourceSession(folder, {
-      ...EMPTY_WORK_SOURCE,
-      async read() { return { statuses: ['To Do', 'Doing', 'Done'], defaultStatus: 'To Do', items: [task] } },
-    }))
+    const source = await createSupergraphWorkSource(await resolveProjectTree(root), folder =>
+      workSourceSession(folder, {
+        ...EMPTY_WORK_SOURCE,
+        async read() {
+          return { statuses: ['To Do', 'Doing', 'Done'], defaultStatus: 'To Do', items: [task] }
+        },
+      }),
+    )
     const work = await source.read()
     const world = await loadAnnotatedArchitecture(root)
     expect(pinsOf(work.items, world, 'Done').map(pin => pin.elementId)).toEqual(['first::first', 'second::second'])
     for (const item of work.items) {
       expect(item.modifiedFiles).toEqual([original, 'src/retired.ts'])
       expect(item.references).toEqual(['inventory'])
-      expect(touchedElements(item, world)).toEqual([`${item.projectKey}::${item.projectKey}`, `${item.projectKey}::items`])
+      expect(touchedElements(item, world)).toEqual([
+        `${item.projectKey}::${item.projectKey}`,
+        `${item.projectKey}::items`,
+      ])
     }
     expect(elementWorkGroups(work, 'first::items', world)[0]?.items.map(item => item.id)).toEqual(['first:TASK-1'])
 
     const first = path.join(root, 'first')
     let updates = 0
-    const watch = source.watch(() => { updates++ })
+    const watch = source.watch(() => {
+      updates++
+    })
     try {
       git('first', 'commit', '-qm', 'Commit list')
       // The retired path was reused. The new move cannot connect the old work to this file.
@@ -242,7 +299,7 @@ test.concurrent('related tasks follow Git moves in their own project without cha
       expect(updates).toBe(1)
       const refreshed = await source.read()
       const current = await loadAnnotatedArchitecture(root)
-      expect(touchedElements(refreshed.items[0]!, current)).toEqual(['first::first', 'first::items'])
+      expect(touchedElements(refreshed.items[0], current)).toEqual(['first::first', 'first::items'])
       await source.reconfigure()
       expect(updates).toBe(1)
     } finally {
@@ -293,13 +350,15 @@ test.concurrent('superprojects suppress mounted external capsules and store cros
     expect(beforeCrossLinks.relationships).toEqual([])
 
     // Internal C4 Systems are rejected as superproject relationship endpoints.
-    await expect(writes.add(folder, {
-      thing: 'relation',
-      name: 'first::app',
-      relation: 'second::app',
-      description: 'Invalid system-to-system edge',
-      technology: 'HTTPS',
-    })).rejects.toThrow('source files, components, actors, or unmounted external systems')
+    await expect(
+      writes.add(folder, {
+        thing: 'relation',
+        name: 'first::app',
+        relation: 'second::app',
+        description: 'Invalid system-to-system edge',
+        technology: 'HTTPS',
+      }),
+    ).rejects.toThrow('source files, components, actors, or unmounted external systems')
 
     // Cross-repo code-to-code relationship and multi-repo flow live in `<folder>/groma/`.
     await writes.add(folder, {
@@ -325,10 +384,12 @@ test.concurrent('superprojects suppress mounted external capsules and store cros
     expect(composed.relationships.map(rel => [rel.source, rel.target, rel.description])).toEqual([
       ['first::checkout-client', 'second::orders-api', 'Submits orders'],
     ])
-    expect(composed.flows.map(fl => ({
-      id: fl.id,
-      steps: fl.steps.map(st => [st.source, st.target, st.relationshipId]),
-    }))).toEqual([
+    expect(
+      composed.flows.map(fl => ({
+        id: fl.id,
+        steps: fl.steps.map(st => [st.source, st.target, st.relationshipId]),
+      })),
+    ).toEqual([
       {
         id: 'submit-cross-repo-order',
         steps: [['first::checkout-client', 'second::orders-api', 'relationship:0']],
@@ -350,22 +411,24 @@ test.concurrent('superprojects suppress mounted external capsules and store cros
       expect(editResp.status).toBe(200)
       expect(await editResp.json()).toEqual({ id: 'first::checkout-client' })
 
-      const rootWorld = await (await fetch(`${viewer.url}/world.json`)).json() as WebPayload
+      const rootWorld = (await (await fetch(`${viewer.url}/world.json`)).json()) as WebPayload
       expect(rootWorld.world.relationships[0]?.description).toBe('Submits validated orders')
       expect(rootWorld.world.flows[0]?.id).toBe('submit-cross-repo-order')
 
       // Nested superproject `/projects/commerce/` opens its own supergraph map instead of an initialization screen.
       await fetch(`${viewer.url}/projects/commerce/ready`)
-      const domainWorld = await (await fetch(`${viewer.url}/projects/commerce/world.json`)).json() as WebPayload
+      const domainWorld = (await (await fetch(`${viewer.url}/projects/commerce/world.json`)).json()) as WebPayload
       expect(domainWorld.world.elements.some(element => element.id === 'first::checkout-client')).toBe(true)
 
       // Leaf project `/projects/first/` opens its standalone map (still keeping `second-app` external) and `/linked/second-app/`.
       await fetch(`${viewer.url}/projects/first/ready`)
-      const firstWorld = await (await fetch(`${viewer.url}/projects/first/world.json`)).json() as WebPayload
+      const firstWorld = (await (await fetch(`${viewer.url}/projects/first/world.json`)).json()) as WebPayload
       expect(firstWorld.world.elements.some(element => element.id === 'second-app' && element.external)).toBe(true)
 
       await fetch(`${viewer.url}/projects/first/linked/second-app/ready`)
-      const linkedWorld = await (await fetch(`${viewer.url}/projects/first/linked/second-app/world.json`)).json() as WebPayload
+      const linkedWorld = (await (
+        await fetch(`${viewer.url}/projects/first/linked/second-app/world.json`)
+      ).json()) as WebPayload
       expect(linkedWorld.world.elements.find(element => element.id === 'app')?.title).toBe('Second app')
 
       // Undeclared external IDs and missing folders return 404; bare project addresses redirect with 308.
@@ -382,7 +445,11 @@ test.concurrent('superprojects suppress mounted external capsules and store cros
 /** The data source a page builds from the boot payload its server embeds. */
 async function pageDataSource(page: Response) {
   let json = ''
-  const bootReader = new HTMLRewriter().on('script#world', { text(chunk) { json += chunk.text } })
+  const bootReader = new HTMLRewriter().on('script#world', {
+    text(chunk) {
+      json += chunk.text
+    },
+  })
   await bootReader.transform(page).text()
   return createWebDataSource(JSON.parse(json) as WebBootPayload)
 }
@@ -416,9 +483,18 @@ test.concurrent('a map embedded in DevKit leaves project switching to DevKit, wh
         await fetch(`${viewer.url}${address}ready`)
         const links: string[] = []
         await new HTMLRewriter()
-          .on('#header #project-switcher', { element() { links.push('switcher') } })
-          .on('#header .header-home', { element() { links.push('back link') } })
-          .transform(await fetch(`${viewer.url}${address}${search}`)).text()
+          .on('#header #project-switcher', {
+            element() {
+              links.push('switcher')
+            },
+          })
+          .on('#header .header-home', {
+            element() {
+              links.push('back link')
+            },
+          })
+          .transform(await fetch(`${viewer.url}${address}${search}`))
+          .text()
         return links
       }
       expect(await headerProjectLinks('/')).toEqual(['switcher'])
@@ -431,7 +507,7 @@ test.concurrent('a map embedded in DevKit leaves project switching to DevKit, wh
   })
 })
 
-test.concurrent('the outer map writes a nested superproject\'s flow and row in its own folder and refreshes after its edits', async () => {
+test.concurrent("the outer map writes a nested superproject's flow and row in its own folder and refreshes after its edits", async () => {
   await withWorkspaceFolder(async folder => {
     // commerce has no bundle of its own and stores the only row; it and the outer root both store a flow submit-order.
     const commerce = path.join(folder, 'commerce')
@@ -439,18 +515,31 @@ test.concurrent('the outer map writes a nested superproject\'s flow and row in i
     await addCodeComponent(path.join(folder, 'second'), 'api', 'orders-api', 'Orders API', 'src/orders.ts')
     await mountProjects(commerce, ['../first', '../second'])
     await mountProjects(folder, ['./commerce'])
-    const row = { thing: 'relation', name: 'first/src/client.ts', relation: 'second/src/orders.ts', description: 'Submits orders', technology: 'HTTPS' } as const
+    const row = {
+      thing: 'relation',
+      name: 'first/src/client.ts',
+      relation: 'second/src/orders.ts',
+      description: 'Submits orders',
+      technology: 'HTTPS',
+    } as const
     await writes.add(commerce, row)
-    const steps = '| From | To | Action |\n| --- | --- | --- |\n| [Client](first::checkout-client) | [Orders](second::orders-api) | POST /orders |'
-    for (const owner of [commerce, folder]) await writes.add(owner, { thing: 'flow', name: 'Submit order', overview: 'Sends an order.', steps })
+    const steps =
+      '| From | To | Action |\n| --- | --- | --- |\n| [Client](first::checkout-client) | [Orders](second::orders-api) | POST /orders |'
+    for (const owner of [commerce, folder])
+      await writes.add(owner, { thing: 'flow', name: 'Submit order', overview: 'Sends an order.', steps })
     const commerceFlowFile = path.join(commerce, 'groma/flows/submit-order.md')
 
     const map = await createWebMapSession(folder, { scan: false, workSource: EMPTY_WORK_SOURCE })
-    const post = (input: object) => map.fetch(new Request('http://localhost/edit', { method: 'POST', body: JSON.stringify(input) }))
-    const flowTitle = async () => ((await (await map.fetch(new Request('http://localhost/world.json'))).json()) as WebPayload)
-      .world.flows.find(flow => flow.id === 'commerce::submit-order')?.title
+    const post = (input: object) =>
+      map.fetch(new Request('http://localhost/edit', { method: 'POST', body: JSON.stringify(input) }))
+    const flowTitle = async () =>
+      ((await (await map.fetch(new Request('http://localhost/world.json'))).json()) as WebPayload).world.flows.find(
+        flow => flow.id === 'commerce::submit-order',
+      )?.title
     try {
-      expect(await (await post({ id: 'commerce::submit-order', addTags: 'payments', original: {} })).json()).toEqual({ id: 'commerce::submit-order' })
+      expect(await (await post({ id: 'commerce::submit-order', addTags: 'payments', original: {} })).json()).toEqual({
+        id: 'commerce::submit-order',
+      })
       expect(await readFile(commerceFlowFile, 'utf8')).toContain('payments')
       expect(await readFile(path.join(folder, 'groma/flows/submit-order.md'), 'utf8')).not.toContain('payments')
 
@@ -461,9 +550,14 @@ test.concurrent('the outer map writes a nested superproject\'s flow and row in i
 
       const events = (await map.fetch(new Request('http://localhost/events'))).body!.getReader()
       try {
-        await writeFile(commerceFlowFile, (await readFile(commerceFlowFile, 'utf8')).replace('title: Submit order', 'title: Submit a paid order'))
-        while (await flowTitle() !== 'Submit a paid order') await events.read()
-      } finally { await events.cancel() }
+        await writeFile(
+          commerceFlowFile,
+          (await readFile(commerceFlowFile, 'utf8')).replace('title: Submit order', 'title: Submit a paid order'),
+        )
+        while ((await flowTitle()) !== 'Submit a paid order') await events.read()
+      } finally {
+        await events.cancel()
+      }
     } finally {
       await map.close()
     }

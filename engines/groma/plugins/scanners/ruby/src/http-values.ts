@@ -25,26 +25,40 @@ export function enclosingType(node: Node): Node {
 }
 
 function addBinding(bindings: Bindings, name: string, value: Node): void {
-  bindings.set(name, [...bindings.get(name) ?? [], value])
+  bindings.set(name, [...(bindings.get(name) ?? []), value])
 }
 
-function collectAssignments(root: Node, bindings: Bindings, kinds: Set<string>, enterDefinitions: boolean,
-  accept: (node: Node) => boolean = () => true): void {
-  walk(root, node => {
-    if (!accept(node)) return
-    if (node.type !== 'assignment' && node.type !== 'operator_assignment') return
-    const left = node.childForFieldName('left')
-    const right = node.childForFieldName('right')
-    if (left && right && kinds.has(left.type)) addBinding(bindings, left.text, node.type === 'assignment' ? right : node)
-    if (left) recordMutation(left, node, bindings, kinds)
-  }, enterDefinitions)
+function collectAssignments(
+  root: Node,
+  bindings: Bindings,
+  kinds: Set<string>,
+  enterDefinitions: boolean,
+  accept: (node: Node) => boolean = () => true,
+): void {
+  walk(
+    root,
+    node => {
+      if (!accept(node)) return
+      if (node.type !== 'assignment' && node.type !== 'operator_assignment') return
+      const left = node.childForFieldName('left')
+      const right = node.childForFieldName('right')
+      if (left && right && kinds.has(left.type))
+        addBinding(bindings, left.text, node.type === 'assignment' ? right : node)
+      if (left) recordMutation(left, node, bindings, kinds)
+    },
+    enterDefinitions,
+  )
 }
 
 function recordMutation(left: Node, assignment: Node, bindings: Bindings, kinds: Set<string>): void {
   if (left.type !== 'call') return
   const property = left.childForFieldName('method')?.text
   const receiver = left.childForFieldName('receiver')
-  if (receiver && kinds.has(receiver.type) && ['path', 'host', 'scheme', 'port', 'url_prefix'].includes(property ?? '')) {
+  if (
+    receiver &&
+    kinds.has(receiver.type) &&
+    ['path', 'host', 'scheme', 'port', 'url_prefix'].includes(property ?? '')
+  ) {
     addBinding(bindings, receiver.text, assignment)
   }
 }
@@ -63,8 +77,13 @@ export function methodBindings(root: Node, method: Node): Bindings {
     for (const [name, values] of constants) result.set(name, values)
   }
   const type = enclosingType(method)
-  collectAssignments(type, result, new Set(['instance_variable']), true,
-    node => enclosingType(node).id === type.id && singletonContext(node) === singletonContext(method))
+  collectAssignments(
+    type,
+    result,
+    new Set(['instance_variable']),
+    true,
+    node => enclosingType(node).id === type.id && singletonContext(node) === singletonContext(method),
+  )
   for (const name of parameterNames(method.childForFieldName('parameters'))) result.set(name, [method])
   const body = method.childForFieldName('body')
   if (body) collectAssignments(body, result, new Set(['identifier']), false)
@@ -101,7 +120,7 @@ export function resolveValue(node: Node, bindings: Bindings, depth = 0): Node | 
   if (depth >= 8) return undefined
   if (!bindings.has(node.text)) return node
   const values = bindings.get(node.text)!
-  return values.length === 1 ? resolveValue(values[0]!, bindings, depth + 1) : undefined
+  return values.length === 1 ? resolveValue(values[0], bindings, depth + 1) : undefined
 }
 
 export function urlValue(node: Node | undefined | null, bindings: Bindings, depth = 0): UrlPart[] {
@@ -115,10 +134,13 @@ export function urlValue(node: Node | undefined | null, bindings: Bindings, dept
   if (node.type === 'integer') return [node.text]
   if (node.type === 'string') return interpolated(node, bindings, depth)
   if (node.type === 'binary' && node.childForFieldName('operator')?.text === '+') {
-    return [...urlValue(node.childForFieldName('left'), bindings, depth + 1),
-      ...urlValue(node.childForFieldName('right'), bindings, depth + 1)]
+    return [
+      ...urlValue(node.childForFieldName('left'), bindings, depth + 1),
+      ...urlValue(node.childForFieldName('right'), bindings, depth + 1),
+    ]
   }
-  if (node.type === 'element_reference' && node.childForFieldName('object')?.text === 'ENV') return [{ kind: 'configured' }]
+  if (node.type === 'element_reference' && node.childForFieldName('object')?.text === 'ENV')
+    return [{ kind: 'configured' }]
   if (node.type === 'call') return callValue(node, bindings, depth)
   return unknown()
 }
@@ -137,8 +159,10 @@ function callValue(node: Node, bindings: Bindings, depth: number): UrlPart[] {
   const name = node.childForFieldName('method')?.text
   const args = argumentsOf(node)
   if (receiver?.text === 'ENV' && ['fetch', '[]'].includes(name ?? '')) return [{ kind: 'configured' }]
-  if (receiver?.text.startsWith('Rails.configuration') || receiver?.text === 'Rails.application.credentials') return [{ kind: 'configured' }]
-  if ((!receiver && name === 'URI') || (receiver?.text === 'URI' && name === 'parse')) return urlValue(args[0], bindings, depth + 1)
+  if (receiver?.text.startsWith('Rails.configuration') || receiver?.text === 'Rails.application.credentials')
+    return [{ kind: 'configured' }]
+  if ((!receiver && name === 'URI') || (receiver?.text === 'URI' && name === 'parse'))
+    return urlValue(args[0], bindings, depth + 1)
   if (receiver?.text === 'URI' && name === 'join') return joined(args, bindings, depth)
   if (receiver && ['request_uri', 'path'].includes(name ?? '')) return urlValue(receiver, bindings, depth + 1)
   return unknown()
@@ -150,7 +174,11 @@ function joined(args: Node[], bindings: Bindings, depth: number): UrlPart[] {
   const suffix = urlValue(args[1], bindings, depth + 1)
   if (base[0] && typeof base[0] !== 'string' && base[0].kind === 'configured') return [...base, ...suffix]
   if (base.length === 1 && suffix.length === 1 && typeof base[0] === 'string' && typeof suffix[0] === 'string') {
-    try { return [new URL(suffix[0], base[0]).href] } catch { return unknown() }
+    try {
+      return [new URL(suffix[0], base[0]).href]
+    } catch {
+      return unknown()
+    }
   }
   return [...base, ...suffix]
 }
@@ -171,7 +199,10 @@ function merged(parts: UrlPart[]): UrlPart[] {
 
 function segment(parts: UrlPart[]): HttpRequestSegment {
   if (parts.every(part => typeof part === 'string')) {
-    return { kind: 'literal', value: parts.join('').replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@%]/gu, char => encodeURIComponent(char)) }
+    return {
+      kind: 'literal',
+      value: parts.join('').replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@%]/gu, char => encodeURIComponent(char)),
+    }
   }
   return parts.length === 1 ? { kind: 'dynamic' } : { kind: 'unknown' }
 }
@@ -203,7 +234,10 @@ function pathParts(parts: UrlPart[]): HttpRequestSegment[] {
     current = []
   }
   for (const part of parts) {
-    if (typeof part !== 'string') { current.push(part); continue }
+    if (typeof part !== 'string') {
+      current.push(part)
+      continue
+    }
     const end = part.search(/[?#]/)
     const text = end < 0 ? part : part.slice(0, end)
     const pieces = text.split('/')
@@ -216,4 +250,3 @@ function pathParts(parts: UrlPart[]): HttpRequestSegment[] {
   flush()
   return path
 }
-

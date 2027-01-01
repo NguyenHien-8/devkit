@@ -2,16 +2,22 @@ import { expect, test } from 'bun:test'
 
 import { emptyDraft, newPart, plannedPart } from '../../src/features/drafts/edit.ts'
 import { withPlannedParts } from '../../src/features/drafts/graph.ts'
-import { withDirectChildren } from '../../src/features/model/element-children.ts'
-import { PEOPLE_ISLAND } from '../../src/features/model/shared-islands.ts'
-import { measuredSheetScene } from '../../src/features/visualization/layout/scene.ts'
-import type { CellRect, RoutePoint } from '../../src/features/visualization/layout/types.ts'
-import type { AnnotatedArchitectureModel, AnnotatedElement, ArchitectureDraft, C4Kind, PlannedPart } from '../../src/features/model/types.ts'
 import { intoGroup } from '../../src/features/drafts/web/drawing/grouping.ts'
 import { takeInHand } from '../../src/features/drafts/web/drawing/hand.ts'
 import { rectOf } from '../../src/features/drafts/web/drawing/pieces.ts'
 import { createDrawingSession } from '../../src/features/drafts/web/drawing/session.ts'
 import { NEW_PARTS, type NewPart } from '../../src/features/drafts/web/drawing/tools.ts'
+import { withDirectChildren } from '../../src/features/model/element-children.ts'
+import { PEOPLE_ISLAND } from '../../src/features/model/shared-islands.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedElement,
+  ArchitectureDraft,
+  C4Kind,
+  PlannedPart,
+} from '../../src/features/model/types.ts'
+import { measuredSheetScene } from '../../src/features/visualization/layout/scene.ts'
+import type { CellRect, RoutePoint } from '../../src/features/visualization/layout/types.ts'
 import { box } from '../../tests/support/helpers.ts'
 
 function part(id: string, kind: C4Kind, parent: string | null, title = id): AnnotatedElement {
@@ -22,11 +28,15 @@ function part(id: string, kind: C4Kind, parent: string | null, title = id): Anno
 function shop(...drafts: ArchitectureDraft[]): AnnotatedArchitectureModel {
   return withPlannedParts({
     elements: withDirectChildren([
-      part('customer', 'actor', null), part('shop', 'system', null),
+      part('customer', 'actor', null),
+      part('shop', 'system', null),
       part('api', 'container', 'shop', 'The programming interface of the shop for browsers and phones'),
       part('checkout', 'component', 'api'),
     ]),
-    relationships: [], groups: [], flows: [], drafts,
+    relationships: [],
+    groups: [],
+    flows: [],
+    drafts,
   })
 }
 
@@ -79,7 +89,9 @@ test.concurrent('a part stands on what is below the pointer, and brings the surf
 test.concurrent('a new group surrounds a component where it stands, and takes what is put down on it', () => {
   // Ids come from names, and nothing keeps a person from calling a component "Container".
   const stored: ArchitectureDraft = {
-    ...emptyDraft('plan'), title: 'Plan', places: { container: [30, 9] },
+    ...emptyDraft('plan'),
+    title: 'Plan',
+    places: { container: [30, 9] },
     parts: [newPart('container', { ...NEW_PARTS.component, title: 'Container' }, 'api')],
   }
   const { session, planned, putDown, rectOf } = drawingOn(shop(stored), stored)

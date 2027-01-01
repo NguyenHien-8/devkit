@@ -1,7 +1,7 @@
-import { marksOf, type DraftMark } from '../../marks.ts'
-import { isOnlySurface } from '../../names.ts'
-import { partsNeedingCode, progressOf, type DraftProgress } from '../../progress.ts'
 import type { AnnotatedArchitectureModel, ArchitectureDraft, PartKind } from '../../../model/types.ts'
+import { type DraftMark, marksOf } from '../../marks.ts'
+import { isOnlySurface } from '../../names.ts'
+import { type DraftProgress, partsNeedingCode, progressOf } from '../../progress.ts'
 
 /** A part as the map shows it. */
 interface MapPart {
@@ -33,14 +33,22 @@ export function flattened(parts: readonly TreePart[]): TreePart[] {
 
 /** Every part of the map, in the order of the map: planned parts follow the parts that exist. */
 export function partsOnMap({ elements, groups }: AnnotatedArchitectureModel, draft: ArchitectureDraft): MapPart[] {
-  const plannedOn = new Map(draft.parts.flatMap(part => part.state === 'planned' ? [[part.id, part.parentId] as const] : []))
+  const plannedOn = new Map(
+    draft.parts.flatMap(part => (part.state === 'planned' ? [[part.id, part.parentId] as const] : [])),
+  )
   return [
     ...groups.map(({ id, title }) => {
       // Only the draft that plans an empty group tells which container the group is in.
       const parent = elements.find(element => element.group === id)?.parent ?? plannedOn.get(id) ?? null
       return { id, title, kind: 'group' as const, external: false, parent }
     }),
-    ...elements.map(({ id, title, kind, external, parent, group }) => ({ id, title, kind, external, parent: group ?? parent })),
+    ...elements.map(({ id, title, kind, external, parent, group }) => ({
+      id,
+      title,
+      kind,
+      external,
+      parent: group ?? parent,
+    })),
   ]
 }
 
@@ -48,7 +56,7 @@ export function partsOnMap({ elements, groups }: AnnotatedArchitectureModel, dra
 function partsBySurface(draft: ArchitectureDraft, world: AnnotatedArchitectureModel): TreePart[] {
   const onMap = new Map(partsOnMap(world, draft).map(part => [part.id, part]))
   const marks = marksOf(draft, world.elements)
-  const built = new Set(draft.parts.flatMap(part => part.state === 'built' ? part.id : []))
+  const built = new Set(draft.parts.flatMap(part => (part.state === 'built' ? part.id : [])))
   const tree = new Map<string, TreePart>()
   const top: TreePart[] = []
   const inTree = (id: string): TreePart | undefined => {
@@ -87,7 +95,7 @@ function withoutPlainSystem(parts: TreePart[]): TreePart[] {
   const systems = parts.filter(part => part.kind === 'system' && !part.external)
   const [system] = systems
   if (system === undefined || systems.length > 1 || system.built || system.mark !== undefined) return parts
-  return parts.flatMap(part => part === system ? system.inside : [part])
+  return parts.flatMap(part => (part === system ? system.inside : [part]))
 }
 
 function addProgress(parts: readonly TreePart[], draft: ArchitectureDraft, world: AnnotatedArchitectureModel): void {

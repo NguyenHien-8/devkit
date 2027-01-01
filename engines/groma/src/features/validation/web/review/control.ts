@@ -1,12 +1,13 @@
 import type { ArchitectureGraph } from '../../../model/types.ts'
-import type { WebDataSource } from '../../../visualization/web/data.ts'
 import { chromeButton } from '../../../visualization/web/atoms/button.ts'
+import { createSettingsDialog } from '../../../visualization/web/atoms/settings-dialog.ts'
+import type { WebDataSource } from '../../../visualization/web/data.ts'
+import { createDuplicatesControl } from '../duplicates/control.ts'
 import { linkIssueCount, linkReviewCss, paintLinkIssues } from './links.ts'
 import { openLinkRepair } from './repair.ts'
-import { createSettingsDialog } from '../../../visualization/web/atoms/settings-dialog.ts'
-import { createDuplicatesControl } from '../duplicates/control.ts'
 
-export const projectReviewControl = '<button id="duplicates-toggle" class="chrome-button" type="button" aria-label="Project review" title="Project review" aria-haspopup="dialog" aria-expanded="false" aria-controls="project-review"><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></button>'
+export const projectReviewControl =
+  '<button id="duplicates-toggle" class="chrome-button" type="button" aria-label="Project review" title="Project review" aria-haspopup="dialog" aria-expanded="false" aria-controls="project-review"><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></button>'
 
 export const projectReviewCss = `
   #duplicates-toggle { width: 32px; height: 32px; padding: 0; justify-content: center; color: var(--muted); position: relative; }
@@ -32,16 +33,23 @@ interface Options {
 /** Project review owns findings; plugin configuration lives in Settings. */
 export function createProjectReview(options: Options) {
   const toggle = document.getElementById('duplicates-toggle')!
-  const popup = createSettingsDialog('project-review', 'Project review',
-    '<nav id="review-pages" aria-label="Review"></nav>'
-    + '<section id="link-issues" aria-label="Broken links" hidden></section>'
-    + '<section id="duplicates-panel" aria-labelledby="duplicates-title" hidden></section>',
-    { onClose: () => duplicates.hide() })
+  const popup = createSettingsDialog(
+    'project-review',
+    'Project review',
+    '<nav id="review-pages" aria-label="Review"></nav>' +
+      '<section id="link-issues" aria-label="Broken links" hidden></section>' +
+      '<section id="duplicates-panel" aria-labelledby="duplicates-title" hidden></section>',
+    { onClose: () => duplicates.hide() },
+  )
   const pages = popup.dialog.querySelector<HTMLElement>('#review-pages')!
   const links = popup.dialog.querySelector<HTMLElement>('#link-issues')!
   const duplicates = createDuplicatesControl({
-    world: options.world, revision: options.revision, navigate: options.navigate, readSource: options.data.readSource,
-    host: popup.dialog.querySelector<HTMLElement>('#duplicates-panel')!, close: popup.close,
+    world: options.world,
+    revision: options.revision,
+    navigate: options.navigate,
+    readSource: options.data.readSource,
+    host: popup.dialog.querySelector<HTMLElement>('#duplicates-panel')!,
+    close: popup.close,
   })
   const linkButton = chromeButton('Broken links')
   const duplicateButton = chromeButton('Duplicates')
@@ -70,9 +78,13 @@ export function createProjectReview(options: Options) {
     linkButton.setAttribute('aria-pressed', 'true')
     duplicateButton.setAttribute('aria-pressed', 'false')
     const world = options.world()
-    paintLinkIssues(links, world, edit && remove && options.revision() === undefined
-      ? (row, removeLink) => openLinkRepair(world, row, removeLink, { edit, remove })
-      : undefined)
+    paintLinkIssues(
+      links,
+      world,
+      edit && remove && options.revision() === undefined
+        ? (row, removeLink) => openLinkRepair(world, row, removeLink, { edit, remove })
+        : undefined,
+    )
   }
 
   function showDuplicates() {

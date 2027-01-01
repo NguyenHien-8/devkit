@@ -1,5 +1,11 @@
 // A derived row is permanent: the next scan restores it, so core abstains whenever a match is uncertain.
-import type { HttpEndpointSegment, HttpRequestSegment, ScanHttpEndpoint, ScanHttpRequest, ScanObservation } from '@groma/scanner'
+import type {
+  HttpEndpointSegment,
+  HttpRequestSegment,
+  ScanHttpEndpoint,
+  ScanHttpRequest,
+  ScanObservation,
+} from '@groma/scanner'
 
 import type { RelationshipConnection } from '../model/types.ts'
 
@@ -42,7 +48,8 @@ function httpFacts(observations: readonly ScanObservation[]): { endpoints: Serve
     }
     for (const request of observation.httpRequests ?? []) {
       const file = files.get(request.operation)
-      if (file !== undefined && knownRequest(request)) requests.push({ file, scanner, method: request.method, path: request.path })
+      if (file !== undefined && knownRequest(request))
+        requests.push({ file, scanner, method: request.method, path: request.path })
     }
   }
   return { endpoints, requests }
@@ -58,7 +65,8 @@ type Reach = 'possibly' | 'certainly'
 function matches(endpoint: readonly HttpEndpointSegment[], request: readonly KnownSegment[], reach: Reach): boolean {
   const [head, ...rest] = endpoint
   if (head === undefined) return request.length === 0
-  if (head.kind === 'catch-all') return request.length >= (head.optional ? 0 : 1) && (reach === 'possibly' || !head.constrained)
+  if (head.kind === 'catch-all')
+    return request.length >= (head.optional ? 0 : 1) && (reach === 'possibly' || !head.constrained)
   if (head.kind === 'parameter' && head.optional && matches(rest, request, reach)) return true
   const [segment, ...remaining] = request
   return segment !== undefined && reaches(head, segment, reach) && matches(rest, remaining, reach)
@@ -70,7 +78,8 @@ function sameText(left: string, right: string): boolean {
 }
 
 function reaches(head: HttpEndpointSegment, segment: KnownSegment, reach: Reach): boolean {
-  if (head.kind === 'literal') return segment.kind === 'literal' ? sameText(segment.value, head.value) : reach === 'possibly'
+  if (head.kind === 'literal')
+    return segment.kind === 'literal' ? sameText(segment.value, head.value) : reach === 'possibly'
   return !head.constrained || reach === 'possibly' || segment.kind === 'dynamic'
 }
 
@@ -92,9 +101,10 @@ function removedPrefix(
   reach: Reach,
 ): string | undefined {
   if (prefix?.kind !== 'literal' || requestNext === undefined) return undefined
-  const continues = endpointNext?.kind === 'literal'
-    ? reaches(endpointNext, requestNext, reach)
-    : reach === 'possibly' && constrainedCatchAll(endpointNext)
+  const continues =
+    endpointNext?.kind === 'literal'
+      ? reaches(endpointNext, requestNext, reach)
+      : reach === 'possibly' && constrainedCatchAll(endpointNext)
   return continues ? `${side} ${prefix.value.toLowerCase()}` : undefined
 }
 
@@ -114,13 +124,22 @@ function segmentScore(segment: HttpEndpointSegment): number {
 }
 
 /** Whether a matching endpoint needs its catch-all to take part of the request. */
-function throughCatchAll(endpoint: readonly HttpEndpointSegment[], request: readonly KnownSegment[], reach: Reach): boolean {
+function throughCatchAll(
+  endpoint: readonly HttpEndpointSegment[],
+  request: readonly KnownSegment[],
+  reach: Reach,
+): boolean {
   const last = endpoint.at(-1)
   return last?.kind === 'catch-all' && (!last.optional || !matches(endpoint.slice(0, -1), request, reach))
 }
 
-function matchRank(endpoint: readonly HttpEndpointSegment[], request: readonly KnownSegment[], reach: Reach): Rank | undefined {
-  if (matches(endpoint, request, reach)) return { removed: '', throughCatchAll: throughCatchAll(endpoint, request, reach), compared: endpoint }
+function matchRank(
+  endpoint: readonly HttpEndpointSegment[],
+  request: readonly KnownSegment[],
+  reach: Reach,
+): Rank | undefined {
+  if (matches(endpoint, request, reach))
+    return { removed: '', throughCatchAll: throughCatchAll(endpoint, request, reach), compared: endpoint }
   const fromRequest = removedPrefix('request', request[0], endpoint[0], request[1], reach)
   const shorter = request.slice(1)
   if (fromRequest !== undefined && matches(endpoint, shorter, reach)) {
@@ -178,7 +197,9 @@ function rootCatchAll(match: Match): boolean {
  * nothing about another application's routes.
  */
 function ownApplicationCatchAlls(found: readonly Match[]): readonly Match[] {
-  const direct = new Set(found.filter(match => !match.possibleRank.throughCatchAll).map(match => application(match.endpoint)))
+  const direct = new Set(
+    found.filter(match => !match.possibleRank.throughCatchAll).map(match => application(match.endpoint)),
+  )
   if (direct.size === 0) return found
   return found.filter(match => !rootCatchAll(match) || direct.has(application(match.endpoint)))
 }
@@ -201,14 +222,19 @@ function assumedDeployments(found: readonly Match[]): readonly Match[] {
  */
 function comparedAsWritten(found: readonly Match[]): readonly Match[] {
   if (!found.some(({ certainRank }) => certainRank?.removed === '' && !certainRank.throughCatchAll)) return found
-  return found.filter(match => match.possibleRank.removed === '')
-    .map(match => match.certainRank?.removed === '' ? match : { ...match, certainRank: undefined })
+  return found
+    .filter(match => match.possibleRank.removed === '')
+    .map(match => (match.certainRank?.removed === '' ? match : { ...match, certainRank: undefined }))
 }
 
 /** Rule 5. Specificity and position rank only matches of one deployment and one kind of router. */
 function preference(found: readonly Match[]): Preference {
-  const ranked = found.flatMap(match => [match.possibleRank, ...(match.certainRank ? [match.certainRank] : [])]
-    .map(rank => ({ rank, application: match.endpoint.order && application(match.endpoint) })))
+  const ranked = found.flatMap(match =>
+    [match.possibleRank, ...(match.certainRank ? [match.certainRank] : [])].map(rank => ({
+      rank,
+      application: match.endpoint.order && application(match.endpoint),
+    })),
+  )
   const removed = new Set(ranked.map(item => item.rank.removed))
   const applications = new Set(ranked.map(item => item.application))
   if (removed.size > 1 || applications.size > 1) return 'none'
@@ -247,7 +273,10 @@ function constraintMayWin(match: Match, key: readonly number[], best: readonly n
 }
 
 function bestKey(keys: readonly number[][]): number[] | undefined {
-  return keys.reduce<number[] | undefined>((least, key) => least === undefined || compareKeys(key, least) < 0 ? key : least, undefined)
+  return keys.reduce<number[] | undefined>(
+    (least, key) => (least === undefined || compareKeys(key, least) < 0 ? key : least),
+    undefined,
+  )
 }
 
 /** Rule 6.4. A constrained catch-all may stand for routes whose handler files the scanner could not tell. */
@@ -263,12 +292,16 @@ function provider(request: SentRequest, endpoints: readonly ServedEndpoint[]): S
   const found = comparedAsWritten(assumedDeployments(ownApplicationCatchAlls(requestMatches(request, endpoints))))
   const by = preference(found)
   const key = (endpoint: ServedEndpoint, rank: Rank) => rankKey(endpoint, rank, by)
-  const best = bestKey(found.flatMap(({ endpoint, certainRank }) => certainRank ? [key(endpoint, certainRank)] : []))
+  const best = bestKey(found.flatMap(({ endpoint, certainRank }) => (certainRank ? [key(endpoint, certainRank)] : [])))
   if (best === undefined) return []
-  const chosen = found.filter(({ endpoint, certainRank }) => certainRank !== undefined && compareKeys(key(endpoint, certainRank), best) === 0)
+  const chosen = found.filter(
+    ({ endpoint, certainRank }) => certainRank !== undefined && compareKeys(key(endpoint, certainRank), best) === 0,
+  )
   const competes = (match: Match) => {
     const rank = key(match.endpoint, match.possibleRank)
-    return compareKeys(rank, best) <= 0 || (match.constrained && by === 'specificity' && constraintMayWin(match, rank, best))
+    return (
+      compareKeys(rank, best) <= 0 || (match.constrained && by === 'specificity' && constraintMayWin(match, rank, best))
+    )
   }
   const competing = chosen.some(match => match.constrained) ? found : found.filter(competes)
   if (competing.some(unattributed)) return []
@@ -305,9 +338,15 @@ export function httpRelationships(
     const target = reached[0]?.file
     const sourceOwner = owners.get(request.file)
     const targetOwner = target === undefined ? undefined : owners.get(target)
-    if (target === undefined || sourceOwner === undefined || targetOwner === undefined || targetOwner === sourceOwner) continue
+    if (target === undefined || sourceOwner === undefined || targetOwner === undefined || targetOwner === sourceOwner)
+      continue
     const key = `${request.file}\0${target}`
-    const pair = pairs.get(key) ?? { source: request.file, target, labels: new Set<string>(), scanners: new Set<string>() }
+    const pair = pairs.get(key) ?? {
+      source: request.file,
+      target,
+      labels: new Set<string>(),
+      scanners: new Set<string>(),
+    }
     pair.scanners.add(request.scanner)
     for (const endpoint of reached) {
       pair.labels.add(`${request.method} ${pathLabel(endpoint)}`)
@@ -315,10 +354,13 @@ export function httpRelationships(
     }
     pairs.set(key, pair)
   }
-  return [...pairs.values()].map(({ source, target, labels, scanners }): RelationshipConnection => ({
-    source, target,
-    description: `Calls HTTP endpoint${labels.size === 1 ? '' : 's'}: ${[...labels].sort().join(', ')}`,
-    technology: [...scanners].sort().join(', '),
-    authored: false,
-  }))
+  return [...pairs.values()].map(
+    ({ source, target, labels, scanners }): RelationshipConnection => ({
+      source,
+      target,
+      description: `Calls HTTP endpoint${labels.size === 1 ? '' : 's'}: ${[...labels].sort().join(', ')}`,
+      technology: [...scanners].sort().join(', '),
+      authored: false,
+    }),
+  )
 }

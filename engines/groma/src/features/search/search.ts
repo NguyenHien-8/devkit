@@ -36,9 +36,7 @@ function ancestorPaths(elements: readonly AnnotatedElement[]): (element: Annotat
 }
 
 /** One semantic architecture index shared by every viewer. */
-export function createArchitectureSearch(
-  elements: readonly AnnotatedElement[],
-): ArchitectureSearch {
+export function createArchitectureSearch(elements: readonly AnnotatedElement[]): ArchitectureSearch {
   const pathOf = ancestorPaths(elements)
   const records = [...elements].sort(compareSemanticElements).map(element => {
     const path = pathOf(element)

@@ -27,17 +27,27 @@ export function nextStop(layout: MapLayout, chosen: string, direction: MapDirect
 }
 
 /** The nearest rectangle that lies wholly on that side. One straight ahead wins over a closer one off to the side. */
-export function nearestInDirection(places: ReadonlyMap<string, Bounds>, from: Bounds, direction: MapDirection): string | undefined {
+export function nearestInDirection(
+  places: ReadonlyMap<string, Bounds>,
+  from: Bounds,
+  direction: MapDirection,
+): string | undefined {
   const sideways = direction === 'left' || direction === 'right'
   const forward = direction === 'right' || direction === 'down'
-  const [along, length, across, breadth] = sideways ? ['x', 'width', 'y', 'height'] as const : ['y', 'height', 'x', 'width'] as const
+  const [along, length, across, breadth] = sideways
+    ? (['x', 'width', 'y', 'height'] as const)
+    : (['y', 'height', 'x', 'width'] as const)
   // A cell is about twice as high as it is wide.
   const [alongCell, acrossCell] = sideways ? [1, 2] : [2, 1]
   let best: { id: string; cost: number } | undefined
   for (const [id, to] of places) {
     const ahead = forward ? to[along] - from[along] - from[length] : from[along] - to[along] - to[length]
     if (ahead < 0) continue
-    const aside = Math.max(0, to[across] - from[across] - from[breadth] + 1, from[across] - to[across] - to[breadth] + 1)
+    const aside = Math.max(
+      0,
+      to[across] - from[across] - from[breadth] + 1,
+      from[across] - to[across] - to[breadth] + 1,
+    )
     const offCentre = Math.abs(to[across] + to[breadth] / 2 - from[across] - from[breadth] / 2)
     const cost = ahead * alongCell + 3 * aside * acrossCell + 0.1 * offCentre
     if (best === undefined || cost < best.cost) best = { id, cost }
@@ -47,7 +57,8 @@ export function nearestInDirection(places: ReadonlyMap<string, Bounds>, from: Bo
 
 /** The stop whose middle is nearest to a cell of the map. */
 export function nearestStop(layout: MapLayout, { x, y }: Point): string | undefined {
-  const off = ({ x: left, y: top, width, height }: Bounds): number => Math.abs(left + width / 2 - x) + 2 * Math.abs(top + height / 2 - y)
+  const off = ({ x: left, y: top, width, height }: Bounds): number =>
+    Math.abs(left + width / 2 - x) + 2 * Math.abs(top + height / 2 - y)
   return [...stopsOf(layout)].sort(([, a], [, b]) => off(a) - off(b))[0]?.[0]
 }
 

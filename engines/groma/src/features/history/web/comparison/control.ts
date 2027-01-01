@@ -1,27 +1,46 @@
-import { animateContent } from '../../../visualization/web/chrome/motion.ts'
-import type { Comparison, ChangeStatus } from '../../comparison.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
+import { chromeButton } from '../../../visualization/web/atoms/button.ts'
+import { animateContent } from '../../../visualization/web/chrome/motion.ts'
 import type { LayeredScene } from '../../../visualization/web/iso/projection/separation.ts'
 import type { DetailsTab } from '../../../visualization/web/organisms/details.ts'
-import { chromeButton } from '../../../visualization/web/atoms/button.ts'
-import { comparisonTree, changeStatuses, changeLabels, changeMarks, isChange, nextChange, type VisibleStatus } from './tree.ts'
+import type { ChangeStatus, Comparison } from '../../comparison.ts'
+import {
+  changeLabels,
+  changeMarks,
+  changeStatuses,
+  comparisonTree,
+  isChange,
+  nextChange,
+  type VisibleStatus,
+} from './tree.ts'
 
 /** Removes filtered deletions from the projection; authored world, retained positions and bounds stay intact. */
-export function filterComparisonScene(scene: LayeredScene, world: ArchitectureGraph, comparison: Comparison | undefined,
-  enabled: ReadonlySet<VisibleStatus>): LayeredScene {
+export function filterComparisonScene(
+  scene: LayeredScene,
+  world: ArchitectureGraph,
+  comparison: Comparison | undefined,
+  enabled: ReadonlySet<VisibleStatus>,
+): LayeredScene {
   if (comparison === undefined || enabled.has('removed')) return scene
-  const removed = new Set(Object.values(comparison.components).filter(change => change.status === 'removed')
-    .map(change => change.before!.representationId))
+  const removed = new Set(
+    Object.values(comparison.components)
+      .filter(change => change.status === 'removed')
+      .map(change => change.before!.representationId),
+  )
   for (const id of comparisonTree(world, comparison).former) removed.add(id)
   return {
     ...scene,
     buildings: scene.buildings.filter(({ building }) => !removed.has(building.representationId)),
     slabs: scene.slabs.filter(({ slab }) => !removed.has(slab.representationId)),
-    islands: scene.islands.filter(({ island }) => island.element === null || !removed.has(island.element.representationId)),
+    islands: scene.islands.filter(
+      ({ island }) => island.element === null || !removed.has(island.element.representationId),
+    ),
     zones: scene.zones.filter(({ zone }) => zone.members.some(id => !removed.has(id))),
     routes: scene.routes.flatMap(item => {
       if (removed.has(item.route.source) || removed.has(item.route.target)) return []
-      const ids = (item.route.relationshipIds ?? [item.route.id]).filter(id => comparison.relationships[id] !== 'removed')
+      const ids = (item.route.relationshipIds ?? [item.route.id]).filter(
+        id => comparison.relationships[id] !== 'removed',
+      )
       return ids.length === 0 ? [] : [{ ...item, route: { ...item.route, relationshipIds: ids } }]
     }),
   }
@@ -82,38 +101,70 @@ export function createComparisonControl(host: HTMLElement, select: (id: string) 
   function paintPosition(): void {
     const index = selected === undefined ? -1 : order.indexOf(selected)
     const label = `${index < 0 ? '—' : index + 1} / ${order.length}`
-    if (position.textContent !== label) { position.textContent = label; animateContent(position) }
+    if (position.textContent !== label) {
+      position.textContent = label
+      animateContent(position)
+    }
   }
   return {
     /** Clear the previous reasons before painting a pane. In a comparison, animate a change of selection, tab or file. */
     prepareDetails(pane: HTMLElement, selectedId: string | undefined, tab: DetailsTab, file: string | undefined): void {
       const detail = `${selectedId}:${tab}:${file}`
-      if (comparison !== undefined && detail !== paintedDetail) animateContent(pane.querySelector<HTMLElement>('.body')!)
+      if (comparison !== undefined && detail !== paintedDetail)
+        animateContent(pane.querySelector<HTMLElement>('.body')!)
       paintedDetail = detail
       pane.querySelector('.comparison-reasons')?.remove()
     },
     targets(): string[] {
       if (comparison === undefined) return []
-      return Object.values(comparison.components).filter(change => isChange(change.status) && enabled.has(change.status))
+      return Object.values(comparison.components)
+        .filter(change => isChange(change.status) && enabled.has(change.status))
         .map(change => (change.after ?? change.before)!.representationId)
     },
-    get enabled(): ReadonlySet<VisibleStatus> { return enabled },
-    project(scene: LayeredScene): LayeredScene { return filterComparisonScene(scene, world, comparison, enabled) },
+    get enabled(): ReadonlySet<VisibleStatus> {
+      return enabled
+    },
+    project(scene: LayeredScene): LayeredScene {
+      return filterComparisonScene(scene, world, comparison, enabled)
+    },
     marks(): Comparison | undefined {
       if (comparison === undefined) return undefined
-      const visible = (status: ChangeStatus) => isChange(status) && !enabled.has(status) ? 'unchanged' as const : status
-      return { ...comparison,
-        components: Object.fromEntries(Object.entries(comparison.components).map(([id, change]) => [id, { ...change, status: visible(change.status) }])),
-        relationships: Object.fromEntries(Object.entries(comparison.relationships).map(([id, status]) => [id, visible(status)])),
+      const visible = (status: ChangeStatus) =>
+        isChange(status) && !enabled.has(status) ? ('unchanged' as const) : status
+      return {
+        ...comparison,
+        components: Object.fromEntries(
+          Object.entries(comparison.components).map(([id, change]) => [
+            id,
+            { ...change, status: visible(change.status) },
+          ]),
+        ),
+        relationships: Object.fromEntries(
+          Object.entries(comparison.relationships).map(([id, status]) => [id, visible(status)]),
+        ),
       }
     },
-    update(nextWorld: ArchitectureGraph, nextComparison: Comparison | undefined, destination: string | undefined, selection: string | undefined): void {
+    update(
+      nextWorld: ArchitectureGraph,
+      nextComparison: Comparison | undefined,
+      destination: string | undefined,
+      selection: string | undefined,
+    ): void {
       world = nextWorld
       comparison = nextComparison
       selected = selection
       const nextPair = comparison === undefined ? '' : `${comparison.from?.id ?? ''}:${destination ?? ''}`
-      if (nextPair !== pair) { enabled = new Set(changeStatuses); pair = nextPair }
-      const statuses = comparison === undefined ? [] : [...Object.values(comparison.components).map(change => change.status), ...Object.values(comparison.relationships)]
+      if (nextPair !== pair) {
+        enabled = new Set(changeStatuses)
+        pair = nextPair
+      }
+      const statuses =
+        comparison === undefined
+          ? []
+          : [
+              ...Object.values(comparison.components).map(change => change.status),
+              ...Object.values(comparison.relationships),
+            ]
       bar.hidden = !statuses.some(isChange)
       order = comparison === undefined ? [] : comparisonTree(world, comparison, enabled).order
       buttons.forEach((button, index) => {

@@ -1,28 +1,29 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-
-import { annotateCurrentArchitecture } from './annotate.ts'
-import { buildArchitectureModel } from '../model/architecture-model.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
 import { draftsAfterRemoval } from '../drafts/part-ids.ts'
 import { writeDraft } from '../drafts/store.ts'
 import { storedDrafts } from '../drafts/stored-drafts.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
+import type { ArchitectureElement } from '../model/types.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
 import { removeDocument } from '../okf/markdown-emitter.ts'
-import { groupContext, leavingWrites, removeGroup, writeGroups, type GroupContext } from './group.ts'
-import type { StructuralResult } from './curate.ts'
 import { requireGromaMapping } from '../okf/okf-profile.ts'
 import { unknownRecord } from '../okf/record-ids.ts'
-import { storedRelationships, type StoredRelationship } from '../relationships/relationship-markdown.ts'
 import { removeRelation } from '../relationships/relation.ts'
+import { type StoredRelationship, storedRelationships } from '../relationships/relationship-markdown.ts'
+import { annotateCurrentArchitecture } from './annotate.ts'
+import type { StructuralResult } from './curate.ts'
+import { type GroupContext, groupContext, leavingWrites, removeGroup, writeGroups } from './group.ts'
 import { removalBlocker } from './removable.ts'
-import type { ArchitectureElement } from '../model/types.ts'
 
 function waitingRelationshipBlocker(
   repositoryRoot: string,
   element: ArchitectureElement,
   rows: readonly StoredRelationship[],
 ): string | undefined {
-  const waiting = rows.filter(row => row.source !== element.id && !element.code.some(reference => reference.file === row.source))
+  const waiting = rows.filter(
+    row => row.source !== element.id && !element.code.some(reference => reference.file === row.source),
+  )
   if (waiting.length === 0) return undefined
   if (waiting.some(row => existsSync(path.join(repositoryRoot, row.source)))) {
     return `cannot remove ${element.id}: detached source relationships are waiting here; run devkit architecture scan first`
@@ -51,10 +52,15 @@ async function removeElement(context: GroupContext, element: ArchitectureElement
 }
 
 /** Removes eligible records; scanned components must have no remaining Code references. */
-export async function removeThing(repositoryRoot: string, { id, relation }: RemoveInput): Promise<string | StructuralResult> {
+export async function removeThing(
+  repositoryRoot: string,
+  { id, relation }: RemoveInput,
+): Promise<string | StructuralResult> {
   if (relation !== undefined) return removeRelation(repositoryRoot, { source: id, target: relation })
   const records = await loadArchitecture(repositoryRoot)
-  const flowDoc = records.flows.find(document => requireGromaMapping(document.frontmatter, document.sourceFilename).id === id)
+  const flowDoc = records.flows.find(
+    document => requireGromaMapping(document.frontmatter, document.sourceFilename).id === id,
+  )
   if (flowDoc !== undefined) {
     await removeDocument(repositoryRoot, flowDoc.sourceFilename)
     return id

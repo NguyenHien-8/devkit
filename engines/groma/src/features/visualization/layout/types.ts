@@ -1,6 +1,6 @@
 import type { ColorName } from '../../../shared/colors.ts'
-import type { DraftMark } from '../../drafts/marks.ts'
 import type { IconName } from '../../../shared/icons.ts'
+import type { DraftMark } from '../../drafts/marks.ts'
 import type { AnnotatedRelationship, C4Kind, Origin } from '../../model/types.ts'
 
 /** A rectangle in map cells: `gx`, `gy` is the north corner, `w` runs along gx, `d` along gy. */
@@ -68,8 +68,7 @@ export interface Slab extends SheetItem, Drafted {
 }
 
 /** A component's block; an actor's round building; an external system's pill. */
-export type Shape =
-  { kind: 'block' | 'round' | 'pill' }
+export type Shape = { kind: 'block' | 'round' | 'pill' }
 
 /** Source files combined into one visible floor of a component building. */
 export interface BuildingFloor {

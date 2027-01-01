@@ -24,7 +24,8 @@ const MARGIN_BEFORE = 2
  * or zooms at it: it stays under the mouse.
  */
 export function nextCamera(before: MapView | undefined, next: MapView, pointed?: string): Point {
-  if (before === undefined || before.camera.x !== next.camera.x || before.camera.y !== next.camera.y) return inside(next, next.camera)
+  if (before === undefined || before.camera.x !== next.camera.x || before.camera.y !== next.camera.y)
+    return inside(next, next.camera)
   if (before.layout.zoom !== next.layout.zoom) {
     const underMouse = placeOf(next, pointed)
     if (underMouse !== undefined) return inside(next, followed(underMouse, carried(before, next, pointed), next.window))
@@ -67,13 +68,19 @@ function boundsInFocus(view: MapView): Bounds | undefined {
 function isInView(view: MapView): boolean {
   const focus = boundsInFocus(view)
   const { window, camera } = view
-  return focus !== undefined && focus.x < camera.x + window.width && focus.x + focus.width > camera.x
-    && focus.y < camera.y + window.height && focus.y + focus.height > camera.y
+  return (
+    focus !== undefined &&
+    focus.x < camera.x + window.width &&
+    focus.x + focus.width > camera.x &&
+    focus.y < camera.y + window.height &&
+    focus.y + focus.height > camera.y
+  )
 }
 
 function centredOn({ x, y, width, height }: Bounds, window: Bounds): Point {
   // Of something larger than the window, the start is in view: that is where its title stands.
-  const start = (from: number, size: number, room: number): number => size > room - 2 * MARGIN_BEFORE ? from - MARGIN_BEFORE : Math.round(from + (size - room) / 2)
+  const start = (from: number, size: number, room: number): number =>
+    size > room - 2 * MARGIN_BEFORE ? from - MARGIN_BEFORE : Math.round(from + (size - room) / 2)
   return { x: start(x, width, window.width), y: start(y, height, window.height) }
 }
 

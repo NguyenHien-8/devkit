@@ -1,15 +1,15 @@
 import type { Comparison } from '../../../../history/comparison.ts'
 import type { Point } from '../../../../model/types.ts'
-import { layerLabelsSvg, layerPlanesSvg } from './layer-planes.ts'
-import type { LayeredScene } from '../projection/separation.ts'
 import type { Camera } from '../camera/camera.ts'
 import { type CameraView, createCameraLayer } from '../camera/layer.ts'
-import { createGlows } from './glow.ts'
-import { buildingsSvg, facadeDefs } from './buildings.ts'
-import { islandsSvg, sheetSvg, slabsSvg } from './ground.ts'
-import { routesSvg } from './routes.ts'
 import { createGrid } from '../grid.ts'
 import { DEFAULT_PROJECTION } from '../projection/project.ts'
+import type { LayeredScene } from '../projection/separation.ts'
+import { buildingsSvg, facadeDefs } from './buildings.ts'
+import { createGlows } from './glow.ts'
+import { islandsSvg, sheetSvg, slabsSvg } from './ground.ts'
+import { layerLabelsSvg, layerPlanesSvg } from './layer-planes.ts'
+import { routesSvg } from './routes.ts'
 import { weightAt } from './scale.ts'
 import { HOVERABLE, mapDefs, patternAttributes } from './style.ts'
 import { patch, svg } from './svg.ts'
@@ -102,8 +102,16 @@ function paintSurface(name: string, layers: SVGGElement[]) {
 /** What the highlight setters read from the scene besides the drawn elements: each route's ids and ends, what lights each zone, and the surface under each body. */
 function highlightInputs(scene: LayeredScene) {
   return {
-    routes: scene.routes.map(({ route }) => ({ id: route.id, ids: route.relationshipIds ?? [route.id], source: route.source, target: route.target })),
-    zones: scene.zones.map(({ zone: { key, groupId, members } }) => ({ key, litBy: groupId === undefined ? members : [groupId, ...members] })),
+    routes: scene.routes.map(({ route }) => ({
+      id: route.id,
+      ids: route.relationshipIds ?? [route.id],
+      source: route.source,
+      target: route.target,
+    })),
+    zones: scene.zones.map(({ zone: { key, groupId, members } }) => ({
+      key,
+      litBy: groupId === undefined ? members : [groupId, ...members],
+    })),
     surfaces: [
       ...scene.buildings.map(({ building }) => [building.representationId, building.surface] as const),
       ...scene.slabs.map(({ slab }) => [slab.representationId, slab.island] as const),
@@ -176,9 +184,16 @@ export function createMap(host: HTMLElement): IsoMap {
   const updateGlows = (): void => {
     if (painted === undefined || cameraLayer.moving) return
     const filtered = cameraLayer.element.hasAttribute('data-focus')
-    const focused = [...items].filter(([, item]) =>
-      (!filtered || item.classList.contains('in-focus')) && item.matches('.component-focus, :is(.building, .slab, .island).focused'))
-    glows.show(painted, focused.map(([id]) => id), cameraLayer.drawn)
+    const focused = [...items].filter(
+      ([, item]) =>
+        (!filtered || item.classList.contains('in-focus')) &&
+        item.matches('.component-focus, :is(.building, .slab, .island).focused'),
+    )
+    glows.show(
+      painted,
+      focused.map(([id]) => id),
+      cameraLayer.drawn,
+    )
   }
 
   /**
@@ -189,7 +204,7 @@ export function createMap(host: HTMLElement): IsoMap {
   const hover = (target: EventTarget | null | undefined): void => {
     if (cameraLayer.moving) return
     const hoverable = target instanceof Element && !layers.overlay.hasChildNodes()
-    const next = hoverable ? target.closest(HOVERABLE) ?? undefined : undefined
+    const next = hoverable ? (target.closest(HOVERABLE) ?? undefined) : undefined
     if (next === hovered) return
     hovered?.classList.remove('hovered')
     next?.classList.add('hovered')
@@ -209,32 +224,40 @@ export function createMap(host: HTMLElement): IsoMap {
   }
 
   /** Draws the scene at one zoom's title step; only values that changed are written. Reports whether elements were created or removed. */
-  const draw = (scene: LayeredScene, zoom: number): boolean => [
-    patch(definitions, [...mapDefs(scene.view), ...facadeDefs(scene)]),
-    patch(layers.sheet, [...layerPlanesSvg(scene), ...sheetSvg(scene)]),
-    drawSurfaces(scene, zoom),
-    patch(layers.items, buildingsSvg(scene)),
-    patch(layers.routes, routesSvg(scene)),
-    patch(layers.layerLabels, layerLabelsSvg(scene)),
-  ].some(Boolean)
+  const draw = (scene: LayeredScene, zoom: number): boolean =>
+    [
+      patch(definitions, [...mapDefs(scene.view), ...facadeDefs(scene)]),
+      patch(layers.sheet, [...layerPlanesSvg(scene), ...sheetSvg(scene)]),
+      drawSurfaces(scene, zoom),
+      patch(layers.items, buildingsSvg(scene)),
+      patch(layers.routes, routesSvg(scene)),
+      patch(layers.layerLabels, layerLabelsSvg(scene)),
+    ].some(Boolean)
 
   /** The drawn items and routes by id, and the surface under each body, as the highlight setters read them. */
   const index = (inputs: ReturnType<typeof highlightInputs>): void => {
-    items = new Map([layers.islands, layers.slabs, layers.items].flatMap(group =>
-      [...group.querySelectorAll<SVGGElement>('[data-id]')].map(item => [item.dataset.id!, item] as const)))
+    items = new Map(
+      [layers.islands, layers.slabs, layers.items].flatMap(group =>
+        [...group.querySelectorAll<SVGGElement>('[data-id]')].map(item => [item.dataset.id!, item] as const),
+      ),
+    )
     // A stored group is marked by its id on its zone.
     for (const layer of [layers.islands, layers.slabs]) {
       for (const zone of layer.querySelectorAll<SVGGElement>('.zone[data-group]')) items.set(zone.dataset.group!, zone)
     }
-    const groups = new Map([...layers.routes.querySelectorAll<SVGGElement>('g.route')]
-      .map(group => [group.dataset.id!, group]))
+    const groups = new Map(
+      [...layers.routes.querySelectorAll<SVGGElement>('g.route')].map(group => [group.dataset.id!, group]),
+    )
     routes = new Map()
     for (const route of inputs.routes) {
       const entry = { group: groups.get(route.id)!, ids: route.ids, source: route.source, target: route.target }
       for (const id of route.ids) routes.set(id, entry)
     }
-    const zoneGroups = new Map([layers.islands, layers.slabs].flatMap(group =>
-      [...group.querySelectorAll<SVGGElement>('[data-zone]')].map(zone => [zone.dataset.zone!, zone] as const)))
+    const zoneGroups = new Map(
+      [layers.islands, layers.slabs].flatMap(group =>
+        [...group.querySelectorAll<SVGGElement>('[data-zone]')].map(zone => [zone.dataset.zone!, zone] as const),
+      ),
+    )
     zones = inputs.zones.flatMap(zone => {
       const group = zoneGroups.get(zone.key)
       return group === undefined ? [] : [{ group, litBy: zone.litBy }]
@@ -252,7 +275,8 @@ export function createMap(host: HTMLElement): IsoMap {
     }
     cameraLayer.element.style.setProperty('--weight', String(weightAt(zoomRatio)))
     cameraLayer.element.style.setProperty('--camera-scale', String(camera.k))
-    for (const [name, set] of Object.entries(patternAttributes(camera.k))) cameraLayer.element.toggleAttribute(name, set)
+    for (const [name, set] of Object.entries(patternAttributes(camera.k)))
+      cameraLayer.element.toggleAttribute(name, set)
   }
 
   root.addEventListener('pointermove', event => {
@@ -291,7 +315,10 @@ export function createMap(host: HTMLElement): IsoMap {
     },
     overlay: layers.overlay,
     lightTaking(id) {
-      const next = id === undefined ? undefined : items.get(id) ?? layers.islands.querySelector(`[data-island="${id}"]`) ?? undefined
+      const next =
+        id === undefined
+          ? undefined
+          : (items.get(id) ?? layers.islands.querySelector(`[data-island="${id}"]`) ?? undefined)
       if (next === taking) return
       taking?.classList.remove('lit')
       next?.classList.add('lit')
@@ -301,7 +328,8 @@ export function createMap(host: HTMLElement): IsoMap {
       isLifted = ids.size > 0
       glows.hide(isLifted || cameraLayer.moving)
       for (const [id, node] of items) node.classList.toggle('lifted', ids.has(id))
-      for (const { group, source, target } of new Set(routes.values())) group.classList.toggle('lifted', ids.has(source) || ids.has(target))
+      for (const { group, source, target } of new Set(routes.values()))
+        group.classList.toggle('lifted', ids.has(source) || ids.has(target))
     },
     changes(comparison) {
       const apply = (node: Element, status: string | undefined) => {
@@ -310,7 +338,11 @@ export function createMap(host: HTMLElement): IsoMap {
       }
       for (const [id, node] of items) apply(node, comparison?.components[id]?.status)
       for (const route of new Set(routes.values())) {
-        const statuses = new Set(route.ids.map(id => comparison?.relationships[id]).filter(status => status !== undefined && status !== 'unchanged'))
+        const statuses = new Set(
+          route.ids
+            .map(id => comparison?.relationships[id])
+            .filter(status => status !== undefined && status !== 'unchanged'),
+        )
         apply(route.group, statuses.size > 1 ? 'modified' : [...statuses][0])
       }
     },
@@ -336,7 +368,10 @@ export function createMap(host: HTMLElement): IsoMap {
         node.classList.toggle('context', contexts.has(itemId))
       }
       for (const node of new Set(routes.values())) {
-        node.group.classList.toggle('selected', node.ids.some(id => selectedRoutes.has(id)))
+        node.group.classList.toggle(
+          'selected',
+          node.ids.some(id => selectedRoutes.has(id)),
+        )
         node.group.classList.toggle('endpoint', directItems.has(node.source) || directItems.has(node.target))
       }
     },
@@ -358,7 +393,11 @@ export function createMap(host: HTMLElement): IsoMap {
       const lit = focus?.lit ?? new Set<string>()
       const parents = focus?.parents ?? new Set<string>()
       for (const [itemId, node] of items) node.classList.toggle('in-focus', lit.has(itemId) || parents.has(itemId))
-      for (const zone of zones) zone.group.classList.toggle('in-focus', zone.litBy.some(id => lit.has(id)))
+      for (const zone of zones)
+        zone.group.classList.toggle(
+          'in-focus',
+          zone.litBy.some(id => lit.has(id)),
+        )
       for (const route of new Set(routes.values())) {
         route.group.classList.toggle('in-focus', lit.has(route.source) && lit.has(route.target))
       }
@@ -372,12 +411,18 @@ export function createMap(host: HTMLElement): IsoMap {
       for (const route of new Set(routes.values())) {
         const lit = route.ids.some(id => litRouteIds.has(id))
         route.group.classList.toggle('lit', lit)
-        route.group.classList.toggle('focused', lit && focusedRouteId !== undefined && route.ids.includes(focusedRouteId))
+        route.group.classList.toggle(
+          'focused',
+          lit && focusedRouteId !== undefined && route.ids.includes(focusedRouteId),
+        )
         if (lit) litEndpointIds.add(route.source).add(route.target)
       }
       for (const [itemId, node] of items) {
         node.classList.toggle('lit', litEndpointIds.has(itemId))
-        node.classList.toggle('focused', litEndpointIds.has(itemId) && (itemId === focused?.source || itemId === focused?.target))
+        node.classList.toggle(
+          'focused',
+          litEndpointIds.has(itemId) && (itemId === focused?.source || itemId === focused?.target),
+        )
         node.classList.toggle('onpath', tracing && onPath(itemId))
       }
       updateGlows()

@@ -1,9 +1,23 @@
 import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
-import { collectNodes, elementOverview, nodeText, relationshipTargetFilename, tableHeaderNames } from '../okf/architecture-markdown.ts'
-import { ArchitectureModelError, tagsOf } from '../model/architecture-model.ts'
-import { requireGromaMapping } from '../okf/okf-profile.ts'
 import { isArchitectureId } from '../../shared/naming.ts'
-import type { ArchitectureDocument, ArchitectureElement, ArchitectureFlow, FlowStep, MarkdownElement, MarkdownNode, UnresolvedFlowStep } from '../model/types.ts'
+import { ArchitectureModelError, tagsOf } from '../model/architecture-model.ts'
+import type {
+  ArchitectureDocument,
+  ArchitectureElement,
+  ArchitectureFlow,
+  FlowStep,
+  MarkdownElement,
+  MarkdownNode,
+  UnresolvedFlowStep,
+} from '../model/types.ts'
+import {
+  collectNodes,
+  elementOverview,
+  nodeText,
+  relationshipTargetFilename,
+  tableHeaderNames,
+} from '../okf/architecture-markdown.ts'
+import { requireGromaMapping } from '../okf/okf-profile.ts'
 
 export interface FlowResolutionModel {
   elements: readonly Pick<ArchitectureElement, 'id' | 'sourceFilename'>[]

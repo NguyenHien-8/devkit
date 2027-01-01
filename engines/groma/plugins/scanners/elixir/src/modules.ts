@@ -1,6 +1,6 @@
 import type { CodeVisibility } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
-import { aliasesAfter, fileAliases, insideModule, moduleName, type Aliases } from './aliases.ts'
+import { type Aliases, aliasesAfter, fileAliases, insideModule, moduleName } from './aliases.ts'
 import { argumentCount, body, callName, operator, options, positional } from './syntax.ts'
 
 /*
@@ -49,7 +49,11 @@ const definitionForms = new Map<string, { kind: 'function' | 'macro'; visibility
   ['defguardp', { kind: 'macro', visibility: 'private' }],
 ])
 
-const moduleForms = new Map<string, ModuleKind>([['defmodule', 'module'], ['defprotocol', 'protocol'], ['defimpl', 'implementation']])
+const moduleForms = new Map<string, ModuleKind>([
+  ['defmodule', 'module'],
+  ['defprotocol', 'protocol'],
+  ['defimpl', 'implementation'],
+])
 
 /** Whether a statement declares a function, macro or module rather than calling something. */
 export function isDefinition(statement: Node): boolean {
@@ -113,7 +117,8 @@ export function aliasesAt(scope: ModuleScope, node: Node): Aliases {
 /** The `use Module, ...` statements of a module body, each with the full name of the module it uses. */
 export function moduleUses(scope: ModuleScope): { module: string; statement: Node }[] {
   return scope.statements.flatMap(statement => {
-    const module = callName(statement) === 'use' ? moduleName(positional(statement)[0], aliasesAt(scope, statement)) : undefined
+    const module =
+      callName(statement) === 'use' ? moduleName(positional(statement)[0], aliasesAt(scope, statement)) : undefined
     return module === undefined ? [] : [{ module, statement }]
   })
 }
@@ -145,7 +150,14 @@ export function moduleFunctions(scope: ModuleScope): FunctionDeclaration[] {
       known.clauses.push(statement)
       known.executable ||= executable
     } else {
-      functions.set(key, { ...head, kind: form.kind, visibility: form.visibility, executable, node: statement, clauses: [statement] })
+      functions.set(key, {
+        ...head,
+        kind: form.kind,
+        visibility: form.visibility,
+        executable,
+        node: statement,
+        clauses: [statement],
+      })
     }
   }
   return [...functions.values()]

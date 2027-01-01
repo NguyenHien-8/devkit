@@ -1,10 +1,10 @@
-import type { WorkPin } from '../../pins.ts'
 import type { WorkSnapshot } from '../../../model/types.ts'
 import type { Tip } from '../../../visualization/web/organisms/tip.ts'
-import { DEVKIT_MARK } from './devkit-mark.ts'
-import { fillWorkBadge, finishingWorkKeys, WORK_BADGE, WORK_BADGE_FINISH_MS } from './badge.ts'
-import { preservedWorkStatuses, shownWorkStatuses, toggleWorkStatus, workStatusFilters } from '../../status-filter.ts'
+import type { WorkPin } from '../../pins.ts'
 import type { WorkStatusFilterState } from '../../status-filter.ts'
+import { preservedWorkStatuses, shownWorkStatuses, toggleWorkStatus, workStatusFilters } from '../../status-filter.ts'
+import { fillWorkBadge, finishingWorkKeys, WORK_BADGE, WORK_BADGE_FINISH_MS } from './badge.ts'
+import { DEVKIT_MARK } from './devkit-mark.ts'
 import { createWorkSummary, workSummaryCss } from './summary.ts'
 
 const icon = (paths: string): string =>
@@ -102,7 +102,12 @@ function button(className: string, html: string, onClick: () => void): HTMLButto
   return node
 }
 
-function chip(pin: WorkPin, finishingAt: number | undefined, onToggle: (pin: WorkPin) => void, tip: Tip): HTMLButtonElement {
+function chip(
+  pin: WorkPin,
+  finishingAt: number | undefined,
+  onToggle: (pin: WorkPin) => void,
+  tip: Tip,
+): HTMLButtonElement {
   const node = button('chip', `${WORK_BADGE}<span>${pin.taskLabel}</span>`, () => onToggle(pin))
   node.dataset.task = pin.taskId
   node.style.setProperty('--pin', pin.colour)
@@ -149,7 +154,8 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
   /** Tells the map which pins to show. A status filter click, a tasks switch click and a live work update all end here. */
   const showOnMap = (): void => map.showStatuses(shownStatuses(), tasksShown)
   /** Whether a pin has a chip: its status is shown, or it is finishing. While tasks are off no pin has one. */
-  const hasChip = (pin: WorkPin): boolean => tasksShown && (shownStatuses().includes(pin.status) || finishing.has(pin.key))
+  const hasChip = (pin: WorkPin): boolean =>
+    tasksShown && (shownStatuses().includes(pin.status) || finishing.has(pin.key))
 
   const toggle = (status: string): HTMLButtonElement => {
     const pressed = statusFilters?.enabled.includes(status) ?? false
@@ -206,11 +212,13 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
     const statuses = shownStatuses()
     const shown = pins.filter(hasChip)
     shown.sort((left, right) => order.get(left.status)! - order.get(right.status)!)
-    strip.append(...shown.map(pin => {
-      const node = chip(pin, finishing.get(pin.key), map.toggleTask, tip)
-      node.classList.toggle('work-disappearing', finishing.has(pin.key) && !statuses.includes(pin.status))
-      return node
-    }))
+    strip.append(
+      ...shown.map(pin => {
+        const node = chip(pin, finishing.get(pin.key), map.toggleTask, tip)
+        node.classList.toggle('work-disappearing', finishing.has(pin.key) && !statuses.includes(pin.status))
+        return node
+      }),
+    )
     const filters = document.createElement('div')
     filters.className = 'filters'
     filters.append(openLabel(), ...statusFilters!.available.map(toggle))
@@ -262,19 +270,21 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
       { duration: 120, easing: 'ease-in', fill: 'forwards' },
     )
     foldAnimation = cover
-    cover.finished.then(() => {
-      if (revision !== foldRevision) return
-      content.replaceChildren(...parts())
-      mark()
-      cover.cancel()
-      foldAnimation = island.animate(
-        [
-          { clipPath: 'inset(0 46% round 28px)', opacity: 0.25 },
-          { clipPath: 'inset(0 round 28px)', opacity: 1 },
-        ],
-        { duration: 160, easing: 'ease-out' },
-      )
-    }).catch(() => undefined)
+    cover.finished
+      .then(() => {
+        if (revision !== foldRevision) return
+        content.replaceChildren(...parts())
+        mark()
+        cover.cancel()
+        foldAnimation = island.animate(
+          [
+            { clipPath: 'inset(0 46% round 28px)', opacity: 0.25 },
+            { clipPath: 'inset(0 round 28px)', opacity: 1 },
+          ],
+          { duration: 160, easing: 'ease-out' },
+        )
+      })
+      .catch(() => undefined)
   })
   function updateFoldLabel() {
     fold.setAttribute('aria-expanded', String(open))
@@ -303,17 +313,22 @@ export function createWorkIsland(host: HTMLElement, map: WorkIslandMap, tip: Tip
       )
       showOnMap()
       rebuild()
-      if (started.size > 0) setTimeout(() => {
-        for (const key of started) finishing.delete(key)
-        rebuild()
-      }, WORK_BADGE_FINISH_MS)
+      if (started.size > 0)
+        setTimeout(() => {
+          for (const key of started) finishing.delete(key)
+          rebuild()
+        }, WORK_BADGE_FINISH_MS)
     },
     activate(nextActive, nextSelected) {
       active = nextActive
       selected = nextSelected
       mark()
     },
-    get tasksShown() { return tasksShown },
-    get top() { return island.getBoundingClientRect().top },
+    get tasksShown() {
+      return tasksShown
+    },
+    get top() {
+      return island.getBoundingClientRect().top
+    },
   }
 }

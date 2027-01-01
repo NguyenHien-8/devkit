@@ -12,7 +12,7 @@ export function embeddedRuby(file: string, template: string): string {
     if (tag[1] === '#') continue
     const end = template[close - 1] === '-' ? close - 1 : close
     // Delimit adjacent expressions without inserting characters or new lines.
-    for (let index = body; index < end; index++) ruby[index] = template[index]!
+    for (let index = body; index < end; index++) ruby[index] = template[index]
     ruby[close] = ';'
   }
   return ruby.join('')

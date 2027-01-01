@@ -1,22 +1,38 @@
 import path from 'node:path'
+import type { ScanHttpEndpoint, ScanHttpRequest, ScanInvocation, ScanOperation } from '@groma/scanner'
 import {
-  isAsExpression, isBinaryExpression, isCallExpression, isConditionalExpression, isFunctionDeclaration, isIdentifier,
-  isMethodDeclaration, isNonNullExpression, isObjectLiteralExpression, isParameterDeclaration,
-  isParenthesizedExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment,
-  isVariableDeclaration, isSpreadAssignment, NodeFlags, SyntaxKind,
-  type CallExpression, type Node, type SourceFile,
+  type CallExpression,
+  isAsExpression,
+  isBinaryExpression,
+  isCallExpression,
+  isConditionalExpression,
+  isFunctionDeclaration,
+  isIdentifier,
+  isMethodDeclaration,
+  isNonNullExpression,
+  isObjectLiteralExpression,
+  isParameterDeclaration,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isShorthandPropertyAssignment,
+  isSpreadAssignment,
+  isVariableDeclaration,
+  type Node,
+  NodeFlags,
+  type SourceFile,
+  SyntaxKind,
 } from 'typescript/ast'
 import type { Symbol as CompilerSymbol } from 'typescript/async'
-import type { ScanHttpEndpoint, ScanHttpRequest, ScanInvocation, ScanOperation } from '@groma/scanner'
 
-import { inBatches, type Checker } from '../../http-checker.ts'
+import { type Checker, inBatches } from '../../http-checker.ts'
 import { axiosRequest, fetchRequest, runtimeFetch } from '../../http-clients.ts'
 import type { RouterContext } from '../../http-routers.ts'
 import type { Node as SharedNode } from '../../http-syntax.ts'
 import { urlContext } from '../../http-values.ts'
 import { typeScriptOperations } from '../../typescript-operations.ts'
-import { sourceDeclaration, syntax, type TypeScriptChecker } from './native-checker.ts'
 import { httpEndpoints } from './http-endpoints.ts'
+import { sourceDeclaration, syntax, type TypeScriptChecker } from './native-checker.ts'
 
 interface Values {
   nodes: Node[]
@@ -35,8 +51,12 @@ function valueReference(node: Node): boolean {
   if (isPropertyAccessExpression(parent)) return parent.expression === node
   if (isCallExpression(parent) || isConditionalExpression(parent)) return true
   if (isVariableDeclaration(parent) || isPropertyAssignment(parent)) return parent.initializer === node
-  return isShorthandPropertyAssignment(parent) || isParenthesizedExpression(parent)
-    || isAsExpression(parent) || isNonNullExpression(parent)
+  return (
+    isShorthandPropertyAssignment(parent) ||
+    isParenthesizedExpression(parent) ||
+    isAsExpression(parent) ||
+    isNonNullExpression(parent)
+  )
 }
 
 const { executable, operationFields } = typeScriptOperations({ SyntaxKind })
@@ -67,15 +87,23 @@ class OperationResolver {
   private readonly root: string
   private readonly checker: TypeScriptChecker
 
-  constructor(root: string, checker: TypeScriptChecker) { this.root = root; this.checker = checker }
+  constructor(root: string, checker: TypeScriptChecker) {
+    this.root = root
+    this.checker = checker
+  }
 
   async prepare(sources: SourceFile[]): Promise<void> {
     const names: Node[] = []
     const writes: Node[] = []
     function visit(node: Node, calls: CallExpression[]): void {
       if (isIdentifier(node) && valueReference(node)) names.push(node)
-      if (isBinaryExpression(node) && node.operatorToken.kind >= SyntaxKind.FirstAssignment
-        && node.operatorToken.kind <= SyntaxKind.LastAssignment && isPropertyAccessExpression(node.left)) writes.push(node.left.expression)
+      if (
+        isBinaryExpression(node) &&
+        node.operatorToken.kind >= SyntaxKind.FirstAssignment &&
+        node.operatorToken.kind <= SyntaxKind.LastAssignment &&
+        isPropertyAccessExpression(node.left)
+      )
+        writes.push(node.left.expression)
       if (isCallExpression(node)) calls.push(node)
       node.forEachChild(child => visit(child, calls))
     }
@@ -96,9 +124,13 @@ class OperationResolver {
         }
       }
     })
-    for (const calls of this.callers.values()) calls.sort((left, right) => {
-      return left.getSourceFile().fileName.localeCompare(right.getSourceFile().fileName) || left.getStart() - right.getStart()
-    })
+    for (const calls of this.callers.values())
+      calls.sort((left, right) => {
+        return (
+          left.getSourceFile().fileName.localeCompare(right.getSourceFile().fileName) ||
+          left.getStart() - right.getStart()
+        )
+      })
   }
 
   private declaration(symbol: CompilerSymbol): Promise<Node | undefined> {
@@ -108,7 +140,13 @@ class OperationResolver {
         const canonical = await this.checker.aliased(symbol)
         const value = await sourceDeclaration(canonical.valueDeclaration)
         // An overloaded function's first signature has no body; its implementation is the declaration with one.
-        if (value === undefined || executable(value) || !isFunctionDeclaration(value) || canonical.declarations.length < 2) return value
+        if (
+          value === undefined ||
+          executable(value) ||
+          !isFunctionDeclaration(value) ||
+          canonical.declarations.length < 2
+        )
+          return value
         const declarations = await Promise.all(canonical.declarations.map(sourceDeclaration))
         return declarations.find(declaration => declaration !== undefined && executable(declaration)) ?? value
       })()
@@ -138,16 +176,22 @@ class OperationResolver {
     const index = (owner.parameters as readonly Node[]).indexOf(node)
     const calls = this.callers.get(owner) ?? []
     if (!calls.length || calls.length > MAX_ALTERNATIVES) return unknown()
-    const results = await Promise.all(calls.map(async call => {
-      const argument = call.arguments[index]
-      if (!argument) return unknown()
-      const values = await this.resolve(argument, depth + 1, true)
-      return values.map(value => ({ ...value, binding: value.binding ?? location(this.root, call) }))
-    }))
+    const results = await Promise.all(
+      calls.map(async call => {
+        const argument = call.arguments[index]
+        if (!argument) return unknown()
+        const values = await this.resolve(argument, depth + 1, true)
+        return values.map(value => ({ ...value, binding: value.binding ?? location(this.root, call) }))
+      }),
+    )
     // Forwarding the same binding through several paths does not create new values.
     const unique = new Map<string, Values>()
     for (const result of results.flat()) {
-      const key = JSON.stringify([result.binding, result.unresolved, result.nodes.map(node => `${node.getSourceFile().fileName}:${node.getStart()}`)])
+      const key = JSON.stringify([
+        result.binding,
+        result.unresolved,
+        result.nodes.map(node => `${node.getSourceFile().fileName}:${node.getStart()}`),
+      ])
       unique.set(key, result)
     }
     return [...unique.values()]
@@ -162,10 +206,18 @@ class OperationResolver {
     for (const base of bases) {
       const values: Values = { ...base, nodes: [] }
       for (const object of base.nodes) {
-        if (!isObjectLiteralExpression(object) || object.properties.some(isSpreadAssignment)) { values.unresolved = true; continue }
-        const property = object.properties.find(property => 'name' in property && property.name?.getText() === node.name.text)
+        if (!isObjectLiteralExpression(object) || object.properties.some(isSpreadAssignment)) {
+          values.unresolved = true
+          continue
+        }
+        const property = object.properties.find(
+          property => 'name' in property && property.name?.getText() === node.name.text,
+        )
         const expression = property && propertyValue(property)
-        if (!expression) { values.unresolved = true; continue }
+        if (!expression) {
+          values.unresolved = true
+          continue
+        }
         const resolved = await this.resolve(expression, depth + 1, parameters)
         values.nodes.push(...resolved.flatMap(value => value.nodes))
         values.unresolved ||= resolved.some(value => value.unresolved)
@@ -182,8 +234,15 @@ class OperationResolver {
       return this.resolve(node.expression, depth + 1, parameters)
     }
     if (isConditionalExpression(node)) {
-      const branches = await Promise.all([node.whenTrue, node.whenFalse].map(branch => this.resolve(branch, depth + 1, parameters)))
-      return [{ nodes: branches.flat(1).flatMap(value => value.nodes), unresolved: branches.flat().some(value => value.unresolved) }]
+      const branches = await Promise.all(
+        [node.whenTrue, node.whenFalse].map(branch => this.resolve(branch, depth + 1, parameters)),
+      )
+      return [
+        {
+          nodes: branches.flat(1).flatMap(value => value.nodes),
+          unresolved: branches.flat().some(value => value.unresolved),
+        },
+      ]
     }
     if (isPropertyAccessExpression(node)) return this.property(node, depth, parameters)
     return this.identifier(node, depth, parameters)
@@ -212,7 +271,11 @@ function propertyValue(node: Node): Node | undefined {
 }
 
 /** A supplied callback is tied to a concrete argument path, not a merged global target set. */
-export async function sourceOperations(root: string, sources: SourceFile[], checker: TypeScriptChecker): Promise<{
+export async function sourceOperations(
+  root: string,
+  sources: SourceFile[],
+  checker: TypeScriptChecker,
+): Promise<{
   operations: ScanOperation[]
   invocations: ScanInvocation[]
   httpEndpoints: ScanHttpEndpoint[]
@@ -236,21 +299,23 @@ export async function sourceOperations(root: string, sources: SourceFile[], chec
     node.forEachChild(child => visit(child))
   }
   for (const source of sources) visit(source)
-  const invocations: ScanInvocation[] = (await inBatches(resolver.calls, async call => {
-    const values = await resolver.resolve(call.expression, 0, true)
-    return values.map(value => {
-      const targets = value.nodes.filter(node => executable(node) && owned.has(location(root, node).file))
-      return {
-        source: operation(caller(call)),
-        targets: [...new Set(targets.map(operation))],
-        unresolved: value.unresolved || targets.length !== value.nodes.length,
-        line: location(root, call).line,
-        position: call.getStart(),
-        ...(isPropertyAccessExpression(call.expression) ? { member: call.expression.name.text } : {}),
-        ...(value.binding ? { binding: value.binding } : {}),
-      }
+  const invocations: ScanInvocation[] = (
+    await inBatches(resolver.calls, async call => {
+      const values = await resolver.resolve(call.expression, 0, true)
+      return values.map(value => {
+        const targets = value.nodes.filter(node => executable(node) && owned.has(location(root, node).file))
+        return {
+          source: operation(caller(call)),
+          targets: [...new Set(targets.map(operation))],
+          unresolved: value.unresolved || targets.length !== value.nodes.length,
+          line: location(root, call).line,
+          position: call.getStart(),
+          ...(isPropertyAccessExpression(call.expression) ? { member: call.expression.name.text } : {}),
+          ...(value.binding ? { binding: value.binding } : {}),
+        }
+      })
     })
-  })).flat()
+  ).flat()
   const facts = await sourceHttpFacts(root, sources, checker, resolver, owned, operation)
   return { operations: [...operations.values()], invocations, ...facts }
 }
@@ -279,12 +344,16 @@ async function sourceHttpFacts(
     async handlerOperation(handler, registration) {
       const values = handler === undefined ? undefined : await certainValues(native(handler))
       const handlers = (values ?? []).filter(node => executable(node) && owned.has(location(root, node).file))
-      return handlers.length === 1 ? operation(handlers[0]!) : operation(caller(native(registration)))
+      return handlers.length === 1 ? operation(handlers[0]) : operation(caller(native(registration)))
     },
   }
-  const httpRequests: ScanHttpRequest[] = (await inBatches(resolver.calls, async call => {
-    const request = await fetchRequest(context, call, callee => runtimeFetch(context, callee)) ?? await axiosRequest(context, call)
-    return request === undefined ? [] : [{ operation: context.callerOperation(call), ...request }]
-  })).flat()
+  const httpRequests: ScanHttpRequest[] = (
+    await inBatches(resolver.calls, async call => {
+      const request =
+        (await fetchRequest(context, call, callee => runtimeFetch(context, callee))) ??
+        (await axiosRequest(context, call))
+      return request === undefined ? [] : [{ operation: context.callerOperation(call), ...request }]
+    })
+  ).flat()
   return { httpEndpoints: await httpEndpoints(context, sources, resolver.calls), httpRequests }
 }

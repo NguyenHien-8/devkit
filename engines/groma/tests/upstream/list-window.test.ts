@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test'
-import { defaultPageSize, listPage, listWindowFooter, listWindowRequested, parseListWindow } from '../../src/shared/list-window.ts'
 import type { ListWindowInput } from '../../src/shared/list-window.ts'
+import {
+  defaultPageSize,
+  listPage,
+  listWindowFooter,
+  listWindowRequested,
+  parseListWindow,
+} from '../../src/shared/list-window.ts'
 
 function window(input: ListWindowInput, command: string[] = []) {
   return parseListWindow(input, command)

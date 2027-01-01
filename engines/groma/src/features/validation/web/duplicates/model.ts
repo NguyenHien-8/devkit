@@ -2,9 +2,16 @@ import { diffLines } from 'diff'
 import type { ArchitectureFinding, ArchitectureFindingInstance } from '../../../model/types.ts'
 
 /** Filtering selects whole groups, keeping copies outside the chosen component available. */
-export function duplicateGroups(findings: readonly ArchitectureFinding[], owner: string, match: string): ArchitectureFinding[] {
-  return findings.filter(finding => (match === '' || finding.match === match)
-    && (owner === '' || finding.instances.some(instance => instance.owner === owner)))
+export function duplicateGroups(
+  findings: readonly ArchitectureFinding[],
+  owner: string,
+  match: string,
+): ArchitectureFinding[] {
+  return findings.filter(
+    finding =>
+      (match === '' || finding.match === match) &&
+      (owner === '' || finding.instances.some(instance => instance.owner === owner)),
+  )
 }
 
 export interface ComparedLine {
@@ -14,11 +21,19 @@ export interface ComparedLine {
 }
 
 export function operationSource(source: string, instance: ArchitectureFindingInstance): string {
-  return source.replace(/\r\n/g, '\n').split('\n').slice(instance.startLine - 1, instance.endLine).join('\n')
+  return source
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .slice(instance.startLine - 1, instance.endLine)
+    .join('\n')
 }
 
 /** Text differences are review evidence, independent of the detector's normalized-token match. */
-export function compareOperations(left: string, right: string, starts: [number, number]): [ComparedLine[], ComparedLine[]] {
+export function compareOperations(
+  left: string,
+  right: string,
+  starts: [number, number],
+): [ComparedLine[], ComparedLine[]] {
   const result: [ComparedLine[], ComparedLine[]] = [[], []]
   const numbers = [...starts]
   for (const change of diffLines(left, right)) {
@@ -26,7 +41,8 @@ export function compareOperations(left: string, right: string, starts: [number, 
     if (lines.at(-1) === '') lines.pop()
     for (const side of [0, 1] as const) {
       if ((side === 0 && change.added) || (side === 1 && change.removed)) continue
-      for (const text of lines) result[side].push({ number: numbers[side]!++, text, changed: !!(change.added || change.removed) })
+      for (const text of lines)
+        result[side].push({ number: numbers[side]!++, text, changed: !!(change.added || change.removed) })
     }
   }
   return result
@@ -36,7 +52,9 @@ export function compareOperations(left: string, right: string, starts: [number, 
 export function comparisonReader<T>() {
   let generation = 0
   return {
-    invalidate() { generation++ },
+    invalidate() {
+      generation++
+    },
     async read(load: () => Promise<T>, publish: (value: T | Error) => void): Promise<void> {
       const request = ++generation
       try {

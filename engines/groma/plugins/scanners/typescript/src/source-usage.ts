@@ -1,4 +1,6 @@
 import {
+  type Identifier,
+  type ImportClause,
   isCallExpression,
   isExportDeclaration,
   isExportSpecifier,
@@ -10,12 +12,10 @@ import {
   isNamespaceImport,
   isShorthandPropertyAssignment,
   isStringLiteral,
-  SyntaxKind,
-  type Identifier,
-  type ImportClause,
   type Node,
   type SourceFile,
   type StringLiteral,
+  SyntaxKind,
 } from 'typescript/ast'
 import type { TypeScriptChecker } from './native-checker.ts'
 
@@ -73,19 +73,23 @@ export async function usedImportSpecifiers(source: SourceFile, checker: TypeScri
   const uses = references(source, new Set(bindings.map(binding => binding.name.text)), dependencies)
   if (uses.length === 0) return [...dependencies]
   const symbols = await checker.symbolsAt([...bindings.map(binding => binding.name), ...uses])
-  const imported = new Map(bindings.flatMap((binding, index) => {
-    const symbol = symbols[index]
-    return symbol ? [[symbol.id, binding.specifier] as const] : []
-  }))
-  await Promise.all(uses.map(async (use, index) => {
-    let symbol = symbols[bindings.length + index]
-    if (isShorthandPropertyAssignment(use.parent)) {
-      symbol = await checker.shorthandValue(use.parent)
-    } else if (isExportSpecifier(use.parent)) {
-      symbol = await checker.exportTarget(use.parent)
-    }
-    const specifier = symbol && imported.get(symbol.id)
-    if (specifier) dependencies.add(specifier)
-  }))
+  const imported = new Map(
+    bindings.flatMap((binding, index) => {
+      const symbol = symbols[index]
+      return symbol ? [[symbol.id, binding.specifier] as const] : []
+    }),
+  )
+  await Promise.all(
+    uses.map(async (use, index) => {
+      let symbol = symbols[bindings.length + index]
+      if (isShorthandPropertyAssignment(use.parent)) {
+        symbol = await checker.shorthandValue(use.parent)
+      } else if (isExportSpecifier(use.parent)) {
+        symbol = await checker.exportTarget(use.parent)
+      }
+      const specifier = symbol && imported.get(symbol.id)
+      if (specifier) dependencies.add(specifier)
+    }),
+  )
   return [...dependencies]
 }

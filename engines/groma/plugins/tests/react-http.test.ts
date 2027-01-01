@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { cp, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { ScanObservation, ScannerPlugin } from '@groma/scanner'
+import type { ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/react/build.ts'
 import manifest from '../../plugins/scanners/react/package.json'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
@@ -16,7 +16,8 @@ async function setup(fixture = 'react-http') {
   const root = path.join(temporary, 'project')
   await cp(path.resolve(import.meta.dir, '../../test/fixtures', fixture), root, { recursive: true })
   for (const name of await readdir(root, { recursive: true })) {
-    if (name.endsWith('.fixture')) await rename(path.join(root, name), path.join(root, name.slice(0, -'.fixture'.length)))
+    if (name.endsWith('.fixture'))
+      await rename(path.join(root, name), path.join(root, name.slice(0, -'.fixture'.length)))
   }
   const git = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
   expect(await git.exited, await new Response(git.stderr).text()).toBe(0)
@@ -28,25 +29,29 @@ async function setup(fixture = 'react-http') {
 /** Each endpoint as `file method path`, with parameter and catch-all segments named. */
 function endpoints(observation: ScanObservation): string[] {
   const files = new Map(observation.operations?.map(operation => [operation.id, operation.file]))
-  return (observation.httpEndpoints ?? []).map(fact => [
-    files.get(fact.operation),
-    fact.method,
-    `/${fact.path.map(segment => (
-      segment.kind === 'literal' ? segment.value : `:${segment.name}${segment.kind === 'catch-all' ? (segment.optional ? '*' : '+') : ''}`
-    )).join('/')}`,
-  ].join(' ')).sort()
+  return (observation.httpEndpoints ?? [])
+    .map(fact =>
+      [
+        files.get(fact.operation),
+        fact.method,
+        `/${fact.path.map(segment => (segment.kind === 'literal' ? segment.value : `:${segment.name}${segment.kind === 'catch-all' ? (segment.optional ? '*' : '+') : ''}`)).join('/')}`,
+      ].join(' '),
+    )
+    .sort()
 }
 
 /** Each request as `operation method path`, with a dynamic or unknown segment marked. */
 function requests(observation: ScanObservation): string[] {
   const operations = new Map(observation.operations?.map(operation => [operation.id, operation.name]))
-  return (observation.httpRequests ?? []).map(request => [
-    operations.get(request.operation),
-    request.method ?? 'no-method',
-    `${request.configured ? 'configured:' : ''}/${request.path.map(segment => (
-      segment.kind === 'literal' ? segment.value : `<${segment.kind}>`
-    )).join('/')}`,
-  ].join(' ')).sort()
+  return (observation.httpRequests ?? [])
+    .map(request =>
+      [
+        operations.get(request.operation),
+        request.method ?? 'no-method',
+        `${request.configured ? 'configured:' : ''}/${request.path.map(segment => (segment.kind === 'literal' ? segment.value : `<${segment.kind}>`)).join('/')}`,
+      ].join(' '),
+    )
+    .sort()
 }
 
 test.concurrent('the built React package reports fetch and axios requests', async () => {
@@ -140,7 +145,9 @@ test.concurrent('the built React package reports fetch and axios requests', asyn
       'viaOtherFile GET /<unknown>',
       'viaReexport GET /<unknown>',
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)
 
 test.concurrent('the built React package reports Next.js route handlers and API routes as endpoints', async () => {
@@ -178,7 +185,9 @@ test.concurrent('the built React package reports Next.js route handlers and API 
     // `_lib` folder is not routed, and `src/app` is not read while the project root has an `app` directory.
     expect(endpoints(observation).some(fact => /api\.tsx|health\.ts|middleware|_lib|^src\//.test(fact))).toBe(false)
     expect(observation.files.map(file => file.file)).toContain('app/api/talks/route.ts')
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)
 
 test.concurrent('core derives rows from the React requests to the route files that serve them', async () => {
@@ -202,7 +211,9 @@ test.concurrent('core derives rows from the React requests to the route files th
     expect(listing).toContain('GET /api/talks')
     expect(listing).toContain('POST /api/talks')
     expect(rows[0]?.technology).toContain('react')
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)
 
 test.concurrent('Next.js routes come from the active routers of a project that declares next', async () => {
@@ -216,7 +227,9 @@ test.concurrent('Next.js routes come from the active routers of a project that d
       'src-router/pages/api/ping.ts * /api/ping',
       'src-router/src/app/api/status/route.ts GET /api/status',
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)
 
 test.concurrent('an axios client is configured by what the project sets on its defaults', async () => {
@@ -241,5 +254,7 @@ test.concurrent('an axios client is configured by what the project sets on its d
       // Two assignments to one setting leave it unknown.
       'twiceCall GET /<unknown>/talks',
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)

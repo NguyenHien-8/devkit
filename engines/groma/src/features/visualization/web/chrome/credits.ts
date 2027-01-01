@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import packageJson from '../../../../../package.json' with { type: 'json' }
 
@@ -32,8 +32,7 @@ function readJson<T>(filename: string): T {
 }
 
 function packageFile(name: string, file: string): string {
-  return compiledAsset(packageAssetName(name), file)
-    ?? path.join(projectRoot, 'node_modules', name, file)
+  return compiledAsset(packageAssetName(name), file) ?? path.join(projectRoot, 'node_modules', name, file)
 }
 
 function licenseOf(name: string, manifest: DependencyManifest): string {
@@ -42,10 +41,8 @@ function licenseOf(name: string, manifest: DependencyManifest): string {
 }
 
 function repositoryUrl(repository: DependencyManifest['repository']): string {
-  const raw = typeof repository === 'string' ? repository : repository?.url ?? ''
-  return raw
-    .replace(/^git\+/, '')
-    .replace(/\.git$/, '')
+  const raw = typeof repository === 'string' ? repository : (repository?.url ?? '')
+  return raw.replace(/^git\+/, '').replace(/\.git$/, '')
 }
 
 function creditsFrom(dependencies: Record<string, string>): Credit[] {
@@ -88,8 +85,10 @@ export const creditsCss = `
 `
 
 function creditRow(credit: Credit): string {
-  return `<li><a href="${escaped(credit.url)}" target="_blank" rel="noreferrer">${escaped(credit.name)}</a>`
-    + `<code><span class="credit-version">${escaped(credit.version)}</span>${escaped(credit.license)}</code></li>`
+  return (
+    `<li><a href="${escaped(credit.url)}" target="_blank" rel="noreferrer">${escaped(credit.name)}</a>` +
+    `<code><span class="credit-version">${escaped(credit.version)}</span>${escaped(credit.license)}</code></li>`
+  )
 }
 
 function creditSection(title: string, credits: Credit[]): string {
@@ -100,10 +99,12 @@ function creditSection(title: string, credits: Credit[]): string {
 export function creditsControl(infoIcon: string, lockup: string): string {
   const runtime = creditSection('Runtime libraries', thirdPartyCredits.runtime)
   const development = creditSection('Development tools', thirdPartyCredits.development)
-  return `<details id="credits"><summary class="chrome-button" aria-label="Info">${infoIcon}<span>Info</span></summary>`
-    + '<div class="anchored-popover credits-menu" role="dialog" aria-label="About DevKit Architecture">'
-    + `<section aria-label="DevKit Architecture"><div class="about-logo">${lockup}</div>`
-    + '<p>Your software architecture as Markdown in Git, and one C4 map you can explore. DevKit Architecture connects source evidence with the responsibilities and relationships described by people and coding agents.</p>'
-    + '<a class="credits-repository" href="https://github.com/NguyenHien-8/devkit" target="_blank" rel="noreferrer">DevKit repository</a> · <a href="https://github.com/NguyenHien-8/devkit/blob/main/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0</a>'
-    + `</section>${runtime}${development}</div></details>`
+  return (
+    `<details id="credits"><summary class="chrome-button" aria-label="Info">${infoIcon}<span>Info</span></summary>` +
+    '<div class="anchored-popover credits-menu" role="dialog" aria-label="About DevKit Architecture">' +
+    `<section aria-label="DevKit Architecture"><div class="about-logo">${lockup}</div>` +
+    '<p>Your software architecture as Markdown in Git, and one C4 map you can explore. DevKit Architecture connects source evidence with the responsibilities and relationships described by people and coding agents.</p>' +
+    '<a class="credits-repository" href="https://github.com/NguyenHien-8/devkit" target="_blank" rel="noreferrer">DevKit repository</a> · <a href="https://github.com/NguyenHien-8/devkit/blob/main/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0</a>' +
+    `</section>${runtime}${development}</div></details>`
+  )
 }

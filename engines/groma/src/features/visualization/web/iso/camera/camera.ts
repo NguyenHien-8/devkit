@@ -1,8 +1,8 @@
-import { clamp as inside } from '../../../layout/grid.ts'
 import type { ArchitectureGraph, Bounds, Point } from '../../../../model/types.ts'
+import { clamp as inside } from '../../../layout/grid.ts'
 import { ancestorIds, parentOfElements } from '../../../shared/relationship-text.ts'
-import type { LayeredScene } from '../projection/separation.ts'
 import { boundsOf, type ProjectedScene } from '../projection/project.ts'
+import type { LayeredScene } from '../projection/separation.ts'
 
 /** Screen = world · k + (x, y); the same camera transform owns pan and zoom. */
 export interface Camera {
@@ -46,7 +46,7 @@ function fittedCamera(bounds: Bounds, viewport: Viewport, maxZoom: number, margi
 
 /** The camera that shows every projected point with the sheet margin, centred. */
 export function fitCamera(bounds: Bounds, viewport: Viewport): Camera {
-  return fittedCamera(bounds, viewport, Infinity, FIT_MARGIN)
+  return fittedCamera(bounds, viewport, Number.POSITIVE_INFINITY, FIT_MARGIN)
 }
 
 function bodyPoints(scene: ProjectedScene, wanted: ReadonlySet<string>): Point[] {
@@ -63,11 +63,7 @@ function bodyPoints(scene: ProjectedScene, wanted: ReadonlySet<string>): Point[]
   ]
 }
 
-function fitPoints(
-  points: readonly Point[],
-  viewport: Viewport,
-  maxZoom: number,
-): Camera | undefined {
+function fitPoints(points: readonly Point[], viewport: Viewport, maxZoom: number): Camera | undefined {
   if (points.length === 0) return undefined
   const margin = Math.min(CONTEXT_MARGIN, viewport.width / 4, viewport.height / 4)
   return fittedCamera(boundsOf(points), viewport, maxZoom, margin)
@@ -89,17 +85,23 @@ export function fitArchitecture(
     wanted.add(route.target)
   }
   const parentOf = parentOfElements(world.elements)
-  const bodies = new Set(world.elements
-    .filter(element => {
-      if (element.group !== undefined && wanted.has(element.group)) return true
-      return ancestorIds(element.representationId, parentOf).some(id => wanted.has(id))
-    })
-    .map(element => element.representationId))
-  return fitPoints([
-    ...placementZones.flatMap(item => item.polygon),
-    ...bodyPoints(scene, bodies),
-    ...routes.flatMap(item => [...item.points, ...item.lifts.flatMap(lift => [lift.from, lift.to])]),
-  ], viewport, FOCUS_ZOOM_MAX)
+  const bodies = new Set(
+    world.elements
+      .filter(element => {
+        if (element.group !== undefined && wanted.has(element.group)) return true
+        return ancestorIds(element.representationId, parentOf).some(id => wanted.has(id))
+      })
+      .map(element => element.representationId),
+  )
+  return fitPoints(
+    [
+      ...placementZones.flatMap(item => item.polygon),
+      ...bodyPoints(scene, bodies),
+      ...routes.flatMap(item => [...item.points, ...item.lifts.flatMap(lift => [lift.from, lift.to])]),
+    ],
+    viewport,
+    FOCUS_ZOOM_MAX,
+  )
 }
 
 /** Fits identified bodies and the highlighted routes leaving them; missing ids do not affect the camera. */
@@ -110,12 +112,14 @@ export function fitHighlights(
   maxZoom: number,
 ): Camera | undefined {
   const wanted = new Set(ids)
-  return fitPoints([
-    ...bodyPoints(scene, wanted),
-    ...scene.routes
-      .filter(item => wanted.has(item.route.source))
-      .flatMap(item => item.points),
-  ], viewport, maxZoom)
+  return fitPoints(
+    [
+      ...bodyPoints(scene, wanted),
+      ...scene.routes.filter(item => wanted.has(item.route.source)).flatMap(item => item.points),
+    ],
+    viewport,
+    maxZoom,
+  )
 }
 
 /** Zoom stays between half the fitted view and the closest zoom. */
@@ -172,9 +176,12 @@ export function pan(camera: Camera, dx: number, dy: number): Camera {
 }
 
 /** Two fingers on a trackpad, or the wheel, pan; a pinch (which arrives as ctrl+wheel) and cmd or ctrl with the wheel zoom. */
-export function wheelAction(
-  event: { deltaX: number; deltaY: number; ctrlKey: boolean; metaKey: boolean },
-): { kind: 'pan'; dx: number; dy: number } | { kind: 'zoom'; factor: number } {
+export function wheelAction(event: {
+  deltaX: number
+  deltaY: number
+  ctrlKey: boolean
+  metaKey: boolean
+}): { kind: 'pan'; dx: number; dy: number } | { kind: 'zoom'; factor: number } {
   if (event.ctrlKey || event.metaKey) {
     return { kind: 'zoom', factor: Math.exp(-event.deltaY * (event.ctrlKey ? PINCH_RATE : WHEEL_RATE)) }
   }

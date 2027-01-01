@@ -11,22 +11,32 @@ export interface PublishedScanner {
 
 export function supports(values: string[] | undefined, current: string): boolean {
   if (!values) return true
-  return !values.includes(`!${current}`)
-    && (values.includes(current) || values.includes('any') || values.every(value => value.startsWith('!')))
+  return (
+    !values.includes(`!${current}`) &&
+    (values.includes(current) || values.includes('any') || values.every(value => value.startsWith('!')))
+  )
 }
 
 /**
  * The stable releases of a package, newest first. One registry read returns one release, so each further release is
  * read only when the caller reaches it: a caller that stops at the newest release costs one read.
  */
-async function* stableReleases(name: string, registry?: string, signal?: AbortSignal): AsyncGenerator<PublishedScanner> {
+async function* stableReleases(
+  name: string,
+  registry?: string,
+  signal?: AbortSignal,
+): AsyncGenerator<PublishedScanner> {
   const latest = await readPublishedRelease<PublishedScanner>(name, { registry, signal })
   if (!latest) return
-  const newestFirst = latest.versions.filter(version => Bun.semver.satisfies(version, '*'))
+  const newestFirst = latest.versions
+    .filter(version => Bun.semver.satisfies(version, '*'))
     .sort((a, b) => Bun.semver.order(b, a))
   for (const version of newestFirst) {
     // The first read already returned the registry's latest release, which is usually the newest stable one.
-    const release = version === latest.version ? latest : await readPublishedRelease<PublishedScanner>(name, { version, registry, signal })
+    const release =
+      version === latest.version
+        ? latest
+        : await readPublishedRelease<PublishedScanner>(name, { version, registry, signal })
     if (release) yield release
   }
 }
@@ -53,9 +63,15 @@ export async function selectPublishedScanner(
     if (!required || Bun.semver.satisfies(host.groma, required)) return release
     newestRequirement ??= required
   }
-  if (!published) throw new Error(`${name}: no published stable scanner release. Ask the plugin author to publish one, then retry.`)
-  if (!supportsComputer) throw new Error(`${name}: no published release supports ${host.os}/${host.cpu}. Ask the plugin author for a build for this computer.`)
-  throw new Error(`${name}: requires Groma scanner host ${newestRequirement}; this computer has ${host.groma}. Update DevKit, then retry.`)
+  if (!published)
+    throw new Error(`${name}: no published stable scanner release. Ask the plugin author to publish one, then retry.`)
+  if (!supportsComputer)
+    throw new Error(
+      `${name}: no published release supports ${host.os}/${host.cpu}. Ask the plugin author for a build for this computer.`,
+    )
+  throw new Error(
+    `${name}: requires Groma scanner host ${newestRequirement}; this computer has ${host.groma}. Update DevKit, then retry.`,
+  )
 }
 
 export async function publishedScannerSource(name: string, registry?: string, signal?: AbortSignal): Promise<string> {

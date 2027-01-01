@@ -30,7 +30,9 @@ export interface Endpoint {
   roof?: number
 }
 
-export type RouteRequest = Pick<AnnotatedRelationship, 'id' | 'source' | 'target' | 'description' | 'origin'> & { relationshipIds?: string[] }
+export type RouteRequest = Pick<AnnotatedRelationship, 'id' | 'source' | 'target' | 'description' | 'origin'> & {
+  relationshipIds?: string[]
+}
 export type FlatRoute = Omit<Route, 'points'> & { points: Point[] }
 
 /** Plane units within which two coordinates count as the same. */
@@ -63,8 +65,8 @@ export function inside(point: Point, polygon: readonly Point[]): boolean {
   for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index++) {
     const a = polygon[index]!
     const b = polygon[previous]!
-    if ((a.y > point.y) !== (b.y > point.y)
-      && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) contained = !contained
+    if (a.y > point.y !== b.y > point.y && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x)
+      contained = !contained
   }
   return contained
 }

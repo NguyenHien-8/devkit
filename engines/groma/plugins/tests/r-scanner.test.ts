@@ -36,20 +36,30 @@ test.concurrent('R scans only selected source and outlines direct top-level func
     const files = await scannerFiles(root, manifest.groma.scanner)
     const observation = (await scanner.scan(root, {}, files))!
     expect(observation.files.map(file => file.file)).toEqual(['R/functions.R', 'tools/helpers.r'])
-    expect(observation.files[0]!.symbols.map(symbol => symbol.name).sort()).toEqual(['%join%', 'increment', 'ship'])
-    const ownership = observation.files.map(file => [file.file,
-      observation.roots.find(candidate => candidate.id === file.roots[0])?.name])
-    expect(ownership).toEqual([['R/functions.R', 'orders'], ['tools/helpers.r', 'orderTools']])
+    expect(observation.files[0].symbols.map(symbol => symbol.name).sort()).toEqual(['%join%', 'increment', 'ship'])
+    const ownership = observation.files.map(file => [
+      file.file,
+      observation.roots.find(candidate => candidate.id === file.roots[0])?.name,
+    ])
+    expect(ownership).toEqual([
+      ['R/functions.R', 'orders'],
+      ['tools/helpers.r', 'orderTools'],
+    ])
     expect(observation.roots.find(candidate => candidate.name === 'orderTools')?.parent).toBe('.')
     expect(await scanner.listSourceFiles!(root, {}, files)).toEqual(['R/functions.R', 'tools/helpers.r'])
 
     const outline = await scanner.readCodeStructure!(root, [{ file: 'R/functions.R', symbols: ['ship'] }])
-    expect(outline[0]!.declarations.map(declaration => declaration.name).sort()).toEqual(['%join%', 'increment', 'ship'])
-    expect(outline[0]!.declarations.find(declaration => declaration.entry))
-      .toMatchObject({ kind: 'function', name: 'ship', line: 3 })
+    expect(outline[0].declarations.map(declaration => declaration.name).sort()).toEqual(['%join%', 'increment', 'ship'])
+    expect(outline[0].declarations.find(declaration => declaration.entry)).toMatchObject({
+      kind: 'function',
+      name: 'ship',
+      line: 3,
+    })
     await expect(scanner.scan(root, {}, [...files, 'tests/broken.R'])).rejects.toThrow('tests/broken.R')
     expect((await discoverScanners(root)).recommendations.some(candidate => candidate.id === 'r')).toBeTrue()
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a built R package scans offline without R, installed project dependencies or source execution', async () => {
@@ -63,7 +73,9 @@ test.concurrent('a built R package scans offline without R, installed project de
     await cp(fixture, path.join(root, 'functions.R'))
     const before = await readFile(path.join(root, 'functions.R'), 'utf8')
     const runner = path.join(temporary, 'scan.mjs')
-    await writeFile(runner, `
+    await writeFile(
+      runner,
+      `
       globalThis.fetch = () => { throw new Error('Scanning used the network') };
       const scanner = (await import(${JSON.stringify(pathToFileURL(path.join(artifact, 'src/index.js')).href)})).default;
       const root = ${JSON.stringify(root)};
@@ -72,17 +84,24 @@ test.concurrent('a built R package scans offline without R, installed project de
       const second = await scanner.scan(root, {}, ['functions.R']);
       if (JSON.stringify(first) !== JSON.stringify(second)) throw new Error('Repeated scan differs');
       console.log(JSON.stringify(first));
-    `)
+    `,
+    )
     const child = Bun.spawn([process.execPath, runner], {
-      cwd: temporary, stdout: 'pipe', stderr: 'pipe',
+      cwd: temporary,
+      stdout: 'pipe',
+      stderr: 'pipe',
       env: { PATH: '', HOME: emptyHome, USERPROFILE: emptyHome, SystemRoot: process.env.SystemRoot ?? '' },
     })
     const [output, error, code] = await Promise.all([
-      new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
     ])
     expect(code, error).toBe(0)
     const observation: ScanObservation = JSON.parse(output)
-    expect(observation.files[0]!.symbols.some(symbol => symbol.name === 'ship')).toBeTrue()
+    expect(observation.files[0].symbols.some(symbol => symbol.name === 'ship')).toBeTrue()
     expect(await readFile(path.join(root, 'functions.R'), 'utf8')).toBe(before)
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })

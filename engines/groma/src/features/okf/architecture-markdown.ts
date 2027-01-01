@@ -1,15 +1,10 @@
-import { architectureRootOf } from '../../infrastructure/architecture-location.ts'
 import path from 'node:path'
-
 import { createMarkdownParser } from 'comark'
 import frontmatter from 'comark/plugins/frontmatter'
 import taskList from 'comark/plugins/task-list'
+import { architectureRootOf } from '../../infrastructure/architecture-location.ts'
 
-import type {
-  ArchitectureDocument,
-  MarkdownElement,
-  MarkdownNode,
-} from '../model/types.ts'
+import type { ArchitectureDocument, MarkdownElement, MarkdownNode } from '../model/types.ts'
 
 /**
  * Parses OKF architecture Markdown as standard CommonMark + GFM tables and task lists,
@@ -23,7 +18,10 @@ export const parseArchitectureMarkdown = createMarkdownParser({
 
 /** Normalizes Windows backslashes and leading `./` on repository-relative CLI or API file paths. */
 export function normalizeRepositoryPath(value: string): string {
-  const posix = value.trim().replaceAll('\\', '/').replace(/^(?:\.\/)+/, '')
+  const posix = value
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/^(?:\.\/)+/, '')
   return posix === '' ? value.trim() : path.posix.normalize(posix)
 }
 
@@ -56,16 +54,9 @@ export function leadingSectionSource(body: string): string {
   return (firstSection === -1 ? lines : lines.slice(0, firstSection)).join('\n').trim()
 }
 
-export function elementOverview(
-  document: ArchitectureDocument,
-  invalid: InvalidMarkdown,
-): string {
+export function elementOverview(document: ArchitectureDocument, invalid: InvalidMarkdown): string {
   if (collectNodes(document.nodes, 'h1').length > 0) {
-    invalid(
-      'INVALID_ELEMENT',
-      document.sourceFilename,
-      'body must not duplicate title with a level-one heading',
-    )
+    invalid('INVALID_ELEMENT', document.sourceFilename, 'body must not duplicate title with a level-one heading')
   }
   return leadingSectionSource(document.body)
 }
@@ -91,11 +82,7 @@ export function relationshipTargetFilename(sourceFilename: string, href: unknown
   } catch {
     return null
   }
-  if (
-    decodedHref.length === 0
-    || decodedHref.startsWith('//')
-    || /^[a-z][a-z\d+.-]*:/i.test(decodedHref)
-  ) return null
+  if (decodedHref.length === 0 || decodedHref.startsWith('//') || /^[a-z][a-z\d+.-]*:/i.test(decodedHref)) return null
   const base = decodedHref.startsWith('/') ? architectureRootOf(sourceFilename) : path.posix.dirname(sourceFilename)
   return path.posix.join(base, decodedHref)
 }
@@ -120,7 +107,8 @@ export function sectionOfEachLine(lines: readonly string[]): (string | undefined
     if (marker) {
       const delimiter = marker[1]!
       if (fence === undefined) fence = delimiter
-      else if (delimiter[0] === fence[0] && delimiter.length >= fence.length && marker[2]!.trim() === '') fence = undefined
+      else if (delimiter[0] === fence[0] && delimiter.length >= fence.length && marker[2]!.trim() === '')
+        fence = undefined
     } else if (fence === undefined && line.startsWith('## ')) {
       section = line.trimEnd()
     }
@@ -130,13 +118,21 @@ export function sectionOfEachLine(lines: readonly string[]): (string | undefined
 
 /** The relative link target that leads from one document to another, escaped for a Markdown link. */
 export function markdownHref(fromFilename: string, toFilename: string): string {
-  return path.posix.relative(path.posix.dirname(fromFilename), toFilename)
-    .split('/').map(encodeURIComponent).join('/').replaceAll('(', '%28').replaceAll(')', '%29')
+  return path.posix
+    .relative(path.posix.dirname(fromFilename), toFilename)
+    .split('/')
+    .map(encodeURIComponent)
+    .join('/')
+    .replaceAll('(', '%28')
+    .replaceAll(')', '%29')
 }
 
 /** Remove only headings recognized by the OKF reader, preserving fenced examples. */
 export function withoutSections(source: string, headings: ReadonlySet<string>): string {
   const lines = source.replaceAll('\r\n', '\n').split('\n')
   const sections = sectionOfEachLine(lines)
-  return lines.filter((_, index) => !headings.has(sections[index] ?? '')).join('\n').trimEnd() + '\n'
+  return `${lines
+    .filter((_, index) => !headings.has(sections[index] ?? ''))
+    .join('\n')
+    .trimEnd()}\n`
 }

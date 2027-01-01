@@ -1,18 +1,30 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-
+import assert from 'node:assert/strict'
+import { CONTAINER_FONT, labelBand } from '../../src/features/visualization/layout/measure.ts'
 import type { Building, Route, SheetScene } from '../../src/features/visualization/layout/types.ts'
-import { MORPH_DURATION_MS, MORPH_FASTEST_MS, tweenSheet } from '../../src/features/visualization/web/iso/view-motion/morph.ts'
-import { createMapMotion, presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
+import {
+  MORPH_DURATION_MS,
+  MORPH_FASTEST_MS,
+  tweenSheet,
+} from '../../src/features/visualization/web/iso/view-motion/morph.ts'
 import { NESTED_POSE } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
-import { labelBand, CONTAINER_FONT } from '../../src/features/visualization/layout/measure.ts'
+import { createMapMotion, presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 import { box, uses, worldOf } from '../../tests/support/helpers.ts'
 
 function building(id: string, gx: number, gy: number, heightUnits = 2): Building {
   return {
-    representationId: `observed:${id}`, id, title: id, origin: 'observed', kind: 'component', external: false, surface: 'observed:container',
-    rect: { gx, gy, w: 4, d: 4 }, heightUnits, shape: { kind: 'block' },
-    floors: [{ files: [`src/${id}.ts`], facadeFileType: 'ts', heightUnits, footprint: { w: 3, d: 3 } }], lines: [id],
+    representationId: `observed:${id}`,
+    id,
+    title: id,
+    origin: 'observed',
+    kind: 'component',
+    external: false,
+    surface: 'observed:container',
+    rect: { gx, gy, w: 4, d: 4 },
+    heightUnits,
+    shape: { kind: 'block' },
+    floors: [{ files: [`src/${id}.ts`], facadeFileType: 'ts', heightUnits, footprint: { w: 3, d: 3 } }],
+    lines: [id],
   }
 }
 
@@ -23,43 +35,96 @@ function route(id: string, source: string, target: string, points: Route['points
 function sheetOf(buildings: Building[], routes: Route[] = [], width = 40): SheetScene {
   return {
     sheet: { gx: 0, gy: 0, w: width, d: 30 },
-    islands: [{ key: 'island:system', kind: 'system', name: 'System', element: null, rect: { gx: 2, gy: 2, w: width - 4, d: 26 } }],
+    islands: [
+      {
+        key: 'island:system',
+        kind: 'system',
+        name: 'System',
+        element: null,
+        rect: { gx: 2, gy: 2, w: width - 4, d: 26 },
+      },
+    ],
     zones: [],
-    slabs: [{ representationId: 'observed:container', id: 'container', title: 'Container', origin: 'observed', island: 'island:system', rect: { gx: 4, gy: 4, w: width - 8, d: 22 } }],
+    slabs: [
+      {
+        representationId: 'observed:container',
+        id: 'container',
+        title: 'Container',
+        origin: 'observed',
+        island: 'island:system',
+        rect: { gx: 4, gy: 4, w: width - 8, d: 22 },
+      },
+    ],
     buildings,
     routes,
   }
 }
 
-const before = sheetOf([building('a', 6, 6), building('gone', 20, 6)], [route('a-gone', 'a', 'gone', [{ gx: 10, gy: 8 }, { gx: 20, gy: 8 }])])
-const after = sheetOf([building('a', 12, 6, 4), building('b', 24, 6)], [route('a-b', 'a', 'b', [{ gx: 16, gy: 8 }, { gx: 20, gy: 8 }, { gx: 20, gy: 12 }, { gx: 24, gy: 12 }])], 60)
+const before = sheetOf(
+  [building('a', 6, 6), building('gone', 20, 6)],
+  [
+    route('a-gone', 'a', 'gone', [
+      { gx: 10, gy: 8 },
+      { gx: 20, gy: 8 },
+    ]),
+  ],
+)
+const after = sheetOf(
+  [building('a', 12, 6, 4), building('b', 24, 6)],
+  [
+    route('a-b', 'a', 'b', [
+      { gx: 16, gy: 8 },
+      { gx: 20, gy: 8 },
+      { gx: 20, gy: 12 },
+      { gx: 24, gy: 12 },
+    ]),
+  ],
+  60,
+)
 
 test.concurrent('a placement of a real world survives a tween into itself, from nothing, and into another world', () => {
   const unit = { x: 0, y: 0, width: 1, height: 1 }
   const small = worldOf([
     box('system', 'system', unit, { children: ['observed:container'] }),
     box('container', 'container', unit, { parent: 'observed:system', children: ['observed:part'] }),
-    box('part', 'component', unit, { parent: 'observed:container', code: [{ scanner: 'fixture', file: 'src/part.ts' }] }),
+    box('part', 'component', unit, {
+      parent: 'observed:container',
+      code: [{ scanner: 'fixture', file: 'src/part.ts' }],
+    }),
   ])
-  const grown = worldOf([
-    box('system', 'system', unit, { children: ['observed:container'] }),
-    box('container', 'container', unit, { parent: 'observed:system', children: ['observed:part', 'observed:other'] }),
-    box('part', 'component', unit, { parent: 'observed:container', code: [{ scanner: 'fixture', file: 'src/part.ts' }] }),
-    box('other', 'component', unit, { parent: 'observed:container', code: [{ scanner: 'fixture', file: 'src/other.ts' }] }),
-    box('ext', 'system', unit, { external: true }),
-    box('person', 'actor', unit),
-  ], [uses('call', 'part', 'other'), uses('ask', 'person', 'part'), uses('send', 'other', 'ext')])
+  const grown = worldOf(
+    [
+      box('system', 'system', unit, { children: ['observed:container'] }),
+      box('container', 'container', unit, { parent: 'observed:system', children: ['observed:part', 'observed:other'] }),
+      box('part', 'component', unit, {
+        parent: 'observed:container',
+        code: [{ scanner: 'fixture', file: 'src/part.ts' }],
+      }),
+      box('other', 'component', unit, {
+        parent: 'observed:container',
+        code: [{ scanner: 'fixture', file: 'src/other.ts' }],
+      }),
+      box('ext', 'system', unit, { external: true }),
+      box('person', 'actor', unit),
+    ],
+    [uses('call', 'part', 'other'), uses('ask', 'person', 'part'), uses('send', 'other', 'ext')],
+  )
   assert.deepEqual(tweenSheet(small.sheet, structuredClone(small.sheet), 0.5), small.sheet)
   const middle = tweenSheet(small.sheet, grown.sheet, 0.5)
   assert.equal(middle.buildings.length, 4)
   assert.equal(middle.routes.length, 3)
-  assert.ok(middle.slabs[0]!.rect.d > small.sheet.slabs[0]!.rect.d && middle.slabs[0]!.rect.d < grown.sheet.slabs[0]!.rect.d)
+  assert.ok(
+    middle.slabs[0].rect.d > small.sheet.slabs[0].rect.d && middle.slabs[0].rect.d < grown.sheet.slabs[0].rect.d,
+  )
   // Surfaces growing out of nothing keep their label band, and every shape stays finite while tiny.
   const first = tweenSheet(worldOf([]).sheet, grown.sheet, 0.02)
-  assert.ok(first.slabs[0]!.rect.d > labelBand(CONTAINER_FONT))
+  assert.ok(first.slabs[0].rect.d > labelBand(CONTAINER_FONT))
   assert.deepEqual(first.sheet, grown.sheet.sheet)
   const finite: number[] = []
-  JSON.stringify(presentScene(first, undefined, NESTED_POSE), (_key, value) => { if (typeof value === 'number' && !Number.isFinite(value)) finite.push(value); return value })
+  JSON.stringify(presentScene(first, undefined, NESTED_POSE), (_key, value) => {
+    if (typeof value === 'number' && !Number.isFinite(value)) finite.push(value)
+    return value
+  })
   assert.deepEqual(finite, [])
 })
 

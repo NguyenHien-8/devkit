@@ -7,7 +7,7 @@ import type { HistoryState } from '../navigation-history.ts'
 import { browsedFlow } from '../navigation-lit.ts'
 import type { SearchState } from '../navigation-search.ts'
 import { detailsTabs, shownFlow } from '../navigation-selection.ts'
-import { bold, lineWidth, quietText, type Line } from './text.ts'
+import { bold, type Line, lineWidth, quietText } from './text.ts'
 
 /** The last row of the screen: the keys that do something now. */
 
@@ -30,7 +30,13 @@ export function keysLine(theme: ViewerTheme, world: TerminalViewModel, state: Vi
 
 function hintsFor(world: TerminalViewModel, state: ViewerState): readonly Hint[] {
   if (state.history !== undefined) return historyHints(state.history)
-  if (state.overlay !== undefined) return state.overlay.shows === 'keys' ? [['↑↓', 'scroll'], ['?/esc', 'close']] : [['↑↓', 'scroll'], ['p/esc', 'close'], KEYS]
+  if (state.overlay !== undefined)
+    return state.overlay.shows === 'keys'
+      ? [
+          ['↑↓', 'scroll'],
+          ['?/esc', 'close'],
+        ]
+      : [['↑↓', 'scroll'], ['p/esc', 'close'], KEYS]
   if (state.work !== undefined) return workHints(state)
   if (state.sourceView !== undefined || state.diffView !== undefined || state.taskRecord !== undefined) return READING
   return flowHints(world, state) ?? paneHints(world, state)
@@ -45,14 +51,16 @@ function historyHints({ revisions, cursor, unsupported }: HistoryState): readonl
 
 function workHints({ focus }: ViewerState): readonly Hint[] {
   if (focus === 'details') return READING
-  if (focus === 'hierarchy') return [['↑↓', 'select'], ['enter', 'open/fold'], ['space', 'show/hide'], ['d', 'details'], TO_MAP, KEYS]
+  if (focus === 'hierarchy')
+    return [['↑↓', 'select'], ['enter', 'open/fold'], ['space', 'show/hide'], ['d', 'details'], TO_MAP, KEYS]
   return [['arrows', 'select'], ZOOM, ['t', 'tasks'], ['d', 'details'], ['esc', 'close tasks'], KEYS]
 }
 
 function flowHints(world: TerminalViewModel, state: ViewerState): readonly Hint[] | undefined {
   if (browsedFlow(world, state) !== undefined) return [['↑↓', 'browse'], ['space/enter', 'toggle flow'], TO_MAP, KEYS]
   if (shownFlow(world, state) === undefined || state.focus === 'hierarchy') return undefined
-  if (state.focus === 'architecture') return [['s', 'step'], ['d', 'details'], ['esc', 'clear'], ['arrows', 'select'], ZOOM, KEYS, QUIT]
+  if (state.focus === 'architecture')
+    return [['s', 'step'], ['d', 'details'], ['esc', 'clear'], ['arrows', 'select'], ZOOM, KEYS, QUIT]
   return state.flowReading
     ? [['↑↓', 'step'], ['enter', 'inspect to'], ['←', 'inspect from'], ['x', 'clear'], TO_MAP]
     : [['esc', 'back to flow'], ['s', 'step'], ['x', 'clear'], ['tab', 'tabs'], KEYS]
@@ -64,22 +72,33 @@ function paneHints(world: TerminalViewModel, state: ViewerState): readonly Hint[
 }
 
 /** The keys of the map in the order of their use, because a narrow terminal has no room for the last ones. */
-function mapHints({ revision, work, project, pluginSettings }: TerminalViewModel, { currentId }: ViewerState): readonly Hint[] {
+function mapHints(
+  { revision, work, project, pluginSettings }: TerminalViewModel,
+  { currentId }: ViewerState,
+): readonly Hint[] {
   const hints: readonly (Hint | false)[] = [
     currentId === undefined && revision !== undefined && ['esc', 'leave revision'],
-    ['arrows', 'select'], ['enter', 'open'], ZOOM, ['/', 'search'], ['d', 'details'], HIERARCHY,
+    ['arrows', 'select'],
+    ['enter', 'open'],
+    ZOOM,
+    ['/', 'search'],
+    ['d', 'details'],
+    HIERARCHY,
     work !== undefined && work.items.length > 0 && ['w', 'tasks'],
     currentId !== undefined && ['esc', 'deselect'],
-    ['drag or wheel', 'move'], ['h', 'revisions'],
+    ['drag or wheel', 'move'],
+    ['h', 'revisions'],
     project !== undefined && ['p', 'project'],
     pluginSettings !== undefined && ['S', 'scanners'],
-    KEYS, QUIT,
+    KEYS,
+    QUIT,
   ]
   return hints.filter(hint => hint !== false)
 }
 
 function detailsHints(world: TerminalViewModel, state: ViewerState): readonly Hint[] {
-  if (state.detailsTab === 'tasks') return [['↑↓', 'select'], ['enter', 'open/fold'], ['tab', 'tabs'], HIERARCHY, TO_MAP, KEYS]
+  if (state.detailsTab === 'tasks')
+    return [['↑↓', 'select'], ['enter', 'open/fold'], ['tab', 'tabs'], HIERARCHY, TO_MAP, KEYS]
   const tabs: readonly Hint[] = detailsTabs(world, state.currentId).length < 2 ? [] : [['tab', 'tabs']]
   return [['↑↓', 'select/scroll'], ['enter', 'follow'], ...tabs, HIERARCHY, TO_MAP, KEYS]
 }
@@ -97,7 +116,10 @@ function hintLine(theme: ViewerTheme, hints: readonly Hint[], width: number): Li
     room -= widthOf(hint)
     return true
   })
-  return shown.flatMap(([key, meaning], index) => [bold(theme, `${index === 0 ? '' : GAP}${key}`), quietText(theme, ` ${meaning}`)])
+  return shown.flatMap(([key, meaning], index) => [
+    bold(theme, `${index === 0 ? '' : GAP}${key}`),
+    quietText(theme, ` ${meaning}`),
+  ])
 }
 
 /** The query, the match that is chosen, and the keys. They stay whole, so a long name of a match is cut. */

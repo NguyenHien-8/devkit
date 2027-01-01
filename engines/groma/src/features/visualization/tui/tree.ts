@@ -80,10 +80,12 @@ function rows<Element extends AnnotatedElement>(
   }
 
   function push(element: Element, depth: number): void {
-    const children = sorted(element.children.flatMap(id => {
-      const child = byId.get(id)
-      return child === undefined ? [] : [child]
-    }))
+    const children = sorted(
+      element.children.flatMap(id => {
+        const child = byId.get(id)
+        return child === undefined ? [] : [child]
+      }),
+    )
     const expanded = expandedFor(element)
     rows.push({
       id: element.representationId,

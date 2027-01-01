@@ -1,15 +1,14 @@
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-
-import { currentBlockStyleLabel, cursorPosition, insertSnippetSpec, runSpec } from './commands.ts'
 import { buildMarkdownExtensions, ensureDomEnvironment } from './codemirror-setup.ts'
+import { currentBlockStyleLabel, cursorPosition, insertSnippetSpec, runSpec } from './commands.ts'
 import {
-  markdownEnvironment,
-  readSavedEditorMode,
-  saveEditorMode,
   type KeyValueStorage,
   type MarkdownEditorMode,
   type MarkdownRecordTarget,
+  markdownEnvironment,
+  readSavedEditorMode,
+  saveEditorMode,
 } from './context.ts'
 import { renderMarkdownHtml } from './render-markdown.ts'
 import { createEditorToolbar } from './toolbar.ts'
@@ -80,7 +79,9 @@ function createHoverCard(onInspect: (record: MarkdownRecordTarget) => void): {
   }
   const scheduleHide = (): void => {
     clearTimer()
-    hideTimer = setTimeout(() => { card.hidden = true }, 240)
+    hideTimer = setTimeout(() => {
+      card.hidden = true
+    }, 240)
   }
   card.addEventListener('mouseenter', clearTimer)
   card.addEventListener('mouseleave', scheduleHide)
@@ -167,9 +168,10 @@ export function createMarkdownEditorField(options: MarkdownEditorFieldOptions): 
   const attachNote = document.createElement('button')
   attachNote.type = 'button'
   attachNote.className = 'md-footer-attach'
-  const defaultFooterNote = (): string => markdownEnvironment().uploadAsset
-    ? 'Attach images or PDFs by dragging, pasting, or clicking here'
-    : 'Markdown formatting enabled'
+  const defaultFooterNote = (): string =>
+    markdownEnvironment().uploadAsset
+      ? 'Attach images or PDFs by dragging, pasting, or clicking here'
+      : 'Markdown formatting enabled'
   attachNote.textContent = defaultFooterNote()
   attachNote.addEventListener('click', () => {
     if (markdownEnvironment().uploadAsset) fileInput.click()
@@ -251,7 +253,9 @@ export function createMarkdownEditorField(options: MarkdownEditorFieldOptions): 
           cursorReadout.textContent = `Ln ${pos.line}, Col ${pos.col}`
         },
         onOpenLinkPopover: () => toolbar.openLinkPopover(),
-        onUploadFiles: files => { void uploadFiles(files) },
+        onUploadFiles: files => {
+          void uploadFiles(files)
+        },
         onRecordHover(info) {
           if (info) hover.show(info.record, info.anchorRect)
         },

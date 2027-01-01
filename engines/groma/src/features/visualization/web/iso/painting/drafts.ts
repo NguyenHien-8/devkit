@@ -1,9 +1,9 @@
 import { isPlanned } from '../../../../drafts/marks.ts'
+import type { Point } from '../../../../model/types.ts'
+import type { Palette } from '../../../../settings/themes/definition.ts'
 import { buildingFont, iconAbove, roofBlock, textPadding } from '../../../layout/measure.ts'
 import type { Drafted } from '../../../layout/types.ts'
-import type { Palette } from '../../../../settings/themes/definition.ts'
-import type { Point } from '../../../../model/types.ts'
-import { planeMatrix, type Face, type ProjectedBuilding, type ProjectionView } from '../projection/project.ts'
+import { type Face, type ProjectedBuilding, type ProjectionView, planeMatrix } from '../projection/project.ts'
 import { paintTint } from './scale.ts'
 import { node, pointsAttribute, round, type SvgNode } from './svg.ts'
 
@@ -64,8 +64,12 @@ function roofOf({ floors }: ProjectedBuilding): Point[] {
 
 /** The line around a body on screen. Every body is convex there, so it is the convex hull of all its corners. */
 function outlineOf({ floors }: ProjectedBuilding): Point[] {
-  const corners = floors.flat().flatMap(face => face.points).sort((one, other) => one.x - other.x || one.y - other.y)
-  const isLeftTurn = (a: Point, b: Point, c: Point): boolean => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0
+  const corners = floors
+    .flat()
+    .flatMap(face => face.points)
+    .sort((one, other) => one.x - other.x || one.y - other.y)
+  const isLeftTurn = (a: Point, b: Point, c: Point): boolean =>
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0
   const half = (ordered: readonly Point[]): Point[] => {
     const chain: Point[] = []
     for (const point of ordered) {
@@ -83,7 +87,7 @@ function innerEdges(walls: readonly Face[]): Point[][] {
   const isShared = ({ x, y }: Point): boolean => other!.points.some(point => point.x === x && point.y === y)
   return [
     ...walls.map(wall => upperEdgeOf(wall.points)),
-    ...one === undefined || other === undefined ? [] : [one.points.filter(isShared)],
+    ...(one === undefined || other === undefined ? [] : [one.points.filter(isShared)]),
   ]
 }
 
@@ -101,19 +105,32 @@ function lowestPart(roof: readonly Point[], share: number): Point[] {
 
 function foundation({ building, ...projected }: ProjectedBuilding, walls: readonly Face[]): SvgNode[] {
   if (walls.length === 0) {
-    return [node('path', { d: lines([lowestPart(roofOf({ building, ...projected }), FOUNDATION_FROM_ABOVE)]) }, 'face foundation top')]
+    return [
+      node(
+        'path',
+        { d: lines([lowestPart(roofOf({ building, ...projected }), FOUNDATION_FROM_ABOVE)]) },
+        'face foundation top',
+      ),
+    ]
   }
   const share = Math.min(1, FOUNDATION_HEIGHT / building.heightUnits)
   return walls.map(({ side, points }) => {
     const top = footOf(points).map((point, index) => between(point, points.at(-1 - index)!, share))
-    return node('polygon', { points: pointsAttribute([...footOf(points), ...top.reverse()]) }, `face foundation ${side}`)
+    return node(
+      'polygon',
+      { points: pointsAttribute([...footOf(points), ...top.reverse()]) },
+      `face foundation ${side}`,
+    )
   })
 }
 
 /** Two lines across a roof, from corner to corner. On a round one they run between the points where corners would be. */
 function crossOver(roof: readonly Point[]): Point[][] {
   const at = (share: number): Point => roof[Math.floor(roof.length * share)]!
-  return [[at(1 / 8), at(5 / 8)], [at(3 / 8), at(7 / 8)]]
+  return [
+    [at(1 / 8), at(5 / 8)],
+    [at(3 / 8), at(7 / 8)],
+  ]
 }
 
 /** A piece of roof that covers the cross under the name and its icon. As a roof it has the right color in every state. */
@@ -121,11 +138,18 @@ function namePlate({ building, text }: ProjectedBuilding, view: ProjectionView):
   const size = buildingFont(building)
   const padding = textPadding(size)
   const block = roofBlock(text.lines, size, building.icon !== undefined, iconAbove(building.shape))
-  return node('rect', {
-    transform: planeMatrix('ground', text.origin, view),
-    x: padding / 2, y: padding / 2, width: block.w - padding, height: block.d - padding,
-    style: 'stroke:none',
-  }, 'face top')
+  return node(
+    'rect',
+    {
+      transform: planeMatrix('ground', text.origin, view),
+      x: padding / 2,
+      y: padding / 2,
+      width: block.w - padding,
+      height: block.d - padding,
+      style: 'stroke:none',
+    },
+    'face top',
+  )
 }
 
 /** What a draft draws of a building besides its name: a hollow body, or the lines around a full one. */
@@ -141,7 +165,7 @@ export function draftLines(projected: ProjectedBuilding, view: ProjectionView): 
   const walls = wallsOf(projected)
   return [
     ...floors.flat().map(face => node('polygon', { points: pointsAttribute(face.points) }, 'hollow')),
-    ...building.draftMark === 'approved' ? foundation(projected, walls) : [],
+    ...(building.draftMark === 'approved' ? foundation(projected, walls) : []),
     node('path', { d: lines(innerEdges(walls)) }, 'edges'),
     outline,
   ]
@@ -154,8 +178,11 @@ export function stakes({ draftMark }: Drafted, surface: readonly Point[]): SvgNo
     const length = Math.hypot(to.x - from.x, to.y - from.y)
     return between(from, to, Math.min(Math.max(length * 0.1, 12), 44, length / 2) / length)
   }
-  const corners = surface.map((corner, index) =>
-    [towards(corner, surface.at(index - 1)!), corner, towards(corner, surface[(index + 1) % surface.length]!)])
+  const corners = surface.map((corner, index) => [
+    towards(corner, surface.at(index - 1)!),
+    corner,
+    towards(corner, surface[(index + 1) % surface.length]!),
+  ])
   return [node('path', { d: lines(corners) }, 'stakes')]
 }
 
@@ -167,19 +194,27 @@ const nearnessAt = (zoom: number): number => Math.min(1, Math.max(0.5, zoom * 1.
 export function draftCss(palette?: Palette, zoom = 1): string {
   const ink = palette?.ink ?? 'var(--ink)'
   const dashes = (on: number, off: number): string => {
-    const lengths = [on, off].map(size => palette === undefined
-      ? `calc(${size}px * var(--weight, 1) * ${NEARNESS_CSS})` : String(size * nearnessAt(zoom) / zoom))
+    const lengths = [on, off].map(size =>
+      palette === undefined
+        ? `calc(${size}px * var(--weight, 1) * ${NEARNESS_CSS})`
+        : String((size * nearnessAt(zoom)) / zoom),
+    )
     return `stroke-dasharray: ${lengths.join(' ')};`
   }
   // A cover inherits the width of its level.
-  const width = (share: number): string => palette === undefined
-    ? `stroke-width: calc(${share} * var(--stroke) * var(--emphasis, 1) * var(--weight, 1) * ${NEARNESS_CSS});` : ''
+  const width = (share: number): string =>
+    palette === undefined
+      ? `stroke-width: calc(${share} * var(--stroke) * var(--emphasis, 1) * var(--weight, 1) * ${NEARNESS_CSS});`
+      : ''
   // The browser takes the color of a line from this variable, so that selection and comparisons can still change it.
   const inked = palette === undefined ? '--tint-edge: var(--ink);' : `stroke: ${ink};`
   const wash = (share: number): string => `fill: ${ink}; fill-opacity: ${share};`
   // Between the lit faces of a full body its dashed line would get lost, so only that line is lit. A cover lights nothing.
-  const lit = palette === undefined ? `
-  #map .building:is([data-draft="changes"], [data-draft="goes"]):is(.selected, .touched, .lit) .face:not(.outline) { stroke: var(--tint-edge, var(--map-line)); }` : ''
+  const lit =
+    palette === undefined
+      ? `
+  #map .building:is([data-draft="changes"], [data-draft="goes"]):is(.selected, .touched, .lit) .face:not(.outline) { stroke: var(--tint-edge, var(--map-line)); }`
+      : ''
   // Selectors name [data-draft] to come before an authored color, which may be one that comparisons use too.
   return `
   #map .hollow { fill: ${palette?.paper ?? 'var(--paper)'}; fill-opacity: 0.72; stroke: none; }

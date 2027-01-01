@@ -57,9 +57,14 @@ export function listings(title: string, names: readonly string[], about: number)
   const counts = upToMost.filter(count => count === 1 || names.length >= count * 2)
   return counts.map(count => {
     const rows = Math.ceil(names.length / count)
-    const columns = Array.from({ length: count }, (_, column) => [...names.keys()].slice(column * rows, (column + 1) * rows))
+    const columns = Array.from({ length: count }, (_, column) =>
+      [...names.keys()].slice(column * rows, (column + 1) * rows),
+    )
       .filter(indexes => indexes.length > 0)
-      .map(indexes => ({ indexes, width: NAME_ROOM + Math.max(about, ...indexes.map(index => textWidth(names[index]!))) }))
+      .map(indexes => ({
+        indexes,
+        width: NAME_ROOM + Math.max(about, ...indexes.map(index => textWidth(names[index]!))),
+      }))
     const width = columns.reduce((sum, column) => sum + column.width + 1, 0)
     return { columns, width: Math.max(width, textWidth(title) + LIST_ROOM), height: 1 + rows * linesPerName(about) }
   })

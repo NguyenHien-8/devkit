@@ -24,7 +24,10 @@ for (const scenario of fixture.cases) {
     try {
       await cp(path.resolve(import.meta.dir, '../../test/fixtures/empty-project'), root, { recursive: true })
       for (const [file, source] of Object.entries(fixture.initial)) await writeFile(path.join(root, file), source)
-      await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'command-fixture', ...scenario.manifest }))
+      await writeFile(
+        path.join(root, 'package.json'),
+        JSON.stringify({ name: 'command-fixture', ...scenario.manifest }),
+      )
       if (scenario.independent) {
         for (const [file, source] of Object.entries(fixture.independent)) await writeFile(path.join(root, file), source)
       }
@@ -39,27 +42,38 @@ for (const scenario of fixture.cases) {
       for (const [file, source] of Object.entries(fixture.added)) await writeFile(path.join(root, file), source)
       const scan = (await scanTypeScriptSource(root, await typescriptFiles(root)))!
       const modules = scan.roots.filter(candidate => candidate.kind === 'module')
-      expect(modules.map(candidate => candidate.file).sort()).toEqual(scenario.independent ? ['main.ts', 'worker.ts'] : ['main.ts'])
+      expect(modules.map(candidate => candidate.file).sort()).toEqual(
+        scenario.independent ? ['main.ts', 'worker.ts'] : ['main.ts'],
+      )
       const mainRoot = modules.find(candidate => candidate.file === 'main.ts')!.id
       expect(scan.files.find(file => file.file === 'command.ts')!.roots).toEqual([mainRoot])
       expect((await reconcileScanObservations(root, [scan])).created).toBe(1)
       const updated = await loadAnnotatedArchitecture(root)
       const commands = updated.elements.filter(element => element.code.some(code => code.file === 'command.ts'))
       expect(commands).toHaveLength(1)
-      expect(commands[0]!.parent).toBe(entry.parent)
-      expect(updated.elements.filter(element => element.kind === 'container'))
-        .toEqual(curated.elements.filter(element => element.kind === 'container').map(container => ({
-          ...container, children: container.id === entry.parent
-            ? [...container.children, commands[0]!.id].sort() : container.children,
-        })))
+      expect(commands[0].parent).toBe(entry.parent)
+      expect(updated.elements.filter(element => element.kind === 'container')).toEqual(
+        curated.elements
+          .filter(element => element.kind === 'container')
+          .map(container => ({
+            ...container,
+            children:
+              container.id === entry.parent ? [...container.children, commands[0].id].sort() : container.children,
+          })),
+      )
       for (const previous of curated.elements.filter(element => element.kind === 'component')) {
         expect(updated.elements.find(element => element.id === previous.id)).toEqual(previous)
       }
 
       for (let pass = 0; pass < 2; pass++) {
-        expect((await reconcileScanObservations(root, [(await scanTypeScriptSource(root, await typescriptFiles(root)))!])).created).toBe(0)
+        expect(
+          (await reconcileScanObservations(root, [(await scanTypeScriptSource(root, await typescriptFiles(root)))!]))
+            .created,
+        ).toBe(0)
         expect(await loadAnnotatedArchitecture(root)).toEqual(updated)
       }
-    } finally { await rm(root, { recursive: true, force: true }) }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 }

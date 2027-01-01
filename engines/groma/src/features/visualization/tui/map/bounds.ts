@@ -16,7 +16,8 @@ export function around(rects: readonly Bounds[]): Bounds {
   const x = Math.min(...rects.map(rect => rect.x))
   const y = Math.min(...rects.map(rect => rect.y))
   return {
-    x, y,
+    x,
+    y,
     width: Math.max(...rects.map(rect => rect.x + rect.width)) - x,
     height: Math.max(...rects.map(rect => rect.y + rect.height)) - y,
   }

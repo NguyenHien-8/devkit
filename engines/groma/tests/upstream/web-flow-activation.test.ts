@@ -1,8 +1,14 @@
 import { expect, test } from 'bun:test'
 import path from 'node:path'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
+import {
+  flowFocus,
+  flowHighlight,
+  flowSelection,
+  retainFlows,
+  toggleFlowActivation,
+} from '../../src/features/relationships/web/flow/state.ts'
 import { withFixture } from '../../tests/support/helpers.ts'
-import { flowFocus, flowHighlight, flowSelection, retainFlows, toggleFlowActivation } from '../../src/features/relationships/web/flow/state.ts'
 
 test.concurrent('flows toggle independently and the last checked flow owns the reader', () => {
   const original = [{ id: 'first', step: 2 }]
@@ -20,7 +26,7 @@ test.concurrent('flows toggle independently and the last checked flow owns the r
 test.concurrent('step focus retains the complete Web path and omits unrelated collaborations', async () => {
   const world = await withFixture(path.resolve(import.meta.dir, '../../test/fixtures/flows'), loadAnnotatedArchitecture)
   const original = structuredClone(world)
-  const flow = world.flows[0]!
+  const flow = world.flows[0]
   const whole = flowHighlight([{ id: flow.id }], world)
   expect(whole.focusedRoute).toBeUndefined()
   expect(whole.routes.size).toBeGreaterThan(1)
@@ -29,8 +35,8 @@ test.concurrent('step focus retains the complete Web path and omits unrelated co
   for (let step = 0; step < flow.steps.length; step++) {
     const focused = flowHighlight([{ id: flow.id, step }], world)
     expect(focused.routes).toEqual(whole.routes)
-    expect(focused.focusedRoute).toBe(flow.steps[step]!.relationshipId)
-    expect(flowFocus([{ id: flow.id, step }], world)).toEqual([flow.steps[step]!.relationshipId])
+    expect(focused.focusedRoute).toBe(flow.steps[step].relationshipId)
+    expect(flowFocus([{ id: flow.id, step }], world)).toEqual([flow.steps[step].relationshipId])
   }
   expect(flowHighlight([], world)).toEqual({ routes: new Set(), focusedRoute: undefined })
   expect(world).toEqual(original)
@@ -38,10 +44,13 @@ test.concurrent('step focus retains the complete Web path and omits unrelated co
 
 test.concurrent('checked flows combine explicit paths and survive world updates without stale steps', async () => {
   const world = await withFixture(path.resolve(import.meta.dir, '../../test/fixtures/flows'), loadAnnotatedArchitecture)
-  const first = world.flows[0]!
+  const first = world.flows[0]
   const other = world.relationships.find(relationship => relationship.target === 'journal')!
   world.flows.push({ ...first, id: 'other', steps: [{ ...other, relationshipId: other.id, action: 'Record' }] })
-  const active = [{ id: first.id, step: 1 }, { id: 'other', step: 0 }]
+  const active = [
+    { id: first.id, step: 1 },
+    { id: 'other', step: 0 },
+  ]
   const combined = flowHighlight(active, world)
   expect(combined.routes).toEqual(new Set([...first.steps.map(step => step.relationshipId), other.id]))
   expect(combined.focusedRoute).toBe(other.id)
@@ -51,5 +60,5 @@ test.concurrent('checked flows combine explicit paths and survive world updates 
   expect(retained).toEqual(active)
   const shortened = { ...world, flows: [{ ...first, steps: first.steps.slice(0, 1) }] }
   expect(retainFlows(active, shortened)).toEqual([{ id: first.id, step: undefined }])
-  expect(active[0]!.step).toBe(1)
+  expect(active[0].step).toBe(1)
 })

@@ -1,6 +1,6 @@
 import type { CellRect } from '../types.ts'
-import { groundOf, type Box } from './boxes.ts'
-import { axesOf, end, EPSILON, inTheWay, LEAST_ROOM, moveAlong, ROOM, type Axis } from './seam.ts'
+import { type Box, groundOf } from './boxes.ts'
+import { type Axis, axesOf, EPSILON, end, inTheWay, LEAST_ROOM, moveAlong, ROOM } from './seam.ts'
 
 /*
  * A box with a place stands exactly there, and what is in its way moves aside. It leaves its place only when that is much
@@ -21,7 +21,8 @@ interface Separation {
 const middleOf = (rect: CellRect, axis: Axis): number => (rect[axis] + end(rect, axis)) / 2
 
 /** True for a box without a place that lies with more than half of it beyond the beginning of a ground. */
-const givesWay = (other: Box, ground: CellRect, axis: Axis): boolean => !other.placed && middleOf(groundOf(other), axis) >= ground[axis]
+const givesWay = (other: Box, ground: CellRect, axis: Axis): boolean =>
+  !other.placed && middleOf(groundOf(other), axis) >= ground[axis]
 
 /** Every way to separate a placed box from those in its way. Of two boxes, the one further from the corner moves. */
 function separationsFor(box: Box, others: readonly Box[], surface: Box): Separation[] {
@@ -31,12 +32,18 @@ function separationsFor(box: Box, others: readonly Box[], surface: Box): Separat
     const cells = (inner: CellRect, start: number): number => Math.ceil(end(inner, axis) + room - start - EPSILON)
     const loose = others.filter(other => givesWay(other, ground, axis))
     const firm = others.filter(other => !givesWay(other, ground, axis))
-    const seam = loose.length === 0 ? [] : [{ axis, by: cells(ground, Math.min(...loose.map(other => groundOf(other)[axis]))) }]
-    return [...seam, ...firm.map((other): Separation => {
-      const reached = groundOf(other)
-      const isBefore = !other.placed || reached[axis] < ground[axis]
-      return isBefore ? { mover: box, axis, by: cells(reached, ground[axis]) } : { mover: other, axis, by: cells(ground, reached[axis]) }
-    })]
+    const seam =
+      loose.length === 0 ? [] : [{ axis, by: cells(ground, Math.min(...loose.map(other => groundOf(other)[axis]))) }]
+    return [
+      ...seam,
+      ...firm.map((other): Separation => {
+        const reached = groundOf(other)
+        const isBefore = !other.placed || reached[axis] < ground[axis]
+        return isBefore
+          ? { mover: box, axis, by: cells(reached, ground[axis]) }
+          : { mover: other, axis, by: cells(ground, reached[axis]) }
+      }),
+    ]
   })
 }
 
@@ -59,16 +66,22 @@ function fromCorner(surface: Box): Box[] {
 export function settle(surface: Box): void {
   const boxes = fromCorner(surface)
   const placed = boxes.filter(box => box.placed)
-  const cost = ({ mover, by }: Separation): number => mover === undefined ? by : by * PLACE_WORTH
+  const cost = ({ mover, by }: Separation): number => (mover === undefined ? by : by * PLACE_WORTH)
   let index = 0
   while (index < placed.length) {
     const box = placed[index]!
-    const others = inTheWay(groundOf(box), boxes.filter(other => other !== box), LEAST_ROOM)
+    const others = inTheWay(
+      groundOf(box),
+      boxes.filter(other => other !== box),
+      LEAST_ROOM,
+    )
     if (others.length === 0) {
       index += 1
       continue
     }
-    const cheapest = separationsFor(box, others, surface).reduce((least, other) => cost(other) < cost(least) ? other : least)
+    const cheapest = separationsFor(box, others, surface).reduce((least, other) =>
+      cost(other) < cost(least) ? other : least,
+    )
     separate(cheapest, box, surface)
     // What moved can stand in the way of a box that had its room already.
     index = 0

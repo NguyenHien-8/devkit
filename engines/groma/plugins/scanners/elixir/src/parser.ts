@@ -5,5 +5,8 @@ export const grammarVersion = '0.3.5'
 
 const elixirLanguage = lazyLanguage(import.meta.url, '../dist/web-tree-sitter.wasm', '../dist/tree-sitter-elixir.wasm')
 
-export const parseElixir = sourceParser('elixir', elixirLanguage,
-  `invalid or unsupported Elixir syntax (tree-sitter-elixir ${grammarVersion}).`)
+export const parseElixir = sourceParser(
+  'elixir',
+  elixirLanguage,
+  `invalid or unsupported Elixir syntax (tree-sitter-elixir ${grammarVersion}).`,
+)

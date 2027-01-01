@@ -1,6 +1,7 @@
 declare const DEVKIT_JS_BUNDLE: boolean
-import path from 'node:path'
+
 import { cpus } from 'node:os'
+import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import type { CodeDeclaration, CodeSymbol, ScanObservation, ScanOperation } from '@groma/scanner'
 
@@ -33,10 +34,7 @@ function keyOf(root: string): string {
   return path.resolve(root)
 }
 
-export function rememberArchitectureFindings(
-  repositoryRoot: string,
-  findings: readonly ArchitectureFinding[],
-): void {
+export function rememberArchitectureFindings(repositoryRoot: string, findings: readonly ArchitectureFinding[]): void {
   remembered.set(keyOf(repositoryRoot), findings)
 }
 
@@ -44,10 +42,7 @@ export function architectureFindingsFor(repositoryRoot: string): readonly Archit
   return remembered.get(keyOf(repositoryRoot)) ?? []
 }
 
-export function findingsForOwner(
-  findings: readonly ArchitectureFinding[],
-  ownerId: string,
-): ArchitectureFinding[] {
+export function findingsForOwner(findings: readonly ArchitectureFinding[], ownerId: string): ArchitectureFinding[] {
   return findings.filter(finding => finding.instances.some(instance => instance.owner === ownerId))
 }
 
@@ -84,9 +79,11 @@ function operationAt(
   line: number,
   name: string,
 ): FoundOperation | undefined {
-  const named = findings.flatMap(finding => finding.instances
-    .filter(instance => holdsLine(instance, file, line) && endsInName(instance, name))
-    .map(instance => ({ finding, instance })))
+  const named = findings.flatMap(finding =>
+    finding.instances
+      .filter(instance => holdsLine(instance, file, line) && endsInName(instance, name))
+      .map(instance => ({ finding, instance })),
+  )
   return named.length === 1 ? named[0] : undefined
 }
 
@@ -131,16 +128,15 @@ function candidates(
   observations: readonly Pick<ScanObservation, 'operations'>[],
   owners: ReadonlyMap<string, string>,
 ): Candidate[] {
-  return observations.flatMap(observation => (observation.operations ?? []).flatMap(operation => {
-    const candidate = candidateOf(operation, owners)
-    return candidate === undefined ? [] : [candidate]
-  }))
+  return observations.flatMap(observation =>
+    (observation.operations ?? []).flatMap(operation => {
+      const candidate = candidateOf(operation, owners)
+      return candidate === undefined ? [] : [candidate]
+    }),
+  )
 }
 
-function candidateOf(
-  operation: ScanOperation,
-  owners: ReadonlyMap<string, string>,
-): Candidate | undefined {
+function candidateOf(operation: ScanOperation, owners: ReadonlyMap<string, string>): Candidate | undefined {
   if (!operation.tokens || operation.tokens.length < MIN_COMPARED_TOKENS) return undefined
   if (operation.startLine === undefined || operation.endLine === undefined) return undefined
   const owner = owners.get(operation.file)
@@ -178,9 +174,10 @@ function lcsRatio(left: readonly string[], right: readonly string[], adjacent = 
   let current = new Uint16Array(m + 1)
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
-      current[j] = left[i - 1] === right[j - 1] && (!adjacent || left[i] === right[j])
-        ? previous[j - 1]! + 1
-        : Math.max(previous[j]!, current[j - 1]!)
+      current[j] =
+        left[i - 1] === right[j - 1] && (!adjacent || left[i] === right[j])
+          ? previous[j - 1]! + 1
+          : Math.max(previous[j]!, current[j - 1]!)
     }
     ;[previous, current] = [current, previous]
     current.fill(0)
@@ -228,7 +225,11 @@ function gramIndex(items: readonly Candidate[]): { gramSets: Set<string>[]; inde
   return { gramSets, index }
 }
 
-function laterSharing(itemIndex: number, gramSets: readonly Set<string>[], index: ReadonlyMap<string, number[]>): number[] {
+function laterSharing(
+  itemIndex: number,
+  gramSets: readonly Set<string>[],
+  index: ReadonlyMap<string, number[]>,
+): number[] {
   const later = new Set<number>()
   for (const gram of gramSets[itemIndex]!) {
     for (const other of index.get(gram) ?? []) if (other > itemIndex) later.add(other)
@@ -242,37 +243,40 @@ function laterSharing(itemIndex: number, gramSets: readonly Set<string>[], index
  */
 function nested(left: Candidate, right: Candidate): boolean {
   if (left.file !== right.file || (left.startLine === right.startLine && left.endLine === right.endLine)) return false
-  return (left.startLine <= right.startLine && right.endLine <= left.endLine)
-    || (right.startLine <= left.startLine && left.endLine <= right.endLine)
+  return (
+    (left.startLine <= right.startLine && right.endLine <= left.endLine) ||
+    (right.startLine <= left.startLine && left.endLine <= right.endLine)
+  )
 }
 
 function nearPair(left: Candidate, right: Candidate, leftCounts: Uint32Array, rightBag: [number, number][]): boolean {
   const total = left.tokens.length + right.tokens.length
-  if (2 * Math.min(left.tokens.length, right.tokens.length) / total < NEAR_LCS) return false
+  if ((2 * Math.min(left.tokens.length, right.tokens.length)) / total < NEAR_LCS) return false
   // A common subsequence cannot contain more copies of a token than either body.
   let remaining = right.tokens.length
   let shared = 0
   for (const [token, count] of rightBag) {
     shared += Math.min(count, leftCounts[token]!)
     remaining -= count
-    if (2 * (shared + remaining) / total < NEAR_LCS) return false
-    if (2 * shared / total >= NEAR_LCS) break
+    if ((2 * (shared + remaining)) / total < NEAR_LCS) return false
+    if ((2 * shared) / total >= NEAR_LCS) break
   }
-  return lcsRatio(left.tokens, right.tokens) >= NEAR_LCS
-    && lcsRatio(left.tokens, right.tokens, true) >= NEAR_LCS
+  return lcsRatio(left.tokens, right.tokens) >= NEAR_LCS && lcsRatio(left.tokens, right.tokens, true) >= NEAR_LCS
 }
 
 /** Local token numbers let every peer read the current body's counts without hashing token strings again. */
 function indexedBags(bodies: readonly Candidate[]): { bags: [number, number][][]; counts: Uint32Array } {
   const ids = new Map<string, number>()
-  const bags = bodies.map(body => [...bag(body.tokens)].map(([token, count]): [number, number] => {
-    let id = ids.get(token)
-    if (id === undefined) {
-      id = ids.size
-      ids.set(token, id)
-    }
-    return [id, count]
-  }))
+  const bags = bodies.map(body =>
+    [...bag(body.tokens)].map(([token, count]): [number, number] => {
+      let id = ids.get(token)
+      if (id === undefined) {
+        id = ids.size
+        ids.set(token, id)
+      }
+      return [id, count]
+    }),
+  )
   return { bags, counts: new Uint32Array(ids.size) }
 }
 
@@ -280,7 +284,9 @@ function clusters(items: readonly Candidate[], first = 0, step = 1): number[][] 
   const sets = unionFind(items.length)
   const groups = bodyGroups(items)
   for (const group of groups) {
-    group.slice(1).forEach(index => { sets.union(group[0]!, index) })
+    group.slice(1).forEach(index => {
+      sets.union(group[0]!, index)
+    })
   }
   // Identical bodies have the same similarity to other bodies; compare their tokens once.
   const bodies = groups.map(group => items[group[0]!]!)
@@ -368,7 +374,10 @@ function titleOf(members: readonly Candidate[]): string {
 }
 
 function findingId(members: readonly Candidate[]): string {
-  return `duplicated-logic:${members.map(member => `${member.file}:${member.startLine}:${member.name}`).sort().join('|')}`
+  return `duplicated-logic:${members
+    .map(member => `${member.file}:${member.startLine}:${member.name}`)
+    .sort()
+    .join('|')}`
 }
 
 function findingOf(members: readonly Candidate[]): ArchitectureFinding {
@@ -402,24 +411,46 @@ function findingsIn(items: readonly Candidate[], groups: number[][]): Architectu
 }
 
 /** One partition compares every body at first, first + step, ... against its later peers. */
-export function compareOperationPartition(observations: readonly Pick<ScanObservation, 'operations'>[], first: number, step: number): number[][] {
+export function compareOperationPartition(
+  observations: readonly Pick<ScanObservation, 'operations'>[],
+  first: number,
+  step: number,
+): number[][] {
   return clusters(candidates(observations, new Map()), first, step)
 }
 
 /** Compare bodies while core writes Markdown; merge connected groups with final ownership. */
 export function prepareArchitectureFindings(observations: readonly ScanObservation[]) {
-  const compared = observations.map(observation => ({ operations: observation.operations?.filter(operation =>
-    operation.tokens && operation.tokens.length >= MIN_COMPARED_TOKENS
-      && operation.startLine !== undefined && operation.endLine !== undefined) }))
-  const step = Math.min(2, cpus().length)
-  const workers = Array.from({ length: step }, (_, first) => new Worker(
-    new URL(typeof DEVKIT_JS_BUNDLE !== 'undefined' ? './architecture-findings-worker.js' : './architecture-findings-worker.ts', import.meta.url),
-    { workerData: { observations: compared, first, step } },
-  ))
-  const ready = workers.map(worker => new Promise<number[][]>((resolve, reject) => {
-    worker.once('message', resolve)
-    worker.once('error', reject)
+  const compared = observations.map(observation => ({
+    operations: observation.operations?.filter(
+      operation =>
+        operation.tokens &&
+        operation.tokens.length >= MIN_COMPARED_TOKENS &&
+        operation.startLine !== undefined &&
+        operation.endLine !== undefined,
+    ),
   }))
+  const step = Math.min(2, cpus().length)
+  const workers = Array.from(
+    { length: step },
+    (_, first) =>
+      new Worker(
+        new URL(
+          typeof DEVKIT_JS_BUNDLE !== 'undefined'
+            ? './architecture-findings-worker.js'
+            : './architecture-findings-worker.ts',
+          import.meta.url,
+        ),
+        { workerData: { observations: compared, first, step } },
+      ),
+  )
+  const ready = workers.map(
+    worker =>
+      new Promise<number[][]>((resolve, reject) => {
+        worker.once('message', resolve)
+        worker.once('error', reject)
+      }),
+  )
   // Capture an early worker failure until reconciliation reaches its result.
   const settled = Promise.allSettled(ready)
   return {
@@ -429,7 +460,9 @@ export function prepareArchitectureFindings(observations: readonly ScanObservati
       for (const result of await settled) {
         if (result.status === 'rejected') throw result.reason
         for (const group of result.value) {
-          group.slice(1).forEach(index => { sets.union(group[0]!, index) })
+          group.slice(1).forEach(index => {
+            sets.union(group[0]!, index)
+          })
         }
       }
       return findingsIn(items, connectedGroups(items.length, sets))

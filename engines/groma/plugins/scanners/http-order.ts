@@ -30,7 +30,7 @@ export function below(placement: Placement, prefix: string, ...indices: readonly
   return {
     ...placement,
     prefix: `${placement.prefix}/${prefix}`,
-    rank: known ? [...placement.rank, ...indices as number[]] : placement.rank,
+    rank: known ? [...placement.rank, ...(indices as number[])] : placement.rank,
     known,
   }
 }
@@ -44,7 +44,7 @@ export interface Placed {
 /** Ranks compare index by index; once cut, no rank begins another. */
 function compare(left: readonly number[], right: readonly number[]): number {
   for (let index = 0; index < Math.min(left.length, right.length); index++) {
-    if (left[index] !== right[index]) return left[index]! - right[index]!
+    if (left[index] !== right[index]) return left[index] - right[index]
   }
   return 0
 }
@@ -58,7 +58,10 @@ function begins(rank: readonly number[], start: readonly number[]): boolean {
  * shortest rank of its application it begins with, which leaves ranks that compare consistently.
  */
 function cut(rank: readonly number[], ranks: readonly (readonly number[])[]): readonly number[] {
-  return ranks.reduce((shortest, other) => other.length < shortest.length && begins(rank, other) ? other : shortest, rank)
+  return ranks.reduce(
+    (shortest, other) => (other.length < shortest.length && begins(rank, other) ? other : shortest),
+    rank,
+  )
 }
 
 /**
@@ -73,10 +76,12 @@ export function withOrder(placed: readonly Placed[]): ScanHttpEndpoint[] {
     list.push(placement.rank)
     ranks.set(placement.application, list)
   }
-  const positions = new Map([...ranks].map(([application, list]) => {
-    const distinct = new Map(list.map(rank => cut(rank, list)).map(rank => [rank.join('.'), rank]))
-    return [application, [...distinct.values()].sort(compare).map(rank => rank.join('.'))]
-  }))
+  const positions = new Map(
+    [...ranks].map(([application, list]) => {
+      const distinct = new Map(list.map(rank => cut(rank, list)).map(rank => [rank.join('.'), rank]))
+      return [application, [...distinct.values()].sort(compare).map(rank => rank.join('.'))]
+    }),
+  )
   return placed.map(({ endpoint, placement }) => {
     const list = ranks.get(placement.application)
     if (!placement.ordered || list === undefined) return endpoint

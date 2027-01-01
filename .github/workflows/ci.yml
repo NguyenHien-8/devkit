@@ -111,6 +111,10 @@ jobs:
             ${{ runner.os }}-${{ matrix.os }}-bun-${{ env.BUN_VERSION }}-
       - shell: bash
         run: bun install --cafile "$SSL_CERT_FILE" --frozen-lockfile --linker=isolated
+      - name: Install isolated scanner type dependencies
+        if: matrix.test_profile == 'full'
+        shell: bash
+        run: bun install --cwd engines/groma/plugins --cafile "$SSL_CERT_FILE" --ignore-scripts --frozen-lockfile --linker=isolated
       - name: Prepare tests (${{ matrix.test_profile }})
         shell: bash
         run: &prepare-tests bash scripts/ci/prepare-tests.sh "${{ matrix.test_profile }}"
@@ -126,7 +130,13 @@ jobs:
           DEVKIT_TEST_CLI_BUNDLE: ${{ runner.temp }}/devkit-test-cli/cli.js
         run: &run-tests |
           # Ubuntu owns complete behavioral coverage. macOS and Windows focus on OS-sensitive contracts.
-          bun scripts/ci/run-ci-tests.ts --profile=${{ matrix.test_profile }} --parallel=${{ matrix.test_workers }} --isolate --timeout=10000 --max-concurrency=${{ matrix.test_workers }} --reporter=junit --reporter-outfile=test-results.xml
+          coverage=()
+          if [[ "${{ matrix.test_profile }}" == full ]]; then
+            # Establish the ignored transcript directory before fingerprinting the checkout.
+            mkdir -p tmp/tui-interactive-transcripts
+            coverage+=("--coverage-dir=$RUNNER_TEMP/devkit-coverage")
+          fi
+          bun scripts/ci/run-ci-tests.ts --profile=${{ matrix.test_profile }} --parallel=${{ matrix.test_workers }} --isolate --timeout=10000 --max-concurrency=${{ matrix.test_workers }} --reporter=junit --reporter-outfile=test-results.xml "${coverage[@]}"
         shell: bash
       - name: Verify archived file symlinks on Windows
         if: runner.os == 'Windows'
@@ -139,8 +149,15 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results-${{ matrix.os }}
-          # The full profile writes a second JUnit file for the serial DOM pass.
+          # Full keeps separate JUnit files for Architecture, Core and serial DOM.
           path: test-results*.xml
+          if-no-files-found: error
+      - name: Preserve native and validated profile coverage
+        if: always() && matrix.test_profile == 'full'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage-${{ matrix.test_profile }}-${{ github.sha }}
+          path: ${{ runner.temp }}/devkit-coverage/
           if-no-files-found: error
       - name: Upload interactive TUI transcripts on failure
         if: failure() && matrix.os == 'ubuntu-latest'
@@ -244,9 +261,20 @@ jobs:
 
       - name: Qualify affected host scanners
         uses: ./.github/actions/qualify-scanners
+        env:
+          DEVKIT_TEST_FULL_PROFILE: '1'
+          DEVKIT_SCANNER_COVERAGE_DIR: ${{ matrix.target == 'bun-linux-x64' && format('{0}/scanner-coverage', runner.temp) || '' }}
         with:
           binary: devkit-test${{ contains(matrix.target,'windows') && '.exe' || '' }}
           base: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Preserve raw scanner test reports
+        if: always() && matrix.target == 'bun-linux-x64'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: scanner-coverage-raw-${{ github.sha }}
+          path: ${{ runner.temp }}/scanner-coverage/
+          # A change outside scanner dependencies can select zero packages.
+          if-no-files-found: ignore
 
   nix-package:
     name: nix-package

@@ -1,8 +1,16 @@
 import path from 'node:path'
 import type { ScanHttpEndpoint } from '@groma/scanner'
-import { blockerPath, routeSegments, unreadablePattern, type Requirements } from './http-routes.ts'
-import { joinRoutes, literalText, noRoute, routeText, unresolvedRoute, type Constants, type RouteText } from './http-url.ts'
-import { calledFunction, field, list, memberOf, receiverOf, typeName, type Fields, type NameScope } from './syntax.ts'
+import { blockerPath, type Requirements, routeSegments, unreadablePattern } from './http-routes.ts'
+import {
+  type Constants,
+  joinRoutes,
+  literalText,
+  noRoute,
+  type RouteText,
+  routeText,
+  unresolvedRoute,
+} from './http-url.ts'
+import { calledFunction, type Fields, field, list, memberOf, type NameScope, receiverOf, typeName } from './syntax.ts'
 
 /** A routes file this scanner reads, named from the file that loads it. */
 interface RoutesFile {
@@ -40,7 +48,9 @@ function fromDirectory(node: Fields | undefined, file: string, constants: Consta
 function routesFile(node: Fields | undefined, file: string, constants: Constants): RoutesFile | undefined {
   if (node !== undefined && calledFunction(node) === 'base_path') {
     const written = literalText(list(node, 'arguments')[0], constants)
-    return written === undefined ? undefined : { path: path.posix.normalize(written).replace(/^\.?\//, ''), fromRoot: true }
+    return written === undefined
+      ? undefined
+      : { path: path.posix.normalize(written).replace(/^\.?\//, ''), fromRoot: true }
   }
   const written = fromDirectory(node, file, constants)
   return written === undefined ? undefined : { path: path.posix.normalize(written), fromRoot: false }
@@ -73,18 +83,28 @@ function chainRoot(call: Fields): Fields | undefined {
  * loads: web routes without a prefix, and API routes under `apiPrefix`, which defaults to `api`.
  */
 export function routingLoads(call: Fields, scope: NameScope, loader: Loader): Load[] {
-  if (memberOf(call)?.toLowerCase() !== 'withrouting' || typeName(chainRoot(call), scope) !== 'Illuminate\\Foundation\\Application') return []
+  if (
+    memberOf(call)?.toLowerCase() !== 'withrouting' ||
+    typeName(chainRoot(call), scope) !== 'Illuminate\\Foundation\\Application'
+  )
+    return []
   const named = (name: string) => {
-    const argument = list(call, 'arguments').find(candidate => candidate.kind === 'namedargument' && candidate.name === name)
+    const argument = list(call, 'arguments').find(
+      candidate => candidate.kind === 'namedargument' && candidate.name === name,
+    )
     return argument === undefined ? undefined : field(argument, 'value')
   }
   const apiPrefix = named('apiPrefix')
-  const loads = (files: Fields | undefined, prefix: RouteText): Load[] => (files?.kind === 'array' ? list(files, 'items').map(item => field(item, 'value')) : [files])
-    .filter(value => value !== undefined)
-    .map(value => loadOf(value, { ...loader, prefix, requirements: new Map() }, false))
+  const loads = (files: Fields | undefined, prefix: RouteText): Load[] =>
+    (files?.kind === 'array' ? list(files, 'items').map(item => field(item, 'value')) : [files])
+      .filter(value => value !== undefined)
+      .map(value => loadOf(value, { ...loader, prefix, requirements: new Map() }, false))
   return [
     ...loads(named('web'), noRoute),
-    ...loads(named('api'), apiPrefix === undefined ? { text: 'api', resolved: true } : routeText(apiPrefix, loader.constants)),
+    ...loads(
+      named('api'),
+      apiPrefix === undefined ? { text: 'api', resolved: true } : routeText(apiPrefix, loader.constants),
+    ),
   ]
 }
 
@@ -123,7 +143,10 @@ function mergedPatterns(declared: readonly Requirements[]): Requirements {
 }
 
 function under(base: Base, load: Load): Base {
-  return { prefix: joinRoutes(base.prefix, load.prefix), requirements: new Map([...base.requirements, ...load.requirements]) }
+  return {
+    prefix: joinRoutes(base.prefix, load.prefix),
+    requirements: new Map([...base.requirements, ...load.requirements]),
+  }
 }
 
 /**
@@ -132,8 +155,10 @@ function under(base: Base, load: Load): Base {
  * the declaring file.
  */
 export function laravelApplication(file: string, phpFiles: readonly string[], manifests: readonly string[]): string {
-  const nearest = (candidates: readonly string[], name: string) => candidates.filter(candidate => inAncestor(candidate, name, file))
-    .sort((left, right) => right.length - left.length)[0]
+  const nearest = (candidates: readonly string[], name: string) =>
+    candidates
+      .filter(candidate => inAncestor(candidate, name, file))
+      .sort((left, right) => right.length - left.length)[0]
   return nearest(phpFiles, 'bootstrap/app.php') ?? nearest(manifests, 'composer.json') ?? file
 }
 
@@ -144,23 +169,35 @@ export function laravelApplication(file: string, phpFiles: readonly string[], ma
  * root, and a `require`'s file nowhere. A file left with no base serves under an unknown prefix, and a
  * load whose file the scan cannot read blocks its prefix under each base.
  */
-export function laravelRouting(files: readonly { file: string; loads: Load[]; patterns: Requirements }[], application: (file: string) => string) {
+export function laravelRouting(
+  files: readonly { file: string; loads: Load[]; patterns: Requirements }[],
+  application: (file: string) => string,
+) {
   const paths = files.map(file => file.file)
   const loads = files.flatMap(file => file.loads).map(load => ({ load, target: loadedFile(load, paths) }))
   // A load cycle serves under an unknown prefix.
   function basesOf(file: string, visiting: ReadonlySet<string>): Base[] {
-    return loads.filter(({ target }) => target === file).flatMap(({ load }) => loaderBases(load, visiting).map(base => under(base, load)))
+    return loads
+      .filter(({ target }) => target === file)
+      .flatMap(({ load }) => loaderBases(load, visiting).map(base => under(base, load)))
   }
   function loaderBases(load: Load, visiting: ReadonlySet<string>): Base[] {
     if (visiting.has(load.file)) return [unknownBase]
     const bases = basesOf(load.file, new Set([...visiting, load.file]))
     return bases.length > 0 || load.include ? bases : [rootBase]
   }
-  const blockers: ScanHttpEndpoint[] = loads.filter(({ target }) => target === undefined).flatMap(({ load }) => loaderBases(load, new Set())
-    .map(base => under(base, load)).map(base => ({
-      operation: load.registrar, method: '*', path: blockerPath(routeSegments(base.prefix.text, base.requirements)),
-      order: { application: application(load.file), position: 0 },
-    })))
+  const blockers: ScanHttpEndpoint[] = loads
+    .filter(({ target }) => target === undefined)
+    .flatMap(({ load }) =>
+      loaderBases(load, new Set())
+        .map(base => under(base, load))
+        .map(base => ({
+          operation: load.registrar,
+          method: '*',
+          path: blockerPath(routeSegments(base.prefix.text, base.requirements)),
+          order: { application: application(load.file), position: 0 },
+        })),
+    )
   return {
     patterns: mergedPatterns(files.map(file => file.patterns)),
     basesOf: (file: string) => {

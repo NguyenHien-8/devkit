@@ -1,8 +1,8 @@
-import type { AnnotatedArchitectureModel, WorkItem } from '../../../../model/types.ts'
-import { touchedElements } from '../../../../work/pins.ts'
 import { draftFocus } from '../../../../drafts/web/draft/focus.ts'
+import type { AnnotatedArchitectureModel, WorkItem } from '../../../../model/types.ts'
 import { flowFocus, type WebFlowRef } from '../../../../relationships/web/flow/state.ts'
-import { selectedArchitecture, type Selection } from '../../selection.ts'
+import { touchedElements } from '../../../../work/pins.ts'
+import { type Selection, selectedArchitecture } from '../../selection.ts'
 import type { LayeredScene } from '../projection/separation.ts'
 import { fitArchitecture, fitHighlights, zoomLimits } from './camera.ts'
 import type { createCameraSession } from './session.ts'
@@ -38,7 +38,7 @@ export function createCameraFocus(camera: ReturnType<typeof createCameraSession>
       if (selection.kind === 'task') onActiveTasks()
       else if (selection.kind === 'architecture') onArchitecture(selectedArchitecture(selection))
       else if (selection.kind === 'flow') onArchitecture(flowFocus(flows, world))
-      else if (selection.kind === 'draft') onArchitecture([...draftFocus(selection, world)?.lit ?? []])
+      else if (selection.kind === 'draft') onArchitecture([...(draftFocus(selection, world)?.lit ?? [])])
       else camera.refit()
     },
   }

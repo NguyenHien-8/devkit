@@ -1,8 +1,14 @@
 import { changedEdit, type EditValues } from '../../../authoring/authoring-conflict.ts'
 import { removalBlocker } from '../../../authoring/removable.ts'
+import { type TagsField, tagChanges } from '../../../authoring/web/tags/tags-field.ts'
 import { carriedTags, knownTags } from '../../../model/tags.ts'
-import type { AnnotatedArchitectureModel, AnnotatedGroup, ArchitectureDraft, ArchitectureFlow, ArchitectureGraph } from '../../../model/types.ts'
-import { tagChanges, type TagsField } from '../../../authoring/web/tags/tags-field.ts'
+import type {
+  AnnotatedArchitectureModel,
+  AnnotatedGroup,
+  ArchitectureDraft,
+  ArchitectureFlow,
+  ArchitectureGraph,
+} from '../../../model/types.ts'
 import { colorChoices } from './color-swatches.ts'
 import { iconChoices } from './icon-picker.ts'
 import { isTagsField, type ValueField, type WriteEntry } from './write-view.ts'
@@ -20,7 +26,8 @@ export type EditField = (ValueField & { name: keyof EditValues }) | TagsField
 
 /** Collect the changed values and their originals. Tag additions and removals need no opening values. */
 function editChanges(
-  fields: readonly EditField[], values: Record<string, string>,
+  fields: readonly EditField[],
+  values: Record<string, string>,
 ): { changes: MeaningEdit; original: EditValues } {
   const opening: EditValues = {}
   const picked: EditValues = {}
@@ -72,7 +79,8 @@ export function addComponentEntry(add: NonNullable<PaneWrites['onAddComponent']>
         { name: 'description', label: 'Description', value: '' },
         { name: 'overview', label: 'Overview', value: '', required: true, multiline: true },
       ],
-      write: ({ name = '', description, overview = '' }) => add({ name, description: description || undefined, overview }),
+      write: ({ name = '', description, overview = '' }) =>
+        add({ name, description: description || undefined, overview }),
     },
   }
 }
@@ -94,7 +102,9 @@ type WordingField = (ValueField & { name: 'title' | 'description' | 'overview' }
  * A new editable field of both is one entry here.
  */
 function wordingAndTagFields(
-  record: AnnotatedGroup | ArchitectureFlow, world: ArchitectureGraph, { overviewRequired }: { overviewRequired: boolean },
+  record: AnnotatedGroup | ArchitectureFlow,
+  world: ArchitectureGraph,
+  { overviewRequired }: { overviewRequired: boolean },
 ): WordingField[] {
   return [
     { name: 'title', label: 'Title', value: record.title, required: true },
@@ -113,15 +123,26 @@ function sharedChoice(values: readonly (string | undefined)[]): string | undefin
 /** Color and Icon for a group or one or more elements. Each field opens with the value the records share. */
 export function colorAndIconFields(records: readonly { color?: string; icon?: string }[]): EditField[] {
   return [
-    { name: 'color', label: 'Color', value: sharedChoice(records.map(record => record.color)), choices: colorChoices() },
+    {
+      name: 'color',
+      label: 'Color',
+      value: sharedChoice(records.map(record => record.color)),
+      choices: colorChoices(),
+    },
     { name: 'icon', label: 'Icon', value: sharedChoice(records.map(record => record.icon)), choices: iconChoices() },
   ]
 }
 
 /** Edit of a group's wording, tags and appearance. Remove above the fields deletes the group and leaves its members. */
-export function groupEditEntry(group: AnnotatedGroup, world: AnnotatedArchitectureModel, writes: GroupWrites): WriteEntry {
-  const others = writes.onRemove === undefined || removalBlocker(world, group.id) !== undefined
-    ? [] : [removeEntry(group.title, writes.onRemove, 'Its components stay.')]
+export function groupEditEntry(
+  group: AnnotatedGroup,
+  world: AnnotatedArchitectureModel,
+  writes: GroupWrites,
+): WriteEntry {
+  const others =
+    writes.onRemove === undefined || removalBlocker(world, group.id) !== undefined
+      ? []
+      : [removeEntry(group.title, writes.onRemove, 'Its components stay.')]
   const fields = [...wordingAndTagFields(group, world, { overviewRequired: false }), ...colorAndIconFields([group])]
   return editEntry(fields, writes.onEdit, others)
 }
@@ -151,16 +172,18 @@ export function approveEntries(draft: ArchitectureDraft, writes: DraftWrites): W
   const { approved, plan } = draft
   const work = plannedWork(draft)
   if (approved || plan === undefined || work.length === 0) return []
-  return [{
-    label: 'Approve',
-    primary: true,
-    view: {
-      approveLabel: 'Approve',
-      fields: [],
-      question: `Build exactly this: ${work.join(', ')}. Changing the draft later takes the approval back.`,
-      write: () => writes.onApprove(plan),
+  return [
+    {
+      label: 'Approve',
+      primary: true,
+      view: {
+        approveLabel: 'Approve',
+        fields: [],
+        question: `Build exactly this: ${work.join(', ')}. Changing the draft later takes the approval back.`,
+        write: () => writes.onApprove(plan),
+      },
     },
-  }]
+  ]
 }
 
 /** Group: names several selected components as one group. */
@@ -177,7 +200,10 @@ export function groupEntry(group: ComponentWrites['onGroup']): WriteEntry {
 }
 
 /** Combine: folds several selected components into the one the person picks. */
-export function combineEntry(members: readonly { id: string; title: string }[], combine: ComponentWrites['onCombine']): WriteEntry {
+export function combineEntry(
+  members: readonly { id: string; title: string }[],
+  combine: ComponentWrites['onCombine'],
+): WriteEntry {
   return {
     label: 'Combine',
     hint: 'Fold these components into one of them',

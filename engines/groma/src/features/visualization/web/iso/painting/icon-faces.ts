@@ -1,7 +1,7 @@
-import { ARC_STEP } from '../../icons/parts.ts'
 import type { IconMark, IconPart, Prism, Spot } from '../../icons/parts.ts'
-import { CELL_HEIGHT, towardsReader } from '../projection/project.ts'
+import { ARC_STEP } from '../../icons/parts.ts'
 import type { ProjectionView } from '../projection/project.ts'
+import { CELL_HEIGHT, towardsReader } from '../projection/project.ts'
 
 /**
  * What the reader sees of an icon object, in icon units: its parts back to front, the faces of each prism that
@@ -70,7 +70,7 @@ function walls(outline: readonly Spot[], reader: IconPoint): Wall[] {
   return outline.map(([a, b], index) => {
     const [c, d] = next(index)
     const length = Math.hypot(c - a, d - b)
-    const outward: IconPoint = [winding * (d - b) / length, -winding * (c - a) / length, 0]
+    const outward: IconPoint = [(winding * (d - b)) / length, (-winding * (c - a)) / length, 0]
     const before = heading[(index + outline.length - 1) % outline.length]!
     return { outward, seen: dot(outward, reader) > SEEN, creased: turnBetween(heading[index]!, before) > CREASE }
   })
@@ -79,7 +79,8 @@ function walls(outline: readonly Spot[], reader: IconPoint): Wall[] {
 /** The seen walls as runs of neighbours: a run ends where the next wall is hidden or meets it in an edge. */
 function wallRuns(all: readonly Wall[]): number[][] {
   const count = all.length
-  const startsRun = (index: number): boolean => all[index]!.seen && (!all[(index + count - 1) % count]!.seen || all[index]!.creased)
+  const startsRun = (index: number): boolean =>
+    all[index]!.seen && (!all[(index + count - 1) % count]!.seen || all[index]!.creased)
   const first = all.findIndex((_, index) => startsRun(index))
   if (first < 0) return []
   const runs: number[][] = []
@@ -102,25 +103,37 @@ export function prismFaces(prism: Prism, view: ProjectionView): IconFace[] {
   const outline = distinct(prism.outline)
   const [bottom, top] = [prism.z, prism.z + prism.h]
   const all = walls(outline, reader)
-  const depth = (face: IconFace): number => face.points.reduce((sum, point) => sum + dot(point, reader), 0) / face.points.length
-  const seenWalls = wallRuns(all).map((run): IconFace => {
-    const spots = [...run, (run.at(-1)! + 1) % outline.length].map(index => outline[index]!)
-    const facing = run.reduce<IconPoint>((sum, index) => {
-      const [x, y] = all[index]!.outward
-      return [sum[0] + x, sum[1] + y, 0]
-    }, [0, 0, 0])
-    return {
-      points: [...spots.map(([x, y]): IconPoint => [x, y, bottom]), ...spots.map(([x, y]): IconPoint => [x, y, top]).reverse()],
-      tone: wallTone(facing, view),
-    }
-  }).sort((left, right) => depth(left) - depth(right))
+  const depth = (face: IconFace): number =>
+    face.points.reduce((sum, point) => sum + dot(point, reader), 0) / face.points.length
+  const seenWalls = wallRuns(all)
+    .map((run): IconFace => {
+      const spots = [...run, (run.at(-1)! + 1) % outline.length].map(index => outline[index]!)
+      const facing = run.reduce<IconPoint>(
+        (sum, index) => {
+          const [x, y] = all[index]!.outward
+          return [sum[0] + x, sum[1] + y, 0]
+        },
+        [0, 0, 0],
+      )
+      return {
+        points: [
+          ...spots.map(([x, y]): IconPoint => [x, y, bottom]),
+          ...spots.map(([x, y]): IconPoint => [x, y, top]).reverse(),
+        ],
+        tone: wallTone(facing, view),
+      }
+    })
+    .sort((left, right) => depth(left) - depth(right))
   return [...seenWalls, { points: outline.map(([x, y]) => [x, y, top]), tone: 'top' }]
 }
 
 /** The box around a part: its least and greatest x, y and z. */
 export function boundsOf(part: IconPart): { min: IconPoint; max: IconPoint } {
   if (part.shape === 'ball') {
-    return { min: [part.x - part.r, part.y - part.r, part.z - part.r], max: [part.x + part.r, part.y + part.r, part.z + part.r] }
+    return {
+      min: [part.x - part.r, part.y - part.r, part.z - part.r],
+      max: [part.x + part.r, part.y + part.r, part.z + part.r],
+    }
   }
   const [xs, ys] = [part.outline.map(([x]) => x), part.outline.map(([, y]) => y)]
   return { min: [Math.min(...xs), Math.min(...ys), part.z], max: [Math.max(...xs), Math.max(...ys), part.z + part.h] }
@@ -140,7 +153,7 @@ export function groundMiddle(parts: readonly IconPart[]): readonly [x: number, y
  */
 export function reachBehind(parts: readonly IconPart[]): number {
   const [, middle] = groundMiddle(parts)
-  return Math.max(...parts.map(boundsOf).map(({ min, max }) => max[2] * CELL_HEIGHT / 2 + middle - min[1]))
+  return Math.max(...parts.map(boundsOf).map(({ min, max }) => (max[2] * CELL_HEIGHT) / 2 + middle - min[1]))
 }
 
 /**
@@ -150,7 +163,10 @@ export function reachBehind(parts: readonly IconPart[]): number {
 export function markPoints(part: Prism, mark: IconMark, view: ProjectionView): IconPoint[] | undefined {
   const reader = towardsReader(view)
   const { max } = boundsOf(part)
-  const pairs = Array.from({ length: mark.line.length / 2 }, (_, index) => [mark.line[2 * index]!, mark.line[2 * index + 1]!] as const)
+  const pairs = Array.from(
+    { length: mark.line.length / 2 },
+    (_, index) => [mark.line[2 * index]!, mark.line[2 * index + 1]!] as const,
+  )
   if (mark.on === 'top') return pairs.map(([x, y]) => [x, y, max[2]])
   if (mark.on === 'south') return reader[1] > SEEN ? pairs.map(([x, z]) => [x, max[1], z]) : undefined
   return reader[0] > SEEN ? pairs.map(([y, z]) => [max[0], y, z]) : undefined
@@ -162,7 +178,11 @@ export function markPoints(part: Prism, mark: IconMark, view: ProjectionView): I
  * a ground axis separates them, the part on the reader's side of that axis is the nearer one. A part that is
  * nearer on one axis and farther on the other lies beside the other on screen, so neither hides the other.
  */
-function hides(front: { min: IconPoint; max: IconPoint }, back: { min: IconPoint; max: IconPoint }, reader: IconPoint): boolean {
+function hides(
+  front: { min: IconPoint; max: IconPoint },
+  back: { min: IconPoint; max: IconPoint },
+  reader: IconPoint,
+): boolean {
   const eastOf = front.min[0] >= back.max[0] - TOUCH
   const westOf = back.min[0] >= front.max[0] - TOUCH
   const southOf = front.min[1] >= back.max[1] - TOUCH
@@ -179,8 +199,9 @@ export function backToFront(parts: readonly IconPart[], view: ProjectionView): I
   const waiting = parts.map(part => ({ part, bounds: boundsOf(part) }))
   const drawn: IconPart[] = []
   while (waiting.length > 0) {
-    const next = waiting.findIndex(candidate =>
-      !waiting.some(other => other !== candidate && hides(candidate.bounds, other.bounds, reader)))
+    const next = waiting.findIndex(
+      candidate => !waiting.some(other => other !== candidate && hides(candidate.bounds, other.bounds, reader)),
+    )
     // Parts that hide each other in a circle (two, or three in a ring) cannot be ordered; draw the first of the list and go on.
     drawn.push(waiting.splice(Math.max(next, 0), 1)[0]!.part)
   }

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { Language, Parser, type Node } from 'web-tree-sitter'
+import { Language, type Node, Parser } from 'web-tree-sitter'
 import runtime from 'web-tree-sitter/web-tree-sitter.wasm' with { type: 'file' }
 import grammar from '../assets/tree-sitter-blood.wasm' with { type: 'file' }
 
@@ -38,6 +38,10 @@ export async function readBlood<T>(root: string, file: string, inspect: (tree: N
     try {
       if (tree.rootNode.hasError) throw syntaxError(file, tree.rootNode)
       return inspect(tree.rootNode)
-    } finally { tree.delete() }
-  } finally { parser.delete() }
+    } finally {
+      tree.delete()
+    }
+  } finally {
+    parser.delete()
+  }
 }

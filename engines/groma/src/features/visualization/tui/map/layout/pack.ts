@@ -1,7 +1,7 @@
 import type { Bounds } from '../../../../model/types.ts'
 import { around, type Size } from '../bounds.ts'
-import { worthKeeping, type Arrangement } from './arrangement.ts'
-import { Cutter, LENGTH, type Axis, type Cut } from './cuts.ts'
+import { type Arrangement, worthKeeping } from './arrangement.ts'
+import { type Axis, type Cut, Cutter, LENGTH } from './cuts.ts'
 import type { Gap, Inset } from './densities.ts'
 
 /**
@@ -30,7 +30,10 @@ export interface Packing {
 /** All arrangements worth having of these boxes together. */
 export function pack(boxes: readonly PackedBox[], packing: Packing): Arrangement[] {
   if (boxes.length === 0) return []
-  const cutter = new Cutter(boxes.map(box => box.web), packing.folds)
+  const cutter = new Cutter(
+    boxes.map(box => box.web),
+    packing.folds,
+  )
   /** Different cuts often leave the same boxes together. */
   const known = new Map<string, Arrangement[]>()
 
@@ -39,10 +42,12 @@ export function pack(boxes: readonly PackedBox[], packing: Packing): Arrangement
     const name = [...members].sort((a, b) => a - b).join()
     const before = known.get(name)
     if (before !== undefined) return before
-    const kept = worthKeeping(cutter.cutsOf(members).flatMap(cut => {
-      const [firsts, seconds] = [sidesOf(cut.first), sidesOf(cut.second)]
-      return firsts.flatMap(first => seconds.map(second => joined(cut, first, second, packing)))
-    }))
+    const kept = worthKeeping(
+      cutter.cutsOf(members).flatMap(cut => {
+        const [firsts, seconds] = [sidesOf(cut.first), sidesOf(cut.second)]
+        return firsts.flatMap(first => seconds.map(second => joined(cut, first, second, packing)))
+      }),
+    )
     known.set(name, kept)
     return kept
   }
@@ -59,8 +64,12 @@ export function pack(boxes: readonly PackedBox[], packing: Packing): Arrangement
 /** A box that can take each of these sizes. */
 export function solid(key: string, sizes: readonly Size[]): Arrangement[] {
   return sizes.map(({ width, height }) => ({
-    width, height, bend: 0,
-    place(area, placed) { placed.set(key, area) },
+    width,
+    height,
+    bend: 0,
+    place(area, placed) {
+      placed.set(key, area)
+    },
   }))
 }
 
@@ -72,10 +81,15 @@ export function framed(key: string, inner: readonly Arrangement[], inset: Inset,
     bend: content.bend,
     place(area, placed) {
       placed.set(key, area)
-      content.place({
-        x: area.x + inset.x, y: area.y + inset.top,
-        width: area.width - 2 * inset.x, height: area.height - inset.top - inset.bottom,
-      }, placed)
+      content.place(
+        {
+          x: area.x + inset.x,
+          y: area.y + inset.top,
+          width: area.width - 2 * inset.x,
+          height: area.height - inset.top - inset.bottom,
+        },
+        placed,
+      )
     },
   }))
 }
@@ -100,12 +114,18 @@ function joined(cut: Cut, first: Side, second: Side, packing: Packing): Arrangem
 }
 
 /** Shares an area between the two sides of a cut. */
-function placeSides(axis: Axis, sides: readonly [Side, Side], area: Bounds, { gap, fills }: Packing, placed: Map<string, Bounds>): void {
+function placeSides(
+  axis: Axis,
+  sides: readonly [Side, Side],
+  area: Bounds,
+  { gap, fills }: Packing,
+  placed: Map<string, Bounds>,
+): void {
   const length = LENGTH[axis]
   const [a, b] = sides.map(side => side.arrangement[length]) as [number, number]
   const spare = area[length] - a - gap[axis] - b
   // To fill the area both sides grow in proportion.
-  const first = fills ? a + Math.round(spare * a / (a + b)) : a
+  const first = fills ? a + Math.round((spare * a) / (a + b)) : a
   const areas = split(area, axis, area[axis] + first, gap[axis])
   const web = around(sides.map(side => side.web))
   for (const [index, side] of sides.entries()) {
@@ -133,7 +153,12 @@ function standing({ arrangement, web }: Side, webAround: Bounds, area: Bounds, a
   const room = area[breadth] - arrangement[breadth]
   const webRoom = webAround[breadth] - web[breadth]
   const share = webRoom <= 0 ? 0 : (web[across] - webAround[across]) / webRoom
-  return { ...area, width: arrangement.width, height: arrangement.height, [across]: area[across] + leaning(share, room) }
+  return {
+    ...area,
+    width: arrangement.width,
+    height: arrangement.height,
+    [across]: area[across] + leaning(share, room),
+  }
 }
 
 /** At the start, in the middle or at the end of the free room. */

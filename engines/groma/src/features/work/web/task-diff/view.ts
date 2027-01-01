@@ -1,13 +1,19 @@
-import type { AnnotatedElement, ArchitectureFlow, ArchitectureGraph, C4Kind, WorkItem, WorkItemDetails } from '../../../model/types.ts'
-import { splitSupergraphId } from '../../../workspaces/supergraph-id.ts'
-import { resolveTaskFlow, resolveTaskReference } from '../../pins.ts'
-import { updateTaskSummary, updateTaskText } from './updates.ts'
+import type {
+  AnnotatedElement,
+  ArchitectureFlow,
+  ArchitectureGraph,
+  C4Kind,
+  WorkItem,
+  WorkItemDetails,
+} from '../../../model/types.ts'
 import { kindGlyph } from '../../../visualization/shared/atoms/kind.ts'
+import type { TaskDiffPayload, TaskFileDiff } from '../../../visualization/shared/source/diff.ts'
 import { heading, showIdOnHover } from '../../../visualization/web/atoms/text.ts'
 import { markdownBlock } from '../../../visualization/web/markdown/render-markdown.ts'
 import { fileDiffRow, leaveFileDiff, paintFileDiff } from '../../../visualization/web/source/diff-view.ts'
-import type { TaskFileDiff } from '../../../visualization/shared/source/diff.ts'
-import type { TaskDiffPayload } from '../../../visualization/shared/source/diff.ts'
+import { splitSupergraphId } from '../../../workspaces/supergraph-id.ts'
+import { resolveTaskFlow, resolveTaskReference } from '../../pins.ts'
+import { updateTaskSummary, updateTaskText } from './updates.ts'
 
 function marked(kind: C4Kind, external: boolean, text: string): HTMLElement {
   const row = document.createElement('span')
@@ -102,7 +108,11 @@ function linkButton(onClick: (event: MouseEvent) => void): HTMLButtonElement {
   return link
 }
 
-function elementLink(element: AnnotatedElement, reference: string, onSelect: (id: string, additive: boolean) => void): HTMLElement {
+function elementLink(
+  element: AnnotatedElement,
+  reference: string,
+  onSelect: (id: string, additive: boolean) => void,
+): HTMLElement {
   const link = linkButton(event => onSelect(element.representationId, event.shiftKey))
   const named = reference === splitSupergraphId(element.id).localId
   link.append(marked(element.kind, element.external, named ? element.title : reference))
@@ -177,10 +187,20 @@ export function paintTaskSummary(
       checklistRows(details.acceptanceCriteria),
     )
     const done = details.definitionOfDone.filter(criterion => criterion.checked).length
-    section(body, 'done', `Definition of Done · ${done} of ${details.definitionOfDone.length}`, checklistRows(details.definitionOfDone))
+    section(
+      body,
+      'done',
+      `Definition of Done · ${done} of ${details.definitionOfDone.length}`,
+      checklistRows(details.definitionOfDone),
+    )
   }
   textSection(body, 'Implementation plan', details?.implementationPlan ?? '')
-  section(body, 'references', 'References', item.references.map(reference => referenceRow(item, reference, world, onSelect, onOpenFlow)))
+  section(
+    body,
+    'references',
+    'References',
+    item.references.map(reference => referenceRow(item, reference, world, onSelect, onOpenFlow)),
+  )
   const fileRows = item.modifiedFiles.map(file => {
     const loaded = payload?.files.find(candidate => candidate.file === file)
     if (loaded === undefined) return pendingFileRow(file, error !== undefined)
@@ -198,22 +218,33 @@ export function paintTaskSummary(
     body.append(status)
   }
   textSection(body, 'Implementation notes', details?.implementationNotes ?? '')
-  section(body, 'comments', 'Comments', (details?.comments ?? []).map(comment => {
-    const row = document.createElement('li')
-    row.className = 'task-comment'
-    row.dataset.taskKey = `${comment.author}:${comment.createdAt}`
-    const meta = document.createElement('div')
-    meta.className = 'ghost'
-    meta.textContent = `${comment.author} · ${comment.createdAt}`
-    const text = markdownBlock(comment.body, 'task-comment-body')
-    row.append(meta, text)
-    return row
-  }))
+  section(
+    body,
+    'comments',
+    'Comments',
+    (details?.comments ?? []).map(comment => {
+      const row = document.createElement('li')
+      row.className = 'task-comment'
+      row.dataset.taskKey = `${comment.author}:${comment.createdAt}`
+      const meta = document.createElement('div')
+      meta.className = 'ghost'
+      meta.textContent = `${comment.author} · ${comment.createdAt}`
+      const text = markdownBlock(comment.body, 'task-comment-body')
+      row.append(meta, text)
+      return row
+    }),
+  )
   updateTaskSummary(host, body)
 }
 
 /** Task review owns its identity; source owns the shared file presentation. */
-export function paintTaskFile(host: HTMLElement, item: WorkItem, payload: TaskDiffPayload, file: TaskFileDiff, onBack: () => void): void {
+export function paintTaskFile(
+  host: HTMLElement,
+  item: WorkItem,
+  payload: TaskDiffPayload,
+  file: TaskFileDiff,
+  onBack: () => void,
+): void {
   paintFileDiff(host, file, `${item.id}${file.shared ? ' · Shared' : ''}`, onBack, sourceIdentity(payload))
 }
 

@@ -11,8 +11,11 @@ export async function buildPackage(destination: string): Promise<void> {
   const dist = path.join(destination, 'dist')
   await mkdir(dist, { recursive: true })
   const built = await Bun.build({
-    entrypoints: [path.join(root, 'src/index.ts')], outdir: path.join(destination, 'src'),
-    target: 'bun', format: 'esm', naming: 'index.js',
+    entrypoints: [path.join(root, 'src/index.ts')],
+    outdir: path.join(destination, 'src'),
+    target: 'bun',
+    format: 'esm',
+    naming: 'index.js',
   })
   if (!built.success) throw new Error(built.logs.join('\n'))
   const runtime = require.resolve('web-tree-sitter/web-tree-sitter.wasm')
@@ -23,11 +26,26 @@ export async function buildPackage(destination: string): Promise<void> {
   await cp(path.join(grammar, 'LICENSE'), path.join(destination, 'R-GRAMMAR-LICENSE'))
   await cp(path.join(root, '../../../LICENSE'), path.join(destination, 'LICENSE'))
   await cp(path.join(root, '../../../../../docs/architecture/scanners/r/index.md'), path.join(destination, 'README.md'))
-  await cp(path.join(root, '../../../../../docs/architecture/scanners/r/validation.md'), path.join(destination, 'validation.md'))
-  const { dependencies: _, devDependencies: _dev, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
-  await writeFile(path.join(destination, 'package.json'), `${JSON.stringify({
-    ...manifest, groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
-  }, null, 2)}\n`)
+  await cp(
+    path.join(root, '../../../../../docs/architecture/scanners/r/validation.md'),
+    path.join(destination, 'validation.md'),
+  )
+  const {
+    dependencies: _,
+    devDependencies: _dev,
+    ...manifest
+  } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
+  await writeFile(
+    path.join(destination, 'package.json'),
+    `${JSON.stringify(
+      {
+        ...manifest,
+        groma: { scanner: { ...manifest.groma.scanner, entry: './src/index.js' } },
+      },
+      null,
+      2,
+    )}\n`,
+  )
 }
 
 if (import.meta.main) {

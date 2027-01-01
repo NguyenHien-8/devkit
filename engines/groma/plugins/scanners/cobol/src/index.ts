@@ -2,14 +2,30 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createScanObservation, type CodeFile, type ScanDiagnostic, type ScannerPlugin, type ScannerSettings } from '@groma/scanner'
+import {
+  type CodeFile,
+  createScanObservation,
+  type ScanDiagnostic,
+  type ScannerPlugin,
+  type ScannerSettings,
+} from '@groma/scanner'
 
 const distribution = fileURLToPath(new URL('../dist/', import.meta.url))
-const runtime = path.join(distribution, `${process.platform}-${process.arch}`, 'runtime/bin', process.platform === 'win32' ? 'java.exe' : 'java')
+const runtime = path.join(
+  distribution,
+  `${process.platform}-${process.arch}`,
+  'runtime/bin',
+  process.platform === 'win32' ? 'java.exe' : 'java',
+)
 const classpath = ['worker.jar', 'lib/*', 'engine.jar'].map(file => path.join(distribution, file)).join(path.delimiter)
 
 interface Program {
-  id: string; file: string; name: string; line: number; position: number; topLevel: boolean
+  id: string
+  file: string
+  name: string
+  line: number
+  position: number
+  topLevel: boolean
 }
 interface Parsed {
   programs: Program[]
@@ -30,22 +46,51 @@ function copybookPaths(settings: ScannerSettings = {}): string[] {
 }
 
 async function execute(root: string, args: string[], input = ''): Promise<string> {
-  if (!existsSync(runtime) || !existsSync(path.join(distribution, 'engine.jar')) || !existsSync(path.join(distribution, 'worker.jar'))) {
-    throw new Error('COBOL_WORKER_MISSING: Install the packaged COBOL scanner, or run bun plugins/scanners/cobol/build.ts.')
+  if (
+    !existsSync(runtime) ||
+    !existsSync(path.join(distribution, 'engine.jar')) ||
+    !existsSync(path.join(distribution, 'worker.jar'))
+  ) {
+    throw new Error(
+      'COBOL_WORKER_MISSING: Install the packaged COBOL scanner, or run bun plugins/scanners/cobol/build.ts.',
+    )
   }
   const child = Bun.spawn([runtime, ...args], {
-    cwd: root, stdin: new TextEncoder().encode(input), stdout: 'pipe', stderr: 'pipe',
+    cwd: root,
+    stdin: new TextEncoder().encode(input),
+    stdout: 'pipe',
+    stderr: 'pipe',
   })
-  const [output, error, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+  const [output, error, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
   if (code !== 0) throw new Error(error.trim() || `cobol: worker exited ${code}; no observation was produced.`)
   return output
 }
 
-async function parse(root: string, settings: ScannerSettings, files: readonly string[], outline = false): Promise<Parsed> {
-  const content = Object.fromEntries(await Promise.all(files.map(async file => [file, await readFile(path.join(root, file), 'utf8')])))
-  return JSON.parse(await execute(root, ['-Xmx1024m', '-cp', classpath, 'md.groma.cobol.Main'], JSON.stringify({
-    root: path.resolve(root), files: content, copybookPaths: copybookPaths(settings), outline,
-  })))
+async function parse(
+  root: string,
+  settings: ScannerSettings,
+  files: readonly string[],
+  outline = false,
+): Promise<Parsed> {
+  const content = Object.fromEntries(
+    await Promise.all(files.map(async file => [file, await readFile(path.join(root, file), 'utf8')])),
+  )
+  return JSON.parse(
+    await execute(
+      root,
+      ['-Xmx1024m', '-cp', classpath, 'md.groma.cobol.Main'],
+      JSON.stringify({
+        root: path.resolve(root),
+        files: content,
+        copybookPaths: copybookPaths(settings),
+        outline,
+      }),
+    ),
+  )
 }
 
 export default {
@@ -60,10 +105,15 @@ export default {
     if (!present.length) return []
     const result = await parse(root, settings, sources(present.map(reference => reference.file)), true)
     return present.flatMap(reference => {
-      const declarations = result.programs.filter(program => program.file === reference.file && program.topLevel).map(program => ({
-        kind: 'program' as const, name: program.name, line: program.line, visibility: 'public' as const,
-        entry: reference.symbols.includes(program.name),
-      }))
+      const declarations = result.programs
+        .filter(program => program.file === reference.file && program.topLevel)
+        .map(program => ({
+          kind: 'program' as const,
+          name: program.name,
+          line: program.line,
+          visibility: 'public' as const,
+          entry: reference.symbols.includes(program.name),
+        }))
       return declarations.length ? [{ file: reference.file, declarations }] : []
     })
   },
@@ -75,17 +125,40 @@ export default {
     return createScanObservation({
       scanner: { id: 'cobol', technology: 'cobol', engine: 'eclipse-cobol', engineVersion: '2.6.0' },
       roots: [{ id: 'cobol-source', kind: 'source-group', name: path.basename(root) }],
-      files: files.map(file => ({ file, roots: ['cobol-source'], symbols: topLevel.filter(program => program.file === file)
-        .map(program => ({ id: program.id, name: program.name, kind: 'program' })) })),
-      operations: result.programs.map(program => ({ id: program.id, file: program.file, name: program.name,
-        position: program.position })),
-      invocations: result.calls.map(call => ({ source: call.source,
-        targets: call.literal === undefined ? [] : topLevel.filter(program => program.name === call.literal).map(program => program.id),
-        // A source declaration is a candidate, not proof of the runtime load module or link configuration.
-        unresolved: true, line: call.line, position: call.position, ...(call.literal === undefined ? {} : { member: call.literal }),
+      files: files.map(file => ({
+        file,
+        roots: ['cobol-source'],
+        symbols: topLevel
+          .filter(program => program.file === file)
+          .map(program => ({ id: program.id, name: program.name, kind: 'program' })),
       })),
-      diagnostics: [...result.diagnostics, { severity: 'info', code: 'COBOL_SOURCE_SCOPE',
-        message: 'IBM fixed-format source and local data COPY. Runtime loading, dynamic CALL, JCL, CICS and SQL relationships remain unresolved.' }],
+      operations: result.programs.map(program => ({
+        id: program.id,
+        file: program.file,
+        name: program.name,
+        position: program.position,
+      })),
+      invocations: result.calls.map(call => ({
+        source: call.source,
+        targets:
+          call.literal === undefined
+            ? []
+            : topLevel.filter(program => program.name === call.literal).map(program => program.id),
+        // A source declaration is a candidate, not proof of the runtime load module or link configuration.
+        unresolved: true,
+        line: call.line,
+        position: call.position,
+        ...(call.literal === undefined ? {} : { member: call.literal }),
+      })),
+      diagnostics: [
+        ...result.diagnostics,
+        {
+          severity: 'info',
+          code: 'COBOL_SOURCE_SCOPE',
+          message:
+            'IBM fixed-format source and local data COPY. Runtime loading, dynamic CALL, JCL, CICS and SQL relationships remain unresolved.',
+        },
+      ],
     })
   },
 } satisfies ScannerPlugin

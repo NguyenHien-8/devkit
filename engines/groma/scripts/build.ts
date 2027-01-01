@@ -1,17 +1,15 @@
-import { packageAssetName } from '../src/infrastructure/compiled-asset.ts'
-import { cp, copyFile, mkdir, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-
 import packageJson from '../package.json' with { type: 'json' }
 import { agentGuideSourceDirectory } from '../src/features/agent-instructions/agent-instructions.ts'
 import { browserRenderer } from '../src/features/visualization/web/renderer-asset.ts'
+import { packageAssetName } from '../src/infrastructure/compiled-asset.ts'
 
 const engine = path.resolve(import.meta.dir, '..')
 const dependencyAssets = Object.entries({
   ...packageJson.dependencies,
   ...packageJson.devDependencies,
-})
-  .filter(([, version]) => !version.startsWith('workspace:'))
+}).filter(([, version]) => !version.startsWith('workspace:'))
 
 async function prepareCreditAssets(root: string): Promise<string[]> {
   const assets: string[] = []
@@ -47,5 +45,5 @@ async function prepareRendererAsset(root: string): Promise<string> {
 export async function architectureAssets(root: string) {
   const docs = path.join(root, 'docs')
   await cp(agentGuideSourceDirectory, path.join(docs, 'agent-instructions'), { recursive: true })
-  return [...await prepareCreditAssets(root), await prepareRendererAsset(root), docs]
+  return [...(await prepareCreditAssets(root)), await prepareRendererAsset(root), docs]
 }

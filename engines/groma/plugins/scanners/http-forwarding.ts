@@ -1,5 +1,5 @@
-import { propertyKey, unwrapped, type Call, type Node } from './http-syntax.ts'
-import { declarationOf, functionOf, type FunctionBody, type UrlContext } from './http-values.ts'
+import { type Call, type Node, propertyKey, unwrapped } from './http-syntax.ts'
+import { declarationOf, type FunctionBody, functionOf, type UrlContext } from './http-values.ts'
 
 /*
  * A local wrapper around the runtime's `fetch`, such as one that adds credentials, sends the request its
@@ -27,16 +27,19 @@ async function parameterAt(context: UrlContext, fn: FunctionBody, name: Node): P
   if (!context.ts.isIdentifier(unwrapped(context.ts, name))) return -1
   const declaration = await declarationOf(context, unwrapped(context.ts, name))
   const position = declaration === undefined ? -1 : (fn.parameters as readonly Node[]).indexOf(declaration)
-  const plain = position >= 0 && context.ts.isIdentifier(fn.parameters[position]!.name)
-    && fn.parameters[position]!.dotDotDotToken === undefined && fn.parameters[position]!.initializer === undefined
-  return plain && !await context.bindings.reassigned(declaration!) ? position : -1
+  const plain =
+    position >= 0 &&
+    context.ts.isIdentifier(fn.parameters[position].name) &&
+    fn.parameters[position].dotDotDotToken === undefined &&
+    fn.parameters[position].initializer === undefined
+  return plain && !(await context.bindings.reassigned(declaration!)) ? position : -1
 }
 
 /** The caller's method reaches fetch only while the wrapper leaves that option unchanged. */
 async function optionsParameterAt(context: UrlContext, fn: FunctionBody, name: Node): Promise<number> {
   const position = await parameterAt(context, fn, name)
   if (position < 0) return -1
-  const unchanged = await context.bindings.unchanged(fn.parameters[position]!, ['method'], unwrapped(context.ts, name))
+  const unchanged = await context.bindings.unchanged(fn.parameters[position], ['method'], unwrapped(context.ts, name))
   return unchanged ? position : -1
 }
 
@@ -44,7 +47,11 @@ async function optionsParameterAt(context: UrlContext, fn: FunctionBody, name: N
  * The one parameter an options object spreads, or undefined when it spreads none. -1 when the options are not
  * forwarded: a second spread, a spread of anything but a parameter, a `method`, or a key the scan cannot read.
  */
-async function spreadPosition(context: UrlContext, fn: FunctionBody, properties: readonly Node[]): Promise<number | undefined> {
+async function spreadPosition(
+  context: UrlContext,
+  fn: FunctionBody,
+  properties: readonly Node[],
+): Promise<number | undefined> {
   const { ts } = context
   let found: number | undefined
   for (const property of properties) {
@@ -65,11 +72,16 @@ async function spreadPosition(context: UrlContext, fn: FunctionBody, properties:
  * spreads beside properties that leave the method alone. Options without one state a `GET`; options that
  * may state the method themselves are not forwarded.
  */
-async function forwardedOptions(context: UrlContext, fn: FunctionBody, options: Node | undefined): Promise<{ position: number | undefined } | undefined> {
+async function forwardedOptions(
+  context: UrlContext,
+  fn: FunctionBody,
+  options: Node | undefined,
+): Promise<{ position: number | undefined } | undefined> {
   if (options === undefined) return { position: undefined }
   const value = unwrapped(context.ts, options)
   const position = context.ts.isObjectLiteralExpression(value)
-    ? await spreadPosition(context, fn, value.properties) : await optionsParameterAt(context, fn, value)
+    ? await spreadPosition(context, fn, value.properties)
+    : await optionsParameterAt(context, fn, value)
   return position === -1 ? undefined : { position }
 }
 
@@ -87,12 +99,15 @@ function callsIn(context: UrlContext, node: Node): Call[] {
 
 /** A function that makes exactly one `fetch` request, with a URL that is one of its parameters. */
 async function forwardingOf(
-  context: UrlContext, fn: FunctionBody, client: (callee: Node) => Promise<unknown>,
+  context: UrlContext,
+  fn: FunctionBody,
+  client: (callee: Node) => Promise<unknown>,
 ): Promise<Forwarding | undefined> {
   if (fn.body === undefined || fn.asteriskToken !== undefined) return undefined
   const calls = callsIn(context, fn.body)
-  const fetches = (await Promise.all(calls.map(async call => await client(call.expression) !== undefined ? call : undefined)))
-    .filter(call => call !== undefined)
+  const fetches = (
+    await Promise.all(calls.map(async call => ((await client(call.expression)) !== undefined ? call : undefined)))
+  ).filter(call => call !== undefined)
   const [request, ...others] = fetches
   const [input, init] = request?.arguments ?? []
   if (request === undefined || others.length > 0 || input === undefined) return undefined
@@ -107,7 +122,9 @@ async function forwardingOf(
  * Only a wrapper with one `fetch` call is read, and one wrapper does not forward to another.
  */
 export async function forwardedFetch(
-  context: UrlContext, call: Call, client: (callee: Node) => Promise<unknown>,
+  context: UrlContext,
+  call: Call,
+  client: (callee: Node) => Promise<unknown>,
 ): Promise<ForwardedFetch | undefined> {
   const { ts } = context
   const callee = ts.isPropertyAccessExpression(call.expression) ? call.expression.name : call.expression
@@ -120,6 +137,7 @@ export async function forwardedFetch(
   known.set(fn, forwarding)
   const found = await forwarding
   const url = found === undefined ? undefined : call.arguments[found.url]
-  return found === undefined || url === undefined ? undefined
+  return found === undefined || url === undefined
+    ? undefined
     : { url, options: found.options === undefined ? undefined : call.arguments[found.options] }
 }

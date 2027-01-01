@@ -5,7 +5,8 @@
 Run these commands to bootstrap the project:
 
 ```bash
-bun install --linker=isolated
+bun install --frozen-lockfile --linker=isolated
+bun install --cwd engines/groma/plugins --ignore-scripts --frozen-lockfile --linker=isolated
 ```
 
 Bun 1.5.0 keeps the upstream Brotli decoder and compromised eMudhra
@@ -38,6 +39,8 @@ in `support/`.
 | --- | --- |
 | `tests/` | `unit/` for isolated rules, `integration/` for project, filesystem, Git and workspace behavior, `cli/` for commands, `api/` for HTTP, `web/` for browser behavior, `tui/` for terminal views and `interactive/` for real terminal sessions |
 | `engines/groma/tests/` | `unit/` for model and layout rules, `integration/` for OKF, scanning and project operations, `web/` for the viewer and `upstream/` for adapted regression suites |
+| `engines/groma/plugins/tests/` | Scanner package, worker, installation and upgrade behavior. See [scanner qualification](#building-scanner-packages). |
+| `scripts/**/tests/` | Node tooling suites and separately invoked host smoke tests |
 
 Core fixtures live in `tests/fixtures/`. The engine keeps its
 fixture tree in `engines/groma/test/fixtures/`. Use the sync script below
@@ -54,8 +57,11 @@ that no hosted runner acquired the job, rerun the failed job to request
 `macos-15`. Both labels require Apple Silicon and are subject to GitHub capacity.
 The check name stays stable across attempts. The Intel build runs separately.
 
-Run a focused suite with `bun test ./tests/unit/lanes.test.ts` or
+Use `bun run test --plan` to inspect the same file selection as `quality:plan:full`.
+Use `bun run test:platform` for the OS-sensitive subset. For a focused suite run
+`bun run test:focused ./tests/unit/lanes.test.ts` or
 `bun test ./engines/groma/tests/unit/sheet-compose.test.ts`.
+See [quality checks and coverage](QUALITY.md) for pass ownership, exclusions and artifacts.
 
 The four archive link tests create real file symlinks. On Windows, use a local
 NTFS volume and Developer Mode for a regular terminal, or run only
@@ -68,7 +74,7 @@ See the [reference coverage and attribution](REFERENCE-COVERAGE.md) for the embe
 
 Group tools under `scripts/` by responsibility. Keep each module's Node suites
 and executable smoke checks in its own `tests/` directory. Run `bun run test:tooling`
-to discover the `*.test.cjs` and `*.test.mjs` suites. Run the smoke checks separately
+to discover nested Node suites. Run the smoke checks separately
 with the required binary or platform.
 
 | Module | Responsibility |
@@ -88,7 +94,8 @@ Type-check with Bun's built-in checker:
 bun run check:types
 ```
 
-The root script runs `bun --check` followed by the engine's TypeScript and module checks. For a root-only incremental check, use
+The root script runs `bun --check`, the engine's TypeScript and module checks, then
+the scanner workspace's TypeScript check. Both installs above are required. For a root-only incremental check, use
 `bun run check:types:incremental`. It skips the separate engine checks. Bun reuses results in
 `tsconfig.bun-check.tsbuildinfo`, which Git ignores. TypeScript stays installed
 for editor support.
@@ -100,7 +107,7 @@ bun run check
 ```
 
 This runs Bun's error-level lint on source, tests, shared code and scripts, then a full
-[Biome check](../../biome.json) including TS and TSX. CI calls the same script.
+[Biome check](../../biome.json) including authored TypeScript and JavaScript in the engine and plugins. CI calls the same script.
 The [pre-commit hook](../../.husky/pre-commit) runs [lint-staged](../../package.json) with Biome `--write` on matching staged files.
 Follow [commit hook verification](rules/verification.md#commit-hooks). Engine checks remain independent.
 The `--no-script` flag selects Bun's built-in commands because this project

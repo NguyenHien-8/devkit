@@ -5,8 +5,8 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ScannerPlugin } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/nasm/build.ts'
-import { evidence } from '../../plugins/scanners/nasm/src/evidence.ts'
 import manifest from '../../plugins/scanners/nasm/package.json'
+import { evidence } from '../../plugins/scanners/nasm/src/evidence.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/nasm-source')
@@ -29,16 +29,35 @@ function unchangedByPreprocessing(text: string) {
 
 test.concurrent('A NASM local label belongs to the latest label that is not local, with or without a colon and in any section', () => {
   const source = [
-    '[section .text]', '[global first]', '[global second]',
-    'first:', 'LIMIT EQU 4', ' CALL .step', '.step:', ' ret',
-    'second call .step', '.step:', ' ret',
-    '[section .data]', 'counters:',
-    '[section .text]', ' call .step', '.step:', ' ret',
+    '[section .text]',
+    '[global first]',
+    '[global second]',
+    'first:',
+    'LIMIT EQU 4',
+    ' CALL .step',
+    '.step:',
+    ' ret',
+    'second call .step',
+    '.step:',
+    ' ret',
+    '[section .data]',
+    'counters:',
+    '[section .text]',
+    ' call .step',
+    '.step:',
+    ' ret',
   ].join('\n')
   const { routines, calls } = evidence(unchangedByPreprocessing(source))
-  expect(routines.map(routine => routine.name).sort()).toEqual(['counters.step', 'first', 'first.step', 'second', 'second.step'])
+  expect(routines.map(routine => routine.name).sort()).toEqual([
+    'counters.step',
+    'first',
+    'first.step',
+    'second',
+    'second.step',
+  ])
   expect(calls.map(call => [call.source, call.targets])).toEqual([
-    ['main.asm:first', ['main.asm:first.step']], ['main.asm:second', ['main.asm:second.step']],
+    ['main.asm:first', ['main.asm:first.step']],
+    ['main.asm:second', ['main.asm:second.step']],
   ])
   // A call's position is the call itself, also on a line that starts with its label.
   expect(calls.map(call => call.position)).toEqual([source.indexOf('CALL .step'), source.indexOf('call .step')])
@@ -64,36 +83,71 @@ test.concurrent('NASM retains macro call-site origins, include scope and uncerta
     expect(selected).toEqual(['helpers.asm', 'macros.inc', 'main.asm'])
     expect(await scanner.listSourceFiles!(root, {}, selected)).toEqual(selected)
     await scanner.checkReadiness!(root, {}, selected)
-    const text = (await readFile(path.join(root, 'main.asm'), 'utf8')).replace('A source', 'A 🚀 source').replace(/\r?\n/g, '\r\n')
+    const text = (await readFile(path.join(root, 'main.asm'), 'utf8'))
+      .replace('A source', 'A 🚀 source')
+      .replace(/\r?\n/g, '\r\n')
     expect(text).not.toContain('\r\r\n')
     await writeFile(path.join(root, 'main.asm'), text)
     const observation = (await scanner.scan(root, {}, selected))!
     const operations = new Map(observation.operations!.map(operation => [operation.id, operation]))
     expect([...operations.values()].map(operation => operation.name).sort()).toEqual(['helper', 'main', 'main.local'])
-    const calls = observation.invocations!.map(call => ({ ...call,
-      caller: operations.get(call.source)!.name, providers: call.targets.map(id => operations.get(id)!.name),
+    const calls = observation.invocations!.map(call => ({
+      ...call,
+      caller: operations.get(call.source)!.name,
+      providers: call.targets.map(id => operations.get(id)!.name),
     }))
     expect(calls).toHaveLength(4)
     expect(calls.find(call => call.member === 'helper')).toMatchObject({
-      caller: 'main', providers: ['helper'], unresolved: false, line: 11, position: text.indexOf('call helper'),
+      caller: 'main',
+      providers: ['helper'],
+      unresolved: false,
+      line: 11,
+      position: text.indexOf('call helper'),
     })
-    expect(calls.find(call => call.member === 'main.local')).toMatchObject({ providers: ['main.local'], unresolved: false })
+    expect(calls.find(call => call.member === 'main.local')).toMatchObject({
+      providers: ['main.local'],
+      unresolved: false,
+    })
     expect(calls.find(call => call.line === 13)).toMatchObject({ providers: [], unresolved: true })
     expect(calls.find(call => call.member === 'outside')).toMatchObject({
-      providers: [], unresolved: true, line: 14, position: text.indexOf('CALL_EXTERNAL'),
+      providers: [],
+      unresolved: true,
+      line: 14,
+      position: text.indexOf('CALL_EXTERNAL'),
     })
     expect(observation.sourceUnits).toBeUndefined()
     expect(observation.entryPoints).toBeUndefined()
-    const outline = await scanner.readCodeStructure!(root, [
-      { file: 'helpers.asm', symbols: ['helper'] }, { file: 'main.asm', symbols: ['main'] }, { file: 'macros.inc', symbols: [] },
-    ], {}, selected)
-    expect(outline.map(file => [file.file, file.declarations.map(item => [item.name, item.line, item.visibility, item.entry])])).toEqual([
-      ['helpers.asm', [['helper', 4, 'internal', true]]], ['main.asm', [['main', 10, 'public', true]]],
+    const outline = await scanner.readCodeStructure!(
+      root,
+      [
+        { file: 'helpers.asm', symbols: ['helper'] },
+        { file: 'main.asm', symbols: ['main'] },
+        { file: 'macros.inc', symbols: [] },
+      ],
+      {},
+      selected,
+    )
+    expect(
+      outline.map(file => [
+        file.file,
+        file.declarations.map(item => [item.name, item.line, item.visibility, item.entry]),
+      ]),
+    ).toEqual([
+      ['helpers.asm', [['helper', 4, 'internal', true]]],
+      ['main.asm', [['main', 10, 'public', true]]],
     ])
     expect(operations.get('main.asm:main')!.position).toBe(text.indexOf('ROUTINE main'))
     // The include is still on disk: only the selected snapshot may supply its contents.
-    await expect(scanner.scan(root, {}, selected.filter(file => file !== 'helpers.asm'))).rejects.toThrow('helpers.asm')
+    await expect(
+      scanner.scan(
+        root,
+        {},
+        selected.filter(file => file !== 'helpers.asm'),
+      ),
+    ).rejects.toThrow('helpers.asm')
     await writeFile(path.join(root, 'helpers.asm'), '%error broken include\n')
     await expect(scanner.scan(root, {}, selected)).rejects.toThrow('broken include')
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 }, 120000)

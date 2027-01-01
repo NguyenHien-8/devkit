@@ -1,8 +1,8 @@
 import type { WorkItem, WorkSnapshot } from '../../../model/types.ts'
-import type { WorkPin } from '../../pins.ts'
 import type { Tip } from '../../../visualization/web/organisms/tip.ts'
+import type { WorkPin } from '../../pins.ts'
+import { WORK_BADGE_FINISH_MS, WORK_BADGE_FLIP_MS, WORK_BADGE_HOLD_MS } from './badge.ts'
 import { DEVKIT_MARK } from './devkit-mark.ts'
-import { WORK_BADGE_FLIP_MS, WORK_BADGE_HOLD_MS, WORK_BADGE_FINISH_MS } from './badge.ts'
 
 export const workSummaryCss = `
   #work .mark { position: relative; display: grid; place-items: center; width: 28px; height: 28px; }
@@ -29,7 +29,10 @@ export function summarizeWork(pins: readonly WorkPin[], work: WorkSnapshot, enab
   const items = work.items.filter(item => mapped.has(item.id))
   const counts = work.statuses.map(status => ({ status, count: items.filter(item => item.status === status).length }))
   return {
-    items, counts, enabled, terminal: work.statuses.at(-1),
+    items,
+    counts,
+    enabled,
+    terminal: work.statuses.at(-1),
     count: items.filter(item => enabled.includes(item.status)).length,
   }
 }
@@ -39,7 +42,12 @@ export interface WorkChange {
   item: WorkItem
 }
 
-function changedTask(item: WorkItem, old: WorkItem | undefined, previous: WorkSummary, next: WorkSummary): WorkChange | undefined {
+function changedTask(
+  item: WorkItem,
+  old: WorkItem | undefined,
+  previous: WorkSummary,
+  next: WorkSummary,
+): WorkChange | undefined {
   const wasShown = old !== undefined && previous.enabled.includes(old.status)
   if (!wasShown && !next.enabled.includes(item.status)) return undefined
   if (JSON.stringify(old) === JSON.stringify(item)) return undefined
@@ -61,8 +69,11 @@ export function latestWorkChange(previous: WorkSummary | undefined, next: WorkSu
     if (!after.has(item.id) && previous.enabled.includes(item.status)) changes.push({ kind: 'removed', item })
   }
   // Completion gets the shared checkmark; otherwise show the most recently updated task.
-  return changes.sort((a, b) => Number(b.kind === 'completed') - Number(a.kind === 'completed')
-    || b.item.updatedAt.localeCompare(a.item.updatedAt))[0]
+  return changes.sort(
+    (a, b) =>
+      Number(b.kind === 'completed') - Number(a.kind === 'completed') ||
+      b.item.updatedAt.localeCompare(a.item.updatedAt),
+  )[0]
 }
 
 /** What the mark needs to know about the task island it stands on. */
@@ -77,7 +88,10 @@ export interface WorkSummaryView {
 
 /** The mark's tip: the count the status filters select, each status with mapped tasks, and the latest task event. */
 function summaryTip(summary: WorkSummary, tasksShown: boolean, latest: WorkChange | undefined): string {
-  const breakdown = summary.counts.filter(row => row.count > 0).map(row => `${row.count} ${row.status}`).join(' · ')
+  const breakdown = summary.counts
+    .filter(row => row.count > 0)
+    .map(row => `${row.count} ${row.status}`)
+    .join(' · ')
   const event = latest === undefined ? '' : ` · ${latest.item.id} ${latest.kind}: ${latest.item.title}`
   return `${summary.count} ${tasksShown ? 'shown' : 'hidden'} · ${breakdown || 'No mapped tasks'}${event}`
 }
@@ -99,17 +113,41 @@ export function createWorkSummary(tip: Tip) {
     for (const animation of element.getAnimations({ subtree: true })) animation.cancel()
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     if (change?.kind === 'completed') {
-      card.animate([
-        { transform: 'rotateY(0)', opacity: 1, offset: 0, easing: 'ease' },
-        { transform: 'rotateY(180deg)', opacity: 1, offset: WORK_BADGE_FLIP_MS / WORK_BADGE_FINISH_MS },
-        { transform: 'rotateY(180deg)', opacity: 1, offset: (WORK_BADGE_FLIP_MS + WORK_BADGE_HOLD_MS) / WORK_BADGE_FINISH_MS },
-        { transform: 'rotateY(180deg)', opacity: 0, offset: 1 },
-      ], { duration: WORK_BADGE_FINISH_MS })
+      card.animate(
+        [
+          { transform: 'rotateY(0)', opacity: 1, offset: 0, easing: 'ease' },
+          { transform: 'rotateY(180deg)', opacity: 1, offset: WORK_BADGE_FLIP_MS / WORK_BADGE_FINISH_MS },
+          {
+            transform: 'rotateY(180deg)',
+            opacity: 1,
+            offset: (WORK_BADGE_FLIP_MS + WORK_BADGE_HOLD_MS) / WORK_BADGE_FINISH_MS,
+          },
+          { transform: 'rotateY(180deg)', opacity: 0, offset: 1 },
+        ],
+        { duration: WORK_BADGE_FINISH_MS },
+      )
     } else if (delta !== 0) {
-      count.animate([{ transform: `translateY(${delta > 0 ? 100 : -100}%)`, opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 300, easing: 'ease-out' })
-      badge.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)', offset: 0.5 }, { transform: 'translateY(0)', offset: 0.75 }, { transform: 'translateY(0)' }], { duration: 700, easing: 'ease-out' })
+      count.animate(
+        [
+          { transform: `translateY(${delta > 0 ? 100 : -100}%)`, opacity: 0 },
+          { transform: 'translateY(0)', opacity: 1 },
+        ],
+        { duration: 300, easing: 'ease-out' },
+      )
+      badge.animate(
+        [
+          { transform: 'translateY(0)' },
+          { transform: 'translateY(-4px)', offset: 0.5 },
+          { transform: 'translateY(0)', offset: 0.75 },
+          { transform: 'translateY(0)' },
+        ],
+        { duration: 700, easing: 'ease-out' },
+      )
     } else if (change !== undefined) {
-      badge.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 500, easing: 'ease-out' })
+      badge.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], {
+        duration: 500,
+        easing: 'ease-out',
+      })
     }
   }
 

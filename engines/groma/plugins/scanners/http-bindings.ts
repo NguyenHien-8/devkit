@@ -1,8 +1,20 @@
-import { inBatches, type Checker, type CheckerSymbol } from './http-checker.ts'
-import type { Node, SourceFile, TextNode as Identifier } from './http-syntax.ts'
+import { type Checker, type CheckerSymbol, inBatches } from './http-checker.ts'
+import type { TextNode as Identifier, Node, SourceFile } from './http-syntax.ts'
 import {
-  exported, importedName, indexSources, objectUse, scriptFile, settingEffect, startsWith, topLevel, typePosition, useAt,
-  type DynamicImport, type Index, type IndexCompiler, type Use,
+  type DynamicImport,
+  exported,
+  type Index,
+  type IndexCompiler,
+  importedName,
+  indexSources,
+  objectUse,
+  scriptFile,
+  settingEffect,
+  startsWith,
+  topLevel,
+  typePosition,
+  type Use,
+  useAt,
 } from './http-uses.ts'
 
 /*
@@ -51,22 +63,34 @@ export interface Bindings {
  * globals.
  */
 export function bindingUses(
-  ts: IndexCompiler, checker: Checker, sources: readonly SourceFile[], options: { fileAlone: boolean },
+  ts: IndexCompiler,
+  checker: Checker,
+  sources: readonly SourceFile[],
+  options: { fileAlone: boolean },
 ): Bindings {
   let index: Index | undefined
-  const indexed = (): Index => { index ??= indexSources(ts, sources); return index }
+  const indexed = (): Index => {
+    index ??= indexSources(ts, sources)
+    return index
+  }
   const symbols = new Map<Node, Promise<CheckerSymbol | undefined>>()
   const shorthand = (node: Node): boolean => ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
   /** Resolve names in one request to the checker, and a shorthand property's value one by one. */
   const resolveAll = (names: readonly Node[]): void => {
     const pending = names.filter(node => !symbols.has(node) && !shorthand(node))
     const batch = pending.length === 0 ? Promise.resolve([]) : checker.symbolsAt(pending)
-    for (const [position, node] of pending.entries()) symbols.set(node, batch.then(found => found[position]))
+    for (const [position, node] of pending.entries())
+      symbols.set(
+        node,
+        batch.then(found => found[position]),
+      )
   }
   const symbolOf = (node: Node): Promise<CheckerSymbol | undefined> => {
     let found = symbols.get(node)
     if (found === undefined) {
-      found = shorthand(node) ? checker.shorthandValue(node.parent) : checker.symbolsAt([node]).then(([symbol]) => symbol)
+      found = shorthand(node)
+        ? checker.shorthandValue(node.parent)
+        : checker.symbolsAt([node]).then(([symbol]) => symbol)
       symbols.set(node, found)
     }
     return found
@@ -112,9 +136,7 @@ export function bindingUses(
   /** Resolve every name outside types spelled as one of `texts` and file it under the variables it stands for. */
   async function indexNames(texts: Iterable<string>): Promise<void> {
     const { names } = indexed()
-    const candidates = [...texts]
-      .flatMap(text => names.get(text) ?? [])
-      .filter(node => !typePosition(ts, node))
+    const candidates = [...texts].flatMap(text => names.get(text) ?? []).filter(node => !typePosition(ts, node))
     resolveAll(candidates)
     const declarations = await inBatches(candidates, declarationsOf)
     for (const [position, name] of candidates.entries()) {
@@ -162,7 +184,7 @@ export function bindingUses(
   const loadedModule = async (entry: DynamicImport): Promise<CheckerSymbol | undefined> => {
     const [argument] = entry.call.arguments
     const [module] = argument === undefined ? [] : await checker.symbolsAt([argument])
-    return module !== undefined && await dynamicEscapes(entry) ? module : undefined
+    return module !== undefined && (await dynamicEscapes(entry)) ? module : undefined
   }
   /** The modules the sources use as a whole: through an imported module object, or a dynamic import. */
   const escapedModules = async (): Promise<CheckerSymbol[]> => {
@@ -181,7 +203,9 @@ export function bindingUses(
   const escapedExports = (): Promise<Set<Node>> => {
     reachable ??= (async () => {
       const exports = (await Promise.all((await escapedModules()).map(module => checker.exportsOf(module)))).flat()
-      const declarations = await Promise.all(exports.map(async symbol => checker.declaration(await checker.aliased(symbol))))
+      const declarations = await Promise.all(
+        exports.map(async symbol => checker.declaration(await checker.aliased(symbol))),
+      )
       return new Set(declarations.filter(declaration => declaration !== undefined))
     })()
     return reachable
@@ -192,14 +216,21 @@ export function bindingUses(
     if (!options.fileAlone) return (await escapedExports()).has(declaration)
     return exported(ts, declaration) || (topLevel(ts, declaration) && script())
   }
-  const readChanges = async (use: Use): Promise<boolean> => use.kind !== 'read' || !await checker.primitiveAt(use.value)
+  const readChanges = async (use: Use): Promise<boolean> =>
+    use.kind !== 'read' || !(await checker.primitiveAt(use.value))
   const changes = async (use: Use, path: readonly string[], reference: Node): Promise<boolean> => {
     if (use.reference === reference || !startsWith(path, use.path)) return false
     return use.kind === 'export' ? options.fileAlone : readChanges(use)
   }
-  const settingAt = async (settings: Settings, use: Use, path: readonly string[], keys: readonly string[]): Promise<void> => {
+  const settingAt = async (
+    settings: Settings,
+    use: Use,
+    path: readonly string[],
+    keys: readonly string[],
+  ): Promise<void> => {
     const effect = settingEffect(use, path, keys)
-    if (effect.kind === 'assigns') settings.assigned.set(effect.key, [...settings.assigned.get(effect.key) ?? [], effect.value])
+    if (effect.kind === 'assigns')
+      settings.assigned.set(effect.key, [...(settings.assigned.get(effect.key) ?? []), effect.value])
     else if (effect.kind === 'changes') settings.changed ||= await readChanges(use)
   }
   return {

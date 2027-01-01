@@ -1,23 +1,40 @@
 import { expect, test } from 'bun:test'
 import path from 'node:path'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
-import { withFixture } from '../../tests/support/helpers.ts'
 import { createMapHighlights } from '../../src/features/visualization/web/iso/highlights.ts'
 import { noSelection, selectArchitecture, selectTask } from '../../src/features/visualization/web/selection.ts'
+import { withFixture } from '../../tests/support/helpers.ts'
 
 async function session(fixture = 'relationship-pairs') {
-  const world = await withFixture(path.resolve(import.meta.dir, `../../test/fixtures/${fixture}`), loadAnnotatedArchitecture)
+  const world = await withFixture(
+    path.resolve(import.meta.dir, `../../test/fixtures/${fixture}`),
+    loadAnnotatedArchitecture,
+  )
   let selected: readonly string[] = []
   let focused: ReadonlySet<string> = new Set()
   let neighbors: ReadonlySet<string> = new Set()
   let lit: ReadonlySet<string> = new Set()
   const highlights = createMapHighlights({
-    select(ids) { selected = ids },
+    select(ids) {
+      selected = ids
+    },
     mark() {},
-    markNeighbors(ids, peers) { focused = ids; neighbors = peers },
-    setLitRoutes(ids) { lit = ids },
+    markNeighbors(ids, peers) {
+      focused = ids
+      neighbors = peers
+    },
+    setLitRoutes(ids) {
+      lit = ids
+    },
   })
-  return { world, highlights, selected: () => selected, focused: () => [...focused], neighbors: () => neighbors, lit: () => lit }
+  return {
+    world,
+    highlights,
+    selected: () => selected,
+    focused: () => [...focused],
+    neighbors: () => neighbors,
+    lit: () => lit,
+  }
 }
 
 test.concurrent('selection separates direct neighbors from the focused component without following a second hop', async () => {
@@ -54,9 +71,12 @@ test.concurrent('every selected component is focused, and their neighbors are th
 test.concurrent('task, relationship, container, and empty selections clear component emphasis', async () => {
   const s = await session()
   const container = s.world.elements.find(element => element.kind === 'container')!
-  for (const next of [selectTask('task'), noSelection,
-    selectArchitecture(noSelection, s.world.relationships[0]!.id, false, s.world.groups),
-    selectArchitecture(noSelection, container.representationId, false, s.world.groups)]) {
+  for (const next of [
+    selectTask('task'),
+    noSelection,
+    selectArchitecture(noSelection, s.world.relationships[0].id, false, s.world.groups),
+    selectArchitecture(noSelection, container.representationId, false, s.world.groups),
+  ]) {
     s.highlights.paint(selectArchitecture(noSelection, 'talks', false, s.world.groups), s.world, [], [])
     s.highlights.paint(next, s.world, [], [])
     expect(s.focused()).toEqual([])
@@ -66,7 +86,7 @@ test.concurrent('task, relationship, container, and empty selections clear compo
 
 test.concurrent('component neighbors coexist with active flow filtering without claiming actors or external systems', async () => {
   const s = await session('flows')
-  const flows = [{ id: s.world.flows[0]!.id }]
+  const flows = [{ id: s.world.flows[0].id }]
   s.highlights.paint(noSelection, s.world, flows, [])
   const before = [...s.lit()]
   expect(before.length).toBeGreaterThan(0)

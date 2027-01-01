@@ -10,10 +10,7 @@ import type {
 } from '../../src/features/model/types.ts'
 import { c4Type } from '../../src/features/okf/okf-profile.ts'
 
-export const repositoryRoot = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../..',
-)
+export const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 interface RelationshipFixture {
   sourceHref: string
@@ -68,47 +65,40 @@ export function elementDocument({
   if (technology !== undefined) groma.technology = technology
   if (code !== undefined) groma.code = code
 
-  const nodes: MarkdownNode[] = [
-    ['p', {}, `${id} responsibility`],
-  ]
+  const nodes: MarkdownNode[] = [['p', {}, `${id} responsibility`]]
 
   return { sourceFilename, body: `${id} responsibility`, frontmatter, nodes }
 }
 
-export function withRelationships(document: ArchitectureDocument, relationships: RelationshipFixture[]): ArchitectureDocument {
+export function withRelationships(
+  document: ArchitectureDocument,
+  relationships: RelationshipFixture[],
+): ArchitectureDocument {
   const nodes: MarkdownNode[] = []
   if (relationships.length > 0) {
-    nodes.push(
-      ['h2', { id: 'relationships' }, 'Relationships'],
+    nodes.push(['h2', { id: 'relationships' }, 'Relationships'], [
+      'table',
+      {},
       [
-        'table',
+        'thead',
         {},
-        [
-          'thead',
-          {},
-          [
-            'tr',
-            {},
-            ['th', {}, 'Source'],
-            ['th', {}, 'Target'],
-            ['th', {}, 'Description'],
-            ['th', {}, 'Technology'],
-          ],
-        ],
-        [
-          'tbody',
-          {},
-          ...relationships.map((relationship): MarkdownElement => [
+        ['tr', {}, ['th', {}, 'Source'], ['th', {}, 'Target'], ['th', {}, 'Description'], ['th', {}, 'Technology']],
+      ],
+      [
+        'tbody',
+        {},
+        ...relationships.map(
+          (relationship): MarkdownElement => [
             'tr',
             {},
             ['td', {}, ['a', { href: relationship.sourceHref }, 'Source']],
             ['td', {}, ['a', { href: relationship.href }, relationship.label ?? 'Target']],
             ['td', {}, relationship.description],
             ['td', {}, relationship.technology],
-          ]),
-        ],
-      ] as MarkdownElement,
-    )
+          ],
+        ),
+      ],
+    ] as MarkdownElement)
   }
 
   return { ...document, nodes: [...document.nodes, ...nodes] }

@@ -23,19 +23,25 @@ export interface Routers {
 
 /** Next.js reads `app` and `pages` from the project root, each from `src` only when the root has none. */
 export function nextRouters(directory: string): Routers {
-  const active = (name: string): string => existsSync(path.join(directory, name)) ? name : `src/${name}`
+  const active = (name: string): string => (existsSync(path.join(directory, name)) ? name : `src/${name}`)
   return { app: active('app'), pages: active('pages') }
 }
 
 /** The route a file declares by its location under an active router, or undefined for any other file. */
-export function routeLocation(file: string, routers: Routers): { router: 'app' | 'pages'; directory?: string } | undefined {
-  const within = (directory: string): string | undefined => file.startsWith(`${directory}/`) ? file.slice(directory.length + 1) : undefined
+export function routeLocation(
+  file: string,
+  routers: Routers,
+): { router: 'app' | 'pages'; directory?: string } | undefined {
+  const within = (directory: string): string | undefined =>
+    file.startsWith(`${directory}/`) ? file.slice(directory.length + 1) : undefined
   const app = APP_ROUTE.exec(within(routers.app) ?? '')
   // A private folder such as `_lib` opts itself and its subfolders out of routing.
-  if (app) return app[1]?.split('/').some(part => part.startsWith('_'))
-    ? undefined : { router: 'app', ...(app[1] === undefined ? {} : { directory: app[1] }) }
+  if (app)
+    return app[1]?.split('/').some(part => part.startsWith('_'))
+      ? undefined
+      : { router: 'app', ...(app[1] === undefined ? {} : { directory: app[1] }) }
   const pages = PAGES_API.exec(within(routers.pages) ?? '')
-  return pages ? { router: 'pages', directory: pages[1]! } : undefined
+  return pages ? { router: 'pages', directory: pages[1] } : undefined
 }
 
 /** A fully parenthesized name organizes files without serving a segment, unless it marks an intercept. */
@@ -47,11 +53,12 @@ const GROUP = /^\((?!\.+\))[^)]+\)$/
  */
 function routeSegment(part: string, last: boolean): HttpEndpointSegment | undefined {
   const optional = OPTIONAL_CATCH_ALL.exec(part)
-  if (optional) return last && pathText.test(optional[1]!) ? { kind: 'catch-all', name: optional[1]!, optional: true } : undefined
+  if (optional)
+    return last && pathText.test(optional[1]) ? { kind: 'catch-all', name: optional[1], optional: true } : undefined
   const rest = CATCH_ALL.exec(part)
-  if (rest) return last && pathText.test(rest[1]!) ? { kind: 'catch-all', name: rest[1]! } : undefined
+  if (rest) return last && pathText.test(rest[1]) ? { kind: 'catch-all', name: rest[1] } : undefined
   const parameter = PARAMETER.exec(part)
-  if (parameter) return pathText.test(parameter[1]!) ? { kind: 'parameter', name: parameter[1]! } : undefined
+  if (parameter) return pathText.test(parameter[1]) ? { kind: 'parameter', name: parameter[1] } : undefined
   if (part.startsWith('(') || part.startsWith('@') || part.includes('[') || part.includes(']')) return undefined
   return pathText.test(part) ? { kind: 'literal', value: part } : undefined
 }
@@ -74,8 +81,7 @@ function routePath(directory: string | undefined, stripIndex: boolean): HttpEndp
 }
 
 function hasModifier(statement: ts.Statement, kind: ts.SyntaxKind): boolean {
-  return ts.canHaveModifiers(statement)
-    && (ts.getModifiers(statement) ?? []).some(modifier => modifier.kind === kind)
+  return ts.canHaveModifiers(statement) && (ts.getModifiers(statement) ?? []).some(modifier => modifier.kind === kind)
 }
 
 /** What a route export serves: the function the file defines, the file's module code, or nothing. */
@@ -83,8 +89,14 @@ type Served = Operation | ts.SourceFile | undefined
 
 /** A literal value is data, never a handler. */
 function literal(node: ts.Node): boolean {
-  return ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node) || ts.isLiteralExpression(node)
-    || node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword || node.kind === ts.SyntaxKind.NullKeyword
+  return (
+    ts.isObjectLiteralExpression(node) ||
+    ts.isArrayLiteralExpression(node) ||
+    ts.isLiteralExpression(node) ||
+    node.kind === ts.SyntaxKind.TrueKeyword ||
+    node.kind === ts.SyntaxKind.FalseKeyword ||
+    node.kind === ts.SyntaxKind.NullKeyword
+  )
 }
 
 /**
@@ -103,7 +115,8 @@ function servedName(source: ts.SourceFile, name: string, depth = 0): Served {
     if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return served(source, statement, depth)
     if (!ts.isVariableStatement(statement)) continue
     for (const declaration of statement.declarationList.declarations) {
-      if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return served(source, declaration.initializer, depth)
+      if (ts.isIdentifier(declaration.name) && declaration.name.text === name)
+        return served(source, declaration.initializer, depth)
     }
   }
   return source
@@ -112,27 +125,45 @@ function servedName(source: ts.SourceFile, name: string, depth = 0): Served {
 /** Each name a statement exports, with what it serves: declarations, and export lists such as `export { handler as GET }`. */
 function statementExports(source: ts.SourceFile, statement: ts.Statement): [string, Served][] {
   if (ts.isExportDeclaration(statement)) {
-    if (statement.isTypeOnly || statement.exportClause === undefined || !ts.isNamedExports(statement.exportClause)) return []
+    if (statement.isTypeOnly || statement.exportClause === undefined || !ts.isNamedExports(statement.exportClause))
+      return []
     // A name another module defines runs through this file's module code.
-    return statement.exportClause.elements.filter(element => !element.isTypeOnly).map(element => [element.name.text,
-      statement.moduleSpecifier === undefined ? servedName(source, (element.propertyName ?? element.name).text) : source])
+    return statement.exportClause.elements
+      .filter(element => !element.isTypeOnly)
+      .map(element => [
+        element.name.text,
+        statement.moduleSpecifier === undefined
+          ? servedName(source, (element.propertyName ?? element.name).text)
+          : source,
+      ])
   }
   if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) return []
   const name = hasModifier(statement, ts.SyntaxKind.DefaultKeyword) ? 'default' : undefined
   if (ts.isFunctionDeclaration(statement)) return [[name ?? statement.name!.text, served(source, statement)]]
   if (!ts.isVariableStatement(statement)) return []
   // `export const { GET, POST } = handlers` exports values another object holds, run through the module code.
-  return statement.declarationList.declarations.flatMap((declaration): [string, Served][] => ts.isIdentifier(declaration.name)
-    ? [[declaration.name.text, served(source, declaration.initializer)]]
-    : ts.isObjectBindingPattern(declaration.name) ? declaration.name.elements.flatMap((element): [string, Served][] =>
-      ts.isIdentifier(element.name) ? [[element.name.text, source]] : []) : [])
+  return statement.declarationList.declarations.flatMap((declaration): [string, Served][] =>
+    ts.isIdentifier(declaration.name)
+      ? [[declaration.name.text, served(source, declaration.initializer)]]
+      : ts.isObjectBindingPattern(declaration.name)
+        ? declaration.name.elements.flatMap((element): [string, Served][] =>
+            ts.isIdentifier(element.name) ? [[element.name.text, source]] : [],
+          )
+        : [],
+  )
 }
 
 /** What each name a route file exports serves; `export default value` is the name `default`. */
 function routeExports(source: ts.SourceFile): Map<string, Served> {
-  return new Map(source.statements.flatMap((statement): [string, Served][] => ts.isExportAssignment(statement)
-    ? statement.isExportEquals === true ? [] : [['default', served(source, statement.expression)]]
-    : statementExports(source, statement)))
+  return new Map(
+    source.statements.flatMap((statement): [string, Served][] =>
+      ts.isExportAssignment(statement)
+        ? statement.isExportEquals === true
+          ? []
+          : [['default', served(source, statement.expression)]]
+        : statementExports(source, statement),
+    ),
+  )
 }
 
 /** An App Router file answers each method it exports; a Pages Router API route answers every method with its default export. */
@@ -158,7 +189,8 @@ export function nextRouteEndpoints(
     if (location === undefined || segments === undefined) continue
     for (const [name, handler] of routeExports(source)) {
       const method = answeredMethod(location.router, name)
-      if (method !== undefined && handler !== undefined) endpoints.push({ operation: operationId(handler), method, path: segments })
+      if (method !== undefined && handler !== undefined)
+        endpoints.push({ operation: operationId(handler), method, path: segments })
     }
   }
   return endpoints

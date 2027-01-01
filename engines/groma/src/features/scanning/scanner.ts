@@ -1,9 +1,9 @@
+import type { ScanSummary } from '../model/types.ts'
 import { architectureFindingsFor } from '../validation/architecture-findings.ts'
 import { previewScan } from './reconciliation/scan-plan.ts'
+import type { ScannerInstallOptions, ScannerResolutionOptions } from './runtime/modules/inventory.ts'
 import { loadScannerRegistry } from './runtime/registry.ts'
 import { createScannerSession } from './runtime/session.ts'
-import type { ScannerInstallOptions, ScannerResolutionOptions } from './runtime/modules/inventory.ts'
-import type { ScanSummary } from '../model/types.ts'
 
 export function formatScanSummary(summary: ScanSummary): string {
   const counts = `created ${summary.created}, refreshed ${summary.refreshed}`

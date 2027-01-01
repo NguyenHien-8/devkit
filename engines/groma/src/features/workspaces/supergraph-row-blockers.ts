@@ -1,8 +1,12 @@
+import {
+  hasCheckedOutSourceTree,
+  isStaleRelationshipEndpoint,
+  relationshipRemovalBlocker,
+} from '../authoring/removable.ts'
 import { isVirtualComponent } from '../model/origin.ts'
-import type { StoredRelationship } from '../relationships/relationship-markdown.ts'
-import { hasCheckedOutSourceTree, isStaleRelationshipEndpoint, relationshipRemovalBlocker } from '../authoring/removable.ts'
-import type { SuperprojectLinkIndex, SuperprojectWriteTarget } from './supergraph-links.ts'
 import type { ArchitectureElement, ArchitectureFlow } from '../model/types.ts'
+import type { StoredRelationship } from '../relationships/relationship-markdown.ts'
+import type { SuperprojectLinkIndex, SuperprojectWriteTarget } from './supergraph-links.ts'
 
 /*
  * What keeps a row of a superproject's relationships.md: the active flows that step over it, and the rule of
@@ -24,8 +28,9 @@ export function flowsNeedingRow(
   const srcOwner = storedOwner(index, current.source)
   const tgtOwner = storedOwner(index, current.target)
   if (!srcOwner || !tgtOwner) return []
-  const stillConnected = remaining.some(row =>
-    storedOwner(index, row.source)?.id === srcOwner.id && storedOwner(index, row.target)?.id === tgtOwner.id)
+  const stillConnected = remaining.some(
+    row => storedOwner(index, row.source)?.id === srcOwner.id && storedOwner(index, row.target)?.id === tgtOwner.id,
+  )
   if (stillConnected) return []
   return activeFlows
     .filter(flow => flow.steps.some(step => step.source === srcOwner.id && step.target === tgtOwner.id))
@@ -42,9 +47,28 @@ export function superRowRemovalBlocker(
   const srcOwner = storedOwner(index, current.source)
   const tgtOwner = storedOwner(index, current.target)
   const checkedOut = hasCheckedOutSourceTree(root, index.elements)
-  const hasVirtual = (srcOwner !== undefined && isVirtualComponent(srcOwner)) || (tgtOwner !== undefined && isVirtualComponent(tgtOwner))
-  const hasStaleEnd = isStaleRelationshipEndpoint(root, checkedOut, index.byId.has(current.source), srcOwner !== undefined, current.source)
-    || isStaleRelationshipEndpoint(root, checkedOut, index.byId.has(current.target), tgtOwner !== undefined, current.target)
-  const usingFlows = flowsNeedingRow(rows.filter(row => row !== current), current, index, activeFlows)
+  const hasVirtual =
+    (srcOwner !== undefined && isVirtualComponent(srcOwner)) || (tgtOwner !== undefined && isVirtualComponent(tgtOwner))
+  const hasStaleEnd =
+    isStaleRelationshipEndpoint(
+      root,
+      checkedOut,
+      index.byId.has(current.source),
+      srcOwner !== undefined,
+      current.source,
+    ) ||
+    isStaleRelationshipEndpoint(
+      root,
+      checkedOut,
+      index.byId.has(current.target),
+      tgtOwner !== undefined,
+      current.target,
+    )
+  const usingFlows = flowsNeedingRow(
+    rows.filter(row => row !== current),
+    current,
+    index,
+    activeFlows,
+  )
   return relationshipRemovalBlocker(hasVirtual, usingFlows, hasStaleEnd)
 }

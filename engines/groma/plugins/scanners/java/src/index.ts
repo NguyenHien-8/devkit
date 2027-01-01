@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { within } from '../../project-scanner.ts'
+import type { ScannerPlugin, ScannerSettings, ScanObservation } from '@groma/scanner'
 import { combineObservations, relocateObservation } from '../../observations.ts'
-import type { ScanObservation, ScannerPlugin, ScannerSettings } from '@groma/scanner'
+import { within } from '../../project-scanner.ts'
 import { checkJavaReadiness, readJavaOutline, scanJavaInputs } from './adapter.ts'
 import { gradleProjects, withGradleDiagnostics } from './gradle.ts'
 import { readJavaInput } from './java-input.ts'
@@ -21,11 +21,13 @@ async function javaProjects(root: string, files: readonly string[]) {
  * test sources, read the way the scan reads them.
  */
 async function javaInputs(root: string, directories: string[], candidates: readonly string[]) {
-  const inputs = await Promise.all(directories.map(async directory => {
-    const project = within(root, directory, candidates)
-    const input = await readJavaInput(directory, project.files)
-    return input ? { key: project.key, input } : undefined
-  }))
+  const inputs = await Promise.all(
+    directories.map(async directory => {
+      const project = within(root, directory, candidates)
+      const input = await readJavaInput(directory, project.files)
+      return input ? { key: project.key, input } : undefined
+    }),
+  )
   return inputs.filter(input => input !== undefined)
 }
 
@@ -45,17 +47,25 @@ async function scanJava(root: string, files: readonly string[]): Promise<ScanObs
       worker.once('message', resolve)
       worker.once('error', reject)
     })
-  } finally { await worker.terminate() }
+  } finally {
+    await worker.terminate()
+  }
 }
 
 /** The host worker owns one complete Java scan, including project-local evidence and build diagnostics. */
 export async function scanJavaProjects(root: string, files: readonly string[]) {
   const projects = await javaProjects(root, files)
   const inputs = await javaInputs(root, projects.directories, files)
-  const observations = await scanJavaInputs(root, inputs.map(project => project.input))
-  const observation = combineObservations(observations.map((observation, index) => ({
-    key: inputs[index]!.key, observation: relocateObservation(observation, inputs[index]!.key),
-  })))
+  const observations = await scanJavaInputs(
+    root,
+    inputs.map(project => project.input),
+  )
+  const observation = combineObservations(
+    observations.map((observation, index) => ({
+      key: inputs[index].key,
+      observation: relocateObservation(observation, inputs[index].key),
+    })),
+  )
   return withGradleDiagnostics(summarizeMissingTypes(observation), projects.diagnostics)
 }
 

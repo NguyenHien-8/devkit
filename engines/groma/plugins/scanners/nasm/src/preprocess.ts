@@ -5,18 +5,36 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ScannerSettings } from '@groma/scanner'
 
-const binary = fileURLToPath(new URL(`../dist/${process.platform}-${process.arch}/nasm${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url))
+const binary = fileURLToPath(
+  new URL(
+    `../dist/${process.platform}-${process.arch}/nasm${process.platform === 'win32' ? '.exe' : ''}`,
+    import.meta.url,
+  ),
+)
 
-export interface AssemblySource { text: string; lines: string[]; offsets: number[] }
-export interface Preprocessed { text: string; sources: Map<string, AssemblySource> }
+export interface AssemblySource {
+  text: string
+  lines: string[]
+  offsets: number[]
+}
+export interface Preprocessed {
+  text: string
+  sources: Map<string, AssemblySource>
+}
 
 export function sourceFiles(files: readonly string[]): string[] {
   return files.filter(file => /\.(asm|inc)$/i.test(file)).sort()
 }
 
 function relative(value: unknown): string {
-  if (typeof value !== 'string' || !value || path.posix.isAbsolute(value) || /[:\\]/.test(value) ||
-    value.split('/').includes('..')) throw new Error('nasm: source paths must stay relative to the repository.')
+  if (
+    typeof value !== 'string' ||
+    !value ||
+    path.posix.isAbsolute(value) ||
+    /[:\\]/.test(value) ||
+    value.split('/').includes('..')
+  )
+    throw new Error('nasm: source paths must stay relative to the repository.')
   return value
 }
 
@@ -28,7 +46,8 @@ export function configuration(settings: ScannerSettings) {
 }
 
 export function checkTool(): void {
-  if (!existsSync(binary)) throw new Error('NASM_WORKER_MISSING: Install the packaged scanner or run bun plugins/scanners/nasm/build.ts.')
+  if (!existsSync(binary))
+    throw new Error('NASM_WORKER_MISSING: Install the packaged scanner or run bun plugins/scanners/nasm/build.ts.')
 }
 
 function readSource(text: string, file: string): AssemblySource {
@@ -48,11 +67,16 @@ function readSource(text: string, file: string): AssemblySource {
 }
 
 /** Only supplied sources enter the temporary tree. Missing/excluded includes fail in NASM. */
-export async function preprocess(root: string, settings: ScannerSettings, selected: readonly string[]): Promise<Preprocessed> {
+export async function preprocess(
+  root: string,
+  settings: ScannerSettings,
+  selected: readonly string[],
+): Promise<Preprocessed> {
   checkTool()
   const { entry, includePaths } = configuration(settings)
   const files = sourceFiles(selected)
-  if (!files.includes(entry)) throw new Error(`nasm: selected files do not contain entry ${entry}; configure settings.entry.`)
+  if (!files.includes(entry))
+    throw new Error(`nasm: selected files do not contain entry ${entry}; configure settings.entry.`)
   const snapshot = await mkdtemp(path.join(os.tmpdir(), 'groma-nasm-source-'))
   const sources = new Map<string, AssemblySource>()
   try {
@@ -64,12 +88,23 @@ export async function preprocess(root: string, settings: ScannerSettings, select
       await mkdir(path.dirname(target), { recursive: true })
       await writeFile(target, source.text)
     }
-    const child = Bun.spawn([binary, '-E', '-f', 'elf64', ...includePaths.flatMap(directory => ['-I', `${directory}/`]), entry], {
-      cwd: snapshot, stdout: 'pipe', stderr: 'pipe',
-      env: { ...process.env, NASMENV: '' },
-    })
-    const [text, error, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+    const child = Bun.spawn(
+      [binary, '-E', '-f', 'elf64', ...includePaths.flatMap(directory => ['-I', `${directory}/`]), entry],
+      {
+        cwd: snapshot,
+        stdout: 'pipe',
+        stderr: 'pipe',
+        env: { ...process.env, NASMENV: '' },
+      },
+    )
+    const [text, error, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
     if (code !== 0) throw new Error(`nasm: ${error.trim() || 'preprocessing failed'}`)
     return { text, sources }
-  } finally { await rm(snapshot, { recursive: true, force: true }) }
+  } finally {
+    await rm(snapshot, { recursive: true, force: true })
+  }
 }

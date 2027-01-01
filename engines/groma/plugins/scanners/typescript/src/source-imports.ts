@@ -8,7 +8,9 @@ import { usedImportSpecifiers } from './source-usage.ts'
  * unselected files or library declarations.
  */
 export async function resolvedImports(
-  source: SourceFile, checker: TypeScriptChecker, selectedFiles: ReadonlyMap<SourceFile['path'], string>,
+  source: SourceFile,
+  checker: TypeScriptChecker,
+  selectedFiles: ReadonlyMap<SourceFile['path'], string>,
 ): Promise<string[]> {
   // Resolve the import nodes themselves. A property key with the same text can point to another file.
   const specifiers = await usedImportSpecifiers(source, checker)

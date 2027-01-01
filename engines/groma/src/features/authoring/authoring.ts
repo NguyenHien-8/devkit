@@ -1,14 +1,7 @@
-import { addThing } from './add.ts'
-import type { AddInput } from './add.ts'
-import { editRelation, removeRelation, type RelationInput } from '../relationships/relation.ts'
-import type { StructuralResult } from './curate.ts'
+import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { acceptPart } from '../drafts/accept.ts'
 import { approveDraft, hasDraftPage, removeDraft, storeDraft, storeDrawing } from '../drafts/store.ts'
-import { assertValidFlowEdit, editArchitecture, relationEdit } from './edit.ts'
-import type { EditArchitectureInput as EditInput } from './edit.ts'
-import { removeThing } from './remove.ts'
-import type { RemoveInput as Removal } from './remove.ts'
-import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
+import { editRelation, type RelationInput, removeRelation } from '../relationships/relation.ts'
 import { findRecordProject } from '../workspaces/project-discovery.ts'
 import { superprojectTreeIfConfigured } from '../workspaces/supergraph.ts'
 import { loadSuperprojectAuthoringContext } from '../workspaces/supergraph-authoring.ts'
@@ -19,6 +12,13 @@ import {
   removeSuperprojectFlow,
 } from '../workspaces/supergraph-flows.ts'
 import { writeSuperprojectRelation } from '../workspaces/supergraph-links.ts'
+import type { AddInput } from './add.ts'
+import { addThing } from './add.ts'
+import type { StructuralResult } from './curate.ts'
+import type { EditArchitectureInput as EditInput } from './edit.ts'
+import { assertValidFlowEdit, editArchitecture, relationEdit } from './edit.ts'
+import type { RemoveInput as Removal } from './remove.ts'
+import { removeThing } from './remove.ts'
 
 export type { AddInput }
 
@@ -34,7 +34,7 @@ export type RemoveInput = Removal & StoredLinkSelection
 async function superprojectAuthoring(repositoryRoot: string) {
   const tree = await superprojectTreeIfConfigured(repositoryRoot)
   if (tree === undefined) return undefined
-  return { tree, ...await loadSuperprojectAuthoringContext(tree) }
+  return { tree, ...(await loadSuperprojectAuthoringContext(tree)) }
 }
 
 async function addInRepository(repositoryRoot: string, input: AddInput): Promise<string | StructuralResult> {
@@ -42,13 +42,30 @@ async function addInRepository(repositoryRoot: string, input: AddInput): Promise
     const superCtx = await superprojectAuthoring(repositoryRoot)
     if (superCtx !== undefined) {
       if (input.thing === 'relation') {
-        return writeSuperprojectRelation(superCtx.tree, superCtx.openedRoot, 'add', {
-          source: input.name, target: input.relation ?? '', description: input.description, technology: input.technology,
-        }, superCtx.current.flows)
+        return writeSuperprojectRelation(
+          superCtx.tree,
+          superCtx.openedRoot,
+          'add',
+          {
+            source: input.name,
+            target: input.relation ?? '',
+            description: input.description,
+            technology: input.technology,
+          },
+          superCtx.current.flows,
+        )
       }
-      return addSuperprojectFlow(superCtx.tree, superCtx.openedRoot.ownMap, superCtx.current.relationships, input.name, {
-        overview: input.overview, steps: input.steps, description: input.description,
-      })
+      return addSuperprojectFlow(
+        superCtx.tree,
+        superCtx.openedRoot.ownMap,
+        superCtx.current.relationships,
+        input.name,
+        {
+          overview: input.overview,
+          steps: input.steps,
+          description: input.description,
+        },
+      )
     }
   }
   return addThing(repositoryRoot, input)
@@ -80,7 +97,10 @@ async function changeRelation(
   })
 }
 
-async function editInRepository(repositoryRoot: string, input: EditArchitectureInput): Promise<string | StructuralResult> {
+async function editInRepository(
+  repositoryRoot: string,
+  input: EditArchitectureInput,
+): Promise<string | StructuralResult> {
   if (input.relation !== undefined) {
     return changeRelation(repositoryRoot, 'edit', relationEdit(input, input.relation), input.relationProject)
   }
@@ -88,7 +108,13 @@ async function editInRepository(repositoryRoot: string, input: EditArchitectureI
     const superCtx = await superprojectAuthoring(repositoryRoot)
     if (superCtx) {
       assertValidFlowEdit(input)
-      return editSuperprojectFlow(superCtx.tree, superCtx.openedRoot.ownMap, superCtx.current.relationships, input.id, input)
+      return editSuperprojectFlow(
+        superCtx.tree,
+        superCtx.openedRoot.ownMap,
+        superCtx.current.relationships,
+        input.id,
+        input,
+      )
     }
   }
   return editArchitecture(repositoryRoot, input)
@@ -108,8 +134,7 @@ async function removeInRepository(repositoryRoot: string, input: RemoveInput): P
 
 /** Keep each verb's overloads while wrapping every call in the same storage boundary. */
 function protectedWrite<Write extends (root: string, input: never) => Promise<unknown>>(write: Write): Write {
-  return ((root: string, input: never) =>
-    GromaFileSystem.open(root).withAccess(() => write(root, input))) as Write
+  return ((root: string, input: never) => GromaFileSystem.open(root).withAccess(() => write(root, input))) as Write
 }
 
 /** The writes the web shares with the CLI. Storage protects the complete operation, including its first read. */

@@ -5,13 +5,24 @@ export function javaCommand(): string {
   return process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', executable) : executable
 }
 
-export async function run(command: string, args: string[], root: string, input = '', timeout?: number): Promise<string> {
+export async function run(
+  command: string,
+  args: string[],
+  root: string,
+  input = '',
+  timeout?: number,
+): Promise<string> {
   const child = Bun.spawn([command, ...args], {
-    cwd: root, stdin: new TextEncoder().encode(input), stdout: 'pipe', stderr: 'pipe',
+    cwd: root,
+    stdin: new TextEncoder().encode(input),
+    stdout: 'pipe',
+    stderr: 'pipe',
     ...(timeout === undefined ? {} : { timeout, killSignal: 'SIGKILL' as const }),
   })
   const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
   ])
   if (code !== 0) throw new Error(stderr.trim() || stdout.trim() || `${command} exited ${code}`)
   return stdout
@@ -20,11 +31,15 @@ export async function run(command: string, args: string[], root: string, input =
 /** The Java host worker owns this wait; Groma's main thread keeps serving and running other scanners. */
 export function runCompiler(command: string, args: string[], root: string, input: string, timeout?: number): string {
   const child = Bun.spawnSync([command, ...args], {
-    cwd: root, stdin: new TextEncoder().encode(input), stdout: 'pipe', stderr: 'pipe',
-    maxBuffer: Infinity,
+    cwd: root,
+    stdin: new TextEncoder().encode(input),
+    stdout: 'pipe',
+    stderr: 'pipe',
+    maxBuffer: Number.POSITIVE_INFINITY,
     ...(timeout === undefined ? {} : { timeout, killSignal: 'SIGKILL' as const }),
   })
   const stdout = child.stdout.toString()
-  if (child.exitCode !== 0) throw new Error(child.stderr.toString().trim() || stdout.trim() || `${command} exited ${child.exitCode}`)
+  if (child.exitCode !== 0)
+    throw new Error(child.stderr.toString().trim() || stdout.trim() || `${command} exited ${child.exitCode}`)
   return stdout
 }

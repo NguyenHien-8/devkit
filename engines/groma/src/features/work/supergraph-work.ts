@@ -17,19 +17,23 @@ export async function createSupergraphWorkSource(
     ...(tree.hasBundle ? [{ key: 'root', root: tree.root }] : []),
     ...tree.architectureProjects.map(project => ({ key: project.key, root: project.root })),
   ]
-  const entries = await Promise.all(targets.map(async target => ({
-    key: target.key,
-    source: await openLeafSource(target.root),
-  })))
+  const entries = await Promise.all(
+    targets.map(async target => ({
+      key: target.key,
+      source: await openLeafSource(target.root),
+    })),
+  )
   let owners = new Map<string, { source: WorkSource; rawId: string }>()
 
   return {
     async read(): Promise<WorkSnapshot> {
-      const slices = await Promise.all(entries.map(async entry => ({
-        key: entry.key,
-        source: entry.source,
-        snapshot: await entry.source.read().catch(() => EMPTY_WORK_SNAPSHOT),
-      })))
+      const slices = await Promise.all(
+        entries.map(async entry => ({
+          key: entry.key,
+          source: entry.source,
+          snapshot: await entry.source.read().catch(() => EMPTY_WORK_SNAPSHOT),
+        })),
+      )
       const merged = mergeSupergraphSnapshots(slices)
       owners = merged.owners
       return merged.snapshot

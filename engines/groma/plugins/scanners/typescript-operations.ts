@@ -1,5 +1,5 @@
-import { is } from './typescript-kinds.ts'
 import type { ScanOperation } from '@groma/scanner'
+import { is } from './typescript-kinds.ts'
 
 /*
  * The operations the TypeScript-family scanners let core compare as possible duplicate logic, and their
@@ -10,25 +10,86 @@ import type { ScanOperation } from '@groma/scanner'
  */
 
 type KindName =
-  | 'Identifier' | 'PrivateIdentifier' | 'Parameter' | 'VariableDeclaration' | 'BindingElement' | 'ObjectBindingPattern'
-  | 'Block' | 'ReturnStatement'
-  | 'CallExpression' | 'NewExpression' | 'PropertyAccessExpression' | 'ElementAccessExpression' | 'PropertyAssignment'
-  | 'ShorthandPropertyAssignment' | 'ObjectLiteralExpression'
-  | 'ArrowFunction' | 'FunctionExpression' | 'FunctionDeclaration' | 'MethodDeclaration' | 'Constructor'
-  | 'GetAccessor' | 'SetAccessor'
-  | 'ParenthesizedExpression' | 'AsExpression' | 'SatisfiesExpression' | 'NonNullExpression'
-  | 'StringLiteral' | 'NoSubstitutionTemplateLiteral' | 'TemplateHead' | 'TemplateMiddle' | 'TemplateTail'
-  | 'NumericLiteral' | 'BigIntLiteral' | 'RegularExpressionLiteral'
-  | 'TrueKeyword' | 'FalseKeyword' | 'NullKeyword' | 'ThisKeyword' | 'SuperKeyword' | 'AwaitKeyword'
-  | 'QuestionDotToken' | 'SpreadElement' | 'SpreadAssignment'
-  | 'ExclamationToken' | 'MinusToken' | 'PlusToken' | 'TildeToken' | 'PlusPlusToken' | 'MinusMinusToken'
-  | 'BinaryExpression' | 'ConditionalExpression' | 'PrefixUnaryExpression' | 'PostfixUnaryExpression'
-  | 'TypeOfExpression' | 'VoidExpression' | 'DeleteExpression' | 'AwaitExpression' | 'YieldExpression'
-  | 'IfStatement' | 'ForStatement' | 'ForInStatement' | 'ForOfStatement' | 'WhileStatement' | 'DoStatement'
-  | 'SwitchStatement' | 'CaseClause' | 'DefaultClause' | 'BreakStatement' | 'ContinueStatement'
-  | 'ThrowStatement' | 'TryStatement' | 'CatchClause'
-  | 'TypeParameter' | 'ArrayType' | 'FunctionType' | 'LiteralType' | 'TypeLiteral'
-  | 'ExpressionWithTypeArguments' | 'TypeReference' | 'ConditionalType'
+  | 'Identifier'
+  | 'PrivateIdentifier'
+  | 'Parameter'
+  | 'VariableDeclaration'
+  | 'BindingElement'
+  | 'ObjectBindingPattern'
+  | 'Block'
+  | 'ReturnStatement'
+  | 'CallExpression'
+  | 'NewExpression'
+  | 'PropertyAccessExpression'
+  | 'ElementAccessExpression'
+  | 'PropertyAssignment'
+  | 'ShorthandPropertyAssignment'
+  | 'ObjectLiteralExpression'
+  | 'ArrowFunction'
+  | 'FunctionExpression'
+  | 'FunctionDeclaration'
+  | 'MethodDeclaration'
+  | 'Constructor'
+  | 'GetAccessor'
+  | 'SetAccessor'
+  | 'ParenthesizedExpression'
+  | 'AsExpression'
+  | 'SatisfiesExpression'
+  | 'NonNullExpression'
+  | 'StringLiteral'
+  | 'NoSubstitutionTemplateLiteral'
+  | 'TemplateHead'
+  | 'TemplateMiddle'
+  | 'TemplateTail'
+  | 'NumericLiteral'
+  | 'BigIntLiteral'
+  | 'RegularExpressionLiteral'
+  | 'TrueKeyword'
+  | 'FalseKeyword'
+  | 'NullKeyword'
+  | 'ThisKeyword'
+  | 'SuperKeyword'
+  | 'AwaitKeyword'
+  | 'QuestionDotToken'
+  | 'SpreadElement'
+  | 'SpreadAssignment'
+  | 'ExclamationToken'
+  | 'MinusToken'
+  | 'PlusToken'
+  | 'TildeToken'
+  | 'PlusPlusToken'
+  | 'MinusMinusToken'
+  | 'BinaryExpression'
+  | 'ConditionalExpression'
+  | 'PrefixUnaryExpression'
+  | 'PostfixUnaryExpression'
+  | 'TypeOfExpression'
+  | 'VoidExpression'
+  | 'DeleteExpression'
+  | 'AwaitExpression'
+  | 'YieldExpression'
+  | 'IfStatement'
+  | 'ForStatement'
+  | 'ForInStatement'
+  | 'ForOfStatement'
+  | 'WhileStatement'
+  | 'DoStatement'
+  | 'SwitchStatement'
+  | 'CaseClause'
+  | 'DefaultClause'
+  | 'BreakStatement'
+  | 'ContinueStatement'
+  | 'ThrowStatement'
+  | 'TryStatement'
+  | 'CatchClause'
+  | 'TypeParameter'
+  | 'ArrayType'
+  | 'FunctionType'
+  | 'LiteralType'
+  | 'TypeLiteral'
+  | 'ExpressionWithTypeArguments'
+  | 'TypeReference'
+  | 'ConditionalType'
 
 /** The syntax kinds of the compiler a scanner parses with. */
 interface OperationSyntax {
@@ -45,18 +106,55 @@ interface Node {
   getSourceFile(): { getLineAndCharacterOfPosition(position: number): { line: number } }
   forEachChild(visit: (child: Node) => void): void
 }
-interface Text extends Node { readonly text: string }
-interface Named extends Node { readonly name?: Node }
-interface Declaration extends Node { readonly name: Node; readonly initializer?: Node }
-interface BindingElement extends Declaration { readonly propertyName?: Node }
-interface FunctionLike extends Node { readonly parameters: readonly Node[]; readonly body?: Node }
-interface Wrapper extends Node { readonly expression: Node }
-interface Call extends Node { readonly expression: Node; readonly questionDotToken?: Node; readonly arguments?: readonly Node[] }
-interface Binary extends Node { readonly left: Node; readonly operatorToken: Node; readonly right: Node }
-interface Unary extends Node { readonly operator: number; readonly operand: Node }
-interface Conditional extends Node { readonly condition: Node; readonly whenTrue: Node; readonly whenFalse: Node }
-interface If extends Node { readonly expression: Node; readonly thenStatement: Node; readonly elseStatement?: Node }
-interface Try extends Node { readonly tryBlock: Node; readonly catchClause?: Node; readonly finallyBlock?: Node }
+interface Text extends Node {
+  readonly text: string
+}
+interface Named extends Node {
+  readonly name?: Node
+}
+interface Declaration extends Node {
+  readonly name: Node
+  readonly initializer?: Node
+}
+interface BindingElement extends Declaration {
+  readonly propertyName?: Node
+}
+interface FunctionLike extends Node {
+  readonly parameters: readonly Node[]
+  readonly body?: Node
+}
+interface Wrapper extends Node {
+  readonly expression: Node
+}
+interface Call extends Node {
+  readonly expression: Node
+  readonly questionDotToken?: Node
+  readonly arguments?: readonly Node[]
+}
+interface Binary extends Node {
+  readonly left: Node
+  readonly operatorToken: Node
+  readonly right: Node
+}
+interface Unary extends Node {
+  readonly operator: number
+  readonly operand: Node
+}
+interface Conditional extends Node {
+  readonly condition: Node
+  readonly whenTrue: Node
+  readonly whenFalse: Node
+}
+interface If extends Node {
+  readonly expression: Node
+  readonly thenStatement: Node
+  readonly elseStatement?: Node
+}
+interface Try extends Node {
+  readonly tryBlock: Node
+  readonly catchClause?: Node
+  readonly finallyBlock?: Node
+}
 
 /** How each syntax kind of one compiler reaches the tokens. */
 interface Vocabulary {
@@ -79,36 +177,81 @@ interface Vocabulary {
 function vocabularyOf(k: Kinds): Vocabulary {
   return {
     leading: new Map([
-      [k.TrueKeyword, 'true'], [k.FalseKeyword, 'false'], [k.NullKeyword, 'null'],
-      [k.ThisKeyword, 'this'], [k.SuperKeyword, 'super'],
-      [k.QuestionDotToken, '?.'], [k.SpreadElement, '...'], [k.SpreadAssignment, '...'],
-      [k.ElementAccessExpression, 'index'], [k.ReturnStatement, 'return'],
-      [k.ForStatement, 'for'], [k.ForInStatement, 'for'], [k.ForOfStatement, 'for'],
-      [k.WhileStatement, 'while'], [k.DoStatement, 'do'],
-      [k.SwitchStatement, 'switch'], [k.CaseClause, 'case'], [k.DefaultClause, 'default'],
-      [k.BreakStatement, 'break'], [k.ContinueStatement, 'continue'],
-      [k.ThrowStatement, 'throw'], [k.CatchClause, 'catch'],
-      [k.AwaitKeyword, 'await'], [k.AwaitExpression, 'await'], [k.YieldExpression, 'yield'],
-      [k.TypeOfExpression, 'typeof'], [k.VoidExpression, 'void'], [k.DeleteExpression, 'delete'],
+      [k.TrueKeyword, 'true'],
+      [k.FalseKeyword, 'false'],
+      [k.NullKeyword, 'null'],
+      [k.ThisKeyword, 'this'],
+      [k.SuperKeyword, 'super'],
+      [k.QuestionDotToken, '?.'],
+      [k.SpreadElement, '...'],
+      [k.SpreadAssignment, '...'],
+      [k.ElementAccessExpression, 'index'],
+      [k.ReturnStatement, 'return'],
+      [k.ForStatement, 'for'],
+      [k.ForInStatement, 'for'],
+      [k.ForOfStatement, 'for'],
+      [k.WhileStatement, 'while'],
+      [k.DoStatement, 'do'],
+      [k.SwitchStatement, 'switch'],
+      [k.CaseClause, 'case'],
+      [k.DefaultClause, 'default'],
+      [k.BreakStatement, 'break'],
+      [k.ContinueStatement, 'continue'],
+      [k.ThrowStatement, 'throw'],
+      [k.CatchClause, 'catch'],
+      [k.AwaitKeyword, 'await'],
+      [k.AwaitExpression, 'await'],
+      [k.YieldExpression, 'yield'],
+      [k.TypeOfExpression, 'typeof'],
+      [k.VoidExpression, 'void'],
+      [k.DeleteExpression, 'delete'],
     ]),
-    quoted: new Set([k.StringLiteral, k.NoSubstitutionTemplateLiteral, k.TemplateHead, k.TemplateMiddle, k.TemplateTail]),
+    quoted: new Set([
+      k.StringLiteral,
+      k.NoSubstitutionTemplateLiteral,
+      k.TemplateHead,
+      k.TemplateMiddle,
+      k.TemplateTail,
+    ]),
     verbatim: new Set([k.NumericLiteral, k.BigIntLiteral, k.RegularExpressionLiteral]),
     unary: new Map([
-      [k.ExclamationToken, '!'], [k.MinusToken, '-'], [k.PlusToken, '+'], [k.TildeToken, '~'],
-      [k.PlusPlusToken, '++'], [k.MinusMinusToken, '--'],
+      [k.ExclamationToken, '!'],
+      [k.MinusToken, '-'],
+      [k.PlusToken, '+'],
+      [k.TildeToken, '~'],
+      [k.PlusPlusToken, '++'],
+      [k.MinusMinusToken, '--'],
     ]),
     operators: new Set([
-      k.BinaryExpression, k.ConditionalExpression, k.PrefixUnaryExpression, k.PostfixUnaryExpression,
-      k.TypeOfExpression, k.VoidExpression, k.DeleteExpression, k.AwaitExpression, k.YieldExpression,
+      k.BinaryExpression,
+      k.ConditionalExpression,
+      k.PrefixUnaryExpression,
+      k.PostfixUnaryExpression,
+      k.TypeOfExpression,
+      k.VoidExpression,
+      k.DeleteExpression,
+      k.AwaitExpression,
+      k.YieldExpression,
     ]),
     types: new Set([
-      k.TypeParameter, k.ArrayType, k.FunctionType, k.LiteralType, k.TypeLiteral,
-      k.ExpressionWithTypeArguments, k.TypeReference, k.ConditionalType,
+      k.TypeParameter,
+      k.ArrayType,
+      k.FunctionType,
+      k.LiteralType,
+      k.TypeLiteral,
+      k.ExpressionWithTypeArguments,
+      k.TypeReference,
+      k.ConditionalType,
     ]),
     assertions: new Set([k.AsExpression, k.SatisfiesExpression, k.NonNullExpression]),
     functions: new Set([
-      k.ArrowFunction, k.FunctionExpression, k.FunctionDeclaration, k.MethodDeclaration, k.Constructor,
-      k.GetAccessor, k.SetAccessor,
+      k.ArrowFunction,
+      k.FunctionExpression,
+      k.FunctionDeclaration,
+      k.MethodDeclaration,
+      k.Constructor,
+      k.GetAccessor,
+      k.SetAccessor,
     ]),
   }
 }
@@ -132,7 +275,8 @@ export function typeScriptOperations(ts: OperationSyntax): TypeScriptOperations 
 
   function executable(node: Node): boolean {
     if (node.kind === k.ArrowFunction || node.kind === k.FunctionExpression) return true
-    const declared = node.kind === k.FunctionDeclaration || node.kind === k.MethodDeclaration || node.kind === k.Constructor
+    const declared =
+      node.kind === k.FunctionDeclaration || node.kind === k.MethodDeclaration || node.kind === k.Constructor
     return declared && (node as FunctionLike).body !== undefined
   }
 
@@ -159,7 +303,8 @@ export function typeScriptOperations(ts: OperationSyntax): TypeScriptOperations 
     const name = (node as Named).name
     if (is<Text>(name, k.Identifier)) return name.text
     const parent = node.parent
-    if (is<Declaration>(parent, k.PropertyAssignment) || is<Declaration>(parent, k.VariableDeclaration)) return parent.name.getText()
+    if (is<Declaration>(parent, k.PropertyAssignment) || is<Declaration>(parent, k.VariableDeclaration))
+      return parent.name.getText()
     return undefined
   }
 
@@ -168,7 +313,12 @@ export function typeScriptOperations(ts: OperationSyntax): TypeScriptOperations 
     if (name === undefined) return { name: '(anonymous)' }
     const source = node.getSourceFile()
     const line = (position: number) => source.getLineAndCharacterOfPosition(position).line + 1
-    return { name, startLine: line(node.getStart()), endLine: line(node.end), tokens: tokenize(k, words, node as FunctionLike) }
+    return {
+      name,
+      startLine: line(node.getStart()),
+      endLine: line(node.end),
+      tokens: tokenize(k, words, node as FunctionLike),
+    }
   }
 
   return { executable, operationFields }
@@ -205,7 +355,8 @@ function tokenize(k: Kinds, words: Vocabulary, operation: FunctionLike): string[
   /** An object pattern element keeps its property name, as an object literal key does; only the bound name is a slot. */
   function bindElement(element: BindingElement): void {
     const key = element.propertyName ?? (is(element.parent, k.ObjectBindingPattern) ? element.name : undefined)
-    if (is<Text>(key, k.Identifier) || is<Text>(key, k.StringLiteral) || is<Text>(key, k.NumericLiteral)) tokens.push(`k.${key.text}`)
+    if (is<Text>(key, k.Identifier) || is<Text>(key, k.StringLiteral) || is<Text>(key, k.NumericLiteral))
+      tokens.push(`k.${key.text}`)
     else walk(key)
     bindPattern(element.name)
     walk(element.initializer)

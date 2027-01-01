@@ -1,7 +1,7 @@
 import { isColorName } from '../../../../shared/colors.ts'
 import { isIconName } from '../../../../shared/icons.ts'
 import type { SheetItem, SheetScene, Zone } from '../../../visualization/layout/types.ts'
-import { WRITE_STORED, pendingValues } from '../../../visualization/web/organisms/write-view.ts'
+import { pendingValues, WRITE_STORED } from '../../../visualization/web/organisms/write-view.ts'
 
 /** Color and icon picks for the selected elements or group. An empty name clears that choice. */
 export interface PickedAppearance {
@@ -28,7 +28,9 @@ export function withAppearance(sheet: SheetScene, picked: PickedAppearance): She
   }
   return {
     ...sheet,
-    islands: sheet.islands.map(island => island.element === null ? island : { ...island, element: shown(island.element) }),
+    islands: sheet.islands.map(island =>
+      island.element === null ? island : { ...island, element: shown(island.element) },
+    ),
     slabs: sheet.slabs.map(shown),
     zones: sheet.zones.map(shown),
     buildings: sheet.buildings.map(shown),
@@ -38,7 +40,12 @@ export function withAppearance(sheet: SheetScene, picked: PickedAppearance): She
 /** The saved map has caught up when every selected surface it shows carries each pick. */
 function carries(sheet: SheetScene, appearance: PickedAppearance): boolean {
   const selected = new Set(appearance.ids)
-  const surfaces = [...sheet.islands.flatMap(island => island.element ?? []), ...sheet.slabs, ...sheet.zones, ...sheet.buildings]
+  const surfaces = [
+    ...sheet.islands.flatMap(island => island.element ?? []),
+    ...sheet.slabs,
+    ...sheet.zones,
+    ...sheet.buildings,
+  ]
   return surfaces.every(surface => {
     if (!isSelected(surface, selected)) return true
     if (appearance.color !== undefined && (surface.color ?? '') !== appearance.color) return false
@@ -53,7 +60,11 @@ function carries(sheet: SheetScene, appearance: PickedAppearance): boolean {
  * A form with a Color or Icon field edits the selected elements or group. Changing the selection closes it,
  * so `selectedIds` says which surfaces to paint.
  */
-export function createAppearancePreview(detailsHost: HTMLElement, selectedIds: () => readonly string[], repaintMap: () => void) {
+export function createAppearancePreview(
+  detailsHost: HTMLElement,
+  selectedIds: () => readonly string[],
+  repaintMap: () => void,
+) {
   /** The appearance the map last painted, as text, so the map repaints only when it changes. */
   let painted = 'null'
   /** What Save just stored. It stays on the map until the saved map arrives, so the element does not flash back. */
@@ -73,7 +84,9 @@ export function createAppearancePreview(detailsHost: HTMLElement, selectedIds: (
     repaintMap()
   }
   detailsHost.addEventListener('input', sync)
-  detailsHost.addEventListener(WRITE_STORED, () => { saved = picked() })
+  detailsHost.addEventListener(WRITE_STORED, () => {
+    saved = picked()
+  })
   return {
     sync,
     /** The sheet as the open Edit form would make it look, or as the Save that just ran left it. */

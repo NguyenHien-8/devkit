@@ -1,14 +1,12 @@
 import path from 'node:path'
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
 import { renderFrontmatter } from 'comark/render'
-
-import { parseArchitectureMarkdown } from '../okf/architecture-markdown.ts'
-
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { gromaInitialization } from './project-state.ts'
+import { parseArchitectureMarkdown } from '../okf/architecture-markdown.ts'
 import { requireProjectMetadata, requireProjectOverview } from '../okf/okf-profile.ts'
-import { parseProjectMarkdown } from './project-markdown.ts'
 import type { MarkdownBlock } from './project-markdown.ts'
+import { parseProjectMarkdown } from './project-markdown.ts'
+import { gromaInitialization } from './project-state.ts'
 
 export interface ProjectProfileInput {
   title: string
@@ -39,10 +37,7 @@ function requireProfileInput(input: unknown): ProjectProfileInput {
   }
 }
 
-export async function parseProjectProfile(
-  source: string,
-  sourceFilename = 'project.md',
-): Promise<ProjectProfile> {
+export async function parseProjectProfile(source: string, sourceFilename = 'project.md'): Promise<ProjectProfile> {
   const { frontmatter, nodes } = await parseArchitectureMarkdown(source)
   const { content } = parseFrontmatter(source)
   const metadata = requireProjectMetadata(frontmatter, sourceFilename)
@@ -67,10 +62,7 @@ export async function loadProjectProfile(repositoryRoot: string): Promise<Projec
   const filesystem = GromaFileSystem.find(repositoryRoot)
   if (filesystem === undefined) return undefined
   try {
-    return await parseProjectProfile(
-      await filesystem.read('project.md'),
-      filesystem.sourceFilename('project.md'),
-    )
+    return await parseProjectProfile(await filesystem.read('project.md'), filesystem.sourceFilename('project.md'))
   } catch {
     return undefined
   }
@@ -89,10 +81,7 @@ export async function loadEffectiveProjectProfile(repositoryRoot: string): Promi
   }
 }
 
-export async function saveProjectProfile(
-  repositoryRoot: string,
-  input: unknown,
-): Promise<ProjectProfile> {
+export async function saveProjectProfile(repositoryRoot: string, input: unknown): Promise<ProjectProfile> {
   const profile = requireProfileInput(input)
   const filesystem = GromaFileSystem.open(repositoryRoot)
   return filesystem.withAccess(() => writeProjectProfile(filesystem, profile))

@@ -1,11 +1,14 @@
-import assert from 'node:assert/strict'
-
 import { test } from 'bun:test'
-
-import { devkitSearchRequest, bindEmbeddedHost, listenForEmbeddedViews, readDevKitReload } from '../../src/features/visualization/web/embedding.ts'
+import assert from 'node:assert/strict'
+import { createWebSearch } from '../../src/features/search/web/search/model.ts'
+import {
+  bindEmbeddedHost,
+  devkitSearchRequest,
+  listenForEmbeddedViews,
+  readDevKitReload,
+} from '../../src/features/visualization/web/embedding.ts'
 import type { Camera } from '../../src/features/visualization/web/iso/camera/camera.ts'
 import type { WebBootPayload } from '../../src/features/visualization/web/payload.ts'
-import { createWebSearch } from '../../src/features/search/web/search/model.ts'
 import { embeddingEntries, readView, writeView } from '../../src/features/visualization/web/url.ts'
 
 type Message = { source: unknown; data: unknown }
@@ -24,10 +27,19 @@ function page(embedded: boolean) {
   const self = {
     parent: undefined as unknown,
     location: new URL('http://localhost/?embed=devkit'),
-    addEventListener(_type: string, listener: (event: Message) => void) { deliver = listener },
+    addEventListener(_type: string, listener: (event: Message) => void) {
+      deliver = listener
+    },
   }
   self.parent = embedded ? parent : self
-  return { window: self as unknown as Window, parent, posted, targetOrigins, deliver: (event: Message) => deliver?.(event), listening: () => deliver !== undefined }
+  return {
+    window: self as unknown as Window,
+    parent,
+    posted,
+    targetOrigins,
+    deliver: (event: Message) => deliver?.(event),
+    listening: () => deliver !== undefined,
+  }
 }
 
 test.concurrent('an embedded map announces itself and opens the views its parent posts', () => {
@@ -55,7 +67,13 @@ test.concurrent('Cmd/Ctrl+K goes to DevKit only when its address says DevKit ope
   // A DevKit that predates the message frames the map with embed=devkit alone; the map keeps its own search.
   assert.equal(devkitSearchRequest(page(true).window), undefined)
 
-  const world = { elements: [], relationships: [], groups: [], flows: [], drafts: [] } as unknown as WebBootPayload['world']
+  const world = {
+    elements: [],
+    relationships: [],
+    groups: [],
+    flows: [],
+    drafts: [],
+  } as unknown as WebBootPayload['world']
   const opened = readView(new URL('http://localhost/?embed=devkit&theme=devkit-dark&search=devkit'), world, [])
   // Every later view writes a fresh address that keeps only the entries the embedding page put there.
   const later = { ...readView(new URL('http://localhost/'), world, []), ...embeddingEntries(opened) }
@@ -71,7 +89,9 @@ function mapCamera() {
   return {
     current: { x: 0, y: 0, k: 1 },
     touched: false,
-    track(view: Camera) { this.current = view },
+    track(view: Camera) {
+      this.current = view
+    },
   }
 }
 
@@ -86,7 +106,8 @@ test.concurrent('refreshing DevKit restores the selected details and camera only
       performance: { getEntriesByType: () => [{ type }] },
     })
     Object.assign(embedded.window, {
-      parent, frameElement: {},
+      parent,
+      frameElement: {},
       sessionStorage: {
         getItem: (key: string) => storage.get(key) ?? null,
         setItem: (key: string, value: string) => storage.set(key, value),
@@ -96,7 +117,11 @@ test.concurrent('refreshing DevKit restores the selected details and camera only
     const camera = mapCamera()
     const reload = readDevKitReload(embedded.window)
     bindEmbeddedHost(embedded.window, { camera, savedCamera: reload?.camera, openView() {}, clearTask() {} })
-    return { camera, location: reload?.url ?? embedded.window.location, leave: () => parent.dispatchEvent(new Event('pagehide')) }
+    return {
+      camera,
+      location: reload?.url ?? embedded.window.location,
+      leave: () => parent.dispatchEvent(new Event('pagehide')),
+    }
   }
 
   const first = open('navigate')
@@ -125,8 +150,16 @@ test.concurrent('DevKit receives the owning project when a search result shares 
   const embedded = page(true)
   const host = bindEmbeddedHost(embedded.window, { camera: mapCamera(), openView() {}, clearTask() {} })
   const items = ['root', 'checkout'].map(project => ({
-    projectKey: project, id: `${project}:TASK-1`, title: `Work on ${project}`, status: 'To Do', assignees: [],
-    references: [], modifiedFiles: [], acceptanceCriteriaCompleted: 0, acceptanceCriteriaCount: 0, updatedAt: '',
+    projectKey: project,
+    id: `${project}:TASK-1`,
+    title: `Work on ${project}`,
+    status: 'To Do',
+    assignees: [],
+    references: [],
+    modifiedFiles: [],
+    acceptanceCriteriaCompleted: 0,
+    acceptanceCriteriaCount: 0,
+    updatedAt: '',
   }))
   const search = createWebSearch([], [], items)
   for (const title of ['Work on root', 'Work on checkout']) {
@@ -139,6 +172,6 @@ test.concurrent('DevKit receives the owning project when a search result shares 
     { gromaOpenTask: { taskId: 'TASK-1', projectKey: 'checkout' } },
   ])
   // A unique task with no files or pins still belongs to the project that supplied it.
-  host.openTask('COM-1', [{ ...items[0]!, id: 'COM-1', projectKey: 'commerce' }])
+  host.openTask('COM-1', [{ ...items[0], id: 'COM-1', projectKey: 'commerce' }])
   assert.deepEqual(embedded.posted.at(-1), { gromaOpenTask: { taskId: 'COM-1', projectKey: 'commerce' } })
 })

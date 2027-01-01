@@ -1,10 +1,13 @@
 import { httpEvidence, type ScanHttpEndpoint, type ScanHttpRequest } from './http.ts'
 import { array, object, string } from './values.ts'
 
-export { parseScannerDiscovery } from './discovery.ts'
 export type { ScannerDiscoveryMetadata, ScannerDiscoveryRule } from './discovery.ts'
+export { parseScannerDiscovery } from './discovery.ts'
 export type {
-  HttpEndpointSegment, HttpRequestSegment, ScanHttpEndpoint, ScanHttpRequest,
+  HttpEndpointSegment,
+  HttpRequestSegment,
+  ScanHttpEndpoint,
+  ScanHttpRequest,
 } from './http.ts'
 
 export interface ScannerIdentity {
@@ -172,8 +175,12 @@ export interface ScannerPlugin {
   /** Check the source inputs among `files` and scanner-owned tools; project dependency installation or builds must not be prerequisites. */
   checkReadiness?(repositoryRoot: string, settings: ScannerSettings, files: readonly string[]): Promise<void>
   /** Source outline for Code references. sourceFiles supplies selected source inputs, including parsing metadata without Code ownership. */
-  readCodeStructure?(repositoryRoot: string, references: readonly SourceReference[], settings?: ScannerSettings,
-    sourceFiles?: readonly string[]): Promise<CodeFile[]>
+  readCodeStructure?(
+    repositoryRoot: string,
+    references: readonly SourceReference[],
+    settings?: ScannerSettings,
+    sourceFiles?: readonly string[],
+  ): Promise<CodeFile[]>
   /**
    * The files among `candidates`, the repository files the scanner's `include` list matches before exclusions, that the
    * language's build compiles, required of official scanners. It analyzes nothing and runs no project tool, so Groma
@@ -181,7 +188,12 @@ export interface ScannerPlugin {
    */
   listSourceFiles?(repositoryRoot: string, settings: ScannerSettings, candidates: readonly string[]): Promise<string[]>
   /** Analyze `files`; the host also filters the returned evidence by the scanner's exclusions. */
-  scan(repositoryRoot: string, settings: ScannerSettings, files: readonly string[], context?: ScanContext): Promise<ScanObservation | undefined>
+  scan(
+    repositoryRoot: string,
+    settings: ScannerSettings,
+    files: readonly string[],
+    context?: ScanContext,
+  ): Promise<ScanObservation | undefined>
 }
 
 type ObservationInput = Omit<ScanObservation, 'schemaVersion'>
@@ -203,14 +215,17 @@ function uniqueBy<T>(values: T[], key: (value: T) => string, label: string): T[]
 export function createScanObservation(input: ObservationInput): ScanObservation {
   const roots = validateRoots(input.roots)
   const rootIds = new Set(roots.map(root => root.id))
-  const files = uniqueBy(input.files.map(file => ({
-    ...file,
-    roots: [...new Set(file.roots)].sort(),
-    symbols: [...new Map(file.symbols.map(symbol => [
-      compare(symbol.id, symbol.kind),
-      symbol,
-    ]))].sort(([left], [right]) => left.localeCompare(right)).map(([, symbol]) => symbol),
-  })), file => file.file, 'file path')
+  const files = uniqueBy(
+    input.files.map(file => ({
+      ...file,
+      roots: [...new Set(file.roots)].sort(),
+      symbols: [...new Map(file.symbols.map(symbol => [compare(symbol.id, symbol.kind), symbol]))]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([, symbol]) => symbol),
+    })),
+    file => file.file,
+    'file path',
+  )
   const filePaths = new Set(files.map(file => file.file))
   for (const file of files) {
     if (file.roots.length === 0) throw new Error(`file has no root: ${file.file}`)
@@ -226,7 +241,11 @@ export function createScanObservation(input: ObservationInput): ScanObservation 
     ...sourceUnits(input.sourceUnits, filePaths),
     ...entryPoints(input.entryPoints, filePaths),
     ...operationEvidence(input, filePaths),
-    ...httpEvidence(input.httpEndpoints, input.httpRequests, input.operations && new Set(input.operations.map(operation => operation.id))),
+    ...httpEvidence(
+      input.httpEndpoints,
+      input.httpRequests,
+      input.operations && new Set(input.operations.map(operation => operation.id)),
+    ),
     diagnostics: normalizeScanDiagnostics(input.diagnostics),
   }
 }
@@ -235,25 +254,35 @@ export function createScanObservation(input: ObservationInput): ScanObservation 
 export function normalizeScanDiagnostics(diagnostics: ScanDiagnostic[]): ScanDiagnostic[] {
   for (const diagnostic of diagnostics) diagnosticLocation(diagnostic)
   return [...new Map(diagnostics.map(diagnostic => [diagnosticKey(diagnostic), diagnostic]))]
-    .sort(([left], [right]) => left.localeCompare(right)).map(([, diagnostic]) => diagnostic)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([, diagnostic]) => diagnostic)
 }
 
 function entryPoints(input: unknown, paths: Set<string>): Pick<ScanObservation, 'entryPoints'> {
   if (input === undefined) return {}
   const entries = array(input, 'entryPoints').map(value => {
     const entry = object(value, 'entry point')
-    const files = [...new Set(array(entry.files, 'entry point.files').map(file => string(file, 'entry point.file')))].sort()
+    const files = [
+      ...new Set(array(entry.files, 'entry point.files').map(file => string(file, 'entry point.file'))),
+    ].sort()
     for (const file of files) {
       if (!paths.has(file)) throw new Error(`entry point references unknown file: ${file}`)
     }
     const file = string(entry.file, 'entry point.file')
     if (!files.includes(file)) throw new Error(`entry point must include its own source file: ${file}`)
-    return { file, declaration: string(entry.declaration, 'entry point.declaration'),
-      name: string(entry.name, 'entry point.name'), files }
+    return {
+      file,
+      declaration: string(entry.declaration, 'entry point.declaration'),
+      name: string(entry.name, 'entry point.name'),
+      files,
+    }
   })
   const key = (entry: ScanEntryPoint) => compare(entry.file, entry.declaration, entry.name, ...entry.files)
-  return { entryPoints: [...new Map(entries.map(entry => [key(entry), entry])).values()]
-    .sort((a, b) => key(a).localeCompare(key(b))) }
+  return {
+    entryPoints: [...new Map(entries.map(entry => [key(entry), entry])).values()].sort((a, b) =>
+      key(a).localeCompare(key(b)),
+    ),
+  }
 }
 
 function sourceUnits(input: unknown, paths: Set<string>): Pick<ScanObservation, 'sourceUnits'> {
@@ -261,15 +290,20 @@ function sourceUnits(input: unknown, paths: Set<string>): Pick<ScanObservation, 
   const units = array(input, 'sourceUnits').map(entry => {
     const unit = object(entry, 'source unit')
     const primary = string(unit.primary, 'source unit.primary')
-    const files = [...new Set(array(unit.files, 'source unit.files').map(file => string(file, 'source unit.file')))].sort()
+    const files = [
+      ...new Set(array(unit.files, 'source unit.files').map(file => string(file, 'source unit.file'))),
+    ].sort()
     if (!files.includes(primary)) throw new Error(`source unit omits primary file: ${primary}`)
     for (const file of files) {
       if (!paths.has(file)) throw new Error(`source unit references unknown file: ${file}`)
     }
     return { primary, files }
   })
-  return { sourceUnits: [...new Map(units.map(unit => [compare(unit.primary, ...unit.files), unit])).values()]
-    .sort((a, b) => compare(a.primary, ...a.files).localeCompare(compare(b.primary, ...b.files))) }
+  return {
+    sourceUnits: [...new Map(units.map(unit => [compare(unit.primary, ...unit.files), unit])).values()].sort((a, b) =>
+      compare(a.primary, ...a.files).localeCompare(compare(b.primary, ...b.files)),
+    ),
+  }
 }
 
 /**
@@ -301,8 +335,13 @@ function validateRoots(input: ScanRoot[]): ScanRoot[] {
 }
 
 function diagnosticKey(diagnostic: ScanDiagnostic): string {
-  return compare(diagnostic.severity, diagnostic.code, diagnostic.message,
-    diagnostic.file ?? '', String(diagnostic.line ?? ''))
+  return compare(
+    diagnostic.severity,
+    diagnostic.code,
+    diagnostic.message,
+    diagnostic.file ?? '',
+    String(diagnostic.line ?? ''),
+  )
 }
 
 function diagnosticLocation(value: { file?: unknown; line?: unknown }): Pick<ScanDiagnostic, 'file' | 'line'> {
@@ -332,7 +371,10 @@ export function parseScanObservation(source: string): ScanObservation {
     httpEndpoints: value.httpEndpoints as ScanHttpEndpoint[] | undefined,
     httpRequests: value.httpRequests as ScanHttpRequest[] | undefined,
     entryPoints: value.entryPoints as ScanEntryPoint[] | undefined,
-    ...sourceUnits(value.sourceUnits, new Set(array(value.files, 'files').map(entry => string(object(entry, 'file').file, 'file.file')))),
+    ...sourceUnits(
+      value.sourceUnits,
+      new Set(array(value.files, 'files').map(entry => string(object(entry, 'file').file, 'file.file'))),
+    ),
     roots: array(value.roots, 'roots').map(entry => {
       const root = object(entry, 'root')
       return {
@@ -388,9 +430,11 @@ function parseOperations(value: Record<string, unknown>): Pick<ScanObservation, 
   const invocations = array(value.invocations, 'invocations').map(entry => {
     const invocation = object(entry, 'invocation')
     if (typeof invocation.unresolved !== 'boolean') throw new Error('invocation.unresolved must be a boolean')
-    if (!Number.isInteger(invocation.line) || Number(invocation.line) < 1) throw new Error('invocation.line must be a positive integer')
+    if (!Number.isInteger(invocation.line) || Number(invocation.line) < 1)
+      throw new Error('invocation.line must be a positive integer')
     const binding = invocation.binding === undefined ? undefined : object(invocation.binding, 'invocation.binding')
-    if (binding && (!Number.isInteger(binding.line) || Number(binding.line) < 1)) throw new Error('binding.line must be a positive integer')
+    if (binding && (!Number.isInteger(binding.line) || Number(binding.line) < 1))
+      throw new Error('binding.line must be a positive integer')
     return {
       source: string(invocation.source, 'invocation.source'),
       targets: array(invocation.targets, 'invocation.targets').map(target => string(target, 'invocation.target')),
@@ -398,14 +442,26 @@ function parseOperations(value: Record<string, unknown>): Pick<ScanObservation, 
       line: Number(invocation.line),
       ...sourcePosition(invocation.position),
       ...(invocation.member === undefined ? {} : { member: string(invocation.member, 'invocation.member') }),
-      ...(binding === undefined ? {} : { binding: { file: string(binding.file, 'binding.file'), line: Number(binding.line), ...sourcePosition(binding.position) } }),
+      ...(binding === undefined
+        ? {}
+        : {
+            binding: {
+              file: string(binding.file, 'binding.file'),
+              line: Number(binding.line),
+              ...sourcePosition(binding.position),
+            },
+          }),
     }
   })
   return { operations, invocations }
 }
 
-function operationEvidence(input: ObservationInput, files: Set<string>): Pick<ScanObservation, 'operations' | 'invocations'> {
-  if (input.operations === undefined && input.invocations !== undefined) throw new Error('invocations require operation declarations')
+function operationEvidence(
+  input: ObservationInput,
+  files: Set<string>,
+): Pick<ScanObservation, 'operations' | 'invocations'> {
+  if (input.operations === undefined && input.invocations !== undefined)
+    throw new Error('invocations require operation declarations')
   if (input.operations === undefined) return {}
   const operations = uniqueBy(input.operations, operation => operation.id, 'operation id')
   const ids = new Set(operations.map(operation => operation.id))
@@ -439,7 +495,9 @@ function operationTokens(operation: Record<string, unknown>): Pick<ScanOperation
   const endLine = Number(operation.endLine)
   if (endLine < startLine) throw new Error('operation.endLine must be at or after startLine')
   const tokens = array(operation.tokens, 'operation.tokens')
-  tokens.forEach(token => { string(token, 'operation.token') })
+  tokens.forEach(token => {
+    string(token, 'operation.token')
+  })
   return {
     startLine,
     endLine,
@@ -462,12 +520,14 @@ function validateInvocation(invocation: ScanInvocation, ids: Set<string>, files:
   if (!ids.has(invocation.source) || invocation.targets.some(target => !ids.has(target))) {
     throw new Error('invocation references unknown operation')
   }
-  if (invocation.binding && !files.has(invocation.binding.file)) throw new Error('invocation binding references unknown file')
+  if (invocation.binding && !files.has(invocation.binding.file))
+    throw new Error('invocation binding references unknown file')
 }
 
 function sourcePosition(position: unknown): { position?: number } {
   if (position === undefined) return {}
-  if (!Number.isInteger(position) || Number(position) < 0) throw new Error('source position must be a non-negative integer')
+  if (!Number.isInteger(position) || Number(position) < 0)
+    throw new Error('source position must be a non-negative integer')
   return { position: Number(position) }
 }
 

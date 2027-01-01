@@ -1,5 +1,5 @@
-import { isMapping } from '../../shared/values.ts'
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
+import { isMapping } from '../../shared/values.ts'
 
 import { inlineLinkTarget, sectionOfEachLine } from '../okf/architecture-markdown.ts'
 import { DRAFT_TYPE } from '../okf/okf-profile.ts'
@@ -106,21 +106,28 @@ interface ListItem {
 const PART_FORMS = '**Reviews** (component): What it does, for a new part, or [Reviews](reviews), for one that exists'
 
 /** The frontmatter and where the text below it starts. YAML that cannot be read leaves one problem: a title stands in for it, and no line below is read. */
-function readFrontmatter(source: string, problems: PageProblem[]): { fields: Record<string, unknown>; content: string; lineBefore: number } {
+function readFrontmatter(
+  source: string,
+  problems: PageProblem[],
+): { fields: Record<string, unknown>; content: string; lineBefore: number } {
   try {
     const { data, content } = parseFrontmatter(source)
     const lineBefore = source.slice(0, source.length - content.length).split('\n').length - 1
     return { fields: data, content, lineBefore }
   } catch (error) {
     const { reason, mark } = error as { reason?: string; mark?: { line: number } }
-    problems.push({ line: (mark?.line ?? 0) + 2, message: `the frontmatter is not valid YAML (${reason ?? 'unknown mistake'}); put a title with a colon in quotes` })
+    problems.push({
+      line: (mark?.line ?? 0) + 2,
+      message: `the frontmatter is not valid YAML (${reason ?? 'unknown mistake'}); put a title with a colon in quotes`,
+    })
     return { fields: { title: 'Draft' }, content: '', lineBefore: 0 }
   }
 }
 
 function readTitle(value: unknown, problems: PageProblem[]): string {
   const title = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
-  if (title === '') problems.push({ line: 1, message: 'a draft starts with its title: a line ---, a line title: <name>, a line ---' })
+  if (title === '')
+    problems.push({ line: 1, message: 'a draft starts with its title: a line ---, a line title: <name>, a line ---' })
   return title
 }
 
@@ -130,12 +137,27 @@ export const LOOK_FIELDS = ['icons', 'colors', 'tags'] as const
 const PART_FIELDS = [...LOOK_FIELDS, 'places'] as const
 
 /** The `groma` mapping of a page: its id, and the look, tags and places of its new parts by their ids. */
-function readGromaFields(value: unknown, problems: PageProblem[]): Pick<DraftPage, 'id' | typeof PART_FIELDS[number]> {
+function readGromaFields(
+  value: unknown,
+  problems: PageProblem[],
+): Pick<DraftPage, 'id' | (typeof PART_FIELDS)[number]> {
   const { id, ...maps } = isMapping(value) ? value : {}
-  const known = (value === undefined || isMapping(value)) && (id === undefined || typeof id === 'string')
-    && Object.entries(maps).every(([field, content]) => PART_FIELDS.some(name => name === field) && isMapping(content))
-  if (!known) problems.push({ line: 1, message: 'groma in the frontmatter holds the id of the draft, and icons, colors, tags and places, each a mapping by part id' })
-  const { icons = {}, colors = {}, tags = {}, places = {} } = (known ? maps : {}) as Record<string, Record<string, unknown>>
+  const known =
+    (value === undefined || isMapping(value)) &&
+    (id === undefined || typeof id === 'string') &&
+    Object.entries(maps).every(([field, content]) => PART_FIELDS.some(name => name === field) && isMapping(content))
+  if (!known)
+    problems.push({
+      line: 1,
+      message:
+        'groma in the frontmatter holds the id of the draft, and icons, colors, tags and places, each a mapping by part id',
+    })
+  const {
+    icons = {},
+    colors = {},
+    tags = {},
+    places = {},
+  } = (known ? maps : {}) as Record<string, Record<string, unknown>>
   return { ...(typeof id === 'string' ? { id } : {}), icons, colors, tags, places }
 }
 
@@ -144,13 +166,20 @@ function listItems(lines: readonly SourceLine[], problems: PageProblem[], form: 
   const items: ListItem[] = []
   let continues: 'text' | 'quote' | undefined
   for (const { line, text } of lines) {
-    if (text.trim() === '') { continues = undefined; continue }
+    if (text.trim() === '') {
+      continues = undefined
+      continue
+    }
     const item = items.at(-1)
     const marked = /^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/.exec(text.replaceAll('\t', '    '))
     const quoted = /^\s*> ?(.*)$/.exec(text)
-    if (quoted !== null && item !== undefined) { item.quote.push(quoted[1]!); continues = 'quote' }
-    else if (marked !== null) { items.push({ line, indent: marked[1]!.length, text: marked[2]!.trim(), quote: [] }); continues = 'text' }
-    else if (item !== undefined && continues === 'quote') item.quote.push(text.trim())
+    if (quoted !== null && item !== undefined) {
+      item.quote.push(quoted[1]!)
+      continues = 'quote'
+    } else if (marked !== null) {
+      items.push({ line, indent: marked[1]!.length, text: marked[2]!.trim(), quote: [] })
+      continues = 'text'
+    } else if (item !== undefined && continues === 'quote') item.quote.push(text.trim())
     else if (item !== undefined && continues === 'text') item.text += ` ${text.trim()}`
     else problems.push({ line, message: `only list lines stand here, such as - ${form}` })
   }
@@ -169,7 +198,8 @@ function unescaped(text: string): string {
 /** The name a text starts with, and what follows it. A plain name reaches as far as `plain` matches. */
 function readName(text: string, plain: RegExp): { name: PartName; rest: string } | undefined {
   const link = linkName.exec(text)
-  if (link !== null) return { name: { form: 'link', text: unescaped(link[1]!), href: link[2]! }, rest: text.slice(link[0].length) }
+  if (link !== null)
+    return { name: { form: 'link', text: unescaped(link[1]!), href: link[2]! }, rest: text.slice(link[0].length) }
   const bold = boldName.exec(text)
   if (bold !== null) return { name: { form: 'bold', text: unescaped(bold[1]!) }, rest: text.slice(bold[0].length) }
   const id = idName.exec(text)
@@ -189,13 +219,20 @@ function textBehind(rest: string): string | undefined {
 }
 
 /** The parentheses behind a name: `(built)` or `(gone)` say what became of the line, and any other holds facts. */
-function readFacts(rest: string): Pick<PartLine, 'facts' | 'progress'> & { rest: string } {
+function readFacts(text: string): Pick<PartLine, 'facts' | 'progress'> & { rest: string } {
+  let rest = text
   const facts: string[] = []
   let progress: PartLine['progress']
   for (let inside = parentheses.exec(rest); inside !== null; inside = parentheses.exec(rest)) {
     const content = inside[1]!.trim()
     if (content === 'built' || content === 'gone') progress = content
-    else facts.push(...content.split(',').map(unescaped).filter(fact => fact !== ''))
+    else
+      facts.push(
+        ...content
+          .split(',')
+          .map(unescaped)
+          .filter(fact => fact !== ''),
+      )
     rest = rest.slice(inside[0].length)
   }
   return { facts, ...(progress === undefined ? {} : { progress }), rest }
@@ -205,7 +242,15 @@ function readPartLine(item: ListItem, problems: PageProblem[]): PartLine {
   const { line, indent } = item
   const unreadable = (message: string): PartLine => {
     problems.push({ line, message })
-    return { line, indent, name: { form: 'unreadable', text: item.text }, struck: false, facts: [], text: '', overview: '' }
+    return {
+      line,
+      indent,
+      name: { form: 'unreadable', text: item.text },
+      struck: false,
+      facts: [],
+      text: '',
+      overview: '',
+    }
   }
   const [, struck, behindStruck = ''] = /^~~(.+)~~(.*)$/.exec(item.text) ?? []
   const read = struck === undefined ? readName(item.text, /^[^(`:]+/) : readName(struck, /^.+$/)
@@ -214,11 +259,18 @@ function readPartLine(item: ListItem, problems: PageProblem[]): PartLine {
   const id = /^\s*`([^`]+)`/.exec(behindName)
   const { facts, progress, rest } = readFacts(behindName.slice(id?.[0].length ?? 0))
   const text = textBehind(rest)
-  if (text === undefined) return unreadable(`"${rest.trim()}" cannot stand here; the text of a line follows a colon, as in ${PART_FORMS}`)
+  if (text === undefined)
+    return unreadable(`"${rest.trim()}" cannot stand here; the text of a line follows a colon, as in ${PART_FORMS}`)
   return {
-    line, indent, name: read.name, struck: struck !== undefined,
-    ...(id === null ? {} : { id: id[1]!.trim() }), facts, ...(progress === undefined ? {} : { progress }),
-    text, overview: item.quote.join('\n').trim(),
+    line,
+    indent,
+    name: read.name,
+    struck: struck !== undefined,
+    ...(id === null ? {} : { id: id[1]!.trim() }),
+    facts,
+    ...(progress === undefined ? {} : { progress }),
+    text,
+    overview: item.quote.join('\n').trim(),
   }
 }
 
@@ -230,25 +282,44 @@ function readArrowLine(item: ListItem, problems: PageProblem[]): ArrowLine | und
   const technology = target === undefined ? null : parentheses.exec(target.rest)
   const text = target === undefined ? undefined : textBehind(target.rest.slice(technology?.[0].length ?? 0))
   if (text === undefined) {
-    problems.push({ line: item.line, message: 'write a connection as Source → Target (technology): what for; a name with a colon or parentheses in it stands in bold' })
+    problems.push({
+      line: item.line,
+      message:
+        'write a connection as Source → Target (technology): what for; a name with a colon or parentheses in it stands in bold',
+    })
     return undefined
   }
-  return { line: item.line, source: source!.name, target: target!.name, technology: unescaped(technology?.[1] ?? ''), text }
+  return {
+    line: item.line,
+    source: source!.name,
+    target: target!.name,
+    technology: unescaped(technology?.[1] ?? ''),
+    text,
+  }
 }
 
 function readArrowLines(lines: readonly SourceLine[], problems: PageProblem[]): ArrowLine[] {
-  return listItems(lines, problems, 'Catalogue → Reviews (HTTP): Shows the stars').flatMap(item => readArrowLine(item, problems) ?? [])
+  return listItems(lines, problems, 'Catalogue → Reviews (HTTP): Shows the stars').flatMap(
+    item => readArrowLine(item, problems) ?? [],
+  )
 }
 
 /** Text above the first numbered step describes the flow. */
 function readFlow(title: string, [heading, ...lines]: readonly SourceLine[], problems: PageProblem[]): FlowSection {
   const firstStep = lines.findIndex(({ text }) => /^\s*\d+[.)]\s/.test(text))
-  if (firstStep === -1) problems.push({ line: heading!.line, message: 'a flow has numbered steps, such as 1. Catalogue → Reviews: Shows the stars' })
+  if (firstStep === -1)
+    problems.push({
+      line: heading!.line,
+      message: 'a flow has numbered steps, such as 1. Catalogue → Reviews: Shows the stars',
+    })
   const above = firstStep === -1 ? lines : lines.slice(0, firstStep)
   return {
     line: heading!.line,
     title,
-    overview: above.map(({ text }) => text).join('\n').trim(),
+    overview: above
+      .map(({ text }) => text)
+      .join('\n')
+      .trim(),
     steps: firstStep === -1 ? [] : readArrowLines(lines.slice(firstStep), problems),
   }
 }
@@ -261,7 +332,9 @@ function neededHeading(item: ListItem): string | undefined {
   const arrow = readArrowLine(item, [])
   // An arrow alone can be ordinary text, such as "draft → approved".
   const isConnection = arrow !== undefined && (arrow.text !== '' || arrow.technology !== '')
-  return isConnection ? 'a connection stands under ## Connections, and a step of a flow under ## Flow: <title>' : undefined
+  return isConnection
+    ? 'a connection stands under ## Connections, and a step of a flow under ## Flow: <title>'
+    : undefined
 }
 
 /** A section under any other heading is text about the draft, such as its open questions. The map would not show a plan in it. */
@@ -270,14 +343,21 @@ function readText(section: readonly SourceLine[], problems: PageProblem[]): stri
     const message = neededHeading(item)
     if (message !== undefined) problems.push({ line: item.line, message, tolerated: true })
   }
-  return section.map(({ text }) => text).join('\n').trim()
+  return section
+    .map(({ text }) => text)
+    .join('\n')
+    .trim()
 }
 
 /** The lines of the page below the frontmatter, section by section; the first section is the text above any heading. */
 function sectionsOf(content: string, lineBefore: number, problems: PageProblem[]): SourceLine[][] {
   const lines = content.split('\n')
   const first = lines.findIndex(text => text.trim() !== '')
-  if (lines[first]?.startsWith('# ')) problems.push({ line: lineBefore + first + 1, message: 'the title of a draft stands in the frontmatter, so remove this heading' })
+  if (lines[first]?.startsWith('# '))
+    problems.push({
+      line: lineBefore + first + 1,
+      message: 'the title of a draft stands in the frontmatter, so remove this heading',
+    })
   const headings = sectionOfEachLine(lines)
   const sections: SourceLine[][] = [[]]
   lines.forEach((text, index) => {
@@ -292,10 +372,17 @@ export function readDraftPage(markdown: string): { page: DraftPage; problems: Pa
   const problems: PageProblem[] = []
   const { fields, content, lineBefore } = readFrontmatter(markdown.replaceAll('\r\n', '\n').trimStart(), problems)
   const { type, title, status, groma, ...otherFields } = fields
-  if (type !== undefined && type !== DRAFT_TYPE) problems.push({ line: 1, message: `the type of a draft is ${DRAFT_TYPE}` })
+  if (type !== undefined && type !== DRAFT_TYPE)
+    problems.push({ line: 1, message: `the type of a draft is ${DRAFT_TYPE}` })
   const page: DraftPage = {
-    title: readTitle(title, problems), approved: status === 'stable', ...readGromaFields(groma, problems), otherFields,
-    outcome: '', parts: [], connections: [], flows: [],
+    title: readTitle(title, problems),
+    approved: status === 'stable',
+    ...readGromaFields(groma, problems),
+    otherFields,
+    outcome: '',
+    parts: [],
+    connections: [],
+    flows: [],
   }
   const prose: string[] = []
   for (const section of sectionsOf(content, lineBefore, problems)) {

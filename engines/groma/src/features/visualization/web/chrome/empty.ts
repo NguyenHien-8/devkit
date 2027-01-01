@@ -1,10 +1,20 @@
-import { awaitsCuration, firstScanHint, firstScanTitle, hasComponents, isEmptyWorld, noComponentsHint, noComponentsTitle, scannerSupportNote } from '../../../model/empty-world.ts'
-import type { ProjectProfile } from '../../../workspaces/project-profile.ts'
+import {
+  awaitsCuration,
+  firstScanHint,
+  firstScanTitle,
+  hasComponents,
+  isEmptyWorld,
+  noComponentsHint,
+  noComponentsTitle,
+  scannerSupportNote,
+} from '../../../model/empty-world.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
+import type { ProjectProfile } from '../../../workspaces/project-profile.ts'
 import { escaped } from '../atoms/escape.ts'
 import type { WebBootPayload } from '../payload.ts'
 
-const curationPrompt = "Curate this repository's architecture with DevKit Architecture. Run devkit architecture agent-instructions and follow its curation workflow. Describe the architecture as it exists today; do not change application code."
+const curationPrompt =
+  "Curate this repository's architecture with DevKit Architecture. Run devkit architecture agent-instructions and follow its curation workflow. Describe the architecture as it exists today; do not change application code."
 
 export const emptyStateCss = `
   #empty { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }
@@ -59,8 +69,14 @@ export const emptyStateCss = `
 type World = Pick<ArchitectureGraph, 'elements'>
 
 function emptyMessage(world: World) {
-  if (isEmptyWorld(world)) return { title: 'Your map starts here', hint: "Add code when you're ready. Set up scanners to bring it into your map." }
-  return hasComponents(world) ? { title: firstScanTitle, hint: firstScanHint } : { title: noComponentsTitle, hint: noComponentsHint }
+  if (isEmptyWorld(world))
+    return {
+      title: 'Your map starts here',
+      hint: "Add code when you're ready. Set up scanners to bring it into your map.",
+    }
+  return hasComponents(world)
+    ? { title: firstScanTitle, hint: firstScanHint }
+    : { title: noComponentsTitle, hint: noComponentsHint }
 }
 
 /** An empty map, a map without components, and a first scan nobody has curated each get a notice. */
@@ -71,17 +87,22 @@ function needsNotice(world: World): boolean {
 /** A new map welcomes an empty project; existing architecture keeps its compact notice. */
 export function emptyState(payload: WebBootPayload): string {
   const hidden = payload.revision === null && needsNotice(payload.world) ? '' : ' hidden'
-  const classes = [isEmptyWorld(payload.world) ? '' : 'has-architecture', awaitsCuration(payload.world) ? 'first-scan' : ''].filter(Boolean)
+  const classes = [
+    isEmptyWorld(payload.world) ? '' : 'has-architecture',
+    awaitsCuration(payload.world) ? 'first-scan' : '',
+  ].filter(Boolean)
   const className = classes.length === 0 ? '' : ` class="${classes.join(' ')}"`
   const message = emptyMessage(payload.world)
-  return `<section id="empty" aria-label="Map notice"${className}${hidden}><div class="empty-card">`
-    + `<p class="project">${escaped(payload.project?.title ?? '')}</p><h1>${message.title}</h1>`
-    + `<p class="hint">${message.hint}</p><p class="note">${scannerSupportNote}</p>`
-    + `<div class="curation"><p class="curation-prompt">${escaped(curationPrompt)}</p>`
-    + '<button class="copy-prompt chrome-button" type="button" aria-live="polite">Copy prompt</button></div>'
-    + '<button id="empty-scanners" class="empty-action" type="button" aria-haspopup="dialog" aria-controls="project-settings" hidden>Set up scanners</button>'
-    + '<button id="empty-draw" class="empty-action second" type="button" hidden>Draw</button>'
-    + '<button class="dismiss" type="button" aria-label="Dismiss message">×</button></div></section>'
+  return (
+    `<section id="empty" aria-label="Map notice"${className}${hidden}><div class="empty-card">` +
+    `<p class="project">${escaped(payload.project?.title ?? '')}</p><h1>${message.title}</h1>` +
+    `<p class="hint">${message.hint}</p><p class="note">${scannerSupportNote}</p>` +
+    `<div class="curation"><p class="curation-prompt">${escaped(curationPrompt)}</p>` +
+    '<button class="copy-prompt chrome-button" type="button" aria-live="polite">Copy prompt</button></div>' +
+    '<button id="empty-scanners" class="empty-action" type="button" aria-haspopup="dialog" aria-controls="project-settings" hidden>Set up scanners</button>' +
+    '<button id="empty-draw" class="empty-action second" type="button" hidden>Draw</button>' +
+    '<button class="dismiss" type="button" aria-label="Dismiss message">×</button></div></section>'
+  )
 }
 
 /** The full welcome card while it stands over an empty map; the compact notice leaves the camera frame alone. */
@@ -101,9 +122,11 @@ export function createEmptyState(host: HTMLElement, draw: (() => void) | undefin
   copy.addEventListener('click', async () => {
     clearTimeout(copyLabelTimeout)
     try {
-      await navigator.clipboard.writeText(prompt.textContent!)
+      await navigator.clipboard.writeText(prompt.textContent)
       copy.textContent = 'Copied'
-      copyLabelTimeout = setTimeout(() => { copy.textContent = 'Copy prompt' }, 2000)
+      copyLabelTimeout = setTimeout(() => {
+        copy.textContent = 'Copy prompt'
+      }, 2000)
     } catch {
       copy.textContent = 'Copy failed'
     }

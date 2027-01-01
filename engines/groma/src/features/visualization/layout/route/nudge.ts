@@ -1,6 +1,6 @@
 import { EPSILON, type Point } from './geometry.ts'
 import type { Box } from './graph.ts'
-import { compareOnLine, runsOf, type Run } from './order.ts'
+import { compareOnLine, type Run, runsOf } from './order.ts'
 import { BUNDLE_SPACING, ROUTE_SPACING, USABLE_CLEARANCE } from './space.ts'
 
 /** Building sides and port limits do not move; a huge weight pins them inside the solver's blocks. */
@@ -52,7 +52,10 @@ function sidesOf(boxes: readonly Box[], horizontal: boolean): Item[] {
   return boxes.flatMap(box => {
     const [low, high, from, to] = horizontal ? [box.y0, box.y1, box.x0, box.x1] : [box.x0, box.x1, box.y0, box.y1]
     const middle = (low + high) / 2
-    return [{ at: low, from, to, side: -1, owner: box.key, middle }, { at: high, from, to, side: 1, owner: box.key, middle }]
+    return [
+      { at: low, from, to, side: -1, owner: box.key, middle },
+      { at: high, from, to, side: 1, owner: box.key, middle },
+    ]
   })
 }
 
@@ -70,7 +73,11 @@ function runOrder(routes: readonly (readonly Point[])[], a: Item, b: Item): [Ite
  * A run stays on its side of a building box it passes along, including a run already squeezed into the clearance, which
  * belongs to the nearer side; a port's own wall is where it starts.
  */
-function sideOrder(run: Item, side: Item, ends: readonly { source: RouteEnd, target: RouteEnd }[]): [Item, Item] | undefined {
+function sideOrder(
+  run: Item,
+  side: Item,
+  ends: readonly { source: RouteEnd; target: RouteEnd }[],
+): [Item, Item] | undefined {
   const { route } = run.run!
   if (run.run!.ends.some(end => ends[route]![end].key === side.owner)) return undefined
   if (Math.min(run.to, side.to) - Math.max(run.from, side.from) <= EPSILON) return undefined
@@ -79,8 +86,12 @@ function sideOrder(run: Item, side: Item, ends: readonly { source: RouteEnd, tar
   return undefined
 }
 
-function pairOrder(routes: readonly (readonly Point[])[], a: Item, b: Item,
-  ends: readonly { source: RouteEnd, target: RouteEnd }[]): [Item, Item] | undefined {
+function pairOrder(
+  routes: readonly (readonly Point[])[],
+  a: Item,
+  b: Item,
+  ends: readonly { source: RouteEnd; target: RouteEnd }[],
+): [Item, Item] | undefined {
   if (a.run && b.run) return runOrder(routes, a, b)
   if (a.run) return sideOrder(a, b, ends)
   if (b.run) return sideOrder(b, a, ends)
@@ -96,18 +107,24 @@ function across(routes: readonly (readonly Point[])[], a: Item, b: Item): number
 }
 
 /** A run reaches half the minimum spacing past its ends, so runs about to share a stretch meet in the sweep. */
-const reach = (item: Item): number => item.run ? ROUTE_SPACING / 2 : 0
+const reach = (item: Item): number => (item.run ? ROUTE_SPACING / 2 : 0)
 
 /**
  * Separation constraints between neighbours only: a sweep along the axis keeps the items that overlap the sweep
  * position in order across it, and links each item to the nearest items beside it that it must keep clear of.
  * Constraints between farther items would be implied by the chain and would wrongly demand a whole gap of their own.
  */
-function constraintsOf(routes: readonly (readonly Point[])[], items: readonly Item[],
-  ends: readonly { source: RouteEnd, target: RouteEnd }[]): Constraint[] {
-  const events = items.flatMap((item, index) => [
-    { at: item.from - reach(item), index, open: true }, { at: item.to + reach(item), index, open: false },
-  ]).sort((a, b) => a.at - b.at || Number(b.open) - Number(a.open))
+function constraintsOf(
+  routes: readonly (readonly Point[])[],
+  items: readonly Item[],
+  ends: readonly { source: RouteEnd; target: RouteEnd }[],
+): Constraint[] {
+  const events = items
+    .flatMap((item, index) => [
+      { at: item.from - reach(item), index, open: true },
+      { at: item.to + reach(item), index, open: false },
+    ])
+    .sort((a, b) => a.at - b.at || Number(b.open) - Number(a.open))
   const active: number[] = []
   const constraints = new Map<string, Constraint>()
   const link = (a: number, b: number): boolean => {
@@ -115,14 +132,23 @@ function constraintsOf(routes: readonly (readonly Point[])[], items: readonly It
     if (!pair) return false
     const [left, right] = pair[0] === items[a] ? [a, b] : [b, a]
     constraints.set(`${left}:${right}`, {
-      left, right, spaced: items[left]!.run !== undefined && items[right]!.run !== undefined && items[left]!.run!.route !== items[right]!.run!.route,
+      left,
+      right,
+      spaced:
+        items[left]!.run !== undefined &&
+        items[right]!.run !== undefined &&
+        items[left]!.run.route !== items[right]!.run.route,
     })
     return true
   }
   /** Links `index` to the nearest items it must keep clear of among `active[..below]` and `active[above..]`. */
   const linkAround = (index: number, below: number, above: number): void => {
-    for (let before = below - 1; before >= 0 && !link(active[before]!, index); before -= 1) { /* nearest linkable item before */ }
-    for (let after = above; after < active.length && !link(index, active[after]!); after += 1) { /* nearest linkable item after */ }
+    for (let before = below - 1; before >= 0 && !link(active[before]!, index); before -= 1) {
+      /* nearest linkable item before */
+    }
+    for (let after = above; after < active.length && !link(index, active[after]!); after += 1) {
+      /* nearest linkable item after */
+    }
   }
   for (const event of events) {
     if (event.open) {
@@ -152,12 +178,22 @@ function constraintsOf(routes: readonly (readonly Point[])[], items: readonly It
 }
 
 /** Pinned limits keep every port run on the stretch of its wall, or walls, where ports may sit. */
-function portLimits(items: Item[], constraints: Constraint[], ends: readonly { source: RouteEnd, target: RouteEnd }[]): void {
+function portLimits(
+  items: Item[],
+  constraints: Constraint[],
+  ends: readonly { source: RouteEnd; target: RouteEnd }[],
+): void {
   for (const [index, item] of [...items.entries()]) {
     for (const end of item.run?.ends ?? []) {
       const [low, high] = ends[item.run!.route]![end].span
-      items.push({ at: Math.min(low, item.at), from: item.from, to: item.to }, { at: Math.max(high, item.at), from: item.from, to: item.to })
-      constraints.push({ left: items.length - 2, right: index, spaced: false }, { left: index, right: items.length - 1, spaced: false })
+      items.push(
+        { at: Math.min(low, item.at), from: item.from, to: item.to },
+        { at: Math.max(high, item.at), from: item.from, to: item.to },
+      )
+      constraints.push(
+        { left: items.length - 2, right: index, spaced: false },
+        { left: index, right: items.length - 1, spaced: false },
+      )
     }
   }
 }
@@ -180,7 +216,7 @@ function linksOf(count: number, constraints: readonly Constraint[]): Links {
 
 function topologicalOrder(constraints: readonly Constraint[], links: Links): number[] {
   const waiting = links.incoming.map(list => list.length)
-  const ready = waiting.flatMap((degree, index) => degree === 0 ? [index] : [])
+  const ready = waiting.flatMap((degree, index) => (degree === 0 ? [index] : []))
   const order: number[] = []
   while (ready.length > 0) {
     const next = ready.pop()!
@@ -200,13 +236,22 @@ function topologicalOrder(constraints: readonly Constraint[], links: Links): num
  * between the pinned items at their ends, so one tight gap between buildings does not squeeze routes elsewhere. A chain
  * that does not fit even at the minimum spacing may use the clearance beside the buildings it runs between.
  */
-function spacings(items: readonly Item[], constraints: readonly Constraint[], links: Links, order: readonly number[]): number[] {
-  const gaps = constraints.map(constraint => constraint.spaced ? BUNDLE_SPACING : 0)
+function spacings(
+  items: readonly Item[],
+  constraints: readonly Constraint[],
+  links: Links,
+  order: readonly number[],
+): number[] {
+  const gaps = constraints.map(constraint => (constraint.spaced ? BUNDLE_SPACING : 0))
   // Shared chains can need many rounds; stop when no gap can shrink further.
   for (;;) {
     const { earliest, via } = earliestPositions(items, constraints, order, links.incoming, gaps)
-    const tight = constraints.flatMap((constraint, index) => !movable(items[constraint.right]!)
-      && earliest[constraint.left]! + gaps[index]! > items[constraint.right]!.at + EPSILON ? [index] : [])
+    const tight = constraints.flatMap((constraint, index) =>
+      !movable(items[constraint.right]!) &&
+      earliest[constraint.left]! + gaps[index]! > items[constraint.right]!.at + EPSILON
+        ? [index]
+        : [],
+    )
     const changed = tight.map(index => shrink(items, constraints, gaps, via, index))
     if (!changed.some(Boolean)) break
   }
@@ -214,9 +259,14 @@ function spacings(items: readonly Item[], constraints: readonly Constraint[], li
 }
 
 /** Where each item could sit at the earliest, and the constraint that holds it there. */
-function earliestPositions(items: readonly Item[], constraints: readonly Constraint[], order: readonly number[],
-  incoming: readonly number[][], gaps: readonly number[]) {
-  const earliest = items.map(item => movable(item) ? -Infinity : item.at)
+function earliestPositions(
+  items: readonly Item[],
+  constraints: readonly Constraint[],
+  order: readonly number[],
+  incoming: readonly number[][],
+  gaps: readonly number[],
+) {
+  const earliest = items.map(item => (movable(item) ? Number.NEGATIVE_INFINITY : item.at))
   const via = items.map(() => -1)
   for (const variable of order) {
     if (!movable(items[variable]!)) continue
@@ -232,8 +282,13 @@ function earliestPositions(items: readonly Item[], constraints: readonly Constra
 }
 
 /** Shrinks the gaps on the chain that ends in constraint `last` until it fits; false when nothing can shrink. */
-function shrink(items: readonly Item[], constraints: readonly Constraint[], gaps: number[], via: readonly number[],
-  last: number): boolean {
+function shrink(
+  items: readonly Item[],
+  constraints: readonly Constraint[],
+  gaps: number[],
+  via: readonly number[],
+  last: number,
+): boolean {
   const chain = [last]
   for (let at = via[constraints[last]!.left]!; at >= 0; at = via[constraints[at]!.left]!) chain.push(at)
   const start = constraints[chain.at(-1)!]!.left
@@ -272,7 +327,7 @@ class Blocks {
   private total: number[]
 
   constructor(items: readonly Item[]) {
-    const weight = items.map(item => !item.run ? PINNED : item.run.ends.length > 0 ? PORT : 1)
+    const weight = items.map(item => (!item.run ? PINNED : item.run.ends.length > 0 ? PORT : 1))
     this.offset = items.map(() => 0)
     this.block = items.map((_, index) => index)
     this.members = items.map((_, index) => [index])
@@ -310,8 +365,13 @@ class Blocks {
 }
 
 /** The incoming constraint of the variable's block that is violated most, or -1. */
-function worstIncoming(blocks: Blocks, variable: number, constraints: readonly Constraint[], incoming: readonly number[][],
-  gaps: readonly number[]): number {
+function worstIncoming(
+  blocks: Blocks,
+  variable: number,
+  constraints: readonly Constraint[],
+  incoming: readonly number[][],
+  gaps: readonly number[],
+): number {
   let worst = -1
   let violation = EPSILON
   for (const member of blocks.membersOf(variable)) {
@@ -333,12 +393,20 @@ function worstIncoming(blocks: Blocks, variable: number, constraints: readonly C
  * violates an incoming constraint merges with the block before it. Bundles therefore centre on their channel line and
  * buildings push them aside.
  */
-function solve(items: readonly Item[], constraints: readonly Constraint[], links: Links, order: readonly number[],
-  gaps: readonly number[]): number[] {
+function solve(
+  items: readonly Item[],
+  constraints: readonly Constraint[],
+  links: Links,
+  order: readonly number[],
+  gaps: readonly number[],
+): number[] {
   const blocks = new Blocks(items)
   for (const variable of order) {
-    for (let worst = worstIncoming(blocks, variable, constraints, links.incoming, gaps); worst >= 0;
-      worst = worstIncoming(blocks, variable, constraints, links.incoming, gaps)) {
+    for (
+      let worst = worstIncoming(blocks, variable, constraints, links.incoming, gaps);
+      worst >= 0;
+      worst = worstIncoming(blocks, variable, constraints, links.incoming, gaps)
+    ) {
       blocks.merge(constraints[worst]!.left, constraints[worst]!.right, gaps[worst]!)
     }
   }
@@ -349,10 +417,16 @@ function solve(items: readonly Item[], constraints: readonly Constraint[], links
  * Makes the solved positions exactly feasible: each run, in constraint order, stays at its solved position unless its
  * predecessors push it on, and never passes the latest position its successors and the pinned items allow.
  */
-function settle(solved: readonly number[], items: readonly Item[], constraints: readonly Constraint[], links: Links,
-  order: readonly number[], gaps: readonly number[]): number[] {
+function settle(
+  solved: readonly number[],
+  items: readonly Item[],
+  constraints: readonly Constraint[],
+  links: Links,
+  order: readonly number[],
+  gaps: readonly number[],
+): number[] {
   const { incoming, outgoing } = links
-  const latest = items.map(item => movable(item) ? Infinity : item.at)
+  const latest = items.map(item => (movable(item) ? Number.POSITIVE_INFINITY : item.at))
   for (const variable of [...order].reverse()) {
     if (!movable(items[variable]!)) continue
     for (const index of outgoing[variable]!) {
@@ -362,7 +436,10 @@ function settle(solved: readonly number[], items: readonly Item[], constraints: 
   const positions = items.map(item => item.at)
   for (const variable of order) {
     if (!movable(items[variable]!)) continue
-    const pushed = Math.max(solved[variable]!, ...incoming[variable]!.map(index => positions[constraints[index]!.left]! + gaps[index]!))
+    const pushed = Math.max(
+      solved[variable]!,
+      ...incoming[variable]!.map(index => positions[constraints[index]!.left]! + gaps[index]!),
+    )
     positions[variable] = Math.min(pushed, latest[variable]!)
   }
   return positions
@@ -381,16 +458,26 @@ function place(routes: Point[][], items: readonly Item[], positions: readonly nu
 }
 
 /** Runs of different routes that share a stretch yet ended up closer than the least spacing without a constraint. */
-function unseparated(routes: readonly (readonly Point[])[], items: readonly Item[], constraints: readonly Constraint[],
-  positions: readonly number[]): Constraint[] {
+function unseparated(
+  routes: readonly (readonly Point[])[],
+  items: readonly Item[],
+  constraints: readonly Constraint[],
+  positions: readonly number[],
+): Constraint[] {
   const linked = new Set(constraints.map(({ left, right }) => `${left}:${right}`))
-  const runs = items.flatMap((item, index) => item.run ? [index] : [])
+  const runs = items.flatMap((item, index) => (item.run ? [index] : []))
   const missing: Constraint[] = []
   for (const [position, a] of runs.entries()) {
     for (const b of runs.slice(position + 1)) {
       const [first, second] = [items[a]!, items[b]!]
-      if (first.run!.route === second.run!.route || Math.abs(positions[a]! - positions[b]!) >= ROUTE_SPACING - EPSILON
-        || !near(first, second) || linked.has(`${a}:${b}`) || linked.has(`${b}:${a}`)) continue
+      if (
+        first.run!.route === second.run!.route ||
+        Math.abs(positions[a]! - positions[b]!) >= ROUTE_SPACING - EPSILON ||
+        !near(first, second) ||
+        linked.has(`${a}:${b}`) ||
+        linked.has(`${b}:${a}`)
+      )
+        continue
       const [left, right] = across(routes, first, second) <= 0 ? [a, b] : [b, a]
       missing.push({ left, right, spaced: true })
     }
@@ -402,10 +489,17 @@ function unseparated(routes: readonly (readonly Point[])[], items: readonly Item
  * Spreads the runs of one axis: routes on one line become an evenly spaced bundle centred on it. The neighbour sweep
  * can miss two runs that only just share a stretch; any pair left too close gets its constraint and the pass repeats.
  */
-function nudgeAxis(routes: Point[][], boxes: readonly Box[], ends: readonly { source: RouteEnd, target: RouteEnd }[],
-  horizontal: boolean): void {
+function nudgeAxis(
+  routes: Point[][],
+  boxes: readonly Box[],
+  ends: readonly { source: RouteEnd; target: RouteEnd }[],
+  horizontal: boolean,
+): void {
   const runs = runsOf(routes).filter(run => run.horizontal === horizontal)
-  const items: Item[] = [...runs.map(run => ({ at: run.at, from: run.from, to: run.to, run })), ...sidesOf(boxes, horizontal)]
+  const items: Item[] = [
+    ...runs.map(run => ({ at: run.at, from: run.from, to: run.to, run })),
+    ...sidesOf(boxes, horizontal),
+  ]
   const constraints = constraintsOf(routes, items, ends)
   portLimits(items, constraints, ends)
   for (;;) {
@@ -427,6 +521,10 @@ function nudgeAxis(routes: Point[][], boxes: readonly Box[], ends: readonly { so
  * horizontal runs with the new lengths, then vertical runs again for the lengths the horizontal pass changed. Ports
  * slide along their walls where a bundle needs the room.
  */
-export function nudgeRoutes(routes: Point[][], boxes: readonly Box[], ends: readonly { source: RouteEnd, target: RouteEnd }[]): void {
+export function nudgeRoutes(
+  routes: Point[][],
+  boxes: readonly Box[],
+  ends: readonly { source: RouteEnd; target: RouteEnd }[],
+): void {
   for (const horizontal of [false, true, false]) nudgeAxis(routes, boxes, ends, horizontal)
 }

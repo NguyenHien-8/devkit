@@ -1,41 +1,37 @@
-import type { ProjectAccess } from '../../workspaces/workspace-context.ts'
-import { eventStreamResponse } from './startup/progress.ts'
-import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
 import type { WorkSource } from '@devkit/work-source'
-
+import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
 import { watchArchitecture } from '../../../infrastructure/architecture-watch.ts'
+import { readGromaConfig } from '../../../infrastructure/config.ts'
+import { GromaBusyError, GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
 import { assetGetResponse, assetUploadResponse } from '../../../shared/assets.ts'
 import { writes } from '../../authoring/authoring.ts'
 import { EditConflict } from '../../authoring/authoring-conflict.ts'
-import { GromaBusyError, GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
 import type { StructuralResult } from '../../authoring/curate.ts'
+import { generateCover } from '../../export/web/sharing/images.ts'
+import { ownedFiles } from '../../history/comparison.ts'
+import { listGitRevisions, trackedSuperprojectHistoryPaths } from '../../history/revisions.ts'
+import { atRevision, readComparison } from '../../history/snapshots.ts'
 import { ScannerPool } from '../../scanning/runtime/pool.ts'
-import { readGromaConfig } from '../../../infrastructure/config.ts'
 import { pluginPresence } from '../../settings/plugins/management.ts'
 import { parsePluginSettingsAction, withPluginUpgrades } from '../../settings/plugins/settings.ts'
+import { loadThemes } from '../../settings/themes/configured.ts'
 import { pinsOf } from '../../work/pins.ts'
 import { workSourceSession } from '../../work/sources.ts'
-import { ownedFiles } from '../../history/comparison.ts'
-import { atRevision, readComparison } from '../../history/snapshots.ts'
-import { measuredSheetScene } from '../layout/scene.ts'
-import {
-  listGitRevisions,
-  trackedSuperprojectHistoryPaths,
-} from '../../history/revisions.ts'
-import { renderPage } from './page.ts'
-import { loadThemes } from '../../settings/themes/configured.ts'
-import type { WebMapPayload, WebPayload, WebRevision, WebWorkPayload } from './payload.ts'
-import { bundleRenderer, loadMapRoot } from './runtime.ts'
-import { generateCover } from '../../export/web/sharing/images.ts'
 import { superprojectTreeIfConfigured } from '../../workspaces/supergraph.ts'
-import { readTaskDiff } from '../shared/source/diff.ts'
 import {
   qualifyWriteResult,
   resolveSupergraphWriteTarget,
   sourceSelectionResponse,
 } from '../../workspaces/web/supergraph-routes.ts'
-import type { StartupProgress } from './startup/progress.ts'
 import { pathInProject, type WorkspaceMount } from '../../workspaces/web/workspace/mount.ts'
+import type { ProjectAccess } from '../../workspaces/workspace-context.ts'
+import { measuredSheetScene } from '../layout/scene.ts'
+import { readTaskDiff } from '../shared/source/diff.ts'
+import { renderPage } from './page.ts'
+import type { WebMapPayload, WebPayload, WebRevision, WebWorkPayload } from './payload.ts'
+import { bundleRenderer, loadMapRoot } from './runtime.ts'
+import type { StartupProgress } from './startup/progress.ts'
+import { eventStreamResponse } from './startup/progress.ts'
 
 async function loadMap(
   repositoryRoot: string,
@@ -43,9 +39,10 @@ async function loadMap(
   revision: WebRevision | null,
   onProgress?: (progress: StartupProgress) => void | Promise<void>,
 ): Promise<Omit<WebMapPayload, 'generation'>> {
-  const snapshot = revision === null
-    ? await loadMapRoot(repositoryRoot, { reviewLinks: true, onProgress: phase => onProgress?.({ phase }) })
-    : await atRevision(repositoryRoot, revision, loadMapRoot)
+  const snapshot =
+    revision === null
+      ? await loadMapRoot(repositoryRoot, { reviewLinks: true, onProgress: phase => onProgress?.({ phase }) })
+      : await atRevision(repositoryRoot, revision, loadMapRoot)
   return { ...snapshot, revision, revisions }
 }
 
@@ -88,12 +85,7 @@ export async function createWebMapSession(
   function workPayload(): WebWorkPayload {
     return {
       ...workState,
-      pins: pinsOf(
-        workState.work.items,
-        map.world,
-        workState.work.statuses.at(-1),
-        workState.work.defaultStatus,
-      ),
+      pins: pinsOf(workState.work.items, map.world, workState.work.statuses.at(-1), workState.work.defaultStatus),
     }
   }
 
@@ -130,7 +122,9 @@ export async function createWebMapSession(
         pins: [],
       }
     } catch (error) {
-      return new Response(`Cannot open this revision: ${error instanceof Error ? error.message : String(error)}`, { status: 422 })
+      return new Response(`Cannot open this revision: ${error instanceof Error ? error.message : String(error)}`, {
+        status: 422,
+      })
     }
   }
 
@@ -145,7 +139,7 @@ export async function createWebMapSession(
     if (from === undefined || to === undefined) return new Response('Unknown revision', { status: 404 })
     if (from?.id === to?.id) return new Response('Choose two different revisions', { status: 400 })
     // Older means lower in the newest-first history list, as the time machine shows it; the working tree is newest.
-    const position = (revision: WebRevision | null): number => revision === null ? -1 : history.indexOf(revision)
+    const position = (revision: WebRevision | null): number => (revision === null ? -1 : history.indexOf(revision))
     return position(from) < position(to) ? [to, from] : [from, to]
   }
 
@@ -165,7 +159,9 @@ export async function createWebMapSession(
   }
 
   function comparisonError(error: unknown): Response {
-    return new Response(`Cannot compare these revisions: ${error instanceof Error ? error.message : String(error)}`, { status: 422 })
+    return new Response(`Cannot compare these revisions: ${error instanceof Error ? error.message : String(error)}`, {
+      status: 422,
+    })
   }
 
   async function comparisonAt(from: WebRevision | null, to: WebRevision | null): Promise<WebPayload | Response> {
@@ -174,9 +170,21 @@ export async function createWebMapSession(
       const compared = await compare(from, to)
       const loaded = performance.now()
       const sheet = measuredSheetScene(compared.world)
-      return { ...compared, revision: to, revisions, generation: map.generation, sheet: sheet.scene,
-        workGeneration: workState.workGeneration, work: EMPTY_WORK_SNAPSHOT, pins: [],
-        timings: { architectureLoadMilliseconds: loaded - started, ...sheet.timings, totalMilliseconds: performance.now() - started } }
+      return {
+        ...compared,
+        revision: to,
+        revisions,
+        generation: map.generation,
+        sheet: sheet.scene,
+        workGeneration: workState.workGeneration,
+        work: EMPTY_WORK_SNAPSHOT,
+        pins: [],
+        timings: {
+          architectureLoadMilliseconds: loaded - started,
+          ...sheet.timings,
+          totalMilliseconds: performance.now() - started,
+        },
+      }
     } catch (error) {
       return comparisonError(error)
     }
@@ -256,7 +264,7 @@ export async function createWebMapSession(
 
   let initialScan = true
   const access = options.access
-  const canScan = async (root: string) => !options.readOnly && (!access || await access.canScan(root))
+  const canScan = async (root: string) => !options.readOnly && (!access || (await access.canScan(root)))
   const permissions = (root: string) => ({
     canScan: () => canScan(root),
     canManagePlugins: () => access?.canManagePlugins(root) ?? Promise.resolve(true),
@@ -264,7 +272,7 @@ export async function createWebMapSession(
   const pool = options.scannerPool ?? new ScannerPool()
   const mounted = new Map<string, Awaited<ReturnType<ScannerPool['acquire']>>>()
   async function syncMounted(root: string) {
-    if (!superTree?.architectureProjects.some(project => project.root === root) || !await canScan(root)) {
+    if (!superTree?.architectureProjects.some(project => project.root === root) || !(await canScan(root))) {
       await mounted.get(root)?.close()
       mounted.delete(root)
       return
@@ -272,28 +280,32 @@ export async function createWebMapSession(
     const existing = mounted.get(root)
     if (existing) return existing.reconfigure()
     // Only run already installed, explicitly configured scanners. Never install on behalf of a combined map.
-    if (!(await readGromaConfig(root)).scanners.length || (await pluginPresence(root)).some(item => !item.present)) return
+    if (!(await readGromaConfig(root)).scanners.length || (await pluginPresence(root)).some(item => !item.present))
+      return
     const handle = await pool.acquire(root, {
       ...permissions(root),
       scan: false,
-      onFold: () => initialScan || closed ? undefined : publishWorld(),
+      onFold: () => (initialScan || closed ? undefined : publishWorld()),
       onError: error => console.warn('Architecture scanner', root, error),
     })
     if (closed || mounted.has(root)) await handle.close()
     else mounted.set(root, handle)
   }
-  const scannerSession = (superTree !== undefined || !await canScan(repositoryRoot)) ? undefined : await pool.acquire(repositoryRoot, {
-    ...permissions(repositoryRoot),
-    onPluginsChanged: () => workSource.reconfigure(),
-    scan: options.scan === true && (await readGromaConfig(repositoryRoot)).scanners.length > 0,
-    watchesFile: file => sourceFiles.has(file),
-    onProgress: options.onProgress,
-    onFold: () => initialScan ? undefined : publishWorld(),
-    async onSettings(settings) {
-      if (access && !await access.canManagePlugins(repositoryRoot)) return
-      if (!closed) broadcast(encoder.encode(`event: plugin-settings\ndata: ${JSON.stringify(settings)}\n\n`))
-    },
-  })
+  const scannerSession =
+    superTree !== undefined || !(await canScan(repositoryRoot))
+      ? undefined
+      : await pool.acquire(repositoryRoot, {
+          ...permissions(repositoryRoot),
+          onPluginsChanged: () => workSource.reconfigure(),
+          scan: options.scan === true && (await readGromaConfig(repositoryRoot)).scanners.length > 0,
+          watchesFile: file => sourceFiles.has(file),
+          onProgress: options.onProgress,
+          onFold: () => (initialScan ? undefined : publishWorld()),
+          async onSettings(settings) {
+            if (access && !(await access.canManagePlugins(repositoryRoot))) return
+            if (!closed) broadcast(encoder.encode(`event: plugin-settings\ndata: ${JSON.stringify(settings)}\n\n`))
+          },
+        })
 
   // Initial folds are included in this map; later folds queue behind its load.
   worldChain = loadMap(repositoryRoot, revisions, null, options.onProgress).then(next => {
@@ -314,16 +326,19 @@ export async function createWebMapSession(
   try {
     for (const targetRoot of new Set(watchedRoots)) {
       if (!GromaFileSystem.find(targetRoot)) continue
-      const refresh = () => syncMounted(targetRoot).catch(error => console.warn('Architecture scanner', targetRoot, error))
-      architectureWatches.push(await watchArchitecture(targetRoot, {
-        onChange: async () => {
-          if (access && !await access.canRead(targetRoot)) return
-          await workSource.reconfigure()
-          await scannerSession?.reconfigure()
-          await refresh()
-          await publishWorld()
-        },
-      }))
+      const refresh = () =>
+        syncMounted(targetRoot).catch(error => console.warn('Architecture scanner', targetRoot, error))
+      architectureWatches.push(
+        await watchArchitecture(targetRoot, {
+          onChange: async () => {
+            if (access && !(await access.canRead(targetRoot))) return
+            await workSource.reconfigure()
+            await scannerSession?.reconfigure()
+            await refresh()
+            await publishWorld()
+          },
+        }),
+      )
       await refresh()
     }
   } catch (error) {
@@ -356,9 +371,10 @@ export async function createWebMapSession(
     const item = workState.work.items.find(candidate => candidate.id === taskId)
     if (item === undefined) return new Response('Task not found', { status: 404 })
     try {
-      const data = kind === 'diff'
-        ? await readTaskDiff(repositoryRoot, item, workState.work, superTree)
-        : await workSource.readItem(item.id)
+      const data =
+        kind === 'diff'
+          ? await readTaskDiff(repositoryRoot, item, workState.work, superTree)
+          : await workSource.readItem(item.id)
       return Response.json(data)
     } catch (error) {
       return new Response(error instanceof Error ? error.message : String(error), { status: 404 })
@@ -371,19 +387,24 @@ export async function createWebMapSession(
     write: (repositoryRoot: string, input: Input) => Promise<string | StructuralResult>,
   ): Promise<Response> {
     try {
-      const input = await request.json() as Input
+      const input = (await request.json()) as Input
       const run = worldChain.then(async () => {
         const { targetRoot, localInput, sliceKey } = resolveSupergraphWriteTarget(repositoryRoot, superTree, input)
-        if (access && !await access.canWrite(targetRoot)) return new Response('Write denied', { status: 403 })
+        if (access && !(await access.canWrite(targetRoot))) return new Response('Write denied', { status: 403 })
         const result = qualifyWriteResult(sliceKey, superTree, await write(targetRoot, localInput))
         await reloadWorld()
         return Response.json(typeof result === 'string' ? { id: result } : result)
       })
-      worldChain = run.then(() => {}, () => {})
+      worldChain = run.then(
+        () => {},
+        () => {},
+      )
       return await run
     } catch (error) {
-      if (error instanceof EditConflict) return Response.json({ code: error.code, message: error.message, conflicts: error.conflicts }, { status: 409 })
-      if (error instanceof GromaBusyError) return Response.json({ code: error.code, message: error.message }, { status: 503 })
+      if (error instanceof EditConflict)
+        return Response.json({ code: error.code, message: error.message, conflicts: error.conflicts }, { status: 409 })
+      if (error instanceof GromaBusyError)
+        return Response.json({ code: error.code, message: error.message }, { status: 503 })
       return new Response(error instanceof Error ? error.message : String(error), { status: 400 })
     }
   }
@@ -405,7 +426,7 @@ export async function createWebMapSession(
       kind: 'live' as const,
       readOnly: options.readOnly,
       hasScan: scannerSession !== undefined,
-      hasPluginSettings: scannerSession !== undefined && (!access || await access.canManagePlugins(repositoryRoot)),
+      hasPluginSettings: scannerSession !== undefined && (!access || (await access.canManagePlugins(repositoryRoot))),
       isCombined: superTree !== undefined,
       workspaceUrl: options.mount?.workspaceUrl,
       workspaceLabel: options.mount?.workspaceLabel,
@@ -451,11 +472,12 @@ export async function createWebMapSession(
   ])
   if (scannerSession !== undefined) {
     routes.set('/scan', async request => {
-      if (request.method !== 'GET' || !await canScan(repositoryRoot)) return new Response('Scan access denied', { status: 403 })
+      if (request.method !== 'GET' || !(await canScan(repositoryRoot)))
+        return new Response('Scan access denied', { status: 403 })
       return Response.json(scannerSession.scanState(), { headers: { 'Cache-Control': 'no-store' } })
     })
     writeRoutes.set('/scan', async request => {
-      if (!await canScan(repositoryRoot)) return new Response('Scan access denied', { status: 403 })
+      if (!(await canScan(repositoryRoot))) return new Response('Scan access denied', { status: 403 })
       try {
         await scannerSession.review(await request.json())
         return Response.json(scannerSession.scanState())
@@ -469,8 +491,12 @@ export async function createWebMapSession(
       return Response.json(check ? await withPluginUpgrades(settings) : settings)
     })
     writeRoutes.set('/plugin-settings', async request => {
-      try { await scannerSession.change(parsePluginSettingsAction(await request.json())); return Response.json(scannerSession.state) }
-      catch (error) { return new Response(error instanceof Error ? error.message : String(error), { status: 400 }) }
+      try {
+        await scannerSession.change(parsePluginSettingsAction(await request.json()))
+        return Response.json(scannerSession.state)
+      } catch (error) {
+        return new Response(error instanceof Error ? error.message : String(error), { status: 400 })
+      }
     })
   }
 
@@ -479,11 +505,12 @@ export async function createWebMapSession(
     const path = pathInProject(url, options.mount)
     if (access && superTree) {
       for (const project of superTree.recordProjects) {
-        if (!await access.canRead(project.root)) return new Response('Workspace access changed', { status: 403 })
+        if (!(await access.canRead(project.root))) return new Response('Workspace access changed', { status: 403 })
       }
     }
     if (path === '/scan' && !scannerSession) return new Response('Scan access denied', { status: 403 })
-    if (request.method === 'POST' && options.readOnly) return new Response('This map is read-only because plugins are missing.', { status: 403 })
+    if (request.method === 'POST' && options.readOnly)
+      return new Response('This map is read-only because plugins are missing.', { status: 403 })
     const write = request.method === 'POST' ? writeRoutes.get(path) : undefined
     if (write !== undefined) return write(request)
     if (request.method === 'GET' && path.startsWith('/assets/')) {

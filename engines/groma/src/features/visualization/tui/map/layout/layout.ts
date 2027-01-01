@@ -4,11 +4,11 @@ import { choicesById, parentsOnMap } from '../../choices.ts'
 import type { TerminalViewModel } from '../../model.ts'
 import { fits, type Size } from '../bounds.ts'
 import type { Zoom } from '../zoom.ts'
-import { closest, compact, type Arrangement } from './arrangement.ts'
+import { type Arrangement, closest, compact } from './arrangement.ts'
 import { arrangementsOf, linesFor } from './arranger.ts'
-import { ZOOM_LAYOUTS, type Density } from './densities.ts'
-import { partsOf, type MapItem, type MapList, type MapPart } from './parts.ts'
-import { CARD_ROOM, NAME_ROOM, cardLines, linesPerName, listings, paragraph } from './text.ts'
+import { type Density, ZOOM_LAYOUTS } from './densities.ts'
+import { type MapItem, type MapList, type MapPart, partsOf } from './parts.ts'
+import { CARD_ROOM, cardLines, linesPerName, listings, NAME_ROOM, paragraph } from './text.ts'
 
 /** A box on the terminal map. */
 export interface MapBox extends MapItem {
@@ -65,14 +65,17 @@ export function layoutOf(model: TerminalViewModel, zoom: Zoom, room: Size): MapL
   // A project that was only scanned has no descriptions, so no list needs room for them.
   const isDescribed = model.elements.some(({ kind, description }) => kind === 'component' && description)
   const densities = style.densities.filter(({ about }) => about === 0 || isDescribed)
-  const setOut = (folds: boolean): SetOut[] => densities.map(density => {
-    const all = arrangementsOf(parts, style, density, folds)
-    return { density, arrangement: style.fitsRoom ? closest(all, boxRoom) : compact(all, { width: sheet.w, height: sheet.d }) }
-  })
+  const setOut = (folds: boolean): SetOut[] =>
+    densities.map(density => {
+      const all = arrangementsOf(parts, style, density, folds)
+      return {
+        density,
+        arrangement: style.fitsRoom ? closest(all, boxRoom) : compact(all, { width: sheet.w, height: sheet.d }),
+      }
+    })
   const inPlace = setOut(false)
-  const { density, arrangement } = bestFitting(inPlace, boxRoom)
-    ?? (style.folds ? bestFitting(setOut(true), boxRoom) : undefined)
-    ?? inPlace.at(-1)!
+  const { density, arrangement } =
+    bestFitting(inPlace, boxRoom) ?? (style.folds ? bestFitting(setOut(true), boxRoom) : undefined) ?? inPlace.at(-1)!
   const { width, height } = arrangement
   const around = { x: groundBeside(width, room.width), y: groundBeside(height, room.height) }
   const placed = new Map<string, Bounds>()
@@ -98,14 +101,22 @@ type Drawn = Pick<MapLayout, 'boxes' | 'names'>
 function placesOf(model: TerminalViewModel, { boxes, names }: Drawn): Map<string, MapPlace> {
   const drawn = new Map<string, MapPlace>([...boxes, ...names].map(place => [place.key, place]))
   const parentOf = parentsOnMap(model)
-  return new Map([...choicesById(model).keys()].flatMap(id => {
-    const nearest = ancestorIds(id, parentOf).find(holder => drawn.has(holder))
-    return nearest === undefined ? [] : [[id, drawn.get(nearest)!] as const]
-  }))
+  return new Map(
+    [...choicesById(model).keys()].flatMap(id => {
+      const nearest = ancestorIds(id, parentOf).find(holder => drawn.has(holder))
+      return nearest === undefined ? [] : [[id, drawn.get(nearest)!] as const]
+    }),
+  )
 }
 
 /** Adds a part with its text, then everything on it. */
-function add(part: MapPart, parent: string | undefined, placed: ReadonlyMap<string, Bounds>, density: Density, drawn: Drawn): void {
+function add(
+  part: MapPart,
+  parent: string | undefined,
+  placed: ReadonlyMap<string, Bounds>,
+  density: Density,
+  drawn: Drawn,
+): void {
   if (part.look === 'open') {
     for (const card of part.cards) add(card, parent, placed, density, drawn)
     return
@@ -124,8 +135,11 @@ function add(part: MapPart, parent: string | undefined, placed: ReadonlyMap<stri
 /** The names of a list at their cells, in as few columns as fit it. */
 function namesOf(list: MapList, bounds: Bounds, about: number): MapName[] {
   // The list got its size from one of these, so at least that one fits.
-  const { columns } = listings(list.title, list.names.map(name => name.title), about)
-    .find(size => fits(size, bounds))!
+  const { columns } = listings(
+    list.title,
+    list.names.map(name => name.title),
+    about,
+  ).find(size => fits(size, bounds))!
   const height = linesPerName(about)
   const names: MapName[] = []
   let x = bounds.x + 1

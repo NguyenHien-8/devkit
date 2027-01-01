@@ -1,26 +1,11 @@
 import path from 'node:path'
 
 import { renderFrontmatter } from 'comark/render'
-
-import { leadingSectionSource } from '../okf/architecture-markdown.ts'
-import { ArchitectureModelError } from '../model/architecture-model.ts'
-import { checkEdit, type EditValues } from '../authoring/authoring-conflict.ts'
-import { withElementLinksAcceptingIds } from '../model/element-links.ts'
-import { stepsSection } from '../relationships/flow-authoring.ts'
-import { resolveFlows, type FlowResolutionModel } from '../relationships/flow-model.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
-import { parsedDocument, replaceLeadProse, type TagChanges, withDescription, withTags, withTitle } from '../okf/markdown-emitter.ts'
 import { isArchitectureId, kebabCase, requireText } from '../../shared/naming.ts'
-import { FLOW_TYPE, isConcept, requireConceptType } from '../okf/okf-profile.ts'
-import type { ProjectTree } from './project-discovery.ts'
-import { sliceQualifiedFile, sliceQualifiedId } from './supergraph-id.ts'
-import {
-  aliasedSuperElements,
-  readingSuperproject,
-  readParsedSuperFile,
-  type LoadedSuperproject,
-  type SuperprojectLinkIndex,
-} from './supergraph-links.ts'
+import { checkEdit, type EditValues } from '../authoring/authoring-conflict.ts'
+import { ArchitectureModelError } from '../model/architecture-model.ts'
+import { withElementLinksAcceptingIds } from '../model/element-links.ts'
 import type {
   AnnotatedRelationship,
   ArchitectureDocument,
@@ -28,6 +13,27 @@ import type {
   FilesystemAccessHandler,
   UnresolvedFlowStep,
 } from '../model/types.ts'
+import { leadingSectionSource } from '../okf/architecture-markdown.ts'
+import {
+  parsedDocument,
+  replaceLeadProse,
+  type TagChanges,
+  withDescription,
+  withTags,
+  withTitle,
+} from '../okf/markdown-emitter.ts'
+import { FLOW_TYPE, isConcept, requireConceptType } from '../okf/okf-profile.ts'
+import { stepsSection } from '../relationships/flow-authoring.ts'
+import { type FlowResolutionModel, resolveFlows } from '../relationships/flow-model.ts'
+import type { ProjectTree } from './project-discovery.ts'
+import { sliceQualifiedFile, sliceQualifiedId } from './supergraph-id.ts'
+import {
+  aliasedSuperElements,
+  type LoadedSuperproject,
+  readingSuperproject,
+  readParsedSuperFile,
+  type SuperprojectLinkIndex,
+} from './supergraph-links.ts'
 
 const STEPS_HEADING = '## Steps'
 
@@ -60,7 +66,11 @@ function requireFlowConcept(document: ArchitectureDocument): ArchitectureDocumen
  * `<key>::<id>`, stored in `<key>/<file>`. The opened root (key `root`) keeps the flow's own names.
  */
 export function qualifyFlow(projectKey: string, flow: ArchitectureFlow): ArchitectureFlow {
-  return { ...flow, id: sliceQualifiedId(projectKey, flow.id), sourceFilename: sliceQualifiedFile(projectKey, flow.sourceFilename) }
+  return {
+    ...flow,
+    id: sliceQualifiedId(projectKey, flow.id),
+    sourceFilename: sliceQualifiedFile(projectKey, flow.sourceFilename),
+  }
 }
 
 export async function readSuperprojectFlowDocuments(
@@ -94,8 +104,12 @@ export function loadSuperprojectFlows(
     const unresolved: UnresolvedFlowStep[] = []
     const flows = options.skipBroken
       ? documents.flatMap(doc => {
-        try { return resolveFlows([doc], flowModel) } catch { return [] }
-      })
+          try {
+            return resolveFlows([doc], flowModel)
+          } catch {
+            return []
+          }
+        })
       : resolveFlows(documents, flowModel, options.review ? unresolved : undefined)
     return {
       flows: flows.map(flow => qualifyFlow(superproject.key, flow)),
@@ -104,7 +118,11 @@ export function loadSuperprojectFlows(
   })
 }
 
-async function allocateSuperFlowId(filesystem: GromaFileSystem, index: SuperprojectLinkIndex, title: string): Promise<string> {
+async function allocateSuperFlowId(
+  filesystem: GromaFileSystem,
+  index: SuperprojectLinkIndex,
+  title: string,
+): Promise<string> {
   const base = kebabCase(title) || 'flow'
   const taken = new Set(index.elements.map(el => el.id))
   if (filesystem.exists('flows')) {
@@ -131,7 +149,10 @@ async function validateAndSaveSuperFlow(
   await filesystem.writeSource(filename, source)
 }
 
-function requireExistingSuperFlow(treeRoot: string, flowId: string): {
+function requireExistingSuperFlow(
+  treeRoot: string,
+  flowId: string,
+): {
   filesystem: GromaFileSystem
   relPath: string
   filename: string
@@ -170,16 +191,27 @@ export async function editSuperprojectFlow(
   index: SuperprojectLinkIndex,
   relationships: readonly AnnotatedRelationship[],
   flowId: string,
-  input: TagChanges & { title?: string; overview?: string; description?: string; steps?: string; original?: EditValues },
+  input: TagChanges & {
+    title?: string
+    overview?: string
+    description?: string
+    steps?: string
+    original?: EditValues
+  },
 ): Promise<string> {
   const { filesystem, relPath, filename } = requireExistingSuperFlow(tree.root, flowId)
   let source = await filesystem.read(relPath)
   const currentDoc = requireFlowConcept(await parsedDocument(filename, source))
-  checkEdit(input.original, {
-    title: String(currentDoc.frontmatter.title ?? ''),
-    description: typeof currentDoc.frontmatter.description === 'string' ? currentDoc.frontmatter.description : undefined,
-    overview: leadingSectionSource(currentDoc.body),
-  }, input)
+  checkEdit(
+    input.original,
+    {
+      title: String(currentDoc.frontmatter.title ?? ''),
+      description:
+        typeof currentDoc.frontmatter.description === 'string' ? currentDoc.frontmatter.description : undefined,
+      overview: leadingSectionSource(currentDoc.body),
+    },
+    input,
+  )
 
   if (input.title !== undefined) source = withTitle(source, requireText(input.title, '--title'))
   if (input.overview !== undefined) source = replaceLeadProse(source, requireText(input.overview, '--overview'))

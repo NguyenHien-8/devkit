@@ -1,6 +1,14 @@
 import { inBatches } from './http-checker.ts'
 import type { Call, Node, TextNode } from './http-syntax.ts'
-import { declarationOf, heldAt, importOrigin, literalText, unassigned, type UrlCompiler, type UrlContext } from './http-values.ts'
+import {
+  declarationOf,
+  heldAt,
+  importOrigin,
+  literalText,
+  type UrlCompiler,
+  type UrlContext,
+  unassigned,
+} from './http-values.ts'
 
 /*
  * The routers of the TypeScript family, read the same way under every compiler: the Express, Fastify,
@@ -10,11 +18,27 @@ import { declarationOf, heldAt, importOrigin, literalText, unassigned, type UrlC
  * turns them into endpoints, in the order they run.
  */
 
-export interface Construction extends Node { expression: Node; arguments?: readonly Node[] }
-interface Access extends Node { expression: Node; name: TextNode }
-interface Variable extends Node { name: Node; initializer?: Node; parent: Node & { flags: number; parent: Node & { modifiers?: readonly { kind: number }[] } } }
-interface Binary extends Node { left: Node; right: Node; operatorToken: { kind: number } }
-interface ArrayLiteral extends Node { elements: readonly Node[] }
+export interface Construction extends Node {
+  expression: Node
+  arguments?: readonly Node[]
+}
+interface Access extends Node {
+  expression: Node
+  name: TextNode
+}
+interface Variable extends Node {
+  name: Node
+  initializer?: Node
+  parent: Node & { flags: number; parent: Node & { modifiers?: readonly { kind: number }[] } }
+}
+interface Binary extends Node {
+  left: Node
+  right: Node
+  operatorToken: { kind: number }
+}
+interface ArrayLiteral extends Node {
+  elements: readonly Node[]
+}
 
 export interface RouterCompiler {
   SyntaxKind: { EqualsToken: number; ExportKeyword: number }
@@ -83,12 +107,21 @@ export interface HandOff {
 
 /** Route registration members shared by the frameworks; `all` serves every method. */
 export const routeMembers = new Map([
-  ['get', 'GET'], ['post', 'POST'], ['put', 'PUT'], ['patch', 'PATCH'],
-  ['delete', 'DELETE'], ['head', 'HEAD'], ['options', 'OPTIONS'], ['all', '*'],
+  ['get', 'GET'],
+  ['post', 'POST'],
+  ['put', 'PUT'],
+  ['patch', 'PATCH'],
+  ['delete', 'DELETE'],
+  ['head', 'HEAD'],
+  ['options', 'OPTIONS'],
+  ['all', '*'],
 ])
 
 /** A Koa router's `del`, which is `delete`, and `redirect(source, destination)`, which answers every method at its source. */
-const koaMembers = new Map([['del', 'DELETE'], ['redirect', '*']])
+const koaMembers = new Map([
+  ['del', 'DELETE'],
+  ['redirect', '*'],
+])
 
 /** The method a route member of this framework serves. */
 export function routeMethod(member: string, framework: Framework): string | undefined {
@@ -130,14 +163,21 @@ async function routerPrefix(context: RouterContext, initializer: Construction): 
 }
 
 async function built(
-  context: RouterContext, found: Built | undefined, initializer: Construction, variable: string,
+  context: RouterContext,
+  found: Built | undefined,
+  initializer: Construction,
+  variable: string,
 ): Promise<Registrar | undefined> {
   if (found === undefined || !context.frameworks.has(found.framework)) return undefined
   return { ...found, variable, prefix: found === koaRouter ? await routerPrefix(context, initializer) : '' }
 }
 
 /** Recognize an instance by the module its constructor comes from, not by its type or its members. */
-async function registrarOf(context: RouterContext, initializer: Node, variable: string): Promise<Registrar | undefined> {
+async function registrarOf(
+  context: RouterContext,
+  initializer: Node,
+  variable: string,
+): Promise<Registrar | undefined> {
   const { ts } = context
   if (!ts.isCallExpression(initializer) && !ts.isNewExpression(initializer)) return undefined
   const callee = initializer.expression
@@ -147,7 +187,12 @@ async function registrarOf(context: RouterContext, initializer: Node, variable: 
     return built(context, router ? constructors.get('express')!.Router : undefined, initializer, variable)
   }
   const origin = await importOrigin(context, callee)
-  return built(context, origin === undefined ? undefined : constructors.get(origin.module)?.[origin.name], initializer, variable)
+  return built(
+    context,
+    origin === undefined ? undefined : constructors.get(origin.module)?.[origin.name],
+    initializer,
+    variable,
+  )
 }
 
 function walk(ts: RouterCompiler, node: Node, visitor: (node: Node) => void): void {
@@ -168,10 +213,11 @@ async function collectRegistrars(context: RouterContext, sources: readonly Node[
   }
   const found = await inBatches(declarations, async declaration => {
     const registrar = await registrarOf(context, declaration.initializer, declaration.name.text)
-    return registrar !== undefined && await unassigned(context, declaration) ? registrar : undefined
+    return registrar !== undefined && (await unassigned(context, declaration)) ? registrar : undefined
   })
   const registrars = new Map<Node, Registrar>()
-  for (const [index, registrar] of found.entries()) if (registrar !== undefined) registrars.set(declarations[index]!, registrar)
+  for (const [index, registrar] of found.entries())
+    if (registrar !== undefined) registrars.set(declarations[index], registrar)
   return registrars
 }
 
@@ -209,7 +255,9 @@ function returnsRegistrar(member: string, framework: Framework): boolean {
 
 /** The registrar a call is made on, when the scan knows it; a call chained on another is made on what it returns. */
 async function receiverDeclaration(
-  context: RouterContext, call: Call, registrars: Map<Node, Registrar>,
+  context: RouterContext,
+  call: Call,
+  registrars: Map<Node, Registrar>,
 ): Promise<Node | undefined> {
   const { ts } = context
   const receiver = ts.isPropertyAccessExpression(call.expression) ? call.expression.expression : undefined
@@ -225,7 +273,9 @@ async function receiverDeclaration(
 }
 
 async function collectRegistrations(
-  context: RouterContext, calls: readonly Call[], registrars: Map<Node, Registrar>,
+  context: RouterContext,
+  calls: readonly Call[],
+  registrars: Map<Node, Registrar>,
 ): Promise<Registration[]> {
   const candidates = calls.flatMap(call => {
     const member = memberOf(context.ts, call)
@@ -247,7 +297,11 @@ async function collectRegistrations(
  * `router.prefix('/api')` states a Koa router's own path for all its routes. A second one replaces the
  * first at runtime, in an order the scan does not follow, so the path becomes unknown.
  */
-async function applyPrefixes(context: RouterContext, calls: readonly Call[], registrars: Map<Node, Registrar>): Promise<void> {
+async function applyPrefixes(
+  context: RouterContext,
+  calls: readonly Call[],
+  registrars: Map<Node, Registrar>,
+): Promise<void> {
   for (const call of calls) {
     if (memberOf(context.ts, call) !== 'prefix') continue
     const declaration = await receiverDeclaration(context, call, registrars)
@@ -290,8 +344,11 @@ function handedOn(ts: RouterCompiler, reference: Node, mounts: ReadonlySet<Node>
 function exportOf(ts: RouterCompiler, reference: Node): 'last' | 'anywhere' | undefined {
   const parent = reference.parent
   if (ts.isExportAssignment(parent) || ts.isExportSpecifier(parent)) return 'last'
-  const assigned = ts.isBinaryExpression(parent) && parent.right === reference
-    && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && commonJsExport(ts, parent.left)
+  const assigned =
+    ts.isBinaryExpression(parent) &&
+    parent.right === reference &&
+    parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    commonJsExport(ts, parent.left)
   if (!assigned) return undefined
   return atTopLevel(ts, parent) ? 'last' : 'anywhere'
 }
@@ -346,12 +403,16 @@ function registeringFiles(declaration: Node, registrations: readonly Registratio
  * only when the scan never sees the files that import it; they run after the whole file.
  */
 async function handOffAt(
-  context: RouterContext, reference: Node, declaration: Node, mounts: ReadonlySet<Node>,
+  context: RouterContext,
+  reference: Node,
+  declaration: Node,
+  mounts: ReadonlySet<Node>,
 ): Promise<HandOff | undefined> {
   const { ts } = context
   const exported = exportOf(ts, reference)
-  if (exported !== undefined) return context.exportsHandOff ? { reference, declaration, last: exported === 'last' } : undefined
-  if (!handedOn(ts, reference, mounts) || await serving(context, reference)) return undefined
+  if (exported !== undefined)
+    return context.exportsHandOff ? { reference, declaration, last: exported === 'last' } : undefined
+  if (!handedOn(ts, reference, mounts) || (await serving(context, reference))) return undefined
   return { reference, declaration, last: false }
 }
 
@@ -360,15 +421,20 @@ async function handOffAt(
  * top level of its file runs at a time the scan does not know, which leaves its registrar's order unknown.
  */
 async function collectHandOffs(
-  context: RouterContext, registrars: Map<Node, Registrar>, registrations: readonly Registration[],
+  context: RouterContext,
+  registrars: Map<Node, Registrar>,
+  registrations: readonly Registration[],
 ): Promise<HandOff[]> {
   const mounts = new Set<Node>(registrations.filter(mounting).map(({ call }) => call))
   const handOffs: HandOff[] = []
   for (const declaration of registrars.keys()) {
-    if (context.exportsHandOff && exportedDeclaration(context.ts, declaration)) handOffs.push({ reference: declaration, declaration, last: true })
+    if (context.exportsHandOff && exportedDeclaration(context.ts, declaration))
+      handOffs.push({ reference: declaration, declaration, last: true })
     const files = registeringFiles(declaration, registrations)
     for (const reference of await context.bindings.references(declaration)) {
-      const found = files.has(reference.getSourceFile()) ? await handOffAt(context, reference, declaration, mounts) : undefined
+      const found = files.has(reference.getSourceFile())
+        ? await handOffAt(context, reference, declaration, mounts)
+        : undefined
       if (found !== undefined) handOffs.push(found)
     }
   }
@@ -383,7 +449,9 @@ export interface Registrations {
 
 /** The registrars the sources create, what the calls register on them, and what hands them off. */
 export async function routerRegistrations(
-  context: RouterContext, sources: readonly Node[], calls: readonly Call[],
+  context: RouterContext,
+  sources: readonly Node[],
+  calls: readonly Call[],
 ): Promise<Registrations> {
   const registrars = await collectRegistrars(context, sources)
   await applyPrefixes(context, calls, registrars)

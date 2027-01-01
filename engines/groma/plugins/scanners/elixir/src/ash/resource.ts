@@ -1,11 +1,11 @@
 import type { ScanOperation } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
 import type { ModuleScope } from '../modules.ts'
-import { uniquelyNamed, type GeneratedFunction } from '../source.ts'
+import { type GeneratedFunction, uniquelyNamed } from '../source.ts'
 import { atomLiteral, callName, declarationId, keywordPairs, listItems, positional } from '../syntax.ts'
 import { interfaceFunctions } from './code-interface.ts'
 import { section } from './dsl.ts'
-import { jsonApiRoutes, type JsonApiRoute } from './json-api.ts'
+import { type JsonApiRoute, jsonApiRoutes } from './json-api.ts'
 
 /*
  * An Ash resource (`use Ash.Resource`): the actions it declares in `actions do ... end`, the
@@ -35,7 +35,7 @@ function defaultActions(statement: Node): DeclaredAction[] {
     const name = atomLiteral(item)
     if (name !== undefined) return [{ name, node: item }]
     if (item.type !== 'keywords') return []
-    return [...keywordPairs(item) ?? []].map(([key, value]) => ({ name: key, node: value.parent ?? value }))
+    return [...(keywordPairs(item) ?? [])].map(([key, value]) => ({ name: key, node: value.parent ?? value }))
   })
 }
 
@@ -52,10 +52,18 @@ function declaredActions(scope: ModuleScope): DeclaredAction[] {
  * Read a module that states `use Ash.Resource`. `generated` holds syntax nodes and must be used
  * before the file's syntax tree is freed; the other parts are plain data.
  */
-export function ashResource(scope: ModuleScope, file: string): { resource: AshResource; operations: ScanOperation[]; generated: GeneratedFunction[] } {
+export function ashResource(
+  scope: ModuleScope,
+  file: string,
+): { resource: AshResource; operations: ScanOperation[]; generated: GeneratedFunction[] } {
   const actions = declaredActions(scope).map(action => ({
     name: action.name,
-    operation: { id: declarationId(file, action.node), file, name: `${scope.name}.${action.name} (action)`, position: action.node.startIndex },
+    operation: {
+      id: declarationId(file, action.node),
+      file,
+      name: `${scope.name}.${action.name} (action)`,
+      position: action.node.startIndex,
+    },
   }))
   const declaredOnce = uniquelyNamed(actions, action => action.name)
   return {

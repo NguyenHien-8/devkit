@@ -1,6 +1,6 @@
-import { markdownTableLines } from '../../../../../../../shared/markdown.ts'
-import { EditorSelection, type ChangeSpec, type EditorState, type TransactionSpec } from '@codemirror/state'
+import { type ChangeSpec, EditorSelection, type EditorState, type TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
+import { markdownTableLines } from '../../../../../../../shared/markdown.ts'
 
 export type BlockStyle = 'p' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 export type ListKind = 'bullet' | 'ordered' | 'task' | 'quote'
@@ -61,9 +61,8 @@ function selectedLineNumbers(state: EditorState): { first: number; last: number 
   const first = state.doc.lineAt(range.from).number
   const endPos = Math.max(range.to, range.from)
   const endLine = state.doc.lineAt(endPos)
-  const last = range.to > range.from && range.to === endLine.from && endLine.number > first
-    ? endLine.number - 1
-    : endLine.number
+  const last =
+    range.to > range.from && range.to === endLine.from && endLine.number > first ? endLine.number - 1 : endLine.number
   return { first, last }
 }
 
@@ -120,10 +119,14 @@ const ANY_LIST_PREFIX = /^(\s*)(?:[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+\.\s+|>\s?)/
 
 function prefixForKind(kind: ListKind, index: number): string {
   switch (kind) {
-    case 'bullet': return '- '
-    case 'ordered': return `${index + 1}. `
-    case 'task': return '- [ ] '
-    case 'quote': return '> '
+    case 'bullet':
+      return '- '
+    case 'ordered':
+      return `${index + 1}. `
+    case 'task':
+      return '- [ ] '
+    case 'quote':
+      return '> '
   }
 }
 
@@ -214,9 +217,7 @@ export function insertCalloutSpec(state: EditorState, kind: CalloutKind): Transa
 
 export function insertCodeFenceSpec(state: EditorState, language: string): TransactionSpec {
   const selected = state.sliceDoc(state.selection.main.from, state.selection.main.to).trim()
-  const sample = language === 'mermaid'
-    ? 'flowchart LR\n  A[Source] --> B[Target]'
-    : (selected || '')
+  const sample = language === 'mermaid' ? 'flowchart LR\n  A[Source] --> B[Target]' : selected || ''
   const open = `\`\`\`${language}\n`
   return insertBlockSpec(state, `${open}${sample}\n\`\`\``, open.length + sample.length)
 }

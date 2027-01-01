@@ -1,32 +1,43 @@
-import type { WorkSource } from '@devkit/work-source'
-import { stopOnSignal } from './cli-lifecycle.ts'
-
 import path from 'node:path'
-
+import type { WorkSource } from '@devkit/work-source'
 import { Command } from 'commander'
-
-import { agentGuideNames, firstScanAgentNote, readAgentGuide } from '../features/agent-instructions/agent-instructions.ts'
-import { loadArchitecture } from '../features/okf/architecture-reader.ts'
-import { buildArchitectureModel } from '../features/model/architecture-model.ts'
-import { commanderSuggestion } from '../shared/command-suggestion.ts'
-import { awaitsCuration, firstScanHint, firstScanTitle } from '../features/model/empty-world.ts'
-import { ensureInitialized, runInitCommand } from '../features/setup/cli/init-command.ts'
+import {
+  agentGuideNames,
+  firstScanAgentNote,
+  readAgentGuide,
+} from '../features/agent-instructions/agent-instructions.ts'
 import { humanInstructionGuide } from '../features/agent-instructions/instructions.ts'
-import { listWindowRequested, parseListWindow, printListPage, withListWindowOptions, type ListWindow } from '../shared/list-window.ts'
-import { crossProjectDrift, reviewRepositoryLinks } from '../features/validation/lint-drift.ts'
-import type { SupergraphSliceElements } from '../features/workspaces/supergraph-links.ts'
+import type { TagFocus } from '../features/authoring/tag-selection.ts'
+import { buildArchitectureModel } from '../features/model/architecture-model.ts'
+import { awaitsCuration, firstScanHint, firstScanTitle } from '../features/model/empty-world.ts'
+import { parseTags } from '../features/model/tags.ts'
 import type { ScanSummary, StaleRelationship } from '../features/model/types.ts'
-import { registerLintCommand } from '../features/validation/lint-command.ts'
-import { registerPluginCommands } from '../features/settings/plugins/cli.ts'
-import { registerProjectCommands, resolveCommandRoot } from '../features/workspaces/project-cli.ts'
+import { loadArchitecture } from '../features/okf/architecture-reader.ts'
 import { registerScannerCommands, startBackgroundScannerUpdates } from '../features/scanning/runtime/cli.ts'
 import { formatScanReport, previewRepository, scanRepository, watchScan } from '../features/scanning/scanner.ts'
+import { registerPluginCommands } from '../features/settings/plugins/cli.ts'
+import { ensureInitialized, runInitCommand } from '../features/setup/cli/init-command.ts'
+import { registerLintCommand } from '../features/validation/lint-command.ts'
+import { crossProjectDrift, reviewRepositoryLinks } from '../features/validation/lint-drift.ts'
+import { registerProjectCommands, resolveCommandRoot } from '../features/workspaces/project-cli.ts'
 import { superprojectTreeIfConfigured } from '../features/workspaces/supergraph.ts'
-import { parseTags } from '../features/model/tags.ts'
-import type { TagFocus } from '../features/authoring/tag-selection.ts'
+import type { SupergraphSliceElements } from '../features/workspaces/supergraph-links.ts'
+import { commanderSuggestion } from '../shared/command-suggestion.ts'
+import {
+  type ListWindow,
+  listWindowRequested,
+  parseListWindow,
+  printListPage,
+  withListWindowOptions,
+} from '../shared/list-window.ts'
+import { stopOnSignal } from './cli-lifecycle.ts'
 import { registerWriteCommands } from './write-commands.ts'
 
-export async function runArchitecture(cliArgs: string[], version: string, workSourceFor: (root: string) => Promise<WorkSource>) {
+export async function runArchitecture(
+  cliArgs: string[],
+  version: string,
+  workSourceFor: (root: string) => Promise<WorkSource>,
+) {
   const program = new Command()
 
   /**
@@ -50,22 +61,30 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
 
   async function continueWhenReady(repositoryRoot: string, interactive: boolean): Promise<boolean> {
     const door = await ensureInitialized({
-      repositoryRoot, interactive, opensViewer: true,
+      repositoryRoot,
+      interactive,
+      opensViewer: true,
     })
     if (door !== 'ready' && door !== 'declined') process.exitCode = 1
     return door === 'ready'
   }
 
-  async function openTerminalView(target: string | undefined, plain: boolean, window: ListWindow, changed?: true | string[]): Promise<void> {
+  async function openTerminalView(
+    target: string | undefined,
+    plain: boolean,
+    window: ListWindow,
+    changed?: true | string[],
+  ): Promise<void> {
     const root = await resolveCommandRoot(process.cwd(), selectedInOption())
     if (changed !== undefined) {
       const commits = changed === true ? [] : changed
-      if (target || commits.length > 2) throw new Error('Use devkit architecture view --changed with zero, one or two commits.')
+      if (target || commits.length > 2)
+        throw new Error('Use devkit architecture view --changed with zero, one or two commits.')
       const { renderPlainChanges } = await import('../features/visualization/cli/plain-world.ts')
       console.log(await renderPlainChanges(root, window, commits[0], commits[1]))
       return
     }
-    if (!await continueWhenReady(root, target === undefined && !plain)) return
+    if (!(await continueWhenReady(root, target === undefined && !plain))) return
     if (target) {
       const { renderPlainRecord } = await import('../features/visualization/cli/plain-world.ts')
       const result = await renderPlainRecord(root, target, plain, window)
@@ -83,19 +102,22 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     }
   }
 
-  async function initializeProject(
-    projectName: string | undefined,
-    directory: string | undefined,
-  ): Promise<void> {
+  async function initializeProject(projectName: string | undefined, directory: string | undefined): Promise<void> {
     try {
-      const outcome = await runInitCommand({
-        repositoryRoot: process.cwd(),
-        projectName,
-        directory,
-        interactive: interactiveTerminal(), opensViewer: true,
-      }, {
-        openWeb: async () => { console.log("Open Architecture with devkit browser.") },
-      })
+      const outcome = await runInitCommand(
+        {
+          repositoryRoot: process.cwd(),
+          projectName,
+          directory,
+          interactive: interactiveTerminal(),
+          opensViewer: true,
+        },
+        {
+          openWeb: async () => {
+            console.log('Open Architecture with devkit browser.')
+          },
+        },
+      )
       if (outcome === 'cancelled') process.exitCode = 1
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error))
@@ -126,7 +148,10 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     }
     const filtered = filter.focused.length > 0 || filter.excluded.length > 0
     const exported = await exportWebViewer(root, directory, {
-      url: options.url, revision: options.revision, from: options.from, ...(filtered ? { filter } : {}),
+      url: options.url,
+      revision: options.revision,
+      from: options.from,
+      ...(filtered ? { filter } : {}),
     })
     console.log(`devkit architecture export at ${path.resolve(directory)}`)
     await exported.close()
@@ -143,7 +168,9 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
 
   function reportStaleLinks(links: readonly StaleRelationship[]): void {
     if (links.length === 0) return
-    console.log(`${links.length} unresolved ${links.length === 1 ? 'relationship' : 'relationships'}. Open Project review in the map or run devkit architecture lint.`)
+    console.log(
+      `${links.length} unresolved ${links.length === 1 ? 'relationship' : 'relationships'}. Open Project review in the map or run devkit architecture lint.`,
+    )
     for (const { source, target } of links.slice(0, 5)) console.log(`  ${source} -> ${target}`)
   }
 
@@ -170,7 +197,7 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     try {
       await startBackgroundScannerUpdates(root)
     } catch (error) {
-      console.warn('Could not start automatic scanner updates for ' + root, error)
+      console.warn(`Could not start automatic scanner updates for ${root}`, error)
     }
     return slice
   }
@@ -208,7 +235,10 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
   }
 
   function rejectUnknownCommand(word: string): never {
-    const listed = program.createHelp().visibleCommands(program).map(command => command.name())
+    const listed = program
+      .createHelp()
+      .visibleCommands(program)
+      .map(command => command.name())
     return program.error(`error: unknown command '${word}'${commanderSuggestion(word, listed)}`)
   }
 
@@ -222,7 +252,9 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
       if (command === program && program.args.length > 0) rejectUnknownCommand(program.args[0])
     })
 
-    .action(() => { program.outputHelp() })
+    .action(() => {
+      program.outputHelp()
+    })
 
   program
     .command('init')
@@ -238,10 +270,24 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
     .description('Export the browser map as a read-only static site')
     .argument('<directory>', 'output directory')
     .option('--url <url>', 'public URL of the exported directory, for social previews')
-    .option('--revision <commit>', 'export this commit or <project>=<commit> tuple instead of the working tree', collectRepeatableOption)
-    .option('--from <commit>', 'compare this starting commit or <project>=<commit> tuple with --revision', collectRepeatableOption)
-    .option('--include-filter <tags>', 'export the elements these comma-separated tags light, including group members, flow step ends and their parents')
-    .option('--exclude-filter <tags>', 'omit elements matching these comma-separated tags and groups or flows that carry them')
+    .option(
+      '--revision <commit>',
+      'export this commit or <project>=<commit> tuple instead of the working tree',
+      collectRepeatableOption,
+    )
+    .option(
+      '--from <commit>',
+      'compare this starting commit or <project>=<commit> tuple with --revision',
+      collectRepeatableOption,
+    )
+    .option(
+      '--include-filter <tags>',
+      'export the elements these comma-separated tags light, including group members, flow step ends and their parents',
+    )
+    .option(
+      '--exclude-filter <tags>',
+      'omit elements matching these comma-separated tags and groups or flows that carry them',
+    )
     .action(async (directory: string, options: ExportCommandOptions) => {
       try {
         await exportWeb(directory, options)
@@ -251,51 +297,67 @@ export async function runArchitecture(cliArgs: string[], version: string, workSo
       }
     })
 
-  withListWindowOptions(program
-    .command('find')
-    .description('Find elements and flows whose stored text contains every word')
-    .argument('<words...>', 'literal words, ignoring case')
-    .option('--plain', 'print one line per match'))
-    .action(async (words: string[], options) => {
-      const window = parseListWindow(options, cliArgs)
-      const root = await resolveCommandRoot(process.cwd(), selectedInOption())
-      if (!await continueWhenReady(root, false)) return
-      const { loadAnnotatedArchitecture } = await import('./core.ts')
-      const { findRecords } = await import('../features/search/search.ts')
-      const hits = findRecords(await loadAnnotatedArchitecture(root), words)
-      printListPage(hits, window)
-      if (hits.length === 0) {
-        console.error('No stored text matches. The map may be incomplete. Search the source files too.')
-        process.exitCode = 1
-      }
-    })
+  withListWindowOptions(
+    program
+      .command('find')
+      .description('Find elements and flows whose stored text contains every word')
+      .argument('<words...>', 'literal words, ignoring case')
+      .option('--plain', 'print one line per match'),
+  ).action(async (words: string[], options) => {
+    const window = parseListWindow(options, cliArgs)
+    const root = await resolveCommandRoot(process.cwd(), selectedInOption())
+    if (!(await continueWhenReady(root, false))) return
+    const { loadAnnotatedArchitecture } = await import('./core.ts')
+    const { findRecords } = await import('../features/search/search.ts')
+    const hits = findRecords(await loadAnnotatedArchitecture(root), words)
+    printListPage(hits, window)
+    if (hits.length === 0) {
+      console.error('No stored text matches. The map may be incomplete. Search the source files too.')
+      process.exitCode = 1
+    }
+  })
 
-  withListWindowOptions(program
-    .command('view')
-    .option('--changed [commits...]', 'compare HEAD or one commit to the working tree, or compare two commits in order')
-    .description('Open the terminal map or inspect saved architecture')
-    .argument('[target]', 'element, group, flow or draft ID, or an exact source path for its owner and connections')
-    .option('--plain', 'show the map overview, parts and connections, or numbered flow steps (default outside interactive terminals)')
-    .option('--markdown', 'print the complete Markdown record for an ID (default with an ID in an interactive terminal)'))
-    .action(async (target: string | undefined, options) => {
-      try {
-        const forcePlain = Boolean(program.opts().plain || options.plain)
-        if (options.markdown && options.changed) throw new Error('--markdown cannot be combined with --changed.')
-        if (options.markdown && forcePlain) throw new Error('--markdown cannot be combined with --plain.')
-        if (options.markdown && !target) throw new Error('--markdown requires a record ID.')
-        const plain = forcePlain || (!options.markdown && !interactiveTerminal())
-          || (target === undefined && listWindowRequested(options))
-        await openTerminalView(target, plain, parseListWindow(options, cliArgs), options.changed)
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error))
-        process.exitCode = 1
-      }
-    })
+  withListWindowOptions(
+    program
+      .command('view')
+      .option(
+        '--changed [commits...]',
+        'compare HEAD or one commit to the working tree, or compare two commits in order',
+      )
+      .description('Open the terminal map or inspect saved architecture')
+      .argument('[target]', 'element, group, flow or draft ID, or an exact source path for its owner and connections')
+      .option(
+        '--plain',
+        'show the map overview, parts and connections, or numbered flow steps (default outside interactive terminals)',
+      )
+      .option(
+        '--markdown',
+        'print the complete Markdown record for an ID (default with an ID in an interactive terminal)',
+      ),
+  ).action(async (target: string | undefined, options) => {
+    try {
+      const forcePlain = Boolean(program.opts().plain || options.plain)
+      if (options.markdown && options.changed) throw new Error('--markdown cannot be combined with --changed.')
+      if (options.markdown && forcePlain) throw new Error('--markdown cannot be combined with --plain.')
+      if (options.markdown && !target) throw new Error('--markdown requires a record ID.')
+      const plain =
+        forcePlain ||
+        (!options.markdown && !interactiveTerminal()) ||
+        (target === undefined && listWindowRequested(options))
+      await openTerminalView(target, plain, parseListWindow(options, cliArgs), options.changed)
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error))
+      process.exitCode = 1
+    }
+  })
 
   program
     .command('scan')
     .description('Update the architecture and report unresolved file links')
-    .addHelpText('after', 'Review missing or unowned files in Project review or run devkit architecture lint for repair commands.')
+    .addHelpText(
+      'after',
+      'Review missing or unowned files in Project review or run devkit architecture lint for repair commands.',
+    )
     .option('--preview', 'review proposed changes without writing architecture records')
     .option('--watch', 'scan again when supported source changes')
     .action(async options => {

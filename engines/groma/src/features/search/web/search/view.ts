@@ -1,6 +1,6 @@
-import type { WebSearchResult } from './model.ts'
 import { kindGlyph, kindLabel } from '../../../visualization/shared/atoms/kind.ts'
 import { showIdOnHover } from '../../../visualization/web/atoms/text.ts'
+import type { WebSearchResult } from './model.ts'
 
 export const searchCss = `
   #web-search {
@@ -76,12 +76,12 @@ export const searchCss = `
   #web-search .search-empty { margin: 0; padding: 14px 10px; color: var(--muted); }
 `
 
-export function searchControl(icons: { search: string, close: string }): string {
+export function searchControl(icons: { search: string; close: string }): string {
   return `<div id="web-search"><div class="chrome-field">${icons.search}<input type="search" placeholder="Search" autocomplete="off" spellcheck="false" role="combobox" aria-label="Search" aria-autocomplete="list" aria-expanded="false" aria-controls="web-search-results"><button class="search-clear" type="button" aria-label="Clear search">${icons.close}</button><span class="keycap search-shortcut" aria-hidden="true"></span></div><div class="anchored-popover animated search-menu" hidden><div id="web-search-results" class="search-results" role="listbox" aria-label="Search results"></div><div class="anchored-popover-footer"><span class="result-count"></span><span>↑↓ Navigate</span><span><span class="keycap">↵</span> Open</span><span><span class="keycap">Esc</span> Close</span></div></div></div>`
 }
 
 /** What one result row shows: its mark, its name, what it is, and where it is. */
-function rowContent(result: WebSearchResult): { mark: string, title: string, meta: string, path: string } {
+function rowContent(result: WebSearchResult): { mark: string; title: string; meta: string; path: string } {
   if (result.kind === 'task') {
     return { mark: '#', title: result.task.title, meta: `Task · ${result.task.status}`, path: result.task.id }
   }
@@ -101,11 +101,7 @@ function rowContent(result: WebSearchResult): { mark: string, title: string, met
   }
 }
 
-export function paintSearchResults(
-  host: HTMLElement,
-  results: readonly WebSearchResult[],
-  activeIndex: number,
-): void {
+export function paintSearchResults(host: HTMLElement, results: readonly WebSearchResult[], activeIndex: number): void {
   host.replaceChildren()
   if (results.length === 0) {
     const empty = document.createElement('p')

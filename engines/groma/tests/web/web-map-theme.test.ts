@@ -1,11 +1,16 @@
 import { expect, test } from 'bun:test'
 import { runInNewContext } from 'node:vm'
+import { coverTheme } from '../../src/features/export/web/sharing/metadata.ts'
 import { bundledThemes } from '../../src/features/settings/themes/bundled.ts'
 import { devkitThemes, embeddedThemeKey, nativeDark } from '../../src/features/settings/themes/devkit.ts'
-import { coverTheme } from '../../src/features/export/web/sharing/metadata.ts'
-import { setupThemeScript, themeCss, themeScript, THEME_STORAGE_KEY } from '../../src/features/visualization/web/atoms/theme.ts'
-import { readView, writeView } from '../../src/features/visualization/web/url.ts'
+import {
+  setupThemeScript,
+  THEME_STORAGE_KEY,
+  themeCss,
+  themeScript,
+} from '../../src/features/visualization/web/atoms/theme.ts'
 import { savedTheme } from '../../src/features/visualization/web/chrome/theme-control.ts'
+import { readView, writeView } from '../../src/features/visualization/web/url.ts'
 
 const themes = [...bundledThemes, ...devkitThemes, { ...nativeDark, id: 'midnight' }]
 
@@ -18,10 +23,16 @@ function paint(url: string, saved?: string, blocked = false) {
   const localStorage = {
     getItem(key: string) {
       if (blocked) throw new Error('storage denied')
-      return key === (embedded ? embeddedThemeKey : THEME_STORAGE_KEY) ? saved ?? null : null
+      return key === (embedded ? embeddedThemeKey : THEME_STORAGE_KEY) ? (saved ?? null) : null
     },
   }
-  runInNewContext(themeScript(themes), { URLSearchParams, window, location, localStorage, document: { documentElement: { dataset } } })
+  runInNewContext(themeScript(themes), {
+    URLSearchParams,
+    window,
+    location,
+    localStorage,
+    document: { documentElement: { dataset } },
+  })
   return dataset.theme
 }
 
@@ -43,7 +54,7 @@ test('saved choices respect enabled themes, host defaults and explicit publicati
   expect(paint('/?embed=devkit&theme=removed&hostTheme=devkit-light', 'midnight')).toBe('midnight')
   expect(paint('/?embed=devkit&theme=removed&hostTheme=devkit-light')).toBe('devkit-light')
   expect(paint('/?embed=devkit&theme=devkit-light', 'removed')).toBe('devkit-light')
-  const storage = { getItem: (key: string) => key === embeddedThemeKey ? 'blueprint' : 'light' }
+  const storage = { getItem: (key: string) => (key === embeddedThemeKey ? 'blueprint' : 'light') }
   expect(savedTheme(storage, themes, true)).toBe('blueprint')
   expect(savedTheme(storage, themes, false)).toBe('light')
   expect(savedTheme(storage, devkitThemes, true)).toBeUndefined()
@@ -62,8 +73,18 @@ test('setup follows enabled theme changes from the same-origin parent only', () 
   const dataset: { theme?: string } = {}
   const parent = {}
   let receive!: (event: { origin: string; source: object; data: { gromaTheme: string } }) => void
-  const window = { parent, addEventListener(type: string, fn: typeof receive) { if (type === 'message') receive = fn } }
-  runInNewContext(setupThemeScript(devkitThemes), { URLSearchParams, window, location, document: { documentElement: { dataset } } })
+  const window = {
+    parent,
+    addEventListener(type: string, fn: typeof receive) {
+      if (type === 'message') receive = fn
+    },
+  }
+  runInNewContext(setupThemeScript(devkitThemes), {
+    URLSearchParams,
+    window,
+    location,
+    document: { documentElement: { dataset } },
+  })
   expect(dataset.theme).toBe('devkit-light')
   const change = { origin: location.origin, source: parent, data: { gromaTheme: 'devkit-dark' } }
   receive({ ...change, origin: 'https://other.test' })

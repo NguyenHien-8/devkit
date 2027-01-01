@@ -13,7 +13,8 @@ export async function verifiedArchive(file: string, url: string, sha256: string,
     if (!response.ok) throw new Error(`Cannot download ${url}: ${response.status}`)
     bytes = new Uint8Array(await response.arrayBuffer())
   }
-  if (createHash('sha256').update(bytes).digest('hex') !== sha256) throw new Error(`Unexpected ${label} checksum: ${file}`)
+  if (createHash('sha256').update(bytes).digest('hex') !== sha256)
+    throw new Error(`Unexpected ${label} checksum: ${file}`)
   if (!cached) {
     await mkdir(path.dirname(file), { recursive: true })
     await writeFile(file, bytes)

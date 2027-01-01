@@ -1,7 +1,7 @@
-import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
 import ts from 'typescript'
-import { caller, executable, operationName, type Operation } from './functions.ts'
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import { caller, executable, type Operation, operationName } from './functions.ts'
 
 /** Follow assignment targets, excluding property keys and default-value reads. */
 function writesSymbol(target: ts.Node, symbol: ts.Symbol, checker: ts.TypeChecker): boolean {
@@ -20,8 +20,11 @@ function writesSymbol(target: ts.Node, symbol: ts.Symbol, checker: ts.TypeChecke
 }
 
 function assignment(node: ts.Node): node is ts.BinaryExpression {
-  return ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment
-    && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  )
 }
 
 /** React functions that hand back the function they are given: `useCallback`, and the component wrappers `memo` and `forwardRef`. */
@@ -45,7 +48,9 @@ export class Evidence {
 
   /** `readable` holds every source the program reads: components and handlers may live in any of them. */
   constructor(root: string, program: ts.Program, readable: ts.SourceFile[]) {
-    this.root = root; this.checker = program.getTypeChecker(); this.files = new Set(readable)
+    this.root = root
+    this.checker = program.getTypeChecker()
+    this.files = new Set(readable)
     const suffixes = (program.getCompilerOptions().moduleSuffixes ?? []).filter(suffix => suffix !== '')
     this.platforms = suffixes.length ? [...suffixes, '.web'] : []
   }
@@ -66,9 +71,12 @@ export class Evidence {
     const local = ts.isPropertyAccessExpression(callee) ? callee.expression : callee
     const declaration = ts.isIdentifier(local) ? this.checker.getSymbolAtLocation(local)?.declarations?.[0] : undefined
     const statement = declaration && ts.findAncestor(declaration, ts.isImportDeclaration)
-    if (!statement || !ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== 'react') return false
-    const imported = ts.isImportSpecifier(declaration!) ? (declaration.propertyName ?? declaration.name).text : undefined
-    return member === undefined ? imported !== undefined && passThrough.has(imported) : imported === undefined && passThrough.has(member)
+    if (!statement || !ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== 'react')
+      return false
+    const imported = ts.isImportSpecifier(declaration) ? (declaration.propertyName ?? declaration.name).text : undefined
+    return member === undefined
+      ? imported !== undefined && passThrough.has(imported)
+      : imported === undefined && passThrough.has(member)
   }
 
   /** A function value: the function itself, or the function a React pass-through function is given. */
@@ -87,8 +95,12 @@ export class Evidence {
     const declaration = symbol?.valueDeclaration
     if (!declaration || !this.files.has(declaration.getSourceFile())) return undefined
     if (executable(declaration)) return declaration
-    if (ts.isVariableDeclaration(declaration) && declaration.parent.flags & ts.NodeFlags.Const
-      && declaration.initializer) return this.unwrapped(declaration.initializer, depth)
+    if (
+      ts.isVariableDeclaration(declaration) &&
+      declaration.parent.flags & ts.NodeFlags.Const &&
+      declaration.initializer
+    )
+      return this.unwrapped(declaration.initializer, depth)
     return undefined
   }
 
@@ -106,13 +118,21 @@ export class Evidence {
 
   private unsupported(node: ts.Node, reason: string): void {
     const source = node.getSourceFile()
-    this.diagnostics.push({ severity: 'info', code: 'unsupported-react-binding',
-      file: relative(this.root, source.fileName), line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-      message: `No supported callback binding: ${reason}.` })
+    this.diagnostics.push({
+      severity: 'info',
+      code: 'unsupported-react-binding',
+      file: relative(this.root, source.fileName),
+      line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+      message: `No supported callback binding: ${reason}.`,
+    })
   }
 
   /** The calls in a component whose callee matches, or undefined when the component writes that value. */
-  private calls(component: Operation, symbol: ts.Symbol, callee: (node: ts.Node) => boolean): ts.CallExpression[] | undefined {
+  private calls(
+    component: Operation,
+    symbol: ts.Symbol,
+    callee: (node: ts.Node) => boolean,
+  ): ts.CallExpression[] | undefined {
     const calls: ts.CallExpression[] = []
     let reassigned = false
     const visit = (node: ts.Node): void => {
@@ -136,14 +156,30 @@ export class Evidence {
     const named = (name: string) => prop === undefined || name === prop
     if (parameter !== undefined && ts.isIdentifier(parameter.name)) {
       const props = this.checker.getSymbolAtLocation(parameter.name)
-      return props === undefined ? [] : this.calls(component, props, node => ts.isPropertyAccessExpression(node)
-        && named(node.name.text) && ts.isIdentifier(node.expression) && this.checker.getSymbolAtLocation(node.expression) === props)
+      return props === undefined
+        ? []
+        : this.calls(
+            component,
+            props,
+            node =>
+              ts.isPropertyAccessExpression(node) &&
+              named(node.name.text) &&
+              ts.isIdentifier(node.expression) &&
+              this.checker.getSymbolAtLocation(node.expression) === props,
+          )
     }
     if (parameter === undefined || !ts.isObjectBindingPattern(parameter.name)) return []
-    const found = parameter.name.elements.filter(element => !element.dotDotDotToken && named((element.propertyName ?? element.name).getText()))
+    const found = parameter.name.elements
+      .filter(element => !element.dotDotDotToken && named((element.propertyName ?? element.name).getText()))
       .map(element => {
         const symbol = ts.isIdentifier(element.name) ? this.checker.getSymbolAtLocation(element.name) : undefined
-        return symbol === undefined ? [] : this.calls(component, symbol, node => ts.isIdentifier(node) && this.checker.getSymbolAtLocation(node) === symbol)
+        return symbol === undefined
+          ? []
+          : this.calls(
+              component,
+              symbol,
+              node => ts.isIdentifier(node) && this.checker.getSymbolAtLocation(node) === symbol,
+            )
       })
     if (found.includes(undefined)) return undefined
     return found.flatMap(item => item ?? [])
@@ -160,19 +196,37 @@ export class Evidence {
     const prop = attribute.name.getText()
     const calls = this.propCalls(component, prop)
     if (calls?.length === 0) return
-    if (calls === undefined) { this.unsupported(attribute, `the component writes ${prop}`); return }
+    if (calls === undefined) {
+      this.unsupported(attribute, `the component writes ${prop}`)
+      return
+    }
     const expression = initializer.expression
-    const target = executable(expression) ? expression : ts.isIdentifier(expression) ? this.functionValue(expression) : undefined
-    if (!target) { this.unsupported(attribute, `${prop} receives a value that is not a function the sources define`); return }
+    const target = executable(expression)
+      ? expression
+      : ts.isIdentifier(expression)
+        ? this.functionValue(expression)
+        : undefined
+    if (!target) {
+      this.unsupported(attribute, `${prop} receives a value that is not a function the sources define`)
+      return
+    }
     const source = attribute.getSourceFile()
     for (const call of calls) {
       const operation = caller(call)
       if (!operation) continue
-      this.invocations.push({ source: this.operationId(operation), targets: [this.operationId(target)], unresolved: false,
-        member: prop, position: call.getStart(),
+      this.invocations.push({
+        source: this.operationId(operation),
+        targets: [this.operationId(target)],
+        unresolved: false,
+        member: prop,
+        position: call.getStart(),
         line: call.getSourceFile().getLineAndCharacterOfPosition(call.getStart()).line + 1,
-        binding: { file: relative(this.root, source.fileName), position: attribute.getStart(),
-          line: source.getLineAndCharacterOfPosition(attribute.getStart()).line + 1 } })
+        binding: {
+          file: relative(this.root, source.fileName),
+          position: attribute.getStart(),
+          line: source.getLineAndCharacterOfPosition(attribute.getStart()).line + 1,
+        },
+      })
     }
   }
 
@@ -181,10 +235,12 @@ export class Evidence {
     // A component the compiler resolved for another platform's build is not this file's.
     if (!component || !this.sameBuild(node.getSourceFile(), component.getSourceFile())) return
     if (node.attributes.properties.some(ts.isJsxSpreadAttribute)) {
-      if (this.propCalls(component)?.length !== 0) this.unsupported(node, 'a spread may supply a prop the component calls')
+      if (this.propCalls(component)?.length !== 0)
+        this.unsupported(node, 'a spread may supply a prop the component calls')
       return
     }
-    for (const attribute of node.attributes.properties) if (ts.isJsxAttribute(attribute)) this.binding(component, attribute)
+    for (const attribute of node.attributes.properties)
+      if (ts.isJsxAttribute(attribute)) this.binding(component, attribute)
   }
 
   inspect(node: ts.Node): void {

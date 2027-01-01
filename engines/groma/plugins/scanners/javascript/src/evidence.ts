@@ -44,15 +44,21 @@ export function javaScriptEvidence(file: string, syntax: ts.SourceFile): FileEvi
   function invocation(node: ts.CallExpression, owner: ScanOperation): void {
     const position = node.getStart(syntax)
     invocations.push({
-      source: owner.id, targets: [], unresolved: true, line: lineOf(position), position,
+      source: owner.id,
+      targets: [],
+      unresolved: true,
+      line: lineOf(position),
+      position,
       ...(ts.isPropertyAccessExpression(node.expression) ? { member: node.expression.name.text } : {}),
     })
   }
 
   function visit(node: ts.Node, owner: ScanOperation | undefined): void {
     // Accessors run as their own body even though they are not compared as duplicate operations.
-    const inside = executable(node) || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)
-      ? operation(node) : owner
+    const inside =
+      executable(node) || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)
+        ? operation(node)
+        : owner
     if (ts.isCallExpression(node)) {
       calls.push(node)
       invocation(node, inside ?? moduleOperation())
@@ -70,7 +76,10 @@ export function javaScriptEvidence(file: string, syntax: ts.SourceFile): FileEvi
 
   syntax.forEachChild(child => visit(child, undefined))
   // A Code reference names a declaration, so each name is one symbol even when the file repeats it.
-  const symbols = new Map(topLevelDeclarations(syntax)
-    .map(declaration => [`${file}#${declaration.name}`, { id: `${file}#${declaration.name}`, ...declaration }] as const))
+  const symbols = new Map(
+    topLevelDeclarations(syntax).map(
+      declaration => [`${file}#${declaration.name}`, { id: `${file}#${declaration.name}`, ...declaration }] as const,
+    ),
+  )
   return { symbols: [...symbols.values()], operations, invocations, calls, operationAt }
 }

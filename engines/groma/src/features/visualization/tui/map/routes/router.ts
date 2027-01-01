@@ -30,7 +30,10 @@ export function routeWires(wires: readonly Wire[], layout: MapLayout): Route[] {
   let best = router.found()
   for (let tries = 0; tries < TRIES && best.length < wires.length; tries += 1) {
     for (const wire of order.filter(each => !router.has(each))) {
-      router.goFirst(wire, order.filter(other => other !== wire && meet(wire, other)))
+      router.goFirst(
+        wire,
+        order.filter(other => other !== wire && meet(wire, other)),
+      )
     }
     if (router.found().length > best.length) best = router.found()
   }

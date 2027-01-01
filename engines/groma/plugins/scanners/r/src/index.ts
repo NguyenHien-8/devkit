@@ -1,8 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createScanObservation, type CodeFile, type ScannerPlugin, type ScanRoot, type SourceReference } from '@groma/scanner'
-import { Language, Parser, type Node } from 'web-tree-sitter'
+import {
+  type CodeFile,
+  createScanObservation,
+  type ScannerPlugin,
+  type ScanRoot,
+  type SourceReference,
+} from '@groma/scanner'
+import { Language, type Node, Parser } from 'web-tree-sitter'
 
 const isSource = (file: string) => /\.[Rr]$/.test(file)
 let language: Promise<Language> | undefined
@@ -34,11 +40,13 @@ function namedFunctions(program: Node): NamedFunction[] {
     const name = node.childForFieldName('lhs')
     const value = node.childForFieldName('rhs')
     if (name?.type !== 'identifier' || value?.type !== 'function_definition') return []
-    return [{
-      name: name.text.startsWith('`') ? name.text.slice(1, -1) : name.text,
-      line: name.startPosition.row + 1,
-      position: name.startIndex,
-    }]
+    return [
+      {
+        name: name.text.startsWith('`') ? name.text.slice(1, -1) : name.text,
+        line: name.startPosition.row + 1,
+        position: name.startIndex,
+      },
+    ]
   })
 }
 
@@ -52,7 +60,9 @@ async function readFunctions(parser: Parser, root: string, file: string): Promis
       throw new Error(`R_SYNTAX_ERROR: ${file}:${error.startPosition.row + 1}: unsupported or invalid R syntax.`)
     }
     return namedFunctions(tree.rootNode)
-  } finally { tree.delete() }
+  } finally {
+    tree.delete()
+  }
 }
 
 /** DESCRIPTION identifies source membership, never an execution or C4 boundary. */
@@ -90,21 +100,31 @@ async function scan(root: string, files: readonly string[]) {
     for (const file of sources) {
       const functions = await readFunctions(parser, root, file)
       inventory.push({
-        file, roots: [nearestRoot(path.posix.dirname(file), roots).id],
+        file,
+        roots: [nearestRoot(path.posix.dirname(file), roots).id],
         symbols: functions.map(item => ({
-          id: `${file}#${item.name}@${item.position}`, name: item.name, kind: 'function',
+          id: `${file}#${item.name}@${item.position}`,
+          name: item.name,
+          kind: 'function',
         })),
       })
     }
     return createScanObservation({
       scanner: { id: 'r', technology: 'r', engine: 'tree-sitter-r', engineVersion: '1.3.0' },
-      roots, files: inventory,
-      diagnostics: [{
-        severity: 'info', code: 'R_SYNTAX_ONLY',
-        message: 'R source syntax only; package exports, dynamic bindings, calls and runtime boundaries are not resolved.',
-      }],
+      roots,
+      files: inventory,
+      diagnostics: [
+        {
+          severity: 'info',
+          code: 'R_SYNTAX_ONLY',
+          message:
+            'R source syntax only; package exports, dynamic bindings, calls and runtime boundaries are not resolved.',
+        },
+      ],
     })
-  } finally { parser.delete() }
+  } finally {
+    parser.delete()
+  }
 }
 
 async function readCodeStructure(root: string, references: readonly SourceReference[]): Promise<CodeFile[]> {
@@ -114,16 +134,22 @@ async function readCodeStructure(root: string, references: readonly SourceRefere
     const outline: CodeFile[] = []
     for (const reference of references.filter(reference => isSource(reference.file))) {
       const functions = await readFunctions(parser, root, reference.file)
-      if (functions.length) outline.push({
-        file: reference.file,
-        declarations: functions.map(item => ({
-          kind: 'function', name: item.name, line: item.line,
-          visibility: 'public', entry: reference.symbols.includes(item.name),
-        })),
-      })
+      if (functions.length)
+        outline.push({
+          file: reference.file,
+          declarations: functions.map(item => ({
+            kind: 'function',
+            name: item.name,
+            line: item.line,
+            visibility: 'public',
+            entry: reference.symbols.includes(item.name),
+          })),
+        })
     }
     return outline
-  } finally { parser.delete() }
+  } finally {
+    parser.delete()
+  }
 }
 
 export default {

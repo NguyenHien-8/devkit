@@ -1,44 +1,33 @@
-import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
-import { deepFreeze } from '../../shared/values.ts'
 import path from 'node:path'
-
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
-
+import { relativeToGromaRoot } from '../../infrastructure/architecture-location.ts'
+import { isReservedDocument } from '../../infrastructure/architecture-path.ts'
+import { GromaFileSystem, requireOkfIndex } from '../../infrastructure/groma-filesystem.ts'
+import { deepFreeze } from '../../shared/values.ts'
+import type { ArchitectureDocument, ArchitectureRecords, DraftRecord, FilesystemAccessHandler } from '../model/types.ts'
 import { parseArchitectureMarkdown } from './architecture-markdown.ts'
-
 import {
+  c4Kind,
   FLOW_TYPE,
   GROUP_TYPE,
-  c4Kind,
   isConcept,
   requireConceptType,
   requireProjectMetadata,
   requireProjectOverview,
 } from './okf-profile.ts'
-import { isReservedDocument } from '../../infrastructure/architecture-path.ts'
-import { GromaFileSystem, requireOkfIndex } from '../../infrastructure/groma-filesystem.ts'
-import type {
-  ArchitectureDocument,
-  ArchitectureRecords,
-  DraftRecord,
-  FilesystemAccessHandler,
-} from '../model/types.ts'
 
 export class ArchitectureReadError extends Error {
   readonly sourceFilename: string
   readonly stage: 'read' | 'parse' | 'serialize'
 
-  constructor(
-    sourceFilename: string,
-    stage: 'read' | 'parse' | 'serialize',
-    cause: unknown,
-  ) {
+  constructor(sourceFilename: string, stage: 'read' | 'parse' | 'serialize', cause: unknown) {
     const detail = cause instanceof Error ? cause.message : String(cause)
-    const message = stage === 'parse'
-      ? `Comark could not parse ${sourceFilename}: ${detail}`
-      : stage === 'read'
-        ? `Could not read architecture Markdown ${sourceFilename}: ${detail}`
-        : `Could not serialize Comark data for ${sourceFilename}: ${detail}`
+    const message =
+      stage === 'parse'
+        ? `Comark could not parse ${sourceFilename}: ${detail}`
+        : stage === 'read'
+          ? `Could not read architecture Markdown ${sourceFilename}: ${detail}`
+          : `Could not serialize Comark data for ${sourceFilename}: ${detail}`
 
     super(message, { cause })
     this.name = 'ArchitectureReadError'
@@ -60,11 +49,7 @@ export async function listMarkdownFiles(
   directory: string,
   onFilesystemAccess?: FilesystemAccessHandler,
 ): Promise<string[]> {
-  recordFilesystemAccess(
-    onFilesystemAccess,
-    'read-directory',
-    filesystem.absolute(directory),
-  )
+  recordFilesystemAccess(onFilesystemAccess, 'read-directory', filesystem.absolute(directory))
   const entries = await filesystem.list(directory)
   const files: string[] = []
 
@@ -74,11 +59,7 @@ export async function listMarkdownFiles(
     if (entry.isDirectory()) {
       // Assets are no records, and readDraftRecords reads the drafts.
       if (entryPath === 'assets' || entryPath === 'drafts') continue
-      files.push(...await listMarkdownFiles(
-        filesystem,
-        entryPath,
-        onFilesystemAccess,
-      ))
+      files.push(...(await listMarkdownFiles(filesystem, entryPath, onFilesystemAccess)))
     } else if (entry.isFile() && entry.name.endsWith('.md')) {
       files.push(entryPath)
     }
@@ -96,11 +77,7 @@ async function readMarkdown(
   onFilesystemAccess?: FilesystemAccessHandler,
 ): Promise<string> {
   try {
-    recordFilesystemAccess(
-      onFilesystemAccess,
-      'read-file',
-      filesystem.absolute(relativeFilename),
-    )
+    recordFilesystemAccess(onFilesystemAccess, 'read-file', filesystem.absolute(relativeFilename))
     return await filesystem.read(relativeFilename)
   } catch (error) {
     throw new ArchitectureReadError(filesystem.sourceFilename(relativeFilename), 'read', error)
@@ -109,7 +86,11 @@ async function readMarkdown(
 
 /** Other Markdown beside the pages, such as a README, is no draft. A page whose frontmatter cannot be read is one, and says so. */
 function isDraftPage({ markdown }: DraftRecord): boolean {
-  try { return isConcept(parseFrontmatter(markdown).data) } catch { return true }
+  try {
+    return isConcept(parseFrontmatter(markdown).data)
+  } catch {
+    return true
+  }
 }
 
 /** The draft pages as text. src/features/drafts/page.ts takes them apart, so a mistake in one never stops the other records. */
@@ -119,10 +100,14 @@ export async function readDraftRecords(
 ): Promise<DraftRecord[]> {
   if (!filesystem.exists('drafts')) return []
   const filenames = await listMarkdownFiles(filesystem, 'drafts', onFilesystemAccess)
-  const records = await Promise.all(filenames.filter(filename => !isReservedDocument(filename)).map(async filename => ({
-    sourceFilename: filesystem.sourceFilename(filename),
-    markdown: await readMarkdown(filesystem, filename, onFilesystemAccess),
-  })))
+  const records = await Promise.all(
+    filenames
+      .filter(filename => !isReservedDocument(filename))
+      .map(async filename => ({
+        sourceFilename: filesystem.sourceFilename(filename),
+        markdown: await readMarkdown(filesystem, filename, onFilesystemAccess),
+      })),
+  )
   return records.filter(isDraftPage)
 }
 
@@ -146,12 +131,16 @@ export async function parseArchitectureDocument(sourceFilename: string, source: 
 
   try {
     const { content } = parseFrontmatter(source)
-    return deepFreeze(JSON.parse(JSON.stringify({
-      sourceFilename,
-      body: content,
-      nodes: tree.nodes,
-      frontmatter: tree.frontmatter,
-    })) as ArchitectureDocument)
+    return deepFreeze(
+      JSON.parse(
+        JSON.stringify({
+          sourceFilename,
+          body: content,
+          nodes: tree.nodes,
+          frontmatter: tree.frontmatter,
+        }),
+      ) as ArchitectureDocument,
+    )
   } catch (error) {
     throw new ArchitectureReadError(sourceFilename, 'serialize', error)
   }

@@ -1,8 +1,19 @@
 import { expect, test } from 'bun:test'
-import type { IconName } from '../../src/shared/icons.ts'
-import { NESTED_CONTENT_PAD } from '../../src/features/visualization/layout/forces.ts'
-import { BASELINE, COMPONENT_FONT, CONTAINER_FONT, GROUP_FONT, ISLAND_FONT, PLANE, buildingFont, iconAbove, labelBand, roofIconSlot, textWidth } from '../../src/features/visualization/layout/measure.ts'
 import type { AnnotatedArchitectureModel, AnnotatedElement, C4Kind } from '../../src/features/model/types.ts'
+import { NESTED_CONTENT_PAD } from '../../src/features/visualization/layout/forces.ts'
+import {
+  BASELINE,
+  buildingFont,
+  COMPONENT_FONT,
+  CONTAINER_FONT,
+  GROUP_FONT,
+  ISLAND_FONT,
+  iconAbove,
+  labelBand,
+  PLANE,
+  roofIconSlot,
+  textWidth,
+} from '../../src/features/visualization/layout/measure.ts'
 import { iconObjects } from '../../src/features/visualization/web/icons/objects.ts'
 import type { IconPart } from '../../src/features/visualization/web/icons/parts.ts'
 import { buildingsSvg } from '../../src/features/visualization/web/iso/painting/buildings.ts'
@@ -11,12 +22,28 @@ import { fromAboveSvg } from '../../src/features/visualization/web/iso/painting/
 import type { SvgNode } from '../../src/features/visualization/web/iso/painting/svg.ts'
 import { surfaceLabelLayout } from '../../src/features/visualization/web/iso/painting/text.ts'
 import { DEFAULT_PROJECTION, projectScene } from '../../src/features/visualization/web/iso/projection/project.ts'
+import type { IconName } from '../../src/shared/icons.ts'
 import { sheetScene } from '../../tests/support/helpers.ts'
 
-function element(id: string, kind: C4Kind, parent: string | null, children: string[], icon?: IconName): AnnotatedElement {
+function element(
+  id: string,
+  kind: C4Kind,
+  parent: string | null,
+  children: string[],
+  icon?: IconName,
+): AnnotatedElement {
   return {
-    representationId: id, id, kind, title: id, overview: '', parent, children, external: false, code: [],
-    origin: 'observed', ...(icon === undefined ? {} : { icon }),
+    representationId: id,
+    id,
+    kind,
+    title: id,
+    overview: '',
+    parent,
+    children,
+    external: false,
+    code: [],
+    origin: 'observed',
+    ...(icon === undefined ? {} : { icon }),
   }
 }
 
@@ -44,31 +71,33 @@ function iconOf(item: SvgNode): SvgNode | undefined {
 }
 
 test.concurrent('a roof name starts after its icon slot, and the building grows to hold both', () => {
-  const plain = projectScene(sheetScene(world())).buildings[0]!.building
+  const plain = projectScene(sheetScene(world())).buildings[0].building
   const scene = projectScene(sheetScene(world({ component: 'database' })))
-  const building = buildingsSvg(scene)[0]!
+  const building = buildingsSvg(scene)[0]
   expect(iconOf(building)).toBeDefined()
-  expect(iconOf(buildingsSvg(projectScene(sheetScene(world())))[0]!)).toBeUndefined()
+  expect(iconOf(buildingsSvg(projectScene(sheetScene(world())))[0])).toBeUndefined()
 
-  const name = childrenOf(childrenOf(building).find(child => child.attributes.class === 'label')!)[0]!
+  const name = childrenOf(childrenOf(building).find(child => child.attributes.class === 'label')!)[0]
   const slot = roofIconSlot(['orders'], COMPONENT_FONT, false)
   expect(Number(name.attributes.x)).toBeGreaterThanOrEqual(slot.x + slot.side)
-  expect(scene.buildings[0]!.building.rect.w).toBeGreaterThan(plain.rect.w)
+  expect(scene.buildings[0].building.rect.w).toBeGreaterThan(plain.rect.w)
 })
 
 test.concurrent('on a round roof the icon lies above the name, centred over it', () => {
   // An actor's building is round and centres its name.
   const graph = world()
-  const scene = projectScene(sheetScene({ ...graph, elements: [...graph.elements, element('buyer', 'actor', null, [], 'person')] }))
+  const scene = projectScene(
+    sheetScene({ ...graph, elements: [...graph.elements, element('buyer', 'actor', null, [], 'person')] }),
+  )
   const actor = scene.buildings.findIndex(({ building }) => building.kind === 'actor')
-  const { building } = scene.buildings[actor]!
+  const { building } = scene.buildings[actor]
   const font = buildingFont(building)
-  const name = childrenOf(childrenOf(buildingsSvg(scene)[actor]!).find(child => child.attributes.class === 'label')!)[0]!
+  const name = childrenOf(childrenOf(buildingsSvg(scene)[actor]).find(child => child.attributes.class === 'label')!)[0]
   const slot = roofIconSlot(building.lines, font, iconAbove(building.shape))
 
   // The top of the name's line, BASELINE font sizes above its baseline, is below the icon's box.
   expect(Number(name.attributes.y) - font * BASELINE).toBeGreaterThanOrEqual(slot.y + slot.side)
-  const nameMiddle = Number(name.attributes.x) + textWidth(building.lines[0]!, font) / 2
+  const nameMiddle = Number(name.attributes.x) + textWidth(building.lines[0], font) / 2
   expect(slot.x + slot.side / 2).toBeCloseTo(nameMiddle)
 })
 
@@ -82,7 +111,7 @@ const TITLE_ZOOMS = [0.1, 0.3, 0.7, 2]
 
 test.concurrent('every icon object shows its accent from above', () => {
   for (const name of Object.keys(iconObjects) as IconName[]) {
-    const accents = fromAboveSvg(name, 24).filter(shape => shape.attributes.class!.split(' ').includes('icon-accent'))
+    const accents = fromAboveSvg(name, 24).filter(shape => shape.attributes.class.split(' ').includes('icon-accent'))
     expect(accents.length, `${name} seen from above has no accent`).toBeGreaterThan(0)
   }
 })
@@ -95,9 +124,11 @@ function overlap(one: IconPart, other: IconPart): boolean {
 
 /** Every two parts of an object where the second overlaps the first and reaches higher than it. */
 function coveringPairs(parts: readonly IconPart[]): [lower: IconPart, higher: IconPart][] {
-  return parts.flatMap(lower => parts
-    .filter(higher => overlap(lower, higher) && boundsOf(higher).max[2] > boundsOf(lower).max[2])
-    .map((higher): [IconPart, IconPart] => [lower, higher]))
+  return parts.flatMap(lower =>
+    parts
+      .filter(higher => overlap(lower, higher) && boundsOf(higher).max[2] > boundsOf(lower).max[2])
+      .map((higher): [IconPart, IconPart] => [lower, higher]),
+  )
 }
 
 test.concurrent('where two parts of an object overlap, the one that reaches higher is drawn over the other, from above and on a tilted map', () => {
@@ -117,7 +148,10 @@ test.concurrent('every icon object stays inside its footprint, so it never stand
     for (const part of parts) {
       const { min, max } = boundsOf(part)
       for (const [x, y] of [min, max]) {
-        expect(x >= -1e-9 && x <= 1 + 1e-9 && y >= -1e-9 && y <= 1 + 1e-9, `${name} leaves its footprint at ${x}, ${y}`).toBe(true)
+        expect(
+          x >= -1e-9 && x <= 1 + 1e-9 && y >= -1e-9 && y <= 1 + 1e-9,
+          `${name} leaves its footprint at ${x}, ${y}`,
+        ).toBe(true)
       }
     }
   }

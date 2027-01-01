@@ -9,16 +9,21 @@ import { sfcScripts } from './sfc.ts'
 const SCRIPT = /\.(?:vue|ts|js)$/
 
 function componentDeclarations(fileName: string, text: string, symbols: readonly string[]): CodeDeclaration[] {
-  return sfcScripts(fileName, text).flatMap(script => outlineDeclarations(ts, {
-    fileName: script.fileName,
-    text: script.text,
-    symbols,
-    topLevelPrivate: script.setup,
-  }))
+  return sfcScripts(fileName, text).flatMap(script =>
+    outlineDeclarations(ts, {
+      fileName: script.fileName,
+      text: script.text,
+      symbols,
+      topLevelPrivate: script.setup,
+    }),
+  )
 }
 
 /** Outline each owned script, reading single-file components with the Vue single-file component parser. */
-export async function readVueOutline(repositoryRoot: string, references: readonly SourceReference[]): Promise<CodeFile[]> {
+export async function readVueOutline(
+  repositoryRoot: string,
+  references: readonly SourceReference[],
+): Promise<CodeFile[]> {
   const files: CodeFile[] = []
   for (const reference of references.filter(reference => SCRIPT.test(reference.file))) {
     const fileName = path.join(repositoryRoot, reference.file)

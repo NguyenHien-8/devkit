@@ -1,18 +1,10 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 
-import {
-  ArchitectureModelError,
-  buildArchitectureModel,
-} from '../../src/features/model/architecture-model.ts'
+import { ArchitectureModelError, buildArchitectureModel } from '../../src/features/model/architecture-model.ts'
 import { elementDocument, withRelationships } from './architecture-model-helpers.ts'
 
-for (const {
-  name,
-  documents,
-  code,
-  sourceFilename,
-} of [
+for (const { name, documents, code, sourceFilename } of [
   {
     name: 'reports a container inside an external system',
     documents: [
@@ -120,16 +112,21 @@ for (const {
   {
     name: 'reports an unresolved relationship link at its source document',
     documents: [
-      withRelationships(elementDocument({
-        id: 'architect',
-        kind: 'actor',
-        sourceFilename: 'groma/actors/architect.md',
-      }), [{
-          sourceHref: 'architect.md',
-          href: '../systems/missing/system.md',
-          description: 'Uses missing software',
-          technology: 'Browser',
-        }]),
+      withRelationships(
+        elementDocument({
+          id: 'architect',
+          kind: 'actor',
+          sourceFilename: 'groma/actors/architect.md',
+        }),
+        [
+          {
+            sourceHref: 'architect.md',
+            href: '../systems/missing/system.md',
+            description: 'Uses missing software',
+            technology: 'Browser',
+          },
+        ],
+      ),
     ],
     code: 'UNKNOWN_RELATIONSHIP_TARGET',
     sourceFilename: 'groma/actors/architect.md',

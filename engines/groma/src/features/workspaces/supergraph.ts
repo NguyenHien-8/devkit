@@ -1,20 +1,8 @@
-import { workspaceChildren } from './workspace-context.ts'
 import path from 'node:path'
-
-import { architectureFindingsFor } from '../validation/architecture-findings.ts'
-import { buildArchitectureModel } from '../model/architecture-model.ts'
-import { touchesHiddenElement } from '../relationships/flow-model.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
 import { annotateCurrentArchitecture, attachCodeLines } from '../authoring/annotate.ts'
 import { withPlannedParts } from '../drafts/graph.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
 import { withDirectChildren } from '../model/element-children.ts'
-import { reviewSuperprojectLinks } from '../validation/lint-drift.ts'
-import { gromaInitialization } from './project-state.ts'
-import { directoryIdentity, resolveProjectTree, type MountedProject, type ProjectTree } from './project-discovery.ts'
-import { loadProjectProfile } from './project-profile.ts'
-import { sliceDrafts, superprojectDrafts, superprojectRecords, superprojectStoredDrafts } from './supergraph-drafts.ts'
-import { loadSuperprojectFlows, qualifyFlow } from './supergraph-flows.ts'
-import { readSuperprojectRows, type LoadedSuperproject, type ResolvedSuperprojectConnection } from './supergraph-links.ts'
 import type {
   AnnotatedArchitectureModel,
   AnnotatedElement,
@@ -28,9 +16,30 @@ import type {
   RelationshipConnection,
   UnresolvedFlowStep,
 } from '../model/types.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
+import { touchesHiddenElement } from '../relationships/flow-model.ts'
+import { architectureFindingsFor } from '../validation/architecture-findings.ts'
+import { reviewSuperprojectLinks } from '../validation/lint-drift.ts'
+import { directoryIdentity, type MountedProject, type ProjectTree, resolveProjectTree } from './project-discovery.ts'
+import { loadProjectProfile } from './project-profile.ts'
+import { gromaInitialization } from './project-state.ts'
+import { sliceDrafts, superprojectDrafts, superprojectRecords, superprojectStoredDrafts } from './supergraph-drafts.ts'
+import { loadSuperprojectFlows, qualifyFlow } from './supergraph-flows.ts'
+import {
+  qualifySupergraphId,
+  SUPERGRAPH_SEPARATOR,
+  sliceQualifiedFile,
+  sliceQualifiedId,
+  splitSupergraphId,
+} from './supergraph-id.ts'
+import {
+  type LoadedSuperproject,
+  type ResolvedSuperprojectConnection,
+  readSuperprojectRows,
+} from './supergraph-links.ts'
+import { workspaceChildren } from './workspace-context.ts'
 
-import { qualifySupergraphId, sliceQualifiedFile, sliceQualifiedId, splitSupergraphId, SUPERGRAPH_SEPARATOR } from './supergraph-id.ts'
-export { qualifySupergraphId, sliceQualifiedId, splitSupergraphId, SUPERGRAPH_SEPARATOR }
+export { qualifySupergraphId, SUPERGRAPH_SEPARATOR, sliceQualifiedId, splitSupergraphId }
 
 export function parseExternalProjectTarget(value: string): { folderPath: string; targetSystemId?: string } {
   const [folderPath = '', targetSystemId] = value.trim().split('#')
@@ -62,11 +71,13 @@ export async function attachStandaloneLinkedProjects(
   repositoryRoot: string,
   elements: AnnotatedElement[],
 ): Promise<void> {
-  await Promise.all(elements.map(async element => {
-    if (!element.external || element.project === undefined) return
-    const linked = await resolveDiskLinkedProject(repositoryRoot, element.project, element.id)
-    if (linked !== undefined) element.linkedProject = linked
-  }))
+  await Promise.all(
+    elements.map(async element => {
+      if (!element.external || element.project === undefined) return
+      const linked = await resolveDiskLinkedProject(repositoryRoot, element.project, element.id)
+      if (linked !== undefined) element.linkedProject = linked
+    }),
+  )
 }
 
 /** One mounted project's records, loaded for the combined map under its project key. */
@@ -90,7 +101,7 @@ function targetSystemExists(targetSlice: LoadedSlice, requestedSystemId?: string
 }
 
 function mergeTags(first?: string[], second?: string[]): string[] | undefined {
-  const combined = [...new Set([...first ?? [], ...second ?? []])]
+  const combined = [...new Set([...(first ?? []), ...(second ?? [])])]
   return combined.length === 0 ? undefined : combined
 }
 
@@ -142,7 +153,9 @@ async function inspectExternalElement(
 export async function resolveExternalVisibility(
   slices: readonly LoadedSlice[],
 ): Promise<{ suppressed: Set<string>; linked: Map<string, LinkedGromaProject> }> {
-  const byIdentity = new Map(slices.flatMap(slice => slice.identity === undefined ? [] : [[slice.identity, slice] as const]))
+  const byIdentity = new Map(
+    slices.flatMap(slice => (slice.identity === undefined ? [] : [[slice.identity, slice] as const])),
+  )
   const suppressed = new Set<string>()
   const linked = new Map<string, LinkedGromaProject>()
   const checks = await Promise.all(
@@ -222,7 +235,9 @@ function composeSupergraphElements(
   return withDirectChildren([...actors.values(), ...elements])
 }
 
-function summarizeConnections(connections: readonly RelationshipConnection[]): Pick<AnnotatedRelationship, 'description' | 'technology'> {
+function summarizeConnections(
+  connections: readonly RelationshipConnection[],
+): Pick<AnnotatedRelationship, 'description' | 'technology'> {
   const { description, technology } = connections.find(connection => connection.authored) ?? connections[0]!
   return { description, technology }
 }
@@ -307,15 +322,17 @@ function composeSliceFlowsAndGroups(
         return { source, target, action: step.action, relationshipId: relByEnds.get(`${source}\0${target}`) }
       })
       if (mappedSteps.some(st => touchesHiddenElement(st, suppressed) || st.relationshipId === undefined)) continue
-      flows.push(qualifyFlow(slice.key, {
-        ...flow,
-        steps: mappedSteps.map(st => ({
-          source: st.source,
-          target: st.target,
-          action: st.action,
-          relationshipId: st.relationshipId!,
-        })),
-      }))
+      flows.push(
+        qualifyFlow(slice.key, {
+          ...flow,
+          steps: mappedSteps.map(st => ({
+            source: st.source,
+            target: st.target,
+            action: st.action,
+            relationshipId: st.relationshipId!,
+          })),
+        }),
+      )
     }
   }
   return { flows, groups }
@@ -333,12 +350,14 @@ interface MapLoadOptions {
  */
 function distinctConnections(superprojects: readonly LoadedSuperproject[]): ResolvedSuperprojectConnection[] {
   const pairs = new Set<string>()
-  return superprojects.flatMap(superproject => superproject.connections).filter(({ connection }) => {
-    const pair = `${connection.authored}\0${connection.source}\0${connection.target}`
-    if (pairs.has(pair)) return false
-    pairs.add(pair)
-    return true
-  })
+  return superprojects
+    .flatMap(superproject => superproject.connections)
+    .filter(({ connection }) => {
+      const pair = `${connection.authored}\0${connection.source}\0${connection.target}`
+      if (pairs.has(pair)) return false
+      pairs.add(pair)
+      return true
+    })
 }
 
 export async function composeSupergraph(
@@ -350,57 +369,91 @@ export async function composeSupergraph(
   const canonicalTreeRoot = rootIdentity?.canonicalRoot ?? tree.root
   const slices: LoadedSlice[] = []
   if (tree.hasBundle) {
-    slices.push(await loadSlice({
-      key: 'root',
-      title: tree.title,
-      root: canonicalTreeRoot,
-      identity: rootIdentity?.identity,
-      mountsProjects: true,
-    }, options))
+    slices.push(
+      await loadSlice(
+        {
+          key: 'root',
+          title: tree.title,
+          root: canonicalTreeRoot,
+          identity: rootIdentity?.identity,
+          mountsProjects: true,
+        },
+        options,
+      ),
+    )
   }
-  slices.push(...await Promise.all(tree.architectureProjects.map(project => loadSlice(project, options))))
+  slices.push(...(await Promise.all(tree.architectureProjects.map(project => loadSlice(project, options)))))
 
   const { suppressed, linked } = await resolveExternalVisibility(slices)
   const openedRoot = await readSuperprojectRows('root', canonicalTreeRoot, slices, suppressed, onFilesystemAccess)
   // The opened root comes first: where it stores the same row too, its copy is the one shown and written.
-  const superprojects = [openedRoot, ...await Promise.all(tree.recordProjects
-    .filter(project => project.mountsProjects)
-    .map(project => readSuperprojectRows(project.key, project.root, slices, suppressed, onFilesystemAccess)))]
+  const superprojects = [
+    openedRoot,
+    ...(await Promise.all(
+      tree.recordProjects
+        .filter(project => project.mountsProjects)
+        .map(project => readSuperprojectRows(project.key, project.root, slices, suppressed, onFilesystemAccess)),
+    )),
+  ]
   const elements = composeSupergraphElements(slices, suppressed, linked)
   const relationships = composeSupergraphRelationships(slices, suppressed, distinctConnections(superprojects))
   const { flows: sliceFlows, groups } = composeSliceFlowsAndGroups(slices, suppressed, relationships)
   // Review lists the opened root's own rows: its repair writes only the opened root's relationships.md.
-  const staleRelationships = reviewLinks ? [
-    ...reviewSuperprojectLinks(canonicalTreeRoot, slices, openedRoot.linkIndex, openedRoot.rows),
-    ...slices.flatMap(slice => (slice.model.staleRelationships ?? []).map(row => ({
-      ...row, projectKey: slice.key, projectTitle: slice.title,
-    }))),
-  ] : []
-  const records = await Promise.all(superprojects.map(superproject => superprojectRecords(superproject, slices, onFilesystemAccess)))
+  const staleRelationships = reviewLinks
+    ? [
+        ...reviewSuperprojectLinks(canonicalTreeRoot, slices, openedRoot.linkIndex, openedRoot.rows),
+        ...slices.flatMap(slice =>
+          (slice.model.staleRelationships ?? []).map(row => ({
+            ...row,
+            projectKey: slice.key,
+            projectTitle: slice.title,
+          })),
+        ),
+      ]
+    : []
+  const records = await Promise.all(
+    superprojects.map(superproject => superprojectRecords(superproject, slices, onFilesystemAccess)),
+  )
   const stored = superprojects.map((superproject, index) =>
-    superprojectStoredDrafts(superproject, records[index]!, slices, relationships))
+    superprojectStoredDrafts(superproject, records[index]!, slices, relationships),
+  )
   const drafts = [
     ...superprojects.flatMap((superproject, index) => superprojectDrafts(superproject, slices, stored[index]!)),
     ...slices.flatMap(sliceDrafts),
   ]
-  const flowsBySuperproject = await Promise.all(superprojects.map((superproject, index) =>
-    loadSuperprojectFlows(superproject, records[index]!.flows, relationships, {
-      skipBroken: options.skipBrokenFlows, review: reviewLinks,
-    })))
+  const flowsBySuperproject = await Promise.all(
+    superprojects.map((superproject, index) =>
+      loadSuperprojectFlows(superproject, records[index]!.flows, relationships, {
+        skipBroken: options.skipBrokenFlows,
+        review: reviewLinks,
+      }),
+    ),
+  )
   const superprojectFlows = flowsBySuperproject.flatMap(loaded => loaded.flows)
   const unresolvedFlowSteps: UnresolvedFlowStep[] = [
     ...slices.flatMap(({ key, model }) =>
-      (model.unresolvedFlowSteps ?? []).map(step => ({ ...step, flow: sliceQualifiedId(key, step.flow) }))),
+      (model.unresolvedFlowSteps ?? []).map(step => ({ ...step, flow: sliceQualifiedId(key, step.flow) })),
+    ),
     ...flowsBySuperproject.flatMap(loaded => loaded.unresolved),
   ]
   /** What exists. The map also shows what the drafts plan, which no write can build on. */
   const current: AnnotatedArchitectureModel = {
-    elements, relationships, flows: [...superprojectFlows, ...sliceFlows], groups, drafts,
+    elements,
+    relationships,
+    flows: [...superprojectFlows, ...sliceFlows],
+    groups,
+    drafts,
     ...(staleRelationships.length && { staleRelationships }),
     ...(unresolvedFlowSteps.length && { unresolvedFlowSteps }),
   }
   return {
-    slices, current, model: withPlannedParts(current), suppressed, openedRoot, superprojects, superprojectFlows,
+    slices,
+    current,
+    model: withPlannedParts(current),
+    suppressed,
+    openedRoot,
+    superprojects,
+    superprojectFlows,
     rootDrafts: stored[0]!,
   }
 }

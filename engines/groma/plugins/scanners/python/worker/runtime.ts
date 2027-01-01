@@ -1,10 +1,10 @@
-import { parentPort, workerData } from 'node:worker_threads'
-import { readFile } from 'node:fs/promises'
 import { writeSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { loadPyodide } from 'pyodide'
+import { parentPort, workerData } from 'node:worker_threads'
 import type { SourceReference } from '@groma/scanner'
+import type { loadPyodide } from 'pyodide'
 import { workerModules } from './modules.ts'
 
 const runtime = fileURLToPath(new URL('../runtime/pyodide.mjs', import.meta.url))
@@ -16,7 +16,11 @@ const python = await load({
   stderr: line => writeSync(2, `${line}\n`),
 })
 /** With references, the worker outlines those files instead of scanning. */
-const { root, files: scanned, references }: { root: string; files?: string[]; references?: SourceReference[] } = workerData
+const {
+  root,
+  files: scanned,
+  references,
+}: { root: string; files?: string[]; references?: SourceReference[] } = workerData
 const files = references?.map(reference => reference.file) ?? scanned!
 const directory = `/checkout/${path.basename(root)}`
 python.FS.mkdirTree(directory)
@@ -32,4 +36,6 @@ try {
   }
   const call = references === undefined ? 'scan(files)' : 'outline(references)'
   parentPort!.postMessage(python.runPython(`json.dumps(${call})`, { globals }))
-} finally { globals.destroy() }
+} finally {
+  globals.destroy()
+}

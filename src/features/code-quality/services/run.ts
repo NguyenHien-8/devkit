@@ -3,12 +3,13 @@ import { lstat, mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import type { Core } from "../../../app/devkit.ts";
-import { coverageReport, type LineMap, mergeLines } from "../domain/coverage.ts";
+import { compatibleLines, coverageReport, type LineMap, lineSummary, outsideCheckout } from "../domain/coverage.ts";
+import { coverageInventory, productionFiles } from "../domain/inventory.ts";
 import { validateJUnit } from "../domain/junit.ts";
 import { type Check, normalize, type Output } from "../domain/reports.ts";
 import { defaultOutputBytes, execute, type OutputBudget } from "./execute.ts";
 import { type Invocation, testPlan } from "./profiles.ts";
-import { inputs, qualitySource, revision } from "./scope.ts";
+import { inputs, qualitySource, revision, sourcePaths } from "./scope.ts";
 
 type Request = {
 	timeoutMs?: number;
@@ -237,6 +238,7 @@ async function checkProject(
 	let probe: Output | undefined;
 	let plan: Output | undefined;
 	let selection: Invocation[] | undefined;
+	let sources: ReturnType<typeof productionFiles> | undefined;
 	const runs: Awaited<ReturnType<typeof invoke>>[] = [];
 	const finish = (outcome: Status, detail?: string) => {
 		const status: Status = deadline.aborted || budget.exceeded ? "error" : signal.aborted ? "cancelled" : outcome;
@@ -253,9 +255,15 @@ async function checkProject(
 		if (status !== "passed") issue = status;
 		else if (!before?.head) issue = "unversioned";
 		else if (before.submodules) issue = "unverified-submodules";
-		else if (runs.some((r) => r.result.coverage?.excluded.length)) issue = "unresolved-source";
-		const aggregate = profile && coverage && !issue ? mergeLines(runs.map((r) => r.lines)) : undefined;
-		if (profile && coverage && !issue && !aggregate) issue = "incompatible-coverage";
+		const excluded = runs.flatMap((r) => r.result.coverage?.excluded ?? []);
+		if (!issue && excluded.some((path) => !outsideCheckout(root, path))) issue = "unresolved-source";
+		const lines = coverage && !issue ? compatibleLines(runs.map((r) => r.lines)) : undefined;
+		if (lines?.incompatible.length) issue = "incompatible-coverage";
+		const inventory =
+			lines && sources ? { ...coverageInventory(sources, lines.merged), incompatible: lines.incompatible } : undefined;
+		// A project-only inventory cannot certify the whole invocation.
+		if (!issue && excluded.length) issue = "unresolved-source";
+		const aggregate = profile && !issue && lines ? lineSummary(lines.merged) : undefined;
 		const limitations = [...(observed?.limitations ?? [])];
 		if (before?.submodules) limitations.push("unverified-submodules");
 		if (before?.ignored) limitations.push("ignored-paths");
@@ -292,11 +300,13 @@ async function checkProject(
 			invalidLcov: single?.invalidLcov,
 			invocations: profile ? runs.map((r) => r.result) : undefined,
 			aggregate,
+			inventory,
 		};
 	};
 	try {
 		signal.throwIfAborted();
 		before = await revision(root, signal);
+		if (coverage && before?.head) sources = productionFiles(await sourcePaths(root, signal));
 		const tool = await resolveTool(core, root, request);
 		if (!tool) return finish("unavailable", "Missing local tool, configuration or requested script.");
 		observed = await inputs(core, root, tool.bin, file, undefined, check, signal);

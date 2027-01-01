@@ -1,11 +1,15 @@
-import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
 import { requireUncurated } from '../authoring/curate.ts'
 import type { CurationContext, DocumentWrite } from '../authoring/curate-rewrites.ts'
-import { readDocument, withGromaCode } from '../okf/markdown-emitter.ts'
-import { storedRelationships } from '../relationships/relationship-markdown.ts'
-import { changedRelationshipDocuments, placeRelationships, withStoredRelationships } from '../relationships/relationship-storage.ts'
 import { sourceIndex } from '../model/source-index.ts'
 import type { ArchitectureElement } from '../model/types.ts'
+import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
+import { readDocument, withGromaCode } from '../okf/markdown-emitter.ts'
+import { storedRelationships } from '../relationships/relationship-markdown.ts'
+import {
+  changedRelationshipDocuments,
+  placeRelationships,
+  withStoredRelationships,
+} from '../relationships/relationship-storage.ts'
 
 /** What the found parts change: the documents to write, and the found records whose place the planned part takes. */
 export interface TakenOver {
@@ -20,7 +24,9 @@ export class NotFoundByScan extends Error {}
 export function componentOf({ model, byId }: CurationContext, name: string): ArchitectureElement {
   const owner = sourceIndex(model.elements).owner(normalizeRepositoryPath(name)) ?? byId.get(name)
   if (owner === undefined) {
-    throw new NotFoundByScan(`no scan found "${name}"; name a source file or the id of a found part, or see why a file is missing with devkit architecture view ${name}`)
+    throw new NotFoundByScan(
+      `no scan found "${name}"; name a source file or the id of a found part, or see why a file is missing with devkit architecture view ${name}`,
+    )
   }
   return owner
 }
@@ -38,7 +44,12 @@ function filesOf(context: CurationContext, name: string): string[] {
  * Moves the named files out of the components that own them and into the planned component, with the relationships
  * that start in them. A component that keeps no file goes away.
  */
-export async function takenCode(context: CurationContext, part: ArchitectureElement, record: DocumentWrite, found: readonly string[]): Promise<TakenOver> {
+export async function takenCode(
+  context: CurationContext,
+  part: ArchitectureElement,
+  record: DocumentWrite,
+  found: readonly string[],
+): Promise<TakenOver> {
   const { model, records, repositoryRoot } = context
   const files = new Set(found.flatMap(name => filesOf(context, name)))
   const owners = model.elements.filter(element => element.code.some(reference => files.has(reference.file)))
@@ -46,11 +57,15 @@ export async function takenCode(context: CurationContext, part: ArchitectureElem
   for (const element of absorbed) await requireUncurated(context, element)
 
   const code = owners.flatMap(owner => owner.code.filter(reference => files.has(reference.file)))
-  const elements = model.elements.filter(element => !absorbed.includes(element)).map(element => ({
-    ...element, code: element === part ? code : element.code.filter(reference => !files.has(reference.file)),
-  }))
+  const elements = model.elements
+    .filter(element => !absorbed.includes(element))
+    .map(element => ({
+      ...element,
+      code: element === part ? code : element.code.filter(reference => !files.has(reference.file)),
+    }))
   const texts = new Map<string, string>([[part.sourceFilename, withGromaCode(record.source, code)]])
-  const text = async (filename: string): Promise<string> => texts.get(filename) ?? readDocument(repositoryRoot, filename)
+  const text = async (filename: string): Promise<string> =>
+    texts.get(filename) ?? readDocument(repositoryRoot, filename)
   for (const owner of elements.filter(({ id }) => owners.some(before => before.id === id))) {
     texts.set(owner.sourceFilename, withGromaCode(await text(owner.sourceFilename), owner.code))
   }
@@ -60,15 +75,26 @@ export async function takenCode(context: CurationContext, part: ArchitectureElem
   })
   const absorbedIds = new Set(absorbed.map(element => element.id))
   const absorbedFilenames = new Set(absorbed.map(element => element.sourceFilename))
-  const placed = placeRelationships(rows.map(row => ({
-    ...row,
-    source: absorbedIds.has(row.source) ? part.id : row.source,
-    target: absorbedIds.has(row.target) ? part.id : row.target,
-    document: absorbedFilenames.has(row.document) ? part.sourceFilename : row.document,
-  })), elements)
+  const placed = placeRelationships(
+    rows.map(row => ({
+      ...row,
+      source: absorbedIds.has(row.source) ? part.id : row.source,
+      target: absorbedIds.has(row.target) ? part.id : row.target,
+      document: absorbedFilenames.has(row.document) ? part.sourceFilename : row.document,
+    })),
+    elements,
+  )
   const byId = new Map(elements.map(element => [element.id, element]))
   for (const [filename, outgoing] of changedRelationshipDocuments(rows, placed)) {
-    if (!absorbedFilenames.has(filename)) texts.set(filename, withStoredRelationships(await text(filename), filename, outgoing, byId))
+    if (!absorbedFilenames.has(filename))
+      texts.set(filename, withStoredRelationships(await text(filename), filename, outgoing, byId))
   }
-  return { rewrites: [...texts].map(([filename, source]) => ({ sourceFilename: filename, destinationFilename: filename, source })), absorbed }
+  return {
+    rewrites: [...texts].map(([filename, source]) => ({
+      sourceFilename: filename,
+      destinationFilename: filename,
+      source,
+    })),
+    absorbed,
+  }
 }

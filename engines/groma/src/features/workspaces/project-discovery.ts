@@ -1,15 +1,14 @@
-import { relativeDisplayPath } from '../../../../../shared/text.ts'
-import { inSnapshot, projectReads, workspaceChildren, type WorkspaceMember } from './workspace-context.ts'
 import { existsSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-
+import { relativeDisplayPath } from '../../../../../shared/text.ts'
 import { gromaDirectories } from '../../infrastructure/architecture-location.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
 import { kebabCase } from '../../shared/naming.ts'
 import { loadProjectProfile } from './project-profile.ts'
 import { hasArchitectureBundle } from './project-state.ts'
+import { inSnapshot, projectReads, type WorkspaceMember, workspaceChildren } from './workspace-context.ts'
 
 const MAX_PROJECT_DEPTH = 16
 
@@ -91,10 +90,10 @@ export function findGromaRoot(startDir: string): string | undefined {
     // The parent of a nested bundle also looks like a legacy project.
     const insideLocation = gromaDirectories.some(dir => {
       const parent = path.dirname(path.normalize(dir))
-      return parent !== '.' && current.endsWith(path.sep + parent)
-        && existsSync(path.join(current, path.basename(dir)))
+      return parent !== '.' && current.endsWith(path.sep + parent) && existsSync(path.join(current, path.basename(dir)))
     })
-    if ((!insideLocation || existsSync(path.join(current, '.git'))) && hasInitializedGromaMarker(current)) return current
+    if ((!insideLocation || existsSync(path.join(current, '.git'))) && hasInitializedGromaMarker(current))
+      return current
     if (existsSync(path.join(current, '.git'))) return undefined
     const parent = path.dirname(current)
     if (parent === current || parent === home) return undefined
@@ -103,11 +102,13 @@ export function findGromaRoot(startDir: string): string | undefined {
 }
 
 /** Canonical `(dev, ino)` identity of an existing directory, following symlinks. */
-export async function directoryIdentity(folder: string): Promise<{ canonicalRoot: string; identity: string } | undefined> {
+export async function directoryIdentity(
+  folder: string,
+): Promise<{ canonicalRoot: string; identity: string } | undefined> {
   try {
     const canonicalRoot = await realpath(folder)
     const allowed = projectReads.getStore()
-    if (allowed && !await allowed(canonicalRoot)) return undefined
+    if (allowed && !(await allowed(canonicalRoot))) return undefined
     const info = await stat(canonicalRoot, { bigint: true })
     if (!info.isDirectory()) return undefined
     return { canonicalRoot, identity: `${info.dev}:${info.ino}` }
@@ -175,9 +176,16 @@ function blockedProjectNode(
   }
 }
 
-function nodeInitError(hasBundle: boolean, canonicalRoot: string, relativePath: string, hasChildren: boolean): string | undefined {
+function nodeInitError(
+  hasBundle: boolean,
+  canonicalRoot: string,
+  relativePath: string,
+  hasChildren: boolean,
+): string | undefined {
   if (hasBundle || hasChildren) return undefined
-  return GromaFileSystem.find(canonicalRoot) === undefined ? `DevKit Architecture is not initialized in ${relativePath}` : undefined
+  return GromaFileSystem.find(canonicalRoot) === undefined
+    ? `DevKit Architecture is not initialized in ${relativePath}`
+    : undefined
 }
 
 function checkVisitGuard(
@@ -188,10 +196,25 @@ function checkVisitGuard(
   visited: ReadonlyMap<string, MountedProject>,
   depth: number,
 ): 'skip' | MountedProject | undefined {
-  if (dirInfo === undefined) return blockedProjectNode(resolved, relativePath, `Folder not found: ${relativePath}`, false)
-  if (ancestors.has(dirInfo.identity)) return blockedProjectNode(dirInfo.canonicalRoot, relativePath, `Cycle in configured projects at ${relativePath}`, true, dirInfo.identity)
+  if (dirInfo === undefined)
+    return blockedProjectNode(resolved, relativePath, `Folder not found: ${relativePath}`, false)
+  if (ancestors.has(dirInfo.identity))
+    return blockedProjectNode(
+      dirInfo.canonicalRoot,
+      relativePath,
+      `Cycle in configured projects at ${relativePath}`,
+      true,
+      dirInfo.identity,
+    )
   if (visited.has(dirInfo.identity)) return 'skip'
-  if (depth > MAX_PROJECT_DEPTH) return blockedProjectNode(dirInfo.canonicalRoot, relativePath, `Maximum project nesting depth (${MAX_PROJECT_DEPTH}) exceeded at ${relativePath}`, true, dirInfo.identity)
+  if (depth > MAX_PROJECT_DEPTH)
+    return blockedProjectNode(
+      dirInfo.canonicalRoot,
+      relativePath,
+      `Maximum project nesting depth (${MAX_PROJECT_DEPTH}) exceeded at ${relativePath}`,
+      true,
+      dirInfo.identity,
+    )
   return undefined
 }
 
@@ -206,7 +229,12 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
   const visited = new Map<string, MountedProject>()
   const ordered: MountedProject[] = []
 
-  async function visit(targetPath: string, ancestors: ReadonlySet<string>, depth: number, parent: string): Promise<MountedProject | undefined> {
+  async function visit(
+    targetPath: string,
+    ancestors: ReadonlySet<string>,
+    depth: number,
+    parent: string,
+  ): Promise<MountedProject | undefined> {
     const resolved = path.resolve(targetPath)
     const relativePath = formatRelative(root, resolved)
     const dirInfo = await directoryIdentity(resolved)
@@ -259,8 +287,9 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
   assignUniqueKeys(ordered)
   assignTreePaths(children)
 
-  const recordProjects = ordered.filter(project =>
-    project.found && project.error === undefined && (project.hasBundle || project.mountsProjects))
+  const recordProjects = ordered.filter(
+    project => project.found && project.error === undefined && (project.hasBundle || project.mountsProjects),
+  )
   return {
     root,
     title: rootProfile?.title ?? path.basename(root),
@@ -276,31 +305,39 @@ export async function resolveProjectTree(repositoryRoot: string): Promise<Projec
 /** Resolves `--in <selector>` by key, treePath, relative path, or unambiguous folder basename. */
 export function selectMountedProject(tree: ProjectTree, selector: string): MountedProject {
   const trimmed = selector.trim().replace(/^\.\//, '').replace(/\/+$/, '')
-  const exact = tree.allProjects.find(project =>
-    project.key === trimmed
-    || project.treePath === trimmed
-    || project.relativePath.replace(/^\.\//, '') === trimmed,
+  const exact = tree.allProjects.find(
+    project =>
+      project.key === trimmed || project.treePath === trimmed || project.relativePath.replace(/^\.\//, '') === trimmed,
   )
   if (exact !== undefined) return exact
 
   const byBasename = tree.allProjects.filter(project => path.basename(project.root) === trimmed)
   if (byBasename.length === 1) return byBasename[0]!
   if (byBasename.length > 1) {
-    throw new Error(`Ambiguous project "${selector}". Choose one of: ${byBasename.map(item => item.treePath).join(', ')}`)
+    throw new Error(
+      `Ambiguous project "${selector}". Choose one of: ${byBasename.map(item => item.treePath).join(', ')}`,
+    )
   }
   const available = tree.allProjects.map(item => item.key).join(', ')
-  throw new Error(available === ''
-    ? `No child projects are configured in ${tree.root}.`
-    : `Unknown project "${selector}". Available projects: ${available}`)
+  throw new Error(
+    available === ''
+      ? `No child projects are configured in ${tree.root}.`
+      : `Unknown project "${selector}". Available projects: ${available}`,
+  )
 }
 
 /** Read a materialized revision under the authorized tree, preserving the keys of each project. */
 export function inProjectSnapshot<T>(tree: ProjectTree, slot: (root: string) => string, read: () => T): T {
   const registry = new Map<string, WorkspaceMember[]>()
   for (const node of [tree, ...tree.allProjects]) {
-    registry.set(slot(node.root), node.children.map(child => ({
-      id: child.key, name: child.title, path: slot(child.root),
-    })))
+    registry.set(
+      slot(node.root),
+      node.children.map(child => ({
+        id: child.key,
+        name: child.title,
+        path: slot(child.root),
+      })),
+    )
   }
   return inSnapshot(registry, read)
 }

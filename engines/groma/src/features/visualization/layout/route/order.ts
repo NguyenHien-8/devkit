@@ -31,7 +31,7 @@ export interface RunEnds {
  * the end sits between the runs that turn off to either side there.
  */
 function keptSide(run: LineRun, other: LineRun, at: number, low: boolean): number {
-  const side = (r: LineRun) => Math.abs((low ? r.low : r.high) - at) <= EPSILON ? (low ? r.lowSide : r.highSide) : 0
+  const side = (r: LineRun) => (Math.abs((low ? r.low : r.high) - at) <= EPSILON ? (low ? r.lowSide : r.highSide) : 0)
   return Math.sign(side(run) - side(other))
 }
 
@@ -57,7 +57,8 @@ export class LineRuns {
   }
 
   remove(route: number, runs: readonly LineRun[]): void {
-    for (const line of new Set(runs.map(run => run.line))) this.runs[line] = this.runs[line]!.filter(run => run.route !== route)
+    for (const line of new Set(runs.map(run => run.line)))
+      this.runs[line] = this.runs[line]!.filter(run => run.route !== route)
   }
 
   /** Placed routes a new run must cross along its line, given the orders carried round the corner it joined at. */
@@ -75,8 +76,12 @@ export class LineRuns {
    * joined differs from its order at the end where it leaves. At a corner both took onto the line the order comes from
    * `carried`; where both leave by the same corner it goes on round it, into `carry`.
    */
-  private crossing(run: LineRun, other: LineRun & { route: number }, ends: RunEnds,
-    carried: ReadonlyMap<number, number> | undefined): number {
+  private crossing(
+    run: LineRun,
+    other: LineRun & { route: number },
+    ends: RunEnds,
+    carried: ReadonlyMap<number, number> | undefined,
+  ): number {
     const lo = Math.max(run.low, other.low)
     const hi = Math.min(run.high, other.high)
     if (hi - lo <= EPSILON) return 0
@@ -110,8 +115,19 @@ function runAt(points: readonly Point[], route: number, index: number): Run {
   const b = points[index + 1]!
   const horizontal = Math.abs(a.y - b.y) < EPSILON
   const [from, to] = horizontal ? [a.x, b.x] : [a.y, b.y]
-  const ends = [...(index === 0 ? ['source' as const] : []), ...(index === points.length - 2 ? ['target' as const] : [])]
-  return { route, index, horizontal, at: horizontal ? a.y : a.x, from: Math.min(from, to), to: Math.max(from, to), ends }
+  const ends = [
+    ...(index === 0 ? ['source' as const] : []),
+    ...(index === points.length - 2 ? ['target' as const] : []),
+  ]
+  return {
+    route,
+    index,
+    horizontal,
+    at: horizontal ? a.y : a.x,
+    from: Math.min(from, to),
+    to: Math.max(from, to),
+    ends,
+  }
 }
 
 /** Every straight piece of the routes, numbered by route. */
@@ -144,7 +160,7 @@ function forwardEnd(walker: Walker): number {
 }
 
 /** The walker's turn where it leaves its run: -1 left, 1 right, 0 into a wall; and the walker beyond the turn. */
-function turn(walker: Walker): { side: number, next?: Walker } {
+function turn(walker: Walker): { side: number; next?: Walker } {
   const end = forwardEnd(walker)
   const nextIndex = end === walker.index + 1 ? walker.index + 1 : walker.index - 1
   if (nextIndex < 0 || nextIndex + 1 >= walker.points.length) return { side: 0 }

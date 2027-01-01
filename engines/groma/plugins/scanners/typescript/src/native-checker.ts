@@ -1,6 +1,11 @@
 import * as ast from 'typescript/ast'
 import {
-  SymbolFlags, TypeFlags, type Checker as NativeChecker, type NodeHandle, type Symbol as NativeSymbol, type Type,
+  type Checker as NativeChecker,
+  type Symbol as NativeSymbol,
+  type NodeHandle,
+  SymbolFlags,
+  type Type,
+  TypeFlags,
 } from 'typescript/async'
 
 import type { Checker } from '../../http-checker.ts'
@@ -21,7 +26,11 @@ export const syntax: UrlCompiler & RouterCompiler = {
   isClassLike: ast.isClassLikeDeclaration,
   // A program scan never asks whether a file is a script.
   isExternalModule: () => true,
-  forEachChild: (node, visit) => { native(node).forEachChild(child => { visit(child) }) },
+  forEachChild: (node, visit) => {
+    native(node).forEachChild(child => {
+      visit(child)
+    })
+  },
 }
 
 function native(node: Node): ast.Node {
@@ -41,8 +50,15 @@ async function primitive(type: Type): Promise<boolean> {
     const members = await (type as Type & { getTypes(): Promise<readonly Type[]> }).getTypes()
     return (await Promise.all(members.map(primitive))).every(Boolean)
   }
-  const mask = TypeFlags.StringLike | TypeFlags.NumberLike | TypeFlags.BigIntLike | TypeFlags.BooleanLike
-    | TypeFlags.EnumLike | TypeFlags.ESSymbolLike | TypeFlags.VoidLike | TypeFlags.Null
+  const mask =
+    TypeFlags.StringLike |
+    TypeFlags.NumberLike |
+    TypeFlags.BigIntLike |
+    TypeFlags.BooleanLike |
+    TypeFlags.EnumLike |
+    TypeFlags.ESSymbolLike |
+    TypeFlags.VoidLike |
+    TypeFlags.Null
   return (type.flags & mask) !== 0
 }
 
@@ -63,7 +79,7 @@ export function nativeChecker(checker: NativeChecker) {
     for (let offset = 0; offset < names.length; offset += NAMES_PER_REQUEST) {
       const slice = names.slice(offset, offset + NAMES_PER_REQUEST)
       const symbols = await checker.getSymbolAtLocation(slice)
-      for (let index = 0; index < slice.length; index++) prepared.set(slice[index]!, symbols[index])
+      for (let index = 0; index < slice.length; index++) prepared.set(slice[index], symbols[index])
     }
   }
 
@@ -74,7 +90,10 @@ export function nativeChecker(checker: NativeChecker) {
     if (missing.length > 0) {
       const batch = checker.getSymbolAtLocation(missing.map(native))
       missing.forEach((node, index) => {
-        requested.set(node, batch.then(symbols => symbols[index]))
+        requested.set(
+          node,
+          batch.then(symbols => symbols[index]),
+        )
       })
     }
     return Promise.all(nodes.map(node => requested.get(node) ?? prepared.get(node)))
@@ -95,17 +114,20 @@ export function nativeChecker(checker: NativeChecker) {
   const shorthands = new Map<Node, Promise<NativeSymbol | undefined>>()
   const shared = {
     symbolsAt,
-    shorthandValue: property => once(shorthands, property, () => checker.getShorthandAssignmentValueSymbol(native(property))),
+    shorthandValue: property =>
+      once(shorthands, property, () => checker.getShorthandAssignmentValueSymbol(native(property))),
     aliased: handle => {
       const target = symbol(handle)
       if (!(target.flags & SymbolFlags.Alias)) return Promise.resolve(target)
       return once(aliases, target.id, () => checker.getAliasedSymbol(target))
     },
     module: handle => (symbol(handle).flags & SymbolFlags.ValueModule) !== 0,
-    declaration: handle => once(declarations, symbol(handle).id, () =>
-      sourceDeclaration(symbol(handle).valueDeclaration ?? symbol(handle).declarations[0])),
+    declaration: handle =>
+      once(declarations, symbol(handle).id, () =>
+        sourceDeclaration(symbol(handle).valueDeclaration ?? symbol(handle).declarations[0]),
+      ),
     declarationCount: handle => symbol(handle).declarations.length,
-    exportsOf: async handle => [...await checker.getExportsOfModule(symbol(handle))],
+    exportsOf: async handle => [...(await checker.getExportsOfModule(symbol(handle)))],
     primitiveAt: async node => primitive(await checker.getTypeAtLocation(native(node))),
     same: (left, right) => symbol(left).id === symbol(right).id,
   } satisfies Checker

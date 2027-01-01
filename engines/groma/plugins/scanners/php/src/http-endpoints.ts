@@ -1,9 +1,28 @@
-import { staysInSegment, unreadablePattern, type Requirements } from './http-routes.ts'
-import { joinRoutes, literalText, noRoute, routeText, unresolvedRoute, type Constants, type RouteText } from './http-url.ts'
+import { type Requirements, staysInSegment, unreadablePattern } from './http-routes.ts'
+import {
+  type Constants,
+  joinRoutes,
+  literalText,
+  noRoute,
+  type RouteText,
+  routeText,
+  unresolvedRoute,
+} from './http-url.ts'
 import { proved, type Receiver, type Receivers, type Router } from './receivers.ts'
 import {
-  calledFunction, field, list, memberOf, moduleOperationId, nameOf, operationId, qualifiedName, receiverOf, symbolName, typeName,
-  type Fields, type NameScope,
+  calledFunction,
+  type Fields,
+  field,
+  list,
+  memberOf,
+  moduleOperationId,
+  type NameScope,
+  nameOf,
+  operationId,
+  qualifiedName,
+  receiverOf,
+  symbolName,
+  typeName,
 } from './syntax.ts'
 
 /** The handler that answers the endpoint: an operation in this file, or a scan symbol name to resolve. */
@@ -46,13 +65,22 @@ export interface FileScope extends NameScope {
 }
 
 const routeMethods = new Map([
-  ['get', 'GET'], ['post', 'POST'], ['put', 'PUT'], ['patch', 'PATCH'], ['delete', 'DELETE'],
-  ['options', 'OPTIONS'], ['head', 'HEAD'], ['any', '*'],
+  ['get', 'GET'],
+  ['post', 'POST'],
+  ['put', 'PUT'],
+  ['patch', 'PATCH'],
+  ['delete', 'DELETE'],
+  ['options', 'OPTIONS'],
+  ['head', 'HEAD'],
+  ['any', '*'],
 ])
 /** WordPress names its method sets with these constants. */
 const restServerMethods = new Map([
-  ['READABLE', ['GET']], ['CREATABLE', ['POST']], ['EDITABLE', ['POST', 'PUT', 'PATCH']],
-  ['DELETABLE', ['DELETE']], ['ALLMETHODS', ['*']],
+  ['READABLE', ['GET']],
+  ['CREATABLE', ['POST']],
+  ['EDITABLE', ['POST', 'PUT', 'PATCH']],
+  ['DELETABLE', ['DELETE']],
+  ['ALLMETHODS', ['*']],
 ])
 
 /** `Foo::class`, `self::class` or `$this`, as the type whose method handles the request. */
@@ -66,8 +94,8 @@ function handlerType(node: Fields | undefined, scope: FileScope): string | undef
 function arrayHandler(node: Fields, scope: FileScope): Handler | undefined {
   const items = list(node, 'items')
   if (items.length !== 2) return undefined
-  const type = handlerType(field(items[0]!, 'value'), scope)
-  const method = literalText(field(items[1]!, 'value'), scope.constants)
+  const type = handlerType(field(items[0], 'value'), scope)
+  const method = literalText(field(items[1], 'value'), scope.constants)
   return type === undefined || method === undefined ? undefined : { symbol: symbolName('', method, type) }
 }
 
@@ -77,7 +105,8 @@ function arrayHandler(node: Fields, scope: FileScope): Handler | undefined {
  * function, so a string outside such a group leaves the handler unknown.
  */
 function laravelHandler(argument: Fields | undefined, scope: FileScope): Handler | undefined {
-  const written = argument?.kind === 'string' || argument?.kind === 'nowdoc' ? literalText(argument, scope.constants) : undefined
+  const written =
+    argument?.kind === 'string' || argument?.kind === 'nowdoc' ? literalText(argument, scope.constants) : undefined
   if (written === undefined) return handlerOf(argument, scope)
   return scope.controller === undefined ? undefined : { symbol: symbolName('', written, scope.controller) }
 }
@@ -96,14 +125,20 @@ export function handlerOf(argument: Fields | undefined, scope: FileScope): Handl
   if (invokable !== undefined) return { symbol: symbolName('', '__invoke', invokable) }
   const written = literalText(argument, scope.constants)
   // A string names a function or a `Type::method`, already fully qualified as PHP resolves it.
-  return written === undefined || !/^\\?[\w\\]+(?:::\w+)?$/.test(written) ? undefined : { symbol: qualifiedName(written) }
+  return written === undefined || !/^\\?[\w\\]+(?:::\w+)?$/.test(written)
+    ? undefined
+    : { symbol: qualifiedName(written) }
 }
 
 /** Where a route entry is registered: its prefix, patterns, router and registering operation. */
 type Registration = Pick<FileScope, 'prefix' | 'requirements'> & { registrar: string; routing?: Routing }
 
 export function registration(scope: FileScope): Registration {
-  return { prefix: scope.prefix, requirements: scope.requirements, registrar: scope.operation ?? moduleOperationId(scope.file) }
+  return {
+    prefix: scope.prefix,
+    requirements: scope.requirements,
+    registrar: scope.operation ?? moduleOperationId(scope.file),
+  }
 }
 
 /**
@@ -111,10 +146,18 @@ export function registration(scope: FileScope): Registration {
  * Every PHP router this scanner reads takes the first registered match, so an entry whose methods or
  * handler are not readable is still reported, as a blocker.
  */
-function endpointsFor(methods: string[] | undefined, route: RouteText, handler: Handler | undefined, at: Registration): PendingEndpoint[] {
+function endpointsFor(
+  methods: string[] | undefined,
+  route: RouteText,
+  handler: Handler | undefined,
+  at: Registration,
+): PendingEndpoint[] {
   const entry = {
-    handler: methods === undefined ? undefined : handler, route: joinRoutes(at.prefix, route), requirements: at.requirements,
-    routing: at.routing, registrar: at.registrar,
+    handler: methods === undefined ? undefined : handler,
+    route: joinRoutes(at.prefix, route),
+    requirements: at.requirements,
+    routing: at.routing,
+    registrar: at.registrar,
   }
   return (methods ?? ['*']).map(method => ({ ...entry, method }))
 }
@@ -124,20 +167,33 @@ function endpointsFor(methods: string[] | undefined, route: RouteText, handler: 
  * parameter becomes constrained (`*`), by the stated pattern only when it stays inside one segment.
  */
 function patterns(entries: [string | undefined, string | undefined][]): Map<string, string> {
-  return new Map(entries.map(([name, pattern]) => name !== undefined ? [name, pattern ?? unreadablePattern]
-    : ['*', pattern !== undefined && staysInSegment(pattern) ? pattern : unreadablePattern]))
+  return new Map(
+    entries.map(([name, pattern]) =>
+      name !== undefined
+        ? [name, pattern ?? unreadablePattern]
+        : ['*', pattern !== undefined && staysInSegment(pattern) ? pattern : unreadablePattern],
+    ),
+  )
 }
 
 /** `['id' => '\d+']` as patterns by parameter name. */
 function patternMap(node: Fields | undefined, constants: Constants): Map<string, string> {
   if (node?.kind !== 'array') return patterns([[undefined, undefined]])
-  return patterns(list(node, 'items').map(item => [literalText(field(item, 'key'), constants), literalText(field(item, 'value'), constants)]))
+  return patterns(
+    list(node, 'items').map(item => [
+      literalText(field(item, 'key'), constants),
+      literalText(field(item, 'value'), constants),
+    ]),
+  )
 }
 
 /** Laravel's named `where` helpers, whose patterns stay inside one segment. */
 const whereHelpers = new Map([
-  ['wherenumber', '[0-9]+'], ['wherealpha', '[a-zA-Z]+'], ['wherealphanumeric', '[a-zA-Z0-9]+'],
-  ['whereuuid', '[\\da-fA-F-]+'], ['whereulid', '[0-9a-zA-Z]+'],
+  ['wherenumber', '[0-9]+'],
+  ['wherealpha', '[a-zA-Z]+'],
+  ['wherealphanumeric', '[a-zA-Z0-9]+'],
+  ['whereuuid', '[\\da-fA-F-]+'],
+  ['whereulid', '[0-9a-zA-Z]+'],
 ])
 
 /** The patterns a Laravel `where`, `whereNumber`, `whereIn` or similar call states, or undefined for any other call. */
@@ -145,11 +201,18 @@ export function whereRequirements(call: Fields, constants: Constants): Map<strin
   const member = memberOf(call)?.toLowerCase()
   const [names, value] = list(call, 'arguments')
   if (member === 'where' && names?.kind === 'array') return patternMap(names, constants)
-  const values = member === 'wherein' && value?.kind === 'array'
-    ? list(value, 'items').map(item => literalText(field(item, 'value'), constants)) : [undefined]
-  const pattern = member === 'where' ? literalText(value, constants) ?? unreadablePattern
-    : member === 'wherein' ? (values.includes(undefined) ? unreadablePattern : values.join('|'))
-      : whereHelpers.get(member ?? '')
+  const values =
+    member === 'wherein' && value?.kind === 'array'
+      ? list(value, 'items').map(item => literalText(field(item, 'value'), constants))
+      : [undefined]
+  const pattern =
+    member === 'where'
+      ? (literalText(value, constants) ?? unreadablePattern)
+      : member === 'wherein'
+        ? values.includes(undefined)
+          ? unreadablePattern
+          : values.join('|')
+        : whereHelpers.get(member ?? '')
   if (pattern === undefined) return undefined
   const written = names?.kind === 'array' ? list(names, 'items').map(item => field(item, 'value')) : [names]
   return patterns(written.map(name => [literalText(name, constants), pattern]))
@@ -157,9 +220,10 @@ export function whereRequirements(call: Fields, constants: Constants): Map<strin
 
 /** The literal method names an argument lists, such as `['get', 'head']` or `'GET, POST'`. */
 function methodList(node: Fields | undefined, constants: Constants): string[] | undefined {
-  const written = node?.kind === 'array'
-    ? list(node, 'items').map(item => literalText(field(item, 'value'), constants))
-    : [literalText(node, constants)]
+  const written =
+    node?.kind === 'array'
+      ? list(node, 'items').map(item => literalText(field(item, 'value'), constants))
+      : [literalText(node, constants)]
   if (written.some(name => name === undefined)) return undefined
   const methods = written.flatMap(name => name!.split(',').map(part => part.trim().toUpperCase()))
   return methods.every(name => /^[A-Z][A-Z-]*$/.test(name)) ? methods : undefined
@@ -175,13 +239,19 @@ interface Chain {
 }
 
 /** A chain call that states a prefix, a host, a controller or patterns for the routes the chain registers. */
-function chainModifier(call: Fields, chain: Pick<Chain, 'requirements' | 'controller'>, prefixes: RouteText[], scope: FileScope): void {
+function chainModifier(
+  call: Fields,
+  chain: Pick<Chain, 'requirements' | 'controller'>,
+  prefixes: RouteText[],
+  scope: FileScope,
+): void {
   const member = memberOf(call)?.toLowerCase()
   const [argument] = list(call, 'arguments')
   if (member === 'prefix') prefixes.unshift(routeText(argument, scope.constants))
   // A route that answers only on one host cannot be told apart from the rest by its path.
   if (member === 'domain') prefixes.unshift(unresolvedRoute)
-  if (member === 'controller') chain.controller = argument?.kind === 'staticlookup' ? typeName(field(argument, 'what'), scope) : undefined
+  if (member === 'controller')
+    chain.controller = argument?.kind === 'staticlookup' ? typeName(field(argument, 'what'), scope) : undefined
   for (const [name, pattern] of whereRequirements(call, scope.constants) ?? []) chain.requirements.set(name, pattern)
 }
 
@@ -200,7 +270,8 @@ function routerChain(call: Fields, scope: FileScope): Chain | undefined {
   }
   const receiver = proved(current, scope)
   if (receiver === undefined || receiver.role === 'client') return undefined
-  if (receiver.role === 'laravel') return { ...chain, prefix: joinRoutes(scope.prefix, ...prefixes), router: 'laravel', routing: 'laravel' }
+  if (receiver.role === 'laravel')
+    return { ...chain, prefix: joinRoutes(scope.prefix, ...prefixes), router: 'laravel', routing: 'laravel' }
   const routing = receiver.projectBase ? 'slim' : undefined
   return { ...chain, prefix: joinRoutes(receiver.prefix, ...prefixes), router: 'slim', routing }
 }
@@ -208,18 +279,33 @@ function routerChain(call: Fields, scope: FileScope): Chain | undefined {
 /** The patterns Laravel's `Route::pattern('id', ...)` or `Route::patterns([...])` sets for every route. */
 export function globalPatterns(call: Fields, scope: FileScope): Map<string, string> | undefined {
   const member = memberOf(call)?.toLowerCase()
-  if ((member !== 'pattern' && member !== 'patterns') || proved(receiverOf(call), scope)?.role !== 'laravel') return undefined
+  if ((member !== 'pattern' && member !== 'patterns') || proved(receiverOf(call), scope)?.role !== 'laravel')
+    return undefined
   const [names, value] = list(call, 'arguments')
-  return member === 'patterns' ? patternMap(names, scope.constants) : patterns([[literalText(names, scope.constants), literalText(value, scope.constants)]])
+  return member === 'patterns'
+    ? patternMap(names, scope.constants)
+    : patterns([[literalText(names, scope.constants), literalText(value, scope.constants)]])
 }
 
 /** Members that register routes this scanner does not report: views, redirects and resource controllers. */
 const unreadRoutes = new Set([
-  'view', 'redirect', 'permanentredirect', 'resource', 'resources', 'apiresource', 'apiresources', 'singleton', 'apisingleton',
+  'view',
+  'redirect',
+  'permanentredirect',
+  'resource',
+  'resources',
+  'apiresource',
+  'apiresources',
+  'singleton',
+  'apisingleton',
 ])
 
 /** The methods a builder member registers, undefined when not readable, and the position of its route argument. */
-function builderRoute(member: string | undefined, args: Fields[], constants: Constants): { methods: string[] | undefined; at: number } | undefined {
+function builderRoute(
+  member: string | undefined,
+  args: Fields[],
+  constants: Constants,
+): { methods: string[] | undefined; at: number } | undefined {
   if (member === 'match' || member === 'map') return { methods: methodList(args[0], constants), at: 1 }
   if (unreadRoutes.has(member ?? '')) return { methods: undefined, at: 0 }
   const method = member === undefined ? undefined : routeMethods.get(member)
@@ -237,8 +323,10 @@ export function builderEndpoints(call: Fields, scope: FileScope): PendingEndpoin
   const chain = route === undefined ? undefined : routerChain(call, scope)
   if (route === undefined || chain === undefined) return []
   const at = { ...registration(scope), ...chain }
-  const handler = chain.router === 'laravel' ? laravelHandler(args[route.at + 1], { ...scope, controller: chain.controller })
-    : handlerOf(args[route.at + 1], scope)
+  const handler =
+    chain.router === 'laravel'
+      ? laravelHandler(args[route.at + 1], { ...scope, controller: chain.controller })
+      : handlerOf(args[route.at + 1], scope)
   return endpointsFor(route.methods, routeText(args[route.at], scope.constants), handler, at)
 }
 
@@ -279,10 +367,12 @@ export function groupCall(call: Fields, scope: FileScope): Group | undefined {
   const options = args.length > 1 ? args[0] : undefined
   // Laravel's group options may also state patterns, and a host that makes every route inside a blocker.
   const where = entryValue(options, 'where', scope.constants)
-  const requirements = where === undefined ? chain.requirements : new Map([...chain.requirements, ...patternMap(where, scope.constants)])
+  const requirements =
+    where === undefined ? chain.requirements : new Map([...chain.requirements, ...patternMap(where, scope.constants)])
   const host = entryValue(options, 'domain', scope.constants) === undefined ? noRoute : unresolvedRoute
   const prefix = joinRoutes(chain.prefix, groupPrefix(options, scope.constants), host)
-  const member: Receiver = chain.router === 'laravel' ? { role: 'laravel' } : { role: 'slim', prefix, projectBase: chain.routing === 'slim' }
+  const member: Receiver =
+    chain.router === 'laravel' ? { role: 'laravel' } : { role: 'slim', prefix, projectBase: chain.routing === 'slim' }
   return { ...chain, prefix, requirements, routes, member, loaded: routes === undefined ? last : undefined }
 }
 
@@ -302,7 +392,8 @@ function attributeRoute(attribute: Fields, constants: Constants): AttributeRoute
   const requirements = named('requirements')
   return {
     // A named argument wraps its value; a positional argument is the value.
-    route: path === undefined ? noRoute : routeText(path.kind === 'namedargument' ? field(path, 'value') : path, constants),
+    route:
+      path === undefined ? noRoute : routeText(path.kind === 'namedargument' ? field(path, 'value') : path, constants),
     methods: methods === undefined ? ['*'] : methodList(field(methods, 'value'), constants),
     requirements: requirements === undefined ? new Map() : patternMap(field(requirements, 'value'), constants),
   }
@@ -310,10 +401,15 @@ function attributeRoute(attribute: Fields, constants: Constants): AttributeRoute
 
 /** Only proved routing attributes register Symfony-style endpoints. Drupal's Route extends Symfony's. */
 export function routeAttributes(node: Fields, scope: NameScope): Fields[] {
-  return list(node, 'attrGroups').flatMap(group => list(group, 'attrs')
-    .filter(attribute => ['Symfony\\Component\\Routing\\Attribute\\Route', 'Symfony\\Component\\Routing\\Annotation\\Route',
-      'Drupal\\Core\\Routing\\Attribute\\Route']
-      .includes(typeName(String(attribute.name), scope) ?? '')))
+  return list(node, 'attrGroups').flatMap(group =>
+    list(group, 'attrs').filter(attribute =>
+      [
+        'Symfony\\Component\\Routing\\Attribute\\Route',
+        'Symfony\\Component\\Routing\\Annotation\\Route',
+        'Drupal\\Core\\Routing\\Attribute\\Route',
+      ].includes(typeName(String(attribute.name), scope) ?? ''),
+    ),
+  )
 }
 
 /**
@@ -323,7 +419,10 @@ export function routeAttributes(node: Fields, scope: NameScope): Fields[] {
  */
 export function attributeScope(node: Fields, scope: FileScope): Pick<FileScope, 'prefix' | 'requirements'> {
   const routes = routeAttributes(node, scope).map(attribute => attributeRoute(attribute, scope.constants))
-  return { prefix: joinRoutes(...routes.map(route => route.route)), requirements: new Map(routes.flatMap(route => [...route.requirements])) }
+  return {
+    prefix: joinRoutes(...routes.map(route => route.route)),
+    requirements: new Map(routes.flatMap(route => [...route.requirements])),
+  }
 }
 
 /** A Slim group whose routes come from a callable the scanner does not follow blocks its prefix. */
@@ -336,8 +435,12 @@ function routedMethod(attributes: Fields[], method: Fields, scope: FileScope): P
   const handler = { operation: operationId(scope.file, method) }
   return attributes.flatMap(attribute => {
     const { route, methods, requirements } = attributeRoute(attribute, scope.constants)
-    const at = { ...scope, requirements: new Map([...scope.requirements, ...requirements]), registrar: handler.operation,
-      routing: 'symfony' as const }
+    const at = {
+      ...scope,
+      requirements: new Map([...scope.requirements, ...requirements]),
+      registrar: handler.operation,
+      routing: 'symfony' as const,
+    }
     return endpointsFor(methods, route, handler, at)
   })
 }
@@ -353,7 +456,9 @@ export function attributeEndpoints(method: Fields, scope: FileScope): PendingEnd
  */
 export function invokableEndpoints(type: Fields, scope: FileScope): PendingEndpoint[] {
   const methods = list(type, 'body').filter(member => member.kind === 'method')
-  const invoke = methods.find(method => nameOf(method.name)?.toLowerCase() === '__invoke' && field(method, 'body') !== undefined)
+  const invoke = methods.find(
+    method => nameOf(method.name)?.toLowerCase() === '__invoke' && field(method, 'body') !== undefined,
+  )
   if (invoke === undefined || methods.some(method => routeAttributes(method, scope).length > 0)) return []
   return routedMethod(routeAttributes(type, scope), invoke, scope)
 }
@@ -366,11 +471,16 @@ export function restRouteEndpoints(call: Fields, scope: FileScope): PendingEndpo
   if (calledFunction(call) !== 'register_rest_route') return []
   const [namespace, route, args] = list(call, 'arguments')
   const path = joinRoutes(routeText(namespace, scope.constants), routeText(route, scope.constants))
-  const configurations = entryValue(args, 'callback', scope.constants) !== undefined ? [args]
-    : list(args, 'items').filter(item => {
-      const key = field(item, 'key')
-      return key === undefined || (['number', 'string'].includes(key.kind) && /^\d+$/.test(String(key.value)))
-    }).map(item => field(item, 'value')).filter(value => value?.kind === 'array')
+  const configurations =
+    entryValue(args, 'callback', scope.constants) !== undefined
+      ? [args]
+      : list(args, 'items')
+          .filter(item => {
+            const key = field(item, 'key')
+            return key === undefined || (['number', 'string'].includes(key.kind) && /^\d+$/.test(String(key.value)))
+          })
+          .map(item => field(item, 'value'))
+          .filter(value => value?.kind === 'array')
   // Arguments that state no readable configuration still register the route.
   if (configurations.length === 0) return endpointsFor(undefined, path, undefined, registration(scope))
   return configurations.flatMap(configuration => {

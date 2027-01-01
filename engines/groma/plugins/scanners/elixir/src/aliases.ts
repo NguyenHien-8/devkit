@@ -28,7 +28,7 @@ const lastSegment = (name: string) => name.slice(name.lastIndexOf('.') + 1)
 function expand(text: string, aliases: Aliases): string {
   const [first, ...rest] = text.split('.')
   if (first === 'Elixir') return rest.join('.')
-  const full = aliases.names.get(first!)
+  const full = aliases.names.get(first)
   return full === undefined ? text : [full, ...rest].join('.')
 }
 
@@ -50,7 +50,8 @@ function concatenated(node: Node): string | undefined {
 export function moduleName(node: Node | undefined | null, aliases: Aliases): string | undefined {
   if (!node) return undefined
   if (node.type === 'alias') return expand(node.text, aliases)
-  if (node.type === 'identifier') return node.text === '__MODULE__' && aliases.module !== '' ? aliases.module : undefined
+  if (node.type === 'identifier')
+    return node.text === '__MODULE__' && aliases.module !== '' ? aliases.module : undefined
   if (node.type === 'call') return concatenated(node)
   if (node.type !== 'dot') return undefined
   const base = moduleName(node.childForFieldName('left'), aliases)
@@ -64,7 +65,7 @@ function groupedTargets(node: Node, aliases: Aliases): string[] | undefined {
   if (node.type !== 'dot' || group?.type !== 'tuple') return undefined
   const base = moduleName(node.childForFieldName('left'), aliases)
   if (base === undefined) return undefined
-  return group.namedChildren.flatMap(member => member.type === 'alias' ? [`${base}.${member.text}`] : [])
+  return group.namedChildren.flatMap(member => (member.type === 'alias' ? [`${base}.${member.text}`] : []))
 }
 
 function withNames(aliases: Aliases, entries: [string, string][]): Aliases {
@@ -96,6 +97,6 @@ export function aliasesAfter(aliases: Aliases, statement: Node): Aliases {
   if (name !== 'defmodule' || aliases.module === '') return aliases
   const nested = positional(statement)[0]
   if (nested?.type !== 'alias' || nested.text.startsWith('Elixir.')) return aliases
-  const first = nested.text.split('.')[0]!
+  const first = nested.text.split('.')[0]
   return withNames(aliases, [[first, `${aliases.module}.${first}`]])
 }

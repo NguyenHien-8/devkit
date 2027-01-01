@@ -21,12 +21,14 @@ export const iconPickerCss = `
 export function iconChoices(): Choice[] {
   return [
     { value: '', label: 'No icon', className: '', paint: () => {} },
-    ...Object.entries(ICON_KINDS).flatMap(([kind, names]) => names.map(name => ({
-      value: name,
-      label: name,
-      heading: kind,
-      className: 'icon-choice',
-      paint: (choice: HTMLElement) => choice.append(glyphElement(name, 18)),
-    }))),
+    ...Object.entries(ICON_KINDS).flatMap(([kind, names]) =>
+      names.map(name => ({
+        value: name,
+        label: name,
+        heading: kind,
+        className: 'icon-choice',
+        paint: (choice: HTMLElement) => choice.append(glyphElement(name, 18)),
+      })),
+    ),
   ]
 }

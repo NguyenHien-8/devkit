@@ -1,22 +1,19 @@
-import path from 'node:path'
 import { stat } from 'node:fs/promises'
+import path from 'node:path'
 import engine from '../../../../../package.json'
-import { officialScannerCatalog } from './official-catalog.ts'
-import { publishedScannerSource } from './published.ts'
-import { isNpmPackageName } from './package-name.ts'
-import {
-  readGromaConfig,
-  updateGromaConfig,
-} from '../../../../infrastructure/config.ts'
 import type { ConfiguredScanner } from '../../../../infrastructure/config.ts'
+import { readGromaConfig, updateGromaConfig } from '../../../../infrastructure/config.ts'
+import { officialScannerCatalog } from './official-catalog.ts'
 import {
   defaultScannerCacheRoot,
   installScannerPackage,
   parseScannerSource,
+  type ResolvedScannerPackage,
   resolveScannerPackage,
   type ScannerSource,
-  type ResolvedScannerPackage,
 } from './package.ts'
+import { isNpmPackageName } from './package-name.ts'
+import { publishedScannerSource } from './published.ts'
 
 export type ScannerReadiness = 'found' | 'missing'
 
@@ -70,9 +67,7 @@ async function moduleLocation(
     return { ...configured, status: 'missing' }
   }
   if (resolved.id !== configured.id) {
-    throw new Error(
-      `configured scanner ${configured.id} resolves to manifest id ${resolved.id}`,
-    )
+    throw new Error(`configured scanner ${configured.id} resolves to manifest id ${resolved.id}`)
   }
   return {
     ...configured,
@@ -90,9 +85,11 @@ export async function configuredScannerModules(
 ): Promise<ScannerModuleLocation[]> {
   const config = await readGromaConfig(repositoryRoot)
   const configured = config.scanners
-  return Promise.all(configured.map(scanner => {
-    return moduleLocation(repositoryRoot, scanner, options)
-  }))
+  return Promise.all(
+    configured.map(scanner => {
+      return moduleLocation(repositoryRoot, scanner, options)
+    }),
+  )
 }
 
 export async function scannerInventory(
@@ -111,9 +108,12 @@ async function installationSource(root: string, name: string, options: ScannerIn
   if (!isNpmPackageName(name)) return parseScannerSource(root, name)
   const official = officialScannerCatalog.find(item => item.package === name)
   if (official) {
-    const directory = options.scannerDirectory || process.env.DEVKIT_SCANNER_DIR || (Bun.embeddedFiles.length > 0
-      ? path.join(path.dirname(process.execPath), 'devkit-scanners')
-      : path.resolve(import.meta.dir, '../../../../../plugins/dist'))
+    const directory =
+      options.scannerDirectory ||
+      process.env.DEVKIT_SCANNER_DIR ||
+      (Bun.embeddedFiles.length > 0
+        ? path.join(path.dirname(process.execPath), 'devkit-scanners')
+        : path.resolve(import.meta.dir, '../../../../../plugins/dist'))
     if (!path.isAbsolute(directory)) throw new Error('DEVKIT_SCANNER_DIR must be an absolute path')
     const location = path.join(directory, official.id)
     const present = await stat(location).catch(error => {
@@ -141,14 +141,24 @@ export async function addScanner(
     const pkg = installed.package
     const official = officialScannerCatalog.find(item => item.package === name)
     const required = pkg.discovery?.compatibility?.groma
-    if (pkg.name !== name || pkg.id !== official?.id || (required && !Bun.semver.satisfies(engine.scannerHost, required))) {
-      throw new Error(`Invalid or incompatible DevKit scanner at ${source.packageRoot}. Rebuild the package for this host.`)
+    if (
+      pkg.name !== name ||
+      pkg.id !== official?.id ||
+      (required && !Bun.semver.satisfies(engine.scannerHost, required))
+    ) {
+      throw new Error(
+        `Invalid or incompatible DevKit scanner at ${source.packageRoot}. Rebuild the package for this host.`,
+      )
     }
   }
   const resolved = installed.package
   // The package's include globs and default exclusions become this project's lists, which people then edit.
-  const scanner = { id: resolved.id, source: installed.source, include: resolved.include,
-    ...(resolved.exclude?.length ? { exclude: resolved.exclude } : {}) }
+  const scanner = {
+    id: resolved.id,
+    source: installed.source,
+    include: resolved.include,
+    ...(resolved.exclude?.length ? { exclude: resolved.exclude } : {}),
+  }
   await updateGromaConfig(repositoryRoot, current => {
     if (current.scanners.some(item => item.source === installed.source)) {
       throw new Error(`scanner source is already configured: ${installed.source}`)
@@ -161,10 +171,7 @@ export async function addScanner(
   return { id: scanner.id, source: scanner.source, status: 'found' }
 }
 
-export async function removeScanner(
-  repositoryRoot: string,
-  id: string,
-): Promise<string> {
+export async function removeScanner(repositoryRoot: string, id: string): Promise<string> {
   await updateGromaConfig(repositoryRoot, config => {
     if (!config.scanners.some(scanner => scanner.id === id)) {
       throw new Error(`scanner is not configured: ${id}`)
@@ -189,11 +196,16 @@ async function scannerReplacement(
 ): Promise<string> {
   const current = parseScannerSource(repositoryRoot, selected.source)
   const requested = input?.trim() ?? (current.kind === 'npm' ? current.name : undefined)
-  if (requested === undefined) throw new Error('Git updates require a tag or commit; local plugins run from their configured path')
-  const replacement = parseScannerSource(repositoryRoot, isNpmPackageName(requested)
-    ? await publishedScannerSource(requested, options.registry, options.signal) : requested)
+  if (requested === undefined)
+    throw new Error('Git updates require a tag or commit; local plugins run from their configured path')
+  const replacement = parseScannerSource(
+    repositoryRoot,
+    isNpmPackageName(requested) ? await publishedScannerSource(requested, options.registry, options.signal) : requested,
+  )
   if (!samePackage(current, replacement)) {
-    throw new Error('scanner update must keep the same npm package or Git repository; local plugins run from their configured path')
+    throw new Error(
+      'scanner update must keep the same npm package or Git repository; local plugins run from their configured path',
+    )
   }
   const installed = await installScannerPackage(replacement, cacheRoot(options), options.registry, options.signal)
   if (installed.package.id !== selected.id) {
@@ -218,7 +230,7 @@ export async function updateScanner(
       throw new Error(`scanner selection changed while updating: ${id}`)
     }
     if (scanner.source === source) return undefined
-    return { ...current, scanners: current.scanners.map(item => item.id === id ? { ...item, source } : item) }
+    return { ...current, scanners: current.scanners.map(item => (item.id === id ? { ...item, source } : item)) }
   })
   return { id, source, status: 'found' }
 }
@@ -253,7 +265,11 @@ export async function updateNpmScanners(root: string, options: ScannerInstallOpt
 }
 
 /** Restore one configured scanner; use the exact revision recorded in Git. */
-export async function restoreScanner(repositoryRoot: string, id: string, options: ScannerInstallOptions = {}): Promise<void> {
+export async function restoreScanner(
+  repositoryRoot: string,
+  id: string,
+  options: ScannerInstallOptions = {},
+): Promise<void> {
   const configured = (await readGromaConfig(repositoryRoot)).scanners.find(scanner => scanner.id === id)
   if (!configured) throw new Error(`scanner is not configured: ${id}`)
   const source = parseScannerSource(repositoryRoot, configured.source)

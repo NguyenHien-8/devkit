@@ -1,9 +1,18 @@
 import type { HttpEndpointSegment } from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
 import { pathText } from '../../../http-url.ts'
-import { moduleName, type Aliases } from '../aliases.ts'
-import { aliasesAt, moduleUses, type ModuleScope } from '../modules.ts'
-import { atomLiteral, body, booleanLiteral, callName, listItems, options, positional, stringLiteral } from '../syntax.ts'
+import { type Aliases, moduleName } from '../aliases.ts'
+import { aliasesAt, type ModuleScope, moduleUses } from '../modules.ts'
+import {
+  atomLiteral,
+  body,
+  booleanLiteral,
+  callName,
+  listItems,
+  options,
+  positional,
+  stringLiteral,
+} from '../syntax.ts'
 import { entityOption, section } from './dsl.ts'
 
 /*
@@ -39,12 +48,15 @@ interface RouteContext {
 
 /** AshJsonApi compares segments as text; only a segment starting with `:` is a parameter. */
 function pathSegments(text: string | undefined): HttpEndpointSegment[] | undefined {
-  const segments = text?.split('/').filter(part => part !== '').map((part): HttpEndpointSegment | undefined => {
-    const value = part.startsWith(':') ? part.slice(1) : part
-    if (!pathText.test(value)) return undefined
-    return part.startsWith(':') ? { kind: 'parameter', name: value } : { kind: 'literal', value }
-  })
-  return segments?.every(found => found !== undefined) ? segments as HttpEndpointSegment[] : undefined
+  const segments = text
+    ?.split('/')
+    .filter(part => part !== '')
+    .map((part): HttpEndpointSegment | undefined => {
+      const value = part.startsWith(':') ? part.slice(1) : part
+      if (!pathText.test(value)) return undefined
+      return part.startsWith(':') ? { kind: 'parameter', name: value } : { kind: 'literal', value }
+    })
+  return segments?.every(found => found !== undefined) ? (segments as HttpEndpointSegment[]) : undefined
 }
 
 interface RouteKind {
@@ -77,7 +89,9 @@ const routeKinds = new Map<string, RouteKind>([
 function entityArguments(entity: Node, context: RouteContext): { resource?: string; rest: Node[] } {
   const [first, ...rest] = positional(entity)
   const named = moduleName(first, context.aliases)
-  return named === undefined ? { resource: context.resource, rest: first ? [first, ...rest] : [] } : { resource: named, rest }
+  return named === undefined
+    ? { resource: context.resource, rest: first ? [first, ...rest] : [] }
+    : { resource: named, rest }
 }
 
 /** `get :read`, `related :comments, :read` and the other entities whose kind fixes the method. */
@@ -88,7 +102,14 @@ function kindRoute(entity: Node, kind: RouteKind, context: RouteContext): JsonAp
   if (!resource || names.length !== expected || names.some(name => name === undefined)) return undefined
   const stated = entityOption(entity, 'route')
   const own = pathSegments(stated ? stringLiteral(stated) : kind.path(names[0]!))
-  return own && { method: kind.method, path: [...context.base, ...own], resource, ...(kind.action ? { action: names.at(-1)! } : {}) }
+  return (
+    own && {
+      method: kind.method,
+      path: [...context.base, ...own],
+      resource,
+      ...(kind.action ? { action: names.at(-1)! } : {}),
+    }
+  )
 }
 
 /** `route :post, "/count", :count`: a route to a generic action. */
@@ -124,7 +145,7 @@ function entityRoutes(entity: Node, context: RouteContext): JsonApiRoute[] | und
 /** Every route of a routes block; undefined when one entry is not a readable route entity. */
 function routeEntities(statements: readonly Node[], context: RouteContext): JsonApiRoute[] | undefined {
   const routes = statements.map(entity => entityRoutes(entity, context))
-  return routes.every(found => found !== undefined) ? routes.flat() as JsonApiRoute[] : undefined
+  return routes.every(found => found !== undefined) ? (routes.flat() as JsonApiRoute[]) : undefined
 }
 
 /**
@@ -142,15 +163,16 @@ export function jsonApiRoutes(scope: ModuleScope, resource?: string): JsonApiRou
 
 /** Whether a domain states `serve_schema? true`, which makes its router answer `/schema` and `/schema.json`. */
 export function servesSchema(scope: ModuleScope): boolean {
-  return section(scope.statements, 'json_api').some(statement =>
-    callName(statement) === 'serve_schema?' && booleanLiteral(positional(statement)[0]) === true)
+  return section(scope.statements, 'json_api').some(
+    statement => callName(statement) === 'serve_schema?' && booleanLiteral(positional(statement)[0]) === true,
+  )
 }
 
 /** `domains: [A, B]` or `domain: A`, as literal modules. */
 function servedDomains(config: Map<string, Node>, aliases: Aliases): string[] | undefined {
   const written = config.get('domains') ?? config.get('domain')
   const names = (listItems(written) ?? (written ? [written] : [])).map(item => moduleName(item, aliases))
-  return names.every(name => name !== undefined) ? names as string[] : undefined
+  return names.every(name => name !== undefined) ? (names as string[]) : undefined
 }
 
 /** `open_api: "/open_api"`: a path, a list of paths, or `true` for the default path. */
@@ -158,7 +180,7 @@ function documentPaths(written: Node | undefined, standard: string): HttpEndpoin
   if (!written || booleanLiteral(written) === false) return []
   if (booleanLiteral(written) === true) return [[{ kind: 'literal', value: standard }]]
   const paths = (listItems(written) ?? [written]).map(item => pathSegments(stringLiteral(item)))
-  return paths.every(found => found !== undefined) ? paths as HttpEndpointSegment[][] : undefined
+  return paths.every(found => found !== undefined) ? (paths as HttpEndpointSegment[][]) : undefined
 }
 
 /** The router a module declares with `use AshJsonApi.Router, ...`; undefined for any other module. */

@@ -1,7 +1,5 @@
-import { newPart, partWithContents, plannedPart, type Ends } from '../../edit.ts'
-import { canConnect } from '../../names.ts'
 import type { Point } from '../../../model/types.ts'
-import { fromPane, type Camera } from '../../../visualization/web/iso/camera/camera.ts'
+import { type Camera, fromPane } from '../../../visualization/web/iso/camera/camera.ts'
 import type { MapTool, ToolDrag } from '../../../visualization/web/iso/camera/pointer.ts'
 import { buildingsSvg } from '../../../visualization/web/iso/painting/buildings.ts'
 import { islandsSvg, slabsSvg } from '../../../visualization/web/iso/painting/ground.ts'
@@ -10,7 +8,9 @@ import { node, patch, round, type SvgNode } from '../../../visualization/web/iso
 import { cellAt, project } from '../../../visualization/web/iso/projection/project.ts'
 import type { LayerPose } from '../../../visualization/web/iso/view-motion/orbit.ts'
 import { presentScene } from '../../../visualization/web/iso/view-motion/presentation.ts'
-import { takeInHand, type Hand, type Landing } from './hand.ts'
+import { type Ends, newPart, partWithContents, plannedPart } from '../../edit.ts'
+import { canConnect } from '../../names.ts'
+import { type Hand, type Landing, takeInHand } from './hand.ts'
 import { isUsable } from './pieces.ts'
 import type { DrawingSession } from './session.ts'
 import { partOf, type Tool } from './tools.ts'
@@ -35,7 +35,11 @@ export interface GestureActions {
 type Held = { hand: Hand } | { source: string; target?: string }
 
 /** Turns what the pointer does over the map into parts put down, parts moved and parts connected. */
-export function createGestures(session: DrawingSession, { map, camera, motion }: Canvas, { onTool, onPutDown, onConnect }: GestureActions) {
+export function createGestures(
+  session: DrawingSession,
+  { map, camera, motion }: Canvas,
+  { onTool, onPutDown, onConnect }: GestureActions,
+) {
   let tool: Tool = 'select'
   let held: Held | undefined
   /** Where the pointer is in the map pane, while it is there. */
@@ -64,7 +68,13 @@ export function createGestures(session: DrawingSession, { map, camera, motion }:
   function lineSvg({ source, target }: { source: string; target?: string }, at: Point): SvgNode[] {
     const from = middleOf(source)
     const to = target === undefined ? onMap(at) : middleOf(target)
-    return [node('path', { d: `M${round(from.x)} ${round(from.y)}L${round(to.x)} ${round(to.y)}` }, target === undefined ? 'line-in-hand' : 'line-in-hand lands')]
+    return [
+      node(
+        'path',
+        { d: `M${round(from.x)} ${round(from.y)}L${round(to.x)} ${round(to.y)}` },
+        target === undefined ? 'line-in-hand' : 'line-in-hand lands',
+      ),
+    ]
   }
 
   /** What the pointer holds as the map draws it, and what lights up because it would take it. */
@@ -91,7 +101,8 @@ export function createGestures(session: DrawingSession, { map, camera, motion }:
     letGo()
     tool = next
     const part = partOf(next)
-    if (part !== undefined) held = { hand: takeInHand(newPart(session.nextId(), part, null), session.now, session.nextId) }
+    if (part !== undefined)
+      held = { hand: takeInHand(newPart(session.nextId(), part, null), session.now, session.nextId) }
     document.body.toggleAttribute('data-aiming', tool !== 'select')
     paint()
     onTool(tool)
@@ -117,7 +128,9 @@ export function createGestures(session: DrawingSession, { map, camera, motion }:
       }
       paint()
     },
-    drop: () => { if (held !== undefined) drop() },
+    drop: () => {
+      if (held !== undefined) drop()
+    },
     cancel: letGo,
   }
 
@@ -150,12 +163,18 @@ export function createGestures(session: DrawingSession, { map, camera, motion }:
 
   return {
     mapTool,
-    get tool(): Tool { return tool },
+    get tool(): Tool {
+      return tool
+    },
     /** True while there is something to let go of: a chosen tool, or a part on its way. */
-    get isBusy(): boolean { return tool !== 'select' || held !== undefined },
+    get isBusy(): boolean {
+      return tool !== 'select' || held !== undefined
+    },
     choose,
     /** Paints again what the pointer holds, because the map moved below it. */
-    follow: () => { if (held !== undefined) paint() },
+    follow: () => {
+      if (held !== undefined) paint()
+    },
   }
 }
 

@@ -1,6 +1,6 @@
-import { inside } from '../../../../../../../shared/external-storage.ts'
 import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
+import { inside } from '../../../../../../../shared/external-storage.ts'
 
 import { withSourceRevision } from '../../../history/revisions.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
@@ -18,18 +18,17 @@ export async function readSource(
   file: string,
   options: { isolateGitEnv?: boolean; subPathPrefix?: string } = {},
 ): Promise<SourcePayload | undefined> {
-  const element = world.elements.find(candidate => (
-    candidate.kind === 'component'
-    && candidate.representationId === elementId
-  ))
+  const element = world.elements.find(
+    candidate => candidate.kind === 'component' && candidate.representationId === elementId,
+  )
   if (element === undefined) return undefined
-  const reference = element.code.find(candidate => candidate.file === file)
-    ?? world.elements.flatMap(candidate => candidate.code).find(candidate => candidate.file === file)
+  const reference =
+    element.code.find(candidate => candidate.file === file) ??
+    world.elements.flatMap(candidate => candidate.code).find(candidate => candidate.file === file)
   if (reference === undefined) return undefined
 
-  const relativeFile = options.subPathPrefix === undefined
-    ? reference.file
-    : `${options.subPathPrefix}/${reference.file}`
+  const relativeFile =
+    options.subPathPrefix === undefined ? reference.file : `${options.subPathPrefix}/${reference.file}`
   const load = async (root: string): Promise<SourcePayload> => {
     const filename = await realpath(path.join(root, relativeFile))
     if (!inside(await realpath(root), filename)) throw new Error('Source outside checkout')

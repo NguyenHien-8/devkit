@@ -2,12 +2,30 @@ import type { ScanHttpEndpoint } from '@groma/scanner'
 import { below, type Placed, type Placement } from './http-order.ts'
 import { blockedPath, endpointPath, readablePrefix } from './http-paths.ts'
 import {
-  atTopLevel, mounting, orderedFrameworks, routeMembers, routeMethod, routerRegistrations, unreadHonoMembers,
-  type Registrar, type Registration, type Registrations, type RouterCompiler, type RouterContext,
+  atTopLevel,
+  mounting,
+  orderedFrameworks,
+  type Registrar,
+  type Registration,
+  type Registrations,
+  type RouterCompiler,
+  type RouterContext,
+  routeMembers,
+  routeMethod,
+  routerRegistrations,
+  unreadHonoMembers,
 } from './http-routers.ts'
 import type { Call, Node } from './http-syntax.ts'
 import { methodText } from './http-url.ts'
-import { declarationOf, heldAt, importOrigin, literalText, objectEntries, runtimeGlobal, urlParts } from './http-values.ts'
+import {
+  declarationOf,
+  heldAt,
+  importOrigin,
+  literalText,
+  objectEntries,
+  runtimeGlobal,
+  urlParts,
+} from './http-values.ts'
 
 /*
  * The endpoints the registrations ./http-routers.ts finds serve, placed where their registrar is
@@ -47,8 +65,12 @@ interface Routing extends Reading {
 /** A mounted instance: the router itself, or the routes a Koa router exposes through `routes()`. */
 async function registrarArgument(reading: Reading, argument: Node): Promise<Node | undefined> {
   const { ts } = reading.context
-  const named = ts.isCallExpression(argument) && ts.isPropertyAccessExpression(argument.expression)
-    && argument.expression.name.text === 'routes' ? argument.expression.expression : argument
+  const named =
+    ts.isCallExpression(argument) &&
+    ts.isPropertyAccessExpression(argument.expression) &&
+    argument.expression.name.text === 'routes'
+      ? argument.expression.expression
+      : argument
   if (!ts.isIdentifier(named)) return undefined
   const declaration = await declarationOf(reading.context, named)
   return declaration !== undefined && reading.registrars.has(declaration) ? declaration : undefined
@@ -62,13 +84,13 @@ async function registrarArgument(reading: Reading, argument: Node): Promise<Node
 async function foreignRouter(reading: Reading, argument: Node): Promise<boolean> {
   const { context } = reading
   const { ts } = context
-  if (await registrarArgument(reading, argument) !== undefined) return false
+  if ((await registrarArgument(reading, argument)) !== undefined) return false
   if (ts.isCallExpression(argument) && ts.isPropertyAccessExpression(argument.expression)) {
     return argument.expression.name.text === 'routes'
   }
   const origin = await importOrigin(context, argument)
   if (origin?.module.startsWith('.') !== true) return false
-  return !await seenFunction(context, argument)
+  return !(await seenFunction(context, argument))
 }
 
 /** Whether the scan sees that the argument holds a function. */
@@ -91,7 +113,11 @@ async function middleware(context: RouterContext, argument: Node): Promise<boole
  * Whether a `use` call under a path only adds middleware. An Express or Koa `use` can also mount a router, so
  * only when the scan sees that every handler is a function.
  */
-async function onlyMiddleware(reading: Reading, registration: Registration, handlers: readonly Node[]): Promise<boolean> {
+async function onlyMiddleware(
+  reading: Reading,
+  registration: Registration,
+  handlers: readonly Node[],
+): Promise<boolean> {
   if (registration.member !== 'use') return false
   return (await Promise.all(handlers.map(handler => seenFunction(reading.context, handler)))).every(Boolean)
 }
@@ -109,8 +135,9 @@ async function readMount(reading: Reading, registration: Registration): Promise<
   const nothing = { children: [], prefix: '', blocks: false }
   if (first === undefined) return nothing
   const leading = await registrarArgument(reading, first)
-  const pathless = leading !== undefined || await foreignRouter(reading, first) || await middleware(reading.context, first)
-  if (!pathless && await onlyMiddleware(reading, registration, rest)) return nothing
+  const pathless =
+    leading !== undefined || (await foreignRouter(reading, first)) || (await middleware(reading.context, first))
+  if (!pathless && (await onlyMiddleware(reading, registration, rest))) return nothing
   const children = leading === undefined ? [] : [leading]
   for (const argument of rest) {
     const child = await registrarArgument(reading, argument)
@@ -118,8 +145,9 @@ async function readMount(reading: Reading, registration: Registration): Promise<
   }
   const prefix = pathless ? '' : await literalText(reading.context, first)
   // A handler next to a recognized registrar is middleware, wherever it comes from.
-  const foreign = children.length === 0
-    && (await Promise.all(registration.call.arguments.map(argument => foreignRouter(reading, argument)))).some(Boolean)
+  const foreign =
+    children.length === 0 &&
+    (await Promise.all(registration.call.arguments.map(argument => foreignRouter(reading, argument)))).some(Boolean)
   const hidden = children.some(child => reading.registrars.get(child)!.prefix === undefined)
   const unfollowed = prefix === undefined ? children.length > 0 : !pathless && children.length === 0
   return { children, blocks: foreign || hidden || unfollowed, ...(prefix === undefined ? {} : { prefix }) }
@@ -134,7 +162,7 @@ async function collectMounts(reading: Reading): Promise<Pick<Routing, 'mounts' |
     calls.set(registration, mount)
     for (const [position, child] of mount.children.entries()) {
       const entry = { registration, position, ...(mount.prefix === undefined ? {} : { prefix: mount.prefix }) }
-      mounts.set(child, [...mounts.get(child) ?? [], entry])
+      mounts.set(child, [...(mounts.get(child) ?? []), entry])
     }
   }
   return { mounts, calls }
@@ -142,7 +170,9 @@ async function collectMounts(reading: Reading): Promise<Pick<Routing, 'mounts' |
 
 /** Where an entry runs among its file's statements: a chained call at its member name. */
 function entryStart(ts: RouterCompiler, node: Node): number {
-  return ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) ? node.expression.name.getStart() : node.getStart()
+  return ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+    ? node.expression.name.getStart()
+    : node.getStart()
 }
 
 /**
@@ -158,14 +188,19 @@ function orderIndices(reading: Reading, calls: ReadonlyMap<Registration, MountCa
     return mount === undefined || mount.children.length > 0 || mount.blocks
   }
   const entries = [
-    ...reading.registrations.filter(places)
+    ...reading.registrations
+      .filter(places)
       .map(({ call, declaration }) => ({ node: call as Node, declaration, start: entryStart(ts, call), last: false })),
     ...reading.handOffs.map(({ reference, declaration, last }) => ({
-      node: reference, declaration, start: last ? Number.POSITIVE_INFINITY : reference.getStart(), last,
+      node: reference,
+      declaration,
+      start: last ? Number.POSITIVE_INFINITY : reference.getStart(),
+      last,
     })),
   ]
   const byRegistrar = new Map<Node, typeof entries>()
-  for (const entry of entries) byRegistrar.set(entry.declaration, [...byRegistrar.get(entry.declaration) ?? [], entry])
+  for (const entry of entries)
+    byRegistrar.set(entry.declaration, [...(byRegistrar.get(entry.declaration) ?? []), entry])
   const indices = new Map<Node, number>()
   for (const list of byRegistrar.values()) {
     const files = new Set(list.map(({ node }) => node.getSourceFile()))
@@ -191,8 +226,9 @@ function withPrefix(placement: Placement, registrar: Registrar): Placement {
 function underMount(routing: Routing, mount: Registration, entry: Node, child: Node): 'yes' | 'no' | 'unknown' {
   const { ts } = routing.context
   const parent = routing.registrars.get(mount.declaration)!
-  const copies = (parent.framework === 'hono' && mount.member === 'route')
-    || (parent.framework === 'koa' && parent.kind === 'router' && mount.member === 'use')
+  const copies =
+    (parent.framework === 'hono' && mount.member === 'route') ||
+    (parent.framework === 'koa' && parent.kind === 'router' && mount.member === 'use')
   if (!copies) return 'yes'
   if (mount.call.getSourceFile() !== entry.getSourceFile()) {
     return entry.getSourceFile() === child.getSourceFile() && atTopLevel(ts, entry) ? 'yes' : 'unknown'
@@ -204,13 +240,20 @@ function underMount(routing: Routing, mount: Registration, entry: Node, child: N
 /** Give same-named local applications distinct order identities while keeping unique names readable. */
 function applicationId(routing: Routing, declaration: Node, variable: string): string {
   const file = routing.context.file(declaration)
-  const namesakes = [...routing.registrars].filter(([node, registrar]) => registrar.kind === 'app'
-    && registrar.variable === variable && routing.context.file(node) === file)
+  const namesakes = [...routing.registrars].filter(
+    ([node, registrar]) =>
+      registrar.kind === 'app' && registrar.variable === variable && routing.context.file(node) === file,
+  )
   return `${file}#${variable}${namesakes.length > 1 ? `@${declaration.getStart()}` : ''}`
 }
 
 /** Every place an entry serves from; an unmounted router or one with an unknown path serves nothing. */
-function placements(routing: Routing, declaration: Node, entry: Node, seen: ReadonlySet<Node> = new Set()): Placement[] {
+function placements(
+  routing: Routing,
+  declaration: Node,
+  entry: Node,
+  seen: ReadonlySet<Node> = new Set(),
+): Placement[] {
   const registrar = routing.registrars.get(declaration)!
   if (seen.has(declaration) || registrar.prefix === undefined) return []
   const entries = routing.mounts.get(declaration) ?? []
@@ -224,10 +267,12 @@ function placements(routing: Routing, declaration: Node, entry: Node, seen: Read
   return entries.flatMap(({ registration, prefix, position }) => {
     const under = prefix === undefined ? 'no' : underMount(routing, registration, entry, declaration)
     if (under === 'no') return []
-    return placements(routing, registration.declaration, registration.call, new Set([...seen, declaration])).map(parent => {
-      const at = below(parent, prefix!, routing.indices.get(registration.call), position)
-      return { ...withPrefix(at, registrar), certain: parent.certain && under === 'yes' }
-    })
+    return placements(routing, registration.declaration, registration.call, new Set([...seen, declaration])).map(
+      parent => {
+        const at = below(parent, prefix!, routing.indices.get(registration.call), position)
+        return { ...withPrefix(at, registrar), certain: parent.certain && under === 'yes' }
+      },
+    )
   })
 }
 
@@ -235,7 +280,7 @@ async function methodList(context: RouterContext, node: Node | undefined): Promi
   if (node === undefined) return []
   const values = context.ts.isArrayLiteralExpression(node) ? [...node.elements] : [node]
   const methods = await Promise.all(values.map(async value => methodText(await literalText(context, value))))
-  return methods.every(method => method !== undefined) ? methods as string[] : []
+  return methods.every(method => method !== undefined) ? (methods as string[]) : []
 }
 
 /**
@@ -252,9 +297,15 @@ function blocked(routing: Routing, placement: Placement, prefix: string, method:
 
 /** Hono's trailing `*` also matches the path without it. A route that may not be there only blocks its path. */
 function served(
-  routing: Routing, placement: Placement, route: string, methods: readonly string[], operation: string, registration: Registration,
+  routing: Routing,
+  placement: Placement,
+  route: string,
+  methods: readonly string[],
+  operation: string,
+  registration: Registration,
 ): Placed[] {
-  if (!placement.certain) return methods.flatMap(method => blocked(routing, placement, route, method, registration.call))
+  if (!placement.certain)
+    return methods.flatMap(method => blocked(routing, placement, route, method, registration.call))
   const at = below(placement, route, routing.indices.get(registration.call))
   const path = endpointPath(at.prefix, routing.registrars.get(registration.declaration)!.framework === 'hono')
   return methods.map(method => ({ endpoint: { operation, method, path }, placement: at }))
@@ -270,7 +321,7 @@ async function option(context: RouterContext, options: Node, name: string): Prom
 async function routeOptions(routing: Routing, registration: Registration, placement: Placement): Promise<Placed[]> {
   const { context } = routing
   const { call } = registration
-  const argument = call.arguments[0]!
+  const argument = call.arguments[0]
   const options = await heldAt(context, argument)
   if (typeof options !== 'object' || !context.ts.isObjectLiteralExpression(options.node)) {
     return blocked(routing, placement, readablePrefix(await urlParts(context, argument)), '*', call)
@@ -303,16 +354,23 @@ async function registerCall(routing: Routing, registration: Registration, placem
   const prefix = options === undefined ? 'absent' : await heldAt(routing.context, options, 'prefix')
   const readable = typeof prefix === 'object' ? readablePrefix(await urlParts(routing.context, prefix.node)) : ''
   const at = below(placement, readable)
-  return [{ endpoint: { operation: routing.context.callerOperation(call), method: '*', path: blockedPath(at.prefix) }, placement: at }]
+  return [
+    {
+      endpoint: { operation: routing.context.callerOperation(call), method: '*', path: blockedPath(at.prefix) },
+      placement: at,
+    },
+  ]
 }
 
 /** The path argument: a Koa router also takes `get(name, path, handler)`, whose first argument names the route. */
 async function pathArgument(routing: Routing, registration: Registration): Promise<Node> {
   const [first, second] = registration.call.arguments
-  const named = registration.member !== 'redirect' && registration.call.arguments.length > 2
-    && routing.registrars.get(registration.declaration)!.framework === 'koa'
+  const named =
+    registration.member !== 'redirect' &&
+    registration.call.arguments.length > 2 &&
+    routing.registrars.get(registration.declaration)!.framework === 'koa'
   const name = named ? await literalText(routing.context, first) : undefined
-  return name !== undefined && !name.startsWith('/') ? second! : first!
+  return name !== undefined && !name.startsWith('/') ? second : first
 }
 
 /**
@@ -328,12 +386,19 @@ async function routeCall(routing: Routing, registration: Registration, placement
   const method = routeMethod(member, framework)
   if (method === undefined) return []
   const parts = await urlParts(routing.context, await pathArgument(routing, registration))
-  const route = parts.length === 1 && parts[0]!.kind === 'text' ? parts[0]!.text : undefined
+  const route = parts.length === 1 && parts[0].kind === 'text' ? parts[0].text : undefined
   if (route === undefined || (member === 'redirect' && !route.startsWith('/'))) {
     return blocked(routing, placement, route === undefined ? readablePrefix(parts) : '', method, call)
   }
   const handler = member === 'redirect' ? undefined : call.arguments[call.arguments.length - 1]
-  return served(routing, placement, route, [method], await routing.context.handlerOperation(handler, call), registration)
+  return served(
+    routing,
+    placement,
+    route,
+    [method],
+    await routing.context.handlerOperation(handler, call),
+    registration,
+  )
 }
 
 /** A mount the scan cannot follow may serve anything below its prefix, so it blocks that path in its place. */
@@ -341,14 +406,14 @@ async function mountCall(routing: Routing, registration: Registration, placement
   const { call } = registration
   const mount = routing.calls.get(registration)!
   if (!mount.blocks) return []
-  const parts = await urlParts(routing.context, call.arguments[0]!)
+  const parts = await urlParts(routing.context, call.arguments[0])
   return blocked(routing, placement, mount.prefix ?? readablePrefix(parts), '*', call)
 }
 
 async function registrationEndpoints(routing: Routing, registration: Registration): Promise<Placed[]> {
   const placed: Placed[] = []
   for (const placement of placements(routing, registration.declaration, registration.call)) {
-    placed.push(...await (mounting(registration) ? mountCall : routeCall)(routing, registration, placement))
+    placed.push(...(await (mounting(registration) ? mountCall : routeCall)(routing, registration, placement)))
   }
   return placed
 }
@@ -358,14 +423,17 @@ async function registrationEndpoints(routing: Routing, registration: Registratio
  * scan cannot read blocks its paths, and a registrar handed off to other code blocks from its own root.
  */
 export async function routerEndpoints(
-  context: RouterContext, sources: readonly Node[], calls: readonly Call[],
+  context: RouterContext,
+  sources: readonly Node[],
+  calls: readonly Call[],
 ): Promise<Placed[]> {
-  const reading: Reading = { ...await routerRegistrations(context, sources, calls), context }
+  const reading: Reading = { ...(await routerRegistrations(context, sources, calls)), context }
   const mounted = await collectMounts(reading)
   const routing: Routing = { ...reading, ...mounted, indices: orderIndices(reading, mounted.calls) }
-  const placed = routing.handOffs.flatMap(({ reference, declaration }) => placements(routing, declaration, reference)
-    .flatMap(placement => blocked(routing, placement, '', '*', reference)))
-  for (const registration of routing.registrations) placed.push(...await registrationEndpoints(routing, registration))
+  const placed = routing.handOffs.flatMap(({ reference, declaration }) =>
+    placements(routing, declaration, reference).flatMap(placement => blocked(routing, placement, '', '*', reference)),
+  )
+  for (const registration of routing.registrations) placed.push(...(await registrationEndpoints(routing, registration)))
   return placed
 }
 
@@ -375,7 +443,12 @@ async function bunServe(context: RouterContext, call: Call): Promise<boolean> {
   const callee = call.expression
   if (ts.isPropertyAccessExpression(callee)) {
     const receiver = callee.expression
-    return ts.isIdentifier(receiver) && receiver.text === 'Bun' && callee.name.text === 'serve' && await runtimeGlobal(context, receiver)
+    return (
+      ts.isIdentifier(receiver) &&
+      receiver.text === 'Bun' &&
+      callee.name.text === 'serve' &&
+      (await runtimeGlobal(context, receiver))
+    )
   }
   const origin = await importOrigin(context, callee)
   return origin?.module === 'bun' && origin.name === 'serve'
@@ -395,7 +468,9 @@ async function serveRoute(context: RouterContext, route: string, value: Node, ca
   const path = endpointPath(route)
   const byMethod = await objectEntries(context, value)
   if (byMethod === undefined) {
-    return await seenFunction(context, value) ? [{ operation: await context.handlerOperation(value, call), method: '*', path }] : []
+    return (await seenFunction(context, value))
+      ? [{ operation: await context.handlerOperation(value, call), method: '*', path }]
+      : []
   }
   const endpoints: ScanHttpEndpoint[] = []
   for (const [key, handler] of byMethod) {
@@ -410,10 +485,10 @@ export async function serveEndpoints(context: RouterContext, calls: readonly Cal
   const endpoints: ScanHttpEndpoint[] = []
   for (const call of calls) {
     const [options] = call.arguments
-    if (options === undefined || !await bunServe(context, call)) continue
+    if (options === undefined || !(await bunServe(context, call))) continue
     const routes = await heldAt(context, options, 'routes')
     const entries = typeof routes === 'object' ? await objectEntries(context, routes.node) : undefined
-    for (const [route, value] of entries ?? []) endpoints.push(...await serveRoute(context, route, value, call))
+    for (const [route, value] of entries ?? []) endpoints.push(...(await serveRoute(context, route, value, call)))
   }
   return endpoints
 }

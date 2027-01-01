@@ -2,12 +2,12 @@ import { expect, test } from 'bun:test'
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { HttpEndpointSegment, HttpRequestSegment, ScanObservation, ScannerPlugin } from '@groma/scanner'
+import type { HttpEndpointSegment, HttpRequestSegment, ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/javascript/build.ts'
 import manifest from '../../plugins/scanners/javascript/package.json'
+import javascript from '../../plugins/scanners/javascript/src/index.ts'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
-import javascript from '../../plugins/scanners/javascript/src/index.ts'
 
 /** The files Groma hands the JavaScript scanner with its package defaults. */
 const javascriptFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -26,19 +26,23 @@ async function scanFixture(): Promise<{ temporary: string; scan: ScanObservation
 
 /** `?`, `*` and `+` mark an optional parameter and a catch-all; `!` marks a constrained segment. */
 function endpointPath(segments: readonly HttpEndpointSegment[]): string {
-  return `/${segments.map(segment => {
-    if (segment.kind === 'literal') return segment.value
-    const constrained = segment.constrained ? '!' : ''
-    if (segment.kind === 'parameter') return `:${segment.name}${segment.optional ? '?' : ''}${constrained}`
-    return `:${segment.name}${segment.optional ? '*' : '+'}${constrained}`
-  }).join('/')}`
+  return `/${segments
+    .map(segment => {
+      if (segment.kind === 'literal') return segment.value
+      const constrained = segment.constrained ? '!' : ''
+      if (segment.kind === 'parameter') return `:${segment.name}${segment.optional ? '?' : ''}${constrained}`
+      return `:${segment.name}${segment.optional ? '*' : '+'}${constrained}`
+    })
+    .join('/')}`
 }
 
 /** `{}` is one computed segment and `?` text the source does not prove. */
 function requestPath(segments: readonly HttpRequestSegment[]): string {
-  return `/${segments.map(segment => {
-    return segment.kind === 'literal' ? segment.value : segment.kind === 'dynamic' ? '{}' : '?'
-  }).join('/')}`
+  return `/${segments
+    .map(segment => {
+      return segment.kind === 'literal' ? segment.value : segment.kind === 'dynamic' ? '{}' : '?'
+    })
+    .join('/')}`
 }
 
 function fileOf(scan: ScanObservation, operation: string): string {
@@ -56,12 +60,17 @@ function endpointTable(scan: ScanObservation): string[] {
     return {
       application: endpoint.order?.application ?? '',
       position: endpoint.order?.position ?? -1,
-      line: `${endpoint.order === undefined ? '' : `${endpoint.order.application}@${endpoint.order.position} `}`
-        + `${endpoint.method} ${endpointPath(endpoint.path)} ${operation.file}#${operation.name}`,
+      line:
+        `${endpoint.order === undefined ? '' : `${endpoint.order.application}@${endpoint.order.position} `}` +
+        `${endpoint.method} ${endpointPath(endpoint.path)} ${operation.file}#${operation.name}`,
     }
   })
-  rows.sort((left, right) => left.application.localeCompare(right.application) || left.position - right.position
-    || left.line.localeCompare(right.line))
+  rows.sort(
+    (left, right) =>
+      left.application.localeCompare(right.application) ||
+      left.position - right.position ||
+      left.line.localeCompare(right.line),
+  )
   return rows.map(row => row.line)
 }
 
@@ -143,72 +152,105 @@ test.concurrent('JavaScript routers report the endpoints their handlers serve, i
       'server/spa.js#app@0 * /:**! server/spa.js#(anonymous)',
       'server/spa.js#app@1 GET /:*+ server/spa.js#spa',
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('separate local applications with the same variable name keep separate route order', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-javascript-apps-'))
   try {
-    await writeFile(path.join(root, 'apps.js'), `import express from 'express'
+    await writeFile(
+      path.join(root, 'apps.js'),
+      `import express from 'express'
 function first() { const app = express(); app.get('/first', () => {}) }
 function second() { const app = express(); app.get('/second', () => {}) }
-`)
+`,
+    )
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const endpoints = (await javascript.scan(root, {}, await javascriptFiles(root)))!.httpEndpoints!.filter(endpoint => endpoint.method === 'GET')
+    const endpoints = (await javascript.scan(root, {}, await javascriptFiles(root)))!.httpEndpoints!.filter(
+      endpoint => endpoint.method === 'GET',
+    )
     expect(endpoints).toHaveLength(2)
     expect(new Set(endpoints.map(endpoint => endpoint.order?.application)).size).toBe(2)
     expect(endpoints.map(endpoint => endpoint.order?.position)).toEqual([0, 0])
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a named undici fetch import reports the request it sends', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-javascript-undici-'))
   try {
-    await writeFile(path.join(root, 'client.mjs'), "import { fetch as send } from 'undici'\nexport function load() { return send('/items', { method: 'POST' }) }\n")
+    await writeFile(
+      path.join(root, 'client.mjs'),
+      "import { fetch as send } from 'undici'\nexport function load() { return send('/items', { method: 'POST' }) }\n",
+    )
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
     const requests = (await javascript.scan(root, {}, await javascriptFiles(root)))!.httpRequests!
     expect(requests).toHaveLength(1)
     expect(requests[0]).toMatchObject({ method: 'POST', path: [{ kind: 'literal', value: 'items' }] })
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('axios form helpers report their HTTP methods and paths', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'groma-javascript-axios-form-'))
   try {
-    await writeFile(path.join(root, 'client.mjs'), `import client from 'axios'
+    await writeFile(
+      path.join(root, 'client.mjs'),
+      `import client from 'axios'
 client.postForm('/first', {})
 client.putForm('/second', {})
 client.patchForm('/third', {})
-`)
+`,
+    )
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
     const requests = (await javascript.scan(root, {}, await javascriptFiles(root)))!.httpRequests!
-    expect(requests.map(request => [request.method, request.path.map(segment => segment.kind === 'literal' ? segment.value : '?')]))
-      .toEqual([['POST', ['first']], ['PUT', ['second']], ['PATCH', ['third']]])
-  } finally { await rm(root, { recursive: true, force: true }) }
+    expect(
+      requests.map(request => [
+        request.method,
+        request.path.map(segment => (segment.kind === 'literal' ? segment.value : '?')),
+      ]),
+    ).toEqual([
+      ['POST', ['first']],
+      ['PUT', ['second']],
+      ['PATCH', ['third']],
+    ])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('an endpoint names the handler the route states, and its registrar when the handler is elsewhere', async () => {
   const { temporary, scan } = await scanFixture()
   try {
     const named = (method: string, route: string) => {
-      const endpoint = scan.httpEndpoints!.find(candidate => candidate.method === method && endpointPath(candidate.path) === route)!
+      const endpoint = scan.httpEndpoints!.find(
+        candidate => candidate.method === method && endpointPath(candidate.path) === route,
+      )!
       return scan.operations!.find(operation => operation.id === endpoint.operation)!.name
     }
     expect(named('POST', '/submissions')).toBe('submit')
     expect(named('GET', '/orders/:id')).toBe('readOrder')
     expect(named('GET', '/files')).toBe('list')
     expect(named('POST', '/rooms')).toBe('store')
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('JavaScript client calls report the method and the path parts the source proves', async () => {
   const { temporary, scan } = await scanFixture()
   try {
-    const requests = scan.httpRequests!.map(request => [
-      request.method ?? '-',
-      request.configured === true ? `configured ${requestPath(request.path)}` : requestPath(request.path),
-      fileOf(scan, request.operation),
-    ]).sort()
+    const requests = scan
+      .httpRequests!.map(request => [
+        request.method ?? '-',
+        request.configured === true ? `configured ${requestPath(request.path)}` : requestPath(request.path),
+        fileOf(scan, request.operation),
+      ])
+      .sort()
     // A reassignable instance, another object's `get`, a `$` this file declares, a URL passed to another
     // function, a local function named `fetch`, and a name that shadows an import send nothing. A host,
     // an unresolved URL, a base a loop variable computes, a partly computed segment and a computed
@@ -270,14 +312,18 @@ test.concurrent('JavaScript client calls report the method and the path parts th
       ['POST', '/submissions', 'client/axios.mjs'],
       ['POST', '/submissions', 'client/jquery.js'],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('core derives rows from the JavaScript facts of one scan', async () => {
   const { temporary, scan } = await scanFixture()
   try {
     const owners = new Map(scan.files.map(file => [file.file, file.file]))
-    const rows = inferRelationships([scan], owners).map(row => [row.source, row.target, row.description]).sort()
+    const rows = inferRelationships([scan], owners)
+      .map(row => [row.source, row.target, row.description])
+      .sort()
     // Each client file reaches the file that serves the routes it calls, including through a configured
     // base, a dynamic segment and one leading segment only the client states. The requests core cannot
     // compare add nothing.
@@ -294,5 +340,7 @@ test.concurrent('core derives rows from the JavaScript facts of one scan', async
       ['client/jquery.js', 'server/serve.js', 'Calls HTTP endpoints: DELETE /status, GET /files'],
       ['client/values.mjs', 'server/hono.mjs', 'Calls HTTP endpoint: GET /api/talks'],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })

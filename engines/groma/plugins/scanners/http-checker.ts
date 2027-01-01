@@ -35,21 +35,39 @@ export interface Checker {
  * process boundary answers many questions at once far faster than one at a time, and the bound keeps memory low:
  * the native SDK sends all concurrent questions as one message and both processes hold its whole answer.
  */
-export async function inBatches<Item, Answer>(items: readonly Item[], ask: (item: Item) => Promise<Answer>): Promise<Answer[]> {
+export async function inBatches<Item, Answer>(
+  items: readonly Item[],
+  ask: (item: Item) => Promise<Answer>,
+): Promise<Answer[]> {
   const answers: Answer[] = []
-  for (let offset = 0; offset < items.length; offset += 256) answers.push(...await Promise.all(items.slice(offset, offset + 256).map(ask)))
+  for (let offset = 0; offset < items.length; offset += 256)
+    answers.push(...(await Promise.all(items.slice(offset, offset + 256).map(ask))))
   return answers
 }
 
-interface ClassicSymbol { flags: number; valueDeclaration?: Node; declarations?: readonly Node[] }
-interface ClassicType { flags: number; isUnion(): boolean; types?: readonly ClassicType[] }
+interface ClassicSymbol {
+  flags: number
+  valueDeclaration?: Node
+  declarations?: readonly Node[]
+}
+interface ClassicType {
+  flags: number
+  isUnion(): boolean
+  types?: readonly ClassicType[]
+}
 
 /** The part of the classic compiler the adapter reads; each scanner passes the version it bundles. */
 export interface ClassicCompiler {
   SymbolFlags: { Alias: number; ValueModule: number }
   TypeFlags: {
-    StringLike: number; NumberLike: number; BigIntLike: number; BooleanLike: number; EnumLike: number
-    ESSymbolLike: number; VoidLike: number; Null: number
+    StringLike: number
+    NumberLike: number
+    BigIntLike: number
+    BooleanLike: number
+    EnumLike: number
+    ESSymbolLike: number
+    VoidLike: number
+    Null: number
   }
 }
 
@@ -64,8 +82,15 @@ export interface ClassicChecker {
 function primitive(ts: ClassicCompiler, type: ClassicType): boolean {
   if (type.isUnion()) return (type.types ?? []).every(member => primitive(ts, member))
   const flags = ts.TypeFlags
-  const mask = flags.StringLike | flags.NumberLike | flags.BigIntLike | flags.BooleanLike | flags.EnumLike
-    | flags.ESSymbolLike | flags.VoidLike | flags.Null
+  const mask =
+    flags.StringLike |
+    flags.NumberLike |
+    flags.BigIntLike |
+    flags.BooleanLike |
+    flags.EnumLike |
+    flags.ESSymbolLike |
+    flags.VoidLike |
+    flags.Null
   return (type.flags & mask) !== 0
 }
 
@@ -75,7 +100,8 @@ export function classicChecker(ts: ClassicCompiler, checker: ClassicChecker): Ch
   return {
     symbolsAt: async nodes => nodes.map(node => checker.getSymbolAtLocation(node)),
     shorthandValue: async property => checker.getShorthandAssignmentValueSymbol(property),
-    aliased: async handle => symbol(handle).flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol(handle)) : handle,
+    aliased: async handle =>
+      symbol(handle).flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol(handle)) : handle,
     module: handle => (symbol(handle).flags & ts.SymbolFlags.ValueModule) !== 0,
     declaration: async handle => symbol(handle).valueDeclaration ?? symbol(handle).declarations?.[0],
     declarationCount: handle => symbol(handle).declarations?.length ?? 0,

@@ -1,7 +1,7 @@
 import type { Bounds, Point } from '../../../../model/types.ts'
 import { textWidth } from '../../atoms/text.ts'
-import { FRAME_ROOM, ZONE_ROOM } from '../layout/text.ts'
 import type { MapBox, MapLayout } from '../layout/layout.ts'
+import { FRAME_ROOM, ZONE_ROOM } from '../layout/text.ts'
 
 /** What stands on a cell. A route may cross the line of a frame, but not follow it. */
 export type CellKind = 'open' | 'blocked' | 'line across' | 'line down'
@@ -51,7 +51,12 @@ export class Obstacles {
     for (const row of [y, bottom]) this.fill({ x, y: row, width, height: 1 }, 'line across')
     for (const column of [x, right]) this.fill({ x: column, y, width: 1, height }, 'line down')
     this.fill({ x, y, width: title, height: 1 }, 'blocked')
-    for (const corner of [{ x: right, y }, { x, y: bottom }, { x: right, y: bottom }]) this.fill({ ...corner, width: 1, height: 1 }, 'blocked')
+    for (const corner of [
+      { x: right, y },
+      { x, y: bottom },
+      { x: right, y: bottom },
+    ])
+      this.fill({ ...corner, width: 1, height: 1 }, 'blocked')
   }
 
   private fill({ x, y, width, height }: Bounds, kind: CellKind): void {

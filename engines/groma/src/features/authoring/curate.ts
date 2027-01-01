@@ -1,21 +1,20 @@
 import { parseFrontmatter } from 'comark/plugins/frontmatter'
-
-import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
 import { architectureElementPath } from '../../infrastructure/architecture-path.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
-import { buildArchitectureModel, expectedParentKinds } from '../model/architecture-model.ts'
-import { relocated, requireElement } from './curate-rewrites.ts'
-import type { CurationContext, DocumentWrite, Rewrite } from './curate-rewrites.ts'
-import { linkWrites, movedLinkWrites, renamedTarget, withMovedLinks } from './curate-rename.ts'
-import { draftsIn, storedDrafts } from '../drafts/stored-drafts.ts'
-import { resolveFlows } from '../relationships/flow-model.ts'
-import { groupContext, leavingWrites } from './group.ts'
-import { resolveGroups } from '../model/group-model.ts'
-import { storedRelationships } from '../relationships/relationship-markdown.ts'
-import { withoutRelationshipSections, withStoredRelationships } from '../relationships/relationship-storage.ts'
-import { moveBlocker } from './movable.ts'
-import { requireGromaMapping } from '../okf/okf-profile.ts'
 import { GromaFileSystem } from '../../infrastructure/groma-filesystem.ts'
+import { draftsIn, storedDrafts } from '../drafts/stored-drafts.ts'
+import { buildArchitectureModel, expectedParentKinds } from '../model/architecture-model.ts'
+import { resolveGroups } from '../model/group-model.ts'
+import type {
+  ArchitectureDocument,
+  ArchitectureElement,
+  ArchitectureGroup,
+  ArchitectureModel,
+  ArchitectureRecords,
+  CodeReference,
+} from '../model/types.ts'
+import { normalizeRepositoryPath } from '../okf/architecture-markdown.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
+import type { MeaningChanges } from '../okf/markdown-emitter.ts'
 import {
   parsedDocument,
   readDocument,
@@ -25,15 +24,15 @@ import {
   withMeaning,
   writeDocument,
 } from '../okf/markdown-emitter.ts'
-import type { MeaningChanges } from '../okf/markdown-emitter.ts'
-import type {
-  ArchitectureDocument,
-  ArchitectureElement,
-  ArchitectureGroup,
-  ArchitectureModel,
-  ArchitectureRecords,
-  CodeReference,
-} from '../model/types.ts'
+import { requireGromaMapping } from '../okf/okf-profile.ts'
+import { resolveFlows } from '../relationships/flow-model.ts'
+import { storedRelationships } from '../relationships/relationship-markdown.ts'
+import { withoutRelationshipSections, withStoredRelationships } from '../relationships/relationship-storage.ts'
+import { linkWrites, movedLinkWrites, renamedTarget, withMovedLinks } from './curate-rename.ts'
+import type { CurationContext, DocumentWrite, Rewrite } from './curate-rewrites.ts'
+import { relocated, requireElement } from './curate-rewrites.ts'
+import { groupContext, leavingWrites } from './group.ts'
+import { moveBlocker } from './movable.ts'
 
 export interface CurateInput extends MeaningChanges {
   id: string
@@ -65,7 +64,12 @@ interface CurationChange {
 
 /** A record that another one takes over holds nothing an author wrote, because that would be lost. */
 export async function requireUncurated(context: CurationContext, element: ArchitectureElement): Promise<void> {
-  if (element.technology !== undefined || element.tags !== undefined || element.color !== undefined || element.icon !== undefined) {
+  if (
+    element.technology !== undefined ||
+    element.tags !== undefined ||
+    element.color !== undefined ||
+    element.icon !== undefined
+  ) {
     throw new Error(`cannot combine "${element.id}" because it has authored metadata`)
   }
   const group = context.groups.find(candidate => candidate.memberIds.includes(element.id))
@@ -91,10 +95,7 @@ function combinedCode(elements: ArchitectureElement[]): CodeReference[] {
   return [...byFile.values()]
 }
 
-function validateDestinations(
-  filesystem: GromaFileSystem,
-  rewrites: readonly DocumentWrite[],
-): void {
+function validateDestinations(filesystem: GromaFileSystem, rewrites: readonly DocumentWrite[]): void {
   const sources = new Set(rewrites.map(rewrite => rewrite.sourceFilename))
   const destinations = new Set<string>()
   for (const rewrite of rewrites) {
@@ -104,9 +105,9 @@ function validateDestinations(
     }
     destinations.add(destination)
     if (
-      destination !== rewrite.sourceFilename
-      && !sources.has(destination)
-      && filesystem.exists(filesystem.relative(destination))
+      destination !== rewrite.sourceFilename &&
+      !sources.has(destination) &&
+      filesystem.exists(filesystem.relative(destination))
     ) {
       throw new Error(`architecture document already exists at ${destination}`)
     }
@@ -123,18 +124,14 @@ export async function applyRewrites(
   const changed: string[] = []
   const removed: string[] = []
   for (const rewrite of rewrites) {
-    await writeDocument(
-      repositoryRoot,
-      rewrite.destinationFilename,
-      rewrite.source,
-    )
+    await writeDocument(repositoryRoot, rewrite.destinationFilename, rewrite.source)
     ;(sources.has(rewrite.destinationFilename) ? changed : created).push(rewrite.destinationFilename)
   }
   const destinations = new Set(rewrites.map(rewrite => rewrite.destinationFilename))
   for (const sourceFilename of new Set([
-    ...rewrites.flatMap(rewrite => rewrite.sourceFilename === rewrite.destinationFilename
-      ? []
-      : [rewrite.sourceFilename]),
+    ...rewrites.flatMap(rewrite =>
+      rewrite.sourceFilename === rewrite.destinationFilename ? [] : [rewrite.sourceFilename],
+    ),
     ...removals,
   ])) {
     if (!destinations.has(sourceFilename)) {
@@ -163,22 +160,25 @@ function requireSeparateEdits(input: CurateInput): void {
   }
 }
 
-function detachedSource(
-  target: ArchitectureElement,
-  source: string,
-  files: string[] | undefined,
-): string {
+function detachedSource(target: ArchitectureElement, source: string, files: string[] | undefined): string {
   if (files === undefined || files.length === 0) return source
   const detached = new Set(files.map(normalizeRepositoryPath))
   const unowned = [...detached].filter(file => !target.code.some(reference => reference.file === file))
   if (unowned.length > 0) throw new Error(`"${target.id}" does not own ${unowned.join(', ')}`)
-  return withGromaCode(source, target.code.filter(reference => !detached.has(reference.file)))
+  return withGromaCode(
+    source,
+    target.code.filter(reference => !detached.has(reference.file)),
+  )
 }
 
 /** What is wrong with the page of each draft that does not fit, by the id of the draft. */
-function draftsAtFault(records: ArchitectureRecords, model: ArchitectureModel, groups: readonly ArchitectureGroup[]): Map<string, string> {
+function draftsAtFault(
+  records: ArchitectureRecords,
+  model: ArchitectureModel,
+  groups: readonly ArchitectureGroup[],
+): Map<string, string> {
   const drafts = draftsIn(storedDrafts(records, model, groups))
-  return new Map(drafts.flatMap(({ id, problem }) => problem === undefined ? [] : [[id, problem]]))
+  return new Map(drafts.flatMap(({ id, problem }) => (problem === undefined ? [] : [[id, problem]])))
 }
 
 /**
@@ -195,12 +195,15 @@ export async function requireLoadableResult(
 ): Promise<void> {
   const written = new Map(rewrites.map(rewrite => [rewrite.sourceFilename, rewrite]))
   const gone = new Set(removals)
-  const afterWrite = (stored: readonly ArchitectureDocument[]): Promise<ArchitectureDocument[]> => Promise.all(stored
-    .filter(document => !gone.has(document.sourceFilename))
-    .map(document => {
-      const rewrite = written.get(document.sourceFilename)
-      return rewrite === undefined ? document : parsedDocument(rewrite.destinationFilename, rewrite.source)
-    }))
+  const afterWrite = (stored: readonly ArchitectureDocument[]): Promise<ArchitectureDocument[]> =>
+    Promise.all(
+      stored
+        .filter(document => !gone.has(document.sourceFilename))
+        .map(document => {
+          const rewrite = written.get(document.sourceFilename)
+          return rewrite === undefined ? document : parsedDocument(rewrite.destinationFilename, rewrite.source)
+        }),
+    )
   let model: ArchitectureModel
   let groups: ArchitectureGroup[]
   try {
@@ -223,10 +226,14 @@ export async function requireLoadableResult(
   if (broken.length > 0) {
     throw new Error(`cannot change "${target.id}": flows ${broken.join(', ')} would not resolve`)
   }
-  const drafts = context.records.drafts.map(draft => ({ ...draft, markdown: written.get(draft.sourceFilename)?.source ?? draft.markdown }))
+  const drafts = context.records.drafts.map(draft => ({
+    ...draft,
+    markdown: written.get(draft.sourceFilename)?.source ?? draft.markdown,
+  }))
   const faultsBefore = draftsAtFault(context.records, context.model, context.groups)
   for (const [id, problem] of draftsAtFault({ ...context.records, drafts }, model, groups)) {
-    if (!faultsBefore.has(id)) throw new Error(`cannot change "${target.id}": the draft ${id} would no longer fit\n${problem}`)
+    if (!faultsBefore.has(id))
+      throw new Error(`cannot change "${target.id}": the draft ${id} would no longer fit\n${problem}`)
   }
 }
 
@@ -235,7 +242,7 @@ function movedTarget(
   target: ArchitectureElement,
   source: string,
   parentId: string | undefined,
-): { source: string, destination: string } {
+): { source: string; destination: string } {
   if (parentId === undefined) {
     return { source, destination: target.sourceFilename }
   }
@@ -308,16 +315,17 @@ async function combineElements(
     return { targetSource, rewrites: [], removals: [] }
   }
   const sources = requireCombinableSources(context, target, sourceIds)
-  const movedChildren = target.kind === 'component'
-    ? []
-    : context.model.elements.filter(element => sourceIds.includes(element.parentId ?? ''))
+  const movedChildren =
+    target.kind === 'component'
+      ? []
+      : context.model.elements.filter(element => sourceIds.includes(element.parentId ?? ''))
   for (const source of sources) await requireUncurated(context, source)
   for (const child of movedChildren) {
     requiresEmptyMeaning(await readDocument(context.repositoryRoot, child.sourceFilename), child.id)
   }
   const rewrites: Rewrite[] = []
   for (const child of movedChildren) {
-    rewrites.push(...await relocated(context, child, target.sourceFilename, target.id))
+    rewrites.push(...(await relocated(context, child, target.sourceFilename, target.id)))
   }
   const documents = new Set([target.sourceFilename, ...sources.map(source => source.sourceFilename)])
   const rows = storedRelationships(context.records.documents, context.model.elements, (_code, filename, message) => {
@@ -325,8 +333,12 @@ async function combineElements(
   }).filter(row => documents.has(row.document))
   const elementsById = new Map(context.model.elements.map(element => [element.id, element]))
   return {
-    targetSource: withStoredRelationships(withGromaCode(targetSource, combinedCode([target, ...sources])),
-      target.sourceFilename, rows, elementsById),
+    targetSource: withStoredRelationships(
+      withGromaCode(targetSource, combinedCode([target, ...sources])),
+      target.sourceFilename,
+      rows,
+      elementsById,
+    ),
     rewrites,
     removals: sources,
   }
@@ -344,8 +356,10 @@ async function groupWritesForMoves(
   rewrites: readonly Rewrite[],
 ): Promise<DocumentWrite[]> {
   if (target.kind !== 'component') return movedLinkWrites(context, context.records.groups, rewrites)
-  const changesContainer = rewrites.some(rewrite => rewrite.sourceFilename === target.sourceFilename
-    && rewrite.destinationFilename !== target.sourceFilename)
+  const changesContainer = rewrites.some(
+    rewrite =>
+      rewrite.sourceFilename === target.sourceFilename && rewrite.destinationFilename !== target.sourceFilename,
+  )
   if (!changesContainer) return []
   const left = await leavingWrites(context, [target.id])
   return left.map(write => ({ ...write, destinationFilename: write.sourceFilename }))
@@ -376,18 +390,21 @@ export async function curateElement(
       source: withMeaning(renamed.source, input),
     },
     ...combined.rewrites,
-    ...await movedDescendants(context, target, renamed.destination, renamed.id),
+    ...(await movedDescendants(context, target, renamed.destination, renamed.id)),
   ]
   // Only a rename repoints every link. Otherwise group records and draft pages alone follow, and
   // requireLoadableResult refuses a move or combine that would break any other link.
-  const writes: DocumentWrite[] = input.newId === undefined
-    ? [
-      ...rewrites.map(rewrite => ({ ...rewrite, source: withMovedLinks(rewrite.source,
-        rewrite.sourceFilename, new Map(), rewrite.destinationFilename) })),
-      ...await groupWritesForMoves(context, target, rewrites),
-      ...await movedLinkWrites(context, context.records.drafts, rewrites),
-    ]
-    : await linkWrites(context, rewrites)
+  const writes: DocumentWrite[] =
+    input.newId === undefined
+      ? [
+          ...rewrites.map(rewrite => ({
+            ...rewrite,
+            source: withMovedLinks(rewrite.source, rewrite.sourceFilename, new Map(), rewrite.destinationFilename),
+          })),
+          ...(await groupWritesForMoves(context, target, rewrites)),
+          ...(await movedLinkWrites(context, context.records.drafts, rewrites)),
+        ]
+      : await linkWrites(context, rewrites)
   validateDestinations(filesystem, writes)
   const removals = combined.removals.map(element => element.sourceFilename)
   await requireLoadableResult(context, target, writes, removals)
@@ -397,7 +414,7 @@ export async function curateElement(
     ...paths,
     affectedIds: [...rewrites.map(rewrite => rewrite.id), ...combined.removals.map(element => element.id)],
     replacements: [
-      ...input.newId === undefined ? [] : [{ oldId: target.id, newId: renamed.id }],
+      ...(input.newId === undefined ? [] : [{ oldId: target.id, newId: renamed.id }]),
       ...combined.removals.map(element => ({ oldId: element.id, newId: target.id })),
     ],
   }
@@ -416,11 +433,12 @@ export async function completeContainerPlacement(
   const context = { ...groupContext(repositoryRoot, records, model), filesystem, byId }
   const rewrites: Rewrite[] = []
   for (const [id, parentId] of parents) {
-    const element = requireElement(byId, id), parent = requireElement(byId, parentId)
+    const element = requireElement(byId, id)
+    const parent = requireElement(byId, parentId)
     if (element.kind !== 'component' || parent.kind !== 'container' || element.parentId !== parent.parentId) {
       throw new Error(`cannot complete container placement for "${id}"`)
     }
-    rewrites.push(...await relocated(context, element, parent.sourceFilename, parent.id))
+    rewrites.push(...(await relocated(context, element, parent.sourceFilename, parent.id)))
   }
   const writes = await linkWrites(context, rewrites)
   validateDestinations(filesystem, writes)

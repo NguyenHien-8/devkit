@@ -2,13 +2,17 @@ import { expect, test } from 'bun:test'
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { HttpEndpointSegment, HttpRequestSegment, ScanObservation, ScannerPlugin } from '@groma/scanner'
+import type { HttpEndpointSegment, HttpRequestSegment, ScannerPlugin, ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/php/build.ts'
 import manifest from '../../plugins/scanners/php/package.json'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 
-async function scanFixture(fixture = 'php-http', source?: string, base?: string): Promise<{ temporary: string; scan: ScanObservation }> {
+async function scanFixture(
+  fixture = 'php-http',
+  source?: string,
+  base?: string,
+): Promise<{ temporary: string; scan: ScanObservation }> {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-php-http-'))
   const root = path.join(temporary, 'project')
   const artifact = path.join(temporary, 'scanner')
@@ -23,7 +27,9 @@ async function scanFixture(fixture = 'php-http', source?: string, base?: string)
 }
 
 test.concurrent('Slim routes to an inherited invokable handler in another file, and to none through a class name declared twice', async () => {
-  const { temporary, scan } = await scanFixture('empty-project', String.raw`<?php
+  const { temporary, scan } = await scanFixture(
+    'empty-project',
+    String.raw`<?php
 namespace Demo;
 use Slim\Factory\AppFactory;
 class ItemAction extends BaseAction {}
@@ -33,22 +39,37 @@ $app = AppFactory::create();
 $app->get('/items', ItemAction::class);
 $app->get('/drafts', DraftAction::class);
 $app->get('/plain', PlainAction::class);
-`, `<?php namespace Demo;
+`,
+    `<?php namespace Demo;
 abstract class BaseAction { public function __invoke() {} }
 class OtherAction { public function __invoke() {} }
 class PlainAction {}
-`)
+`,
+  )
   try {
     // DraftAction is declared in both branches of one file, and PlainAction in two files, only one of which
     // extends a class. Neither name has one parent to inherit from, so each route is a blocker named after the
     // code that registers it.
-    expect(scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path), fileOf(scan, endpoint.operation)]))
-      .toEqual([['GET', '/items', 'base.php'], ['GET', '/drafts/:path*~', 'routes.php'], ['GET', '/plain/:path*~', 'routes.php']])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(
+      scan.httpEndpoints!.map(endpoint => [
+        endpoint.method,
+        endpointPath(endpoint.path),
+        fileOf(scan, endpoint.operation),
+      ]),
+    ).toEqual([
+      ['GET', '/items', 'base.php'],
+      ['GET', '/drafts/:path*~', 'routes.php'],
+      ['GET', '/plain/:path*~', 'routes.php'],
+    ])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('PHP accepts recognized Route attributes and keeps mapped parameters unconstrained', async () => {
-  const { temporary, scan } = await scanFixture('empty-project', String.raw`<?php
+  const { temporary, scan } = await scanFixture(
+    'empty-project',
+    String.raw`<?php
 namespace App;
 use Symfony\Component\Routing\Attribute\Route as HttpRoute;
 use Drupal\Core\Routing\Attribute\Route as DrupalRoute;
@@ -58,17 +79,22 @@ use Drupal\Core\Routing\Attribute\Route as DrupalRoute;
 class MappedHandler { public function __invoke() {} }
 #[DrupalRoute('/admin', methods: ['POST'])]
 class DrupalHandler { public function __invoke() {} }
-`)
+`,
+  )
   try {
     expect(scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
       ['GET', '/posts/:slug'],
       ['POST', '/admin'],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('PHP resolves Route imports inside each namespace block', async () => {
-  const { temporary, scan } = await scanFixture('empty-project', String.raw`<?php
+  const { temporary, scan } = await scanFixture(
+    'empty-project',
+    String.raw`<?php
 namespace First {
   use Symfony\Component\Routing\Attribute\Route as WebRoute;
   use Demo\Other\Route as OtherRoute;
@@ -81,15 +107,22 @@ namespace Second {
   #[WebRoute('/not-second')] class UnrelatedSecond { public function __invoke() {} }
   #[OtherRoute('/second', methods: ['POST'])] class SecondHandler { public function __invoke() {} }
 }
-`)
+`,
+  )
   try {
-    expect(scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)]))
-      .toEqual([['GET', '/first'], ['POST', '/second']])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
+      ['GET', '/first'],
+      ['POST', '/second'],
+    ])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('WordPress REST options do not become routes and missing methods default to GET', async () => {
-  const { temporary, scan } = await scanFixture('empty-project', `<?php
+  const { temporary, scan } = await scanFixture(
+    'empty-project',
+    `<?php
 function list_items() {}
 register_rest_route('shop/v1', '/items', [
     ['methods' => 'GET', 'callback' => 'list_items'],
@@ -97,28 +130,36 @@ register_rest_route('shop/v1', '/items', [
     'schema' => ['type' => 'object'],
 ]);
 register_rest_route('shop/v1', '/default', ['callback' => 'list_items']);
-`)
+`,
+  )
   try {
     expect(scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)])).toEqual([
-      ['GET', '/shop/v1/items'], ['GET', '/shop/v1/default'],
+      ['GET', '/shop/v1/items'],
+      ['GET', '/shop/v1/default'],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 /** `:id` is a parameter and `:path*` an optional catch-all, as the derived statement writes them; `~` marks a constrained one. */
 function endpointPath(segments: readonly HttpEndpointSegment[]): string {
-  return `/${segments.map(segment => {
-    if (segment.kind === 'literal') return segment.value
-    const suffix = segment.kind === 'catch-all' ? (segment.optional ? '*' : '+') : segment.optional ? '?' : ''
-    return `:${segment.name}${suffix}${segment.constrained ? '~' : ''}`
-  }).join('/')}`
+  return `/${segments
+    .map(segment => {
+      if (segment.kind === 'literal') return segment.value
+      const suffix = segment.kind === 'catch-all' ? (segment.optional ? '*' : '+') : segment.optional ? '?' : ''
+      return `:${segment.name}${suffix}${segment.constrained ? '~' : ''}`
+    })
+    .join('/')}`
 }
 
 /** `{}` is one computed segment and `?` text the source does not prove. */
 function requestPath(segments: readonly HttpRequestSegment[]): string {
-  return `/${segments.map(segment => {
-    return segment.kind === 'literal' ? segment.value : segment.kind === 'dynamic' ? '{}' : '?'
-  }).join('/')}`
+  return `/${segments
+    .map(segment => {
+      return segment.kind === 'literal' ? segment.value : segment.kind === 'dynamic' ? '{}' : '?'
+    })
+    .join('/')}`
 }
 
 function fileOf(scan: ScanObservation, operation: string): string {
@@ -128,9 +169,14 @@ function fileOf(scan: ScanObservation, operation: string): string {
 test.concurrent('PHP routing declarations report the endpoints their handlers serve', async () => {
   const { temporary, scan } = await scanFixture()
   try {
-    const endpoints = scan.httpEndpoints!.map(endpoint => (
-      [endpoint.method, endpointPath(endpoint.path), fileOf(scan, endpoint.operation), endpoint.order]
-    )).sort()
+    const endpoints = scan
+      .httpEndpoints!.map(endpoint => [
+        endpoint.method,
+        endpointPath(endpoint.path),
+        fileOf(scan, endpoint.operation),
+        endpoint.order,
+      ])
+      .sort()
     const order = (application: string) => ({ application, position: 0 })
     // Routes on receivers not proved to be routers report nothing. Pattern-restricted and partly literal
     // segments are constrained, and so are Laravel parameters a global pattern restricts. A Laravel
@@ -187,17 +233,21 @@ test.concurrent('PHP routing declarations report the endpoints their handlers se
       ['POST', '/shop/v1/orders/:id~', 'plugin/rest.php', order('plugin/rest.php')],
       ['PUT', '/shop/v1/orders/:id~', 'plugin/rest.php', order('plugin/rest.php')],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('PHP client calls report the method and the path parts the source proves', async () => {
   const { temporary, scan } = await scanFixture()
   try {
-    const requests = scan.httpRequests!.map(request => [
-      request.method ?? '-',
-      request.configured === true ? `configured ${requestPath(request.path)}` : requestPath(request.path),
-      fileOf(scan, request.operation),
-    ]).sort()
+    const requests = scan
+      .httpRequests!.map(request => [
+        request.method ?? '-',
+        request.configured === true ? `configured ${requestPath(request.path)}` : requestPath(request.path),
+        fileOf(scan, request.operation),
+      ])
+      .sort()
     // Only a receiver proved to hold a client sends a request: a typed property or a typed parameter the
     // method does not reassign, never another method's parameter, a reassigned one, a client constructed
     // with its own base, `/api/cached` on another object or a route registration. cURL calls that
@@ -228,9 +278,14 @@ test.concurrent('PHP client calls report the method and the path parts the sourc
       ['PUT', 'configured /shop/v1/orders/{}', 'plugin/client.php'],
     ])
     // Top-level code is an operation only in files where a request or a blocker names it.
-    const modules = scan.operations!.filter(operation => operation.name === '(module)').map(operation => operation.file).sort()
+    const modules = scan
+      .operations!.filter(operation => operation.name === '(module)')
+      .map(operation => operation.file)
+      .sort()
     expect(modules).toEqual(['plugin/client.php', 'routes/partners.php', 'routes/web.php'])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('core derives rows from the PHP facts of one scan', async () => {
@@ -244,11 +299,20 @@ test.concurrent('core derives rows from the PHP facts of one scan', async () => 
     // because the file registers two routes it reaches in an unknown order; and `/api/archive/latest`
     // adds none because a blocker in another file could capture it.
     expect(rows).toEqual([
-      ['app/TalkClient.php', 'app/TalkController.php', 'Calls HTTP endpoints: GET /api/sessions, GET /api/talks, GET /api/talks/:id'],
-      ['plugin/client.php', 'plugin/rest.php',
-        'Calls HTTP endpoints: GET /shop/v1/orders, PATCH /shop/v1/orders/:id, POST /shop/v1/orders/:id, PUT /shop/v1/orders/:id'],
+      [
+        'app/TalkClient.php',
+        'app/TalkController.php',
+        'Calls HTTP endpoints: GET /api/sessions, GET /api/talks, GET /api/talks/:id',
+      ],
+      [
+        'plugin/client.php',
+        'plugin/rest.php',
+        'Calls HTTP endpoints: GET /shop/v1/orders, PATCH /shop/v1/orders/:id, POST /shop/v1/orders/:id, PUT /shop/v1/orders/:id',
+      ],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a Laravel global pattern whose parameter name is unreadable constrains every Laravel route parameter', async () => {
@@ -257,14 +321,23 @@ test.concurrent('a Laravel global pattern whose parameter name is unreadable con
     const endpoints = scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path)]).sort()
     // A route's own pattern still decides its parameter, and files that disagree on a name's pattern
     // leave it unreadable, as does a route pattern whose parameter name the scanner cannot read.
-    expect(endpoints).toEqual([['GET', '/downloads/:file*~'], ['GET', '/files/:path*'], ['GET', '/posts/:slug*~'], ['GET', '/talks/:id~']])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+    expect(endpoints).toEqual([
+      ['GET', '/downloads/:file*~'],
+      ['GET', '/files/:path*'],
+      ['GET', '/posts/:slug*~'],
+      ['GET', '/talks/:id~'],
+    ])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('routes on a receiver whose prefix is not proved, or in a file nothing loads, are blockers', async () => {
   const { temporary, scan } = await scanFixture('php-http-routers')
   try {
-    const endpoints = scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path), fileOf(scan, endpoint.operation)]).sort()
+    const endpoints = scan
+      .httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path), fileOf(scan, endpoint.operation)])
+      .sort()
     // A Slim group object outside the group whose closure receives it, a closure passed to `group` on an
     // unproved receiver, a Laravel routes file that no loader reaches, and a `base_path` load with two
     // candidate files state no prefix. A Slim application a closure imports keeps its root, while one
@@ -293,13 +366,17 @@ test.concurrent('routes on a receiver whose prefix is not proved, or in a file n
       ['GET', '/sub/based', 'slim.php'],
       ['GET', '/talks', 'web.php'],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a typed Slim application serves under the project base path, and a Laravel package under its manifest', async () => {
   const { temporary, scan } = await scanFixture('php-http-projects')
   try {
-    const endpoints = scan.httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path), endpoint.order!.application]).sort()
+    const endpoints = scan
+      .httpEndpoints!.map(endpoint => [endpoint.method, endpointPath(endpoint.path), endpoint.order!.application])
+      .sort()
     // The one `setBasePath` call prefixes every route a typed application registers. A Laravel project
     // without `bootstrap/app.php` shares the application of its nearest `composer.json`.
     expect(endpoints).toEqual([
@@ -307,5 +384,7 @@ test.concurrent('a typed Slim application serves under the project base path, an
       ['GET', '/myapp/talks', 'slim/app/routes.php'],
       ['GET', '/shop/cart', 'package/composer.json'],
     ])
-  } finally { await rm(temporary, { recursive: true, force: true }) }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
 })

@@ -1,8 +1,12 @@
 import type { ScanInvocation, ScanOperation, ScanSymbol } from '@groma/scanner'
-import { callables, children, nameOf, operationId, symbolName, typeKinds, type Syntax } from './syntax.ts'
+import { callables, children, nameOf, operationId, type Syntax, symbolName, typeKinds } from './syntax.ts'
 import { operationTokens } from './tokens.ts'
 
-interface Scope { namespace: string; type?: string; operation?: string }
+interface Scope {
+  namespace: string
+  type?: string
+  operation?: string
+}
 
 /** PHP syntax facts only: declarations do not establish runtime loading or call targets. */
 export function phpEvidence(file: string, tree: Syntax) {
@@ -20,7 +24,9 @@ export function phpEvidence(file: string, tree: Syntax) {
     if (typeKinds.has(node.kind)) return { namespace: scope.namespace, type: name }
     if (!node.body) return { ...scope, operation: undefined }
     // Only named functions and methods, constructors included, are compared; closures and arrow functions are not.
-    const comparable = local ? { startLine: node.loc!.start.line, endLine: node.loc!.end.line, tokens: operationTokens(node) } : {}
+    const comparable = local
+      ? { startLine: node.loc!.start.line, endLine: node.loc!.end.line, tokens: operationTokens(node) }
+      : {}
     operations.push({ id, file, name, position, ...comparable })
     return { ...scope, operation: id }
   }
@@ -30,8 +36,13 @@ export function phpEvidence(file: string, tree: Syntax) {
     if (node.kind === 'namespace') current = { namespace: nameOf(node.name) ?? '' }
     else if (typeKinds.has(node.kind) || callables.has(node.kind)) current = declaration(node, scope)
     if ((node.kind === 'call' || node.kind === 'new') && current.operation) {
-      invocations.push({ source: current.operation, targets: [], unresolved: true,
-        line: node.loc!.start.line, position: node.loc!.start.offset })
+      invocations.push({
+        source: current.operation,
+        targets: [],
+        unresolved: true,
+        line: node.loc!.start.line,
+        position: node.loc!.start.offset,
+      })
     }
     for (const child of children(node)) visit(child, current)
   }

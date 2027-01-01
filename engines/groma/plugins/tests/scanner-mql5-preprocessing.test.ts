@@ -9,7 +9,9 @@ async function project(files: Record<string, string>, inspect: (root: string) =>
   try {
     for (const [file, source] of Object.entries(files)) await writeFile(path.join(root, file), source)
     await inspect(root)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }
 
 test.concurrent('selected shared headers prove opaque macro syntax without expanding generated members or calls', async () => {
@@ -30,26 +32,36 @@ Real();
 }
 };
 `.replaceAll('\n', '\r\n')
-  await project({ 'Macros.h': '#define WRAP(T) void Generated(T value) {}\n#define PROFILE Print("profile");\n#define ARRAY(T,N) T N[];\n#define MEMBER .\n#define SELF this.\n#define Trace(x) Print(x)\n', 'Store.mqh': text }, async root => {
-    const selected = ['Macros.h', 'Store.mqh']
-    expect(await scanner.listSourceFiles(root, {}, selected)).toEqual(selected)
-    const result = (await scanner.scan(root, {}, selected))!
-    expect(result.operations?.map(item => item.name)).toEqual(['Store::Save'])
-    expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Real()')])
-    expect(result.diagnostics.some(item => item.code === 'MQL5_OPAQUE_MACRO')).toBe(true)
-    const [file] = await scanner.readCodeStructure(root, [{ file: 'Store.mqh', symbols: [] }], {}, selected)
-    const store = file!.declarations.find(item => item.name === 'Store')!
-    expect(store.kind === 'type' && store.members.map(item => item.name)).toEqual(['Save'])
-    expect(await readFile(path.join(root, 'Store.mqh'), 'utf8')).toBe(text)
-    await expect(scanner.scan(root, {}, ['Store.mqh'])).rejects.toThrow('MQL5')
-  })
+  await project(
+    {
+      'Macros.h':
+        '#define WRAP(T) void Generated(T value) {}\n#define PROFILE Print("profile");\n#define ARRAY(T,N) T N[];\n#define MEMBER .\n#define SELF this.\n#define Trace(x) Print(x)\n',
+      'Store.mqh': text,
+    },
+    async root => {
+      const selected = ['Macros.h', 'Store.mqh']
+      expect(await scanner.listSourceFiles(root, {}, selected)).toEqual(selected)
+      const result = (await scanner.scan(root, {}, selected))!
+      expect(result.operations?.map(item => item.name)).toEqual(['Store::Save'])
+      expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Real()')])
+      expect(result.diagnostics.some(item => item.code === 'MQL5_OPAQUE_MACRO')).toBe(true)
+      const [file] = await scanner.readCodeStructure(root, [{ file: 'Store.mqh', symbols: [] }], {}, selected)
+      const store = file.declarations.find(item => item.name === 'Store')!
+      expect(store.kind === 'type' && store.members.map(item => item.name)).toEqual(['Save'])
+      expect(await readFile(path.join(root, 'Store.mqh'), 'utf8')).toBe(text)
+      await expect(scanner.scan(root, {}, ['Store.mqh'])).rejects.toThrow('MQL5')
+    },
+  )
 })
 
 test.concurrent('macro-valued input labels preserve the literal function and physical locations', async () => {
-  const text = '#define GROUP "Group"\n#define LABEL "Label"\ninput group GROUP\ninput(name=LABEL) bool Enabled=true;\nvoid OnTick() { Print(Enabled); }\n'
+  const text =
+    '#define GROUP "Group"\n#define LABEL "Label"\ninput group GROUP\ninput(name=LABEL) bool Enabled=true;\nvoid OnTick() { Print(Enabled); }\n'
   await project({ 'Main.mq5': text }, async root => {
     const result = (await scanner.scan(root, {}, ['Main.mq5']))!
-    expect(result.operations?.map(item => [item.name, item.position])).toEqual([['OnTick', text.indexOf('void OnTick')]])
+    expect(result.operations?.map(item => [item.name, item.position])).toEqual([
+      ['OnTick', text.indexOf('void OnTick')],
+    ])
     expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Print')])
   })
 })
@@ -99,22 +111,35 @@ Print("run");
   await project({ 'Database.mqh': text }, async root => {
     const result = (await scanner.scan(root, {}, ['Database.mqh']))!
     expect(result.operations?.map(item => item.name)).toEqual(['Database::Flush', 'Database::Run'])
-    expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Print("flush")'), text.indexOf('Print("run")')])
+    expect(result.invocations?.map(item => item.position)).toEqual([
+      text.indexOf('Print("flush")'),
+      text.indexOf('Print("run")'),
+    ])
     expect(result.entryPoints).toEqual([])
     expect(result.diagnostics.filter(item => item.code === 'MQL5_CONDITIONAL_SOURCE')).toHaveLength(3)
   })
 })
 
 test.concurrent('forward declarations before an include guard do not hide the actual type members', async () => {
-  await project({ 'Trade.mqh': 'class Trade;\n#ifndef TRADE_MQH\n#define TRADE_MQH\nclass Trade { public: void Send() { Print("send"); } };\n#endif\n' }, async root => {
-    const [file] = await scanner.readCodeStructure(root, [{ file: 'Trade.mqh', symbols: [] }])
-    const trade = file!.declarations.find(item => item.name === 'Trade')!
-    expect(trade.kind === 'type' && trade.members.map(item => [item.name, item.line])).toEqual([['Send', 4]])
-  })
+  await project(
+    {
+      'Trade.mqh':
+        'class Trade;\n#ifndef TRADE_MQH\n#define TRADE_MQH\nclass Trade { public: void Send() { Print("send"); } };\n#endif\n',
+    },
+    async root => {
+      const [file] = await scanner.readCodeStructure(root, [{ file: 'Trade.mqh', symbols: [] }])
+      const trade = file.declarations.find(item => item.name === 'Trade')!
+      expect(trade.kind === 'type' && trade.members.map(item => [item.name, item.line])).toEqual([['Send', 4]])
+    },
+  )
 })
 
 test.concurrent('ordinary broken calls and unknown macro-shaped syntax remain failures', async () => {
-  for (const source of ['void Work() { Print("missing semicolon") }', 'class Box { public: UNKNOWN(int)\nvoid Work() {} };', 'void Work() { this TYPO value = 1; }']) {
+  for (const source of [
+    'void Work() { Print("missing semicolon") }',
+    'class Box { public: UNKNOWN(int)\nvoid Work() {} };',
+    'void Work() { this TYPO value = 1; }',
+  ]) {
     await project({ 'Broken.mqh': source }, async root => {
       await expect(scanner.scan(root, {}, ['Broken.mqh'])).rejects.toThrow('MQL5')
     })
@@ -156,10 +181,12 @@ void Work() { color(Read()); datetime(Read()); }
     const result = (await scanner.scan(root, {}, ['Shared.h']))!
     expect(result.operations?.map(item => item.name).sort()).toEqual(['Candle::Candle', 'Candle::Get', 'Work'])
     expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
-      text.indexOf('Save(value)'), text.indexOf('Read()'), text.lastIndexOf('Read()'),
+      text.indexOf('Save(value)'),
+      text.indexOf('Read()'),
+      text.lastIndexOf('Read()'),
     ])
     const [file] = await scanner.readCodeStructure(root, [{ file: 'Shared.h', symbols: [] }])
-    expect(file!.declarations.map(item => item.name)).toEqual(['Candle', 'Work'])
+    expect(file.declarations.map(item => item.name)).toEqual(['Candle', 'Work'])
   })
 })
 
@@ -176,7 +203,6 @@ void Visible() { Print("visible"); }
     expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Print("visible")')])
   })
 })
-
 
 test.concurrent('opaque member macros leave visibility unknown until a written access label', async () => {
   const text = `#define MEMBERS public:
@@ -219,17 +245,43 @@ void after() { Keep(); }
   await project({ 'Access.mqh': text }, async root => {
     const result = (await scanner.scan(root, {}, ['Access.mqh']))!
     expect(result.operations?.map(item => item.name).sort()).toEqual([
-      'Boundary::before', 'Conditional::after', 'Conditional::certain', 'Conditional::stillPublic',
-      'Contained::after', 'Contained::uncertain', 'Direct::after', 'Direct::certain',
+      'Boundary::before',
+      'Conditional::after',
+      'Conditional::certain',
+      'Conditional::stillPublic',
+      'Contained::after',
+      'Contained::uncertain',
+      'Direct::after',
+      'Direct::certain',
     ])
     expect(result.invocations?.map(call => call.position)).toEqual([text.indexOf('Keep()'), text.lastIndexOf('Keep()')])
-    expect(result.diagnostics.filter(item => item.code === 'MQL5_UNCERTAIN_OWNER').map(item => item.file)).toEqual(['Access.mqh', 'Access.mqh'])
+    expect(result.diagnostics.filter(item => item.code === 'MQL5_UNCERTAIN_OWNER').map(item => item.file)).toEqual([
+      'Access.mqh',
+      'Access.mqh',
+    ])
     const [file] = await scanner.readCodeStructure(root, [{ file: 'Access.mqh', symbols: [] }])
-    expect(file!.declarations.map(type => type.kind === 'type' && [type.name, type.members.map(member => [member.name, member.visibility])])).toEqual([
+    expect(
+      file.declarations.map(
+        type => type.kind === 'type' && [type.name, type.members.map(member => [member.name, member.visibility])],
+      ),
+    ).toEqual([
       ['Direct', [['certain', 'public']]],
-      ['Conditional', [['certain', 'public'], ['stillPublic', 'public']]],
-      ['Boundary', [['before', 'public']]], ['ConditionalBoundary', []],
-      ['Contained', [['uncertain', 'public'], ['after', 'public']]],
+      [
+        'Conditional',
+        [
+          ['certain', 'public'],
+          ['stillPublic', 'public'],
+        ],
+      ],
+      ['Boundary', [['before', 'public']]],
+      ['ConditionalBoundary', []],
+      [
+        'Contained',
+        [
+          ['uncertain', 'public'],
+          ['after', 'public'],
+        ],
+      ],
     ])
   })
 })
@@ -240,36 +292,46 @@ test.concurrent('a placeholder cannot exceed the original macro span', async () 
   })
 })
 
-
 test.concurrent('parseable macro handlers remain opaque when their definition is in a selected header', async () => {
-  await project({
-    'Defines.h': '#define OnTick() Renamed()\n',
-    'Main.mq5': '#include "Defines.h"\nvoid OnTick() { Hidden(); }\nvoid Visible() { Print("visible"); }\n',
-  }, async root => {
-    const result = (await scanner.scan(root, {}, ['Defines.h', 'Main.mq5']))!
-    expect(result.operations?.map(item => item.name)).toEqual(['Visible'])
-    expect(result.entryPoints).toEqual([])
-    expect(result.diagnostics.some(item => item.code === 'MQL5_OPAQUE_MACRO' && item.file === 'Main.mq5' && item.line === 2)).toBe(true)
-  })
+  await project(
+    {
+      'Defines.h': '#define OnTick() Renamed()\n',
+      'Main.mq5': '#include "Defines.h"\nvoid OnTick() { Hidden(); }\nvoid Visible() { Print("visible"); }\n',
+    },
+    async root => {
+      const result = (await scanner.scan(root, {}, ['Defines.h', 'Main.mq5']))!
+      expect(result.operations?.map(item => item.name)).toEqual(['Visible'])
+      expect(result.entryPoints).toEqual([])
+      expect(
+        result.diagnostics.some(
+          item => item.code === 'MQL5_OPAQUE_MACRO' && item.file === 'Main.mq5' && item.line === 2,
+        ),
+      ).toBe(true)
+    },
+  )
 })
-
 
 test.concurrent('unrelated version metadata preserves a proven owning-file event entry', async () => {
-  await project({
-    'Main.mq5': '#define VERSION "1.0"\n#property version VERSION\n#include "Panel.mqh"\nvoid OnTick() { Refresh(); }\n',
-    'Panel.mqh': 'void Refresh() {}\n',
-  }, async root => {
-    const result = (await scanner.scan(root, {}, ['Main.mq5', 'Panel.mqh']))!
-    expect(result.entryPoints?.map(entry => [entry.file, entry.files])).toEqual([['Main.mq5', ['Main.mq5']]])
-  })
+  await project(
+    {
+      'Main.mq5':
+        '#define VERSION "1.0"\n#property version VERSION\n#include "Panel.mqh"\nvoid OnTick() { Refresh(); }\n',
+      'Panel.mqh': 'void Refresh() {}\n',
+    },
+    async root => {
+      const result = (await scanner.scan(root, {}, ['Main.mq5', 'Panel.mqh']))!
+      expect(result.entryPoints?.map(entry => [entry.file, entry.files])).toEqual([['Main.mq5', ['Main.mq5']]])
+    },
+  )
 })
-
 
 test.concurrent('macros that change brace scope cannot give later calls the apparent outer caller', async () => {
   const ordinary = '#define OPEN() } void generated() {\n#define CLOSE() } void tail() {\n#define GLUE(a,b) a##b\n'
   const mixed = '#ifdef FLAG\n#define OPEN } void generated() { if\n#else\n#define OPEN(x)\n#endif\n'
   for (const [definitions, opening, closing] of [
-    [ordinary, 'OPEN()', 'CLOSE();'], [ordinary, 'GLUE(OP, EN)()', ''], [mixed, 'OPEN(1)', ''],
+    [ordinary, 'OPEN()', 'CLOSE();'],
+    [ordinary, 'GLUE(OP, EN)()', ''],
+    [mixed, 'OPEN(1)', ''],
   ]) {
     const text = `${definitions}void hidden() {}
 void after() {}
@@ -285,11 +347,17 @@ void certain() { after(); }
       const result = (await scanner.scan(root, {}, ['Boundary.mqh']))!
       expect(result.operations?.map(item => item.name).sort()).toEqual(['after', 'certain', 'hidden', 'outer'])
       const certain = result.operations!.find(item => item.name === 'certain')!
-      expect(result.invocations?.map(call => [call.source, call.position])).toEqual([[certain.id, text.lastIndexOf('after()')]])
+      expect(result.invocations?.map(call => [call.source, call.position])).toEqual([
+        [certain.id, text.lastIndexOf('after()')],
+      ])
       const macroLine = text.slice(0, text.indexOf(`${opening};`)).split('\n').length
-      expect(result.diagnostics.some(item => item.code === 'MQL5_UNCERTAIN_CALLER' && item.file === 'Boundary.mqh' && item.line === macroLine)).toBe(true)
+      expect(
+        result.diagnostics.some(
+          item => item.code === 'MQL5_UNCERTAIN_CALLER' && item.file === 'Boundary.mqh' && item.line === macroLine,
+        ),
+      ).toBe(true)
       const [file] = await scanner.readCodeStructure(root, [{ file: 'Boundary.mqh', symbols: [] }])
-      expect(file!.declarations.map(item => item.name)).toEqual(['hidden', 'after', 'outer', 'certain'])
+      expect(file.declarations.map(item => item.name)).toEqual(['hidden', 'after', 'outer', 'certain'])
     })
   }
 })
@@ -310,12 +378,21 @@ void After() { Print("after"); }
   await project({ 'Continued.mqh': text }, async root => {
     const result = (await scanner.scan(root, {}, ['Continued.mqh']))!
     expect(result.operations?.map(item => [item.name, item.position])).toEqual([
-      ['Visible', text.indexOf('void Visible')], ['After', text.indexOf('void After')],
+      ['Visible', text.indexOf('void Visible')],
+      ['After', text.indexOf('void After')],
     ])
-    expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Print("visible")'), text.indexOf('Print("after")')])
-    expect(result.diagnostics.some(item => item.code === 'MQL5_OBSERVED_MACRO_CONTINUATION' && item.line === 2)).toBe(true)
+    expect(result.invocations?.map(item => item.position)).toEqual([
+      text.indexOf('Print("visible")'),
+      text.indexOf('Print("after")'),
+    ])
+    expect(result.diagnostics.some(item => item.code === 'MQL5_OBSERVED_MACRO_CONTINUATION' && item.line === 2)).toBe(
+      true,
+    )
     const [file] = await scanner.readCodeStructure(root, [{ file: 'Continued.mqh', symbols: [] }])
-    expect(file!.declarations.map(item => [item.name, item.line])).toEqual([['Visible', 8], ['After', 11]])
+    expect(file.declarations.map(item => [item.name, item.line])).toEqual([
+      ['Visible', 8],
+      ['After', 11],
+    ])
   })
   for (const text of [
     String.raw`#define VALUE 1
@@ -329,9 +406,10 @@ void Hidden() {} \
     String.raw`#define DECL(T) \
 \   ordinary_tokens
 void Broken() { Print("missing semicolon") }`,
-  ]) await project({ 'Broken.mqh': text }, async root => {
-    await expect(scanner.scan(root, {}, ['Broken.mqh'])).rejects.toThrow('MQL5')
-  })
+  ])
+    await project({ 'Broken.mqh': text }, async root => {
+      await expect(scanner.scan(root, {}, ['Broken.mqh'])).rejects.toThrow('MQL5')
+    })
 })
 
 test.concurrent('selected shared DLL signature wrappers stay opaque without choosing their native branch', async () => {
@@ -347,35 +425,56 @@ test.concurrent('selected shared DLL signature wrappers stay opaque without choo
   await project({ 'Defs.h': definitions, 'Public.h': text }, async root => {
     const selected = ['Defs.h', 'Public.h']
     const result = (await scanner.scan(root, {}, selected))!
-    expect(result.operations?.map(item => [item.name, item.position])).toEqual([['Visible', text.indexOf('void Visible')]])
+    expect(result.operations?.map(item => [item.name, item.position])).toEqual([
+      ['Visible', text.indexOf('void Visible')],
+    ])
     expect(result.invocations?.map(item => item.position)).toEqual([text.indexOf('Print')])
     const [file] = await scanner.readCodeStructure(root, [{ file: 'Public.h', symbols: [] }], {}, selected)
-    expect(file!.declarations.map(item => item.name)).toEqual(['Visible'])
+    expect(file.declarations.map(item => item.name)).toEqual(['Visible'])
     await expect(scanner.scan(root, {}, ['Public.h'])).rejects.toThrow('MQL5')
   })
-  await project({ 'Other.h': '#define API(type) extern __declspec(unknown) type __stdcall\nAPI(void) Hidden();\n' }, async root => {
-    await expect(scanner.scan(root, {}, ['Other.h'])).rejects.toThrow('MQL5')
-  })
+  await project(
+    { 'Other.h': '#define API(type) extern __declspec(unknown) type __stdcall\nAPI(void) Hidden();\n' },
+    async root => {
+      await expect(scanner.scan(root, {}, ['Other.h'])).rejects.toThrow('MQL5')
+    },
+  )
 })
 
 test.concurrent('selected pasted callable headers preserve adjacent literal members when selected pasted names cannot change scope', async () => {
   const definition = '#define HEADER(N) virtual bool case_##N(string &label)\n'
-  const text = 'class Suite {\npublic:\nvoid Before() { Print("before"); }\nHEADER(1) { Hidden(); return true; }\npublic:\nvoid Visible() { Print("visible"); }\n};\n'
+  const text =
+    'class Suite {\npublic:\nvoid Before() { Print("before"); }\nHEADER(1) { Hidden(); return true; }\npublic:\nvoid Visible() { Print("visible"); }\n};\n'
   await project({ 'Defs.h': definition, 'Suite.mqh': text }, async root => {
     const selected = ['Defs.h', 'Suite.mqh']
     const result = (await scanner.scan(root, {}, selected))!
-    expect(result.operations?.sort((a, b) => a.position! - b.position!).map(item => [item.name, item.position])).toEqual([
-      ['Suite::Before', text.indexOf('void Before')], ['Suite::Visible', text.indexOf('void Visible')],
+    expect(
+      result.operations?.sort((a, b) => a.position! - b.position!).map(item => [item.name, item.position]),
+    ).toEqual([
+      ['Suite::Before', text.indexOf('void Before')],
+      ['Suite::Visible', text.indexOf('void Visible')],
     ])
-    expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([text.indexOf('Print'), text.lastIndexOf('Print')])
+    expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
+      text.indexOf('Print'),
+      text.lastIndexOf('Print'),
+    ])
     const [file] = await scanner.readCodeStructure(root, [{ file: 'Suite.mqh', symbols: [] }], {}, selected)
-    const suite = file!.declarations[0]!
-    expect(suite.kind === 'type' && suite.members.map(item => [item.name, item.line, item.visibility])).toEqual([['Before', 3, 'public'], ['Visible', 6, 'public']])
+    const suite = file.declarations[0]
+    expect(suite.kind === 'type' && suite.members.map(item => [item.name, item.line, item.visibility])).toEqual([
+      ['Before', 3, 'public'],
+      ['Visible', 6, 'public'],
+    ])
     await expect(scanner.scan(root, {}, ['Suite.mqh'])).rejects.toThrow('MQL5')
   })
-  await project({ 'Other.h': '#define HEADER(N) virtual bool case_##N(string &label) unexpected\nclass Suite { HEADER(1) { Hidden(); } };\n' }, async root => {
-    await expect(scanner.scan(root, {}, ['Other.h'])).rejects.toThrow('MQL5')
-  })
+  await project(
+    {
+      'Other.h':
+        '#define HEADER(N) virtual bool case_##N(string &label) unexpected\nclass Suite { HEADER(1) { Hidden(); } };\n',
+    },
+    async root => {
+      await expect(scanner.scan(root, {}, ['Other.h'])).rejects.toThrow('MQL5')
+    },
+  )
 })
 
 test.concurrent('a macro that escapes both method and type cannot assign later members to the written type', async () => {
@@ -395,21 +494,28 @@ void second() { Keep(); }
       const result = (await scanner.scan(root, {}, ['Escape.mqh']))!
       const names = ['Written::before', 'Written::first', ...(siblingKnown ? ['Written::second'] : [])]
       expect(result.operations?.map(item => item.name).sort()).toEqual([...names].sort())
-      expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([text.indexOf('Keep()'), ...(siblingKnown ? [text.lastIndexOf('Keep()')] : [])])
-      const [file] = await scanner.readCodeStructure(root, [{ file: 'Escape.mqh', symbols: [] }])
-      expect(file!.declarations.map(type => type.kind === 'type' && [type.name, type.members.map(item => [item.name, item.visibility])])).toEqual([
-        ['Written', names.map(name => [name.split('::')[1], 'public'])],
+      expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
+        text.indexOf('Keep()'),
+        ...(siblingKnown ? [text.lastIndexOf('Keep()')] : []),
       ])
-      expect(result.diagnostics.some(item => item.code === 'MQL5_UNCERTAIN_OWNER' && item.line === 5)).toBe(!siblingKnown)
+      const [file] = await scanner.readCodeStructure(root, [{ file: 'Escape.mqh', symbols: [] }])
+      expect(
+        file.declarations.map(
+          type => type.kind === 'type' && [type.name, type.members.map(item => [item.name, item.visibility])],
+        ),
+      ).toEqual([['Written', names.map(name => [name.split('::')[1], 'public'])]])
+      expect(result.diagnostics.some(item => item.code === 'MQL5_UNCERTAIN_OWNER' && item.line === 5)).toBe(
+        !siblingKnown,
+      )
     })
   }
 })
 
-
 test.concurrent('one-formal fixed paste boundaries preserve literal scopes only when every matching selected name is contained', async () => {
   const fixed = '#define CHECK(N) if (_pool_##N##d == 0) { _pool_##N##d = 1; }\n'
   const safe = '#ifdef FLAG\n#define _pool_otherd value\n#else\n#define _pool_otherd { value; }\n#endif\n'
-  const unsafe = '#ifdef FLAG\n#define _pool_d value\n#else\n#define _pool_d } }; class Generated { void generated() {\n#endif\n'
+  const unsafe =
+    '#ifdef FLAG\n#define _pool_d value\n#else\n#define _pool_d } }; class Generated { void generated() {\n#endif\n'
   for (const [definitions, invocation, contained] of [
     [fixed + safe, 'CHECK(1)', true],
     [fixed + unsafe, 'CHECK()', false],
@@ -429,23 +535,31 @@ void after() { Keep(); }
       const names = ['Written::before', 'Written::first', ...(contained ? ['Written::after'] : [])]
       expect(result.operations?.map(item => item.name).sort()).toEqual([...names].sort())
       expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
-        text.indexOf('Keep()'), ...(contained ? [text.indexOf('Visible()'), text.lastIndexOf('Keep()')] : []),
+        text.indexOf('Keep()'),
+        ...(contained ? [text.indexOf('Visible()'), text.lastIndexOf('Keep()')] : []),
       ])
       const [file] = await scanner.readCodeStructure(root, [{ file: 'Paste.mqh', symbols: [] }])
-      const type = file!.declarations[0]!
-      expect(type.kind === 'type' && type.members.map(item => [item.name, item.visibility])).toEqual(names.map(name => [name.split('::')[1], 'public']))
+      const type = file.declarations[0]
+      expect(type.kind === 'type' && type.members.map(item => [item.name, item.visibility])).toEqual(
+        names.map(name => [name.split('::')[1], 'public']),
+      )
       expect(result.diagnostics.some(item => item.code === 'MQL5_UNCERTAIN_OWNER')).toBe(!contained)
     })
   }
 })
 
-
 test.concurrent('quoted markers and real comments preserve following directive boundaries', async () => {
   const literal = String.raw`"/*stdin*\\"`
   for (const [value, middleLine] of [
-    [literal, 3], [`(${literal})`, 3], [`"prefix" ${literal}`, 3],
-    ["1 // Don't hide normal code", 3], [String.raw`1 /* real comment */ \
- + 2`, 4],
+    [literal, 3],
+    [`(${literal})`, 3],
+    [`"prefix" ${literal}`, 3],
+    ["1 // Don't hide normal code", 3],
+    [
+      String.raw`1 /* real comment */ \
+ + 2`,
+      4,
+    ],
   ] as const) {
     const text = `void before() {}
 #define STRINGMARK ${value}
@@ -455,12 +569,23 @@ void after() { before(); }
 `
     await project({ 'Quoted.mqh': text }, async root => {
       const result = (await scanner.scan(root, {}, ['Quoted.mqh']))!
-      expect(result.operations?.sort((a, b) => a.position! - b.position!).map(item => [item.name, item.position])).toEqual([
-        ['before', text.indexOf('void before')], ['middle', text.indexOf('void middle')], ['after', text.indexOf('void after')],
+      expect(
+        result.operations?.sort((a, b) => a.position! - b.position!).map(item => [item.name, item.position]),
+      ).toEqual([
+        ['before', text.indexOf('void before')],
+        ['middle', text.indexOf('void middle')],
+        ['after', text.indexOf('void after')],
       ])
-      expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([text.indexOf('before();'), text.lastIndexOf('before();')])
+      expect(result.invocations?.map(item => item.position!).sort((a, b) => a - b)).toEqual([
+        text.indexOf('before();'),
+        text.lastIndexOf('before();'),
+      ])
       const [file] = await scanner.readCodeStructure(root, [{ file: 'Quoted.mqh', symbols: [] }])
-      expect(file!.declarations.map(item => [item.name, item.line])).toEqual([['before', 1], ['middle', middleLine], ['after', middleLine + 2]])
+      expect(file.declarations.map(item => [item.name, item.line])).toEqual([
+        ['before', 1],
+        ['middle', middleLine],
+        ['after', middleLine + 2],
+      ])
     })
   }
 })

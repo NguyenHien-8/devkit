@@ -1,11 +1,11 @@
-import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ScanDiagnostic } from '@groma/scanner'
 import ts from 'typescript'
+import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { isUnder } from '../../projects.ts'
 import { failDiagnostics, hasDependency, nearestTsConfig } from '../../typescript-project.ts'
-import { nextRouters, routeLocation, type Routers } from './routes.ts'
+import { nextRouters, type Routers, routeLocation } from './routes.ts'
 
 /** An extended config a fresh checkout lacks: an uninstalled package's (TS6053) or a generated file (TS5083). */
 const absentBase = new Set([5083, 6053])
@@ -15,20 +15,42 @@ const absentBase = new Set([5083, 6053])
  * source of its own, the first config it references that compiles a TSX file the scanner reads. An absent
  * extended base leaves the config's own settings.
  */
-function componentConfig(configFile: string, repositoryRoot: string, typescriptSources: ReadonlySet<string>,
-  diagnostics: ScanDiagnostic[]): ts.ParsedCommandLine | undefined {
+function componentConfig(
+  configFile: string,
+  repositoryRoot: string,
+  typescriptSources: ReadonlySet<string>,
+  diagnostics: ScanDiagnostic[],
+): ts.ParsedCommandLine | undefined {
   const config = ts.readConfigFile(configFile, ts.sys.readFile)
   if (config.error) failDiagnostics(ts, 'React', [config.error])
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configFile), undefined, configFile)
-  failDiagnostics(ts, 'React', parsed.errors.filter(item => !absentBase.has(item.code)))
-  diagnostics.push(...parsed.errors.filter(item => absentBase.has(item.code)).map(item => ({
-    severity: 'warning' as const, code: 'react-missing-config-base', file: relative(repositoryRoot, configFile),
-    message: `The extended TypeScript config is absent; source uses the available settings. ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`,
-  })))
+  failDiagnostics(
+    ts,
+    'React',
+    parsed.errors.filter(item => !absentBase.has(item.code)),
+  )
+  diagnostics.push(
+    ...parsed.errors
+      .filter(item => absentBase.has(item.code))
+      .map(item => ({
+        severity: 'warning' as const,
+        code: 'react-missing-config-base',
+        file: relative(repositoryRoot, configFile),
+        message: `The extended TypeScript config is absent; source uses the available settings. ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`,
+      })),
+  )
   if (parsed.fileNames.length || !parsed.projectReferences?.length) return parsed
   for (const reference of parsed.projectReferences) {
-    const referenced = componentConfig(ts.resolveProjectReferencePath(reference), repositoryRoot, typescriptSources, diagnostics)
-    if (referenced?.fileNames.some(file => file.endsWith('.tsx') && typescriptSources.has(relative(repositoryRoot, file)))) return referenced
+    const referenced = componentConfig(
+      ts.resolveProjectReferencePath(reference),
+      repositoryRoot,
+      typescriptSources,
+      diagnostics,
+    )
+    if (
+      referenced?.fileNames.some(file => file.endsWith('.tsx') && typescriptSources.has(relative(repositoryRoot, file)))
+    )
+      return referenced
   }
   return undefined
 }
@@ -59,8 +81,13 @@ export interface ReactProject {
  * whose config also compiles a nested package leaves that package's files to it. A package without components
  * of its own, such as one holding only excluded tests, has nothing to report.
  */
-export function reactProject(directory: string, repositoryRoot: string, typescriptSources: ReadonlySet<string>,
-  configs: ReadonlySet<string>, packages: readonly string[]): ReactProject | undefined {
+export function reactProject(
+  directory: string,
+  repositoryRoot: string,
+  typescriptSources: ReadonlySet<string>,
+  configs: ReadonlySet<string>,
+  packages: readonly string[],
+): ReactProject | undefined {
   const manifest = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'))
   const configFile = nearestTsConfig(directory, repositoryRoot, configs)
   if (!configFile) throw new Error(`${directory}: no TypeScript config in the package or its repository ancestors`)
@@ -74,11 +101,19 @@ export function reactProject(directory: string, repositoryRoot: string, typescri
     // Next.js serves every route file by its location, including those the config leaves out, such as a
     // `.well-known` directory; another server's files in the same places serve paths of its own.
     const routers = nextRouters(directory)
-    const routeFiles = hasDependency(manifest, 'next') ? [...typescriptSources].filter(file => isUnder(file, project) && belongs(file)
-      && routeLocation(project === '' ? file : file.slice(project.length + 1), routers) !== undefined) : []
+    const routeFiles = hasDependency(manifest, 'next')
+      ? [...typescriptSources].filter(
+          file =>
+            isUnder(file, project) &&
+            belongs(file) &&
+            routeLocation(project === '' ? file : file.slice(project.length + 1), routers) !== undefined,
+        )
+      : []
     const roots = [...new Set([...config.fileNames, ...routeFiles.map(file => path.join(repositoryRoot, file))])]
     const program = ts.createProgram(roots, { ...config.options, noEmit: true })
-    const readable = program.getSourceFiles().filter(source => typescriptSources.has(relative(repositoryRoot, source.fileName)))
+    const readable = program
+      .getSourceFiles()
+      .filter(source => typescriptSources.has(relative(repositoryRoot, source.fileName)))
     const owned = readable.filter(source => belongs(relative(repositoryRoot, source.fileName)))
     // Only the syntax of a source the scanner reads can fail it.
     for (const source of owned) failDiagnostics(ts, 'React', program.getSyntacticDiagnostics(source))

@@ -1,5 +1,8 @@
 const names: Record<string, string> = {
-  typescript: 'TypeScript', javascript: 'JavaScript', csharp: 'C#', php: 'PHP',
+  typescript: 'TypeScript',
+  javascript: 'JavaScript',
+  csharp: 'C#',
+  php: 'PHP',
 }
 
 export function scannerName(id: string): string {

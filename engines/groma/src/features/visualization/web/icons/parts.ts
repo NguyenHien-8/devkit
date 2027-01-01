@@ -110,7 +110,12 @@ export function screen(on: MarkFace, outline: readonly Spot[]): IconMark {
 
 /** The four corners of a rectangle between two corners. */
 export function rectangle(a0: number, b0: number, a1: number, b1: number): Spot[] {
-  return [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]
+  return [
+    [a0, b0],
+    [a1, b0],
+    [a1, b1],
+    [a0, b1],
+  ]
 }
 
 /** A rectangle between two corners whose corners are rounded with radius `r`. */
@@ -134,7 +139,7 @@ export const ARC_STEP = 15
 export function arc(a: number, b: number, r: number, from: number, to: number): Spot[] {
   const steps = Math.max(1, Math.round(Math.abs(to - from) / ARC_STEP))
   const points = Array.from({ length: steps + 1 }, (_, step) => {
-    const angle = (from + ((to - from) * step) / steps) * Math.PI / 180
+    const angle = ((from + ((to - from) * step) / steps) * Math.PI) / 180
     return [a + r * Math.cos(angle), b + r * Math.sin(angle)] as const
   })
   // A full circle ends where it starts; an outline lists that point once.

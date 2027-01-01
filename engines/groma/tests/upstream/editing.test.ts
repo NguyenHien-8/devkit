@@ -1,19 +1,19 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { test } from 'bun:test'
-import { parseFrontmatter } from 'comark/plugins/frontmatter'
-import { writes } from '../../src/features/authoring/authoring.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
-import { scanRepository } from '../../src/features/scanning/scanner.ts'
-import { okfFixtureRoot, repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
 import { EMPTY_WORK_SNAPSHOT } from '@devkit/work-source'
-import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
-import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
-import { inspectDetails } from '../../src/features/visualization/web/organisms/details.ts'
+import { parseFrontmatter } from 'comark/plugins/frontmatter'
+import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
 import { changedEdit } from '../../src/features/authoring/authoring-conflict.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
+import { scanRepository } from '../../src/features/scanning/scanner.ts'
+import { createWebMapSession } from '../../src/features/visualization/web/map-session.ts'
+import { inspectDetails } from '../../src/features/visualization/web/organisms/details.ts'
+import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
+import { okfFixtureRoot, repositoryRoot, withFixture } from '../../tests/support/helpers.ts'
 
 async function fixture(): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), 'groma-editing-'))
@@ -22,13 +22,23 @@ async function fixture(): Promise<string> {
   return root
 }
 
-const relation = { thing: 'relation' as const, name: 'src/stock.ts', relation: 'src/orders.ts', description: 'Checks availability', technology: 'Call' }
+const relation = {
+  thing: 'relation' as const,
+  name: 'src/stock.ts',
+  relation: 'src/orders.ts',
+  description: 'Checks availability',
+  technology: 'Call',
+}
 
 test.concurrent('adding a virtual component writes a stable document in its container and keeps the other origins distinct', async () => {
   await withFixture(okfFixtureRoot, async root => {
     const component = {
-      thing: 'component' as const, parent: 'api', name: 'Review', overview: 'A person reviews the order.',
-      description: 'Manual review', technology: 'Paper',
+      thing: 'component' as const,
+      parent: 'api',
+      name: 'Review',
+      overview: 'A person reviews the order.',
+      description: 'Manual review',
+      technology: 'Paper',
     }
     await assert.rejects(writes.add(root, { ...component, parent: 'git' }))
     const id = await writes.add(root, component)
@@ -53,20 +63,37 @@ test.concurrent('adding a virtual component writes a stable document in its cont
 test.concurrent('a file links to a virtual component through its source owner until the unused relationship is removed', async () => {
   const root = await fixture()
   try {
-    const id = await writes.add(root, { thing: 'component', name: 'Review', parent: 'api', overview: 'A person reviews the order.' })
-    const link = { thing: 'relation' as const, name: 'src/stock.ts', relation: id, description: 'Requests review', technology: 'Form' }
+    const id = await writes.add(root, {
+      thing: 'component',
+      name: 'Review',
+      parent: 'api',
+      overview: 'A person reviews the order.',
+    })
+    const link = {
+      thing: 'relation' as const,
+      name: 'src/stock.ts',
+      relation: id,
+      description: 'Requests review',
+      technology: 'Form',
+    }
     await assert.rejects(writes.add(root, { ...link, name: 'stock', relation: 'orders' }))
     await assert.rejects(writes.add(root, { ...link, name: 'stock' }))
     await writes.add(root, link)
 
     const world = await loadAnnotatedArchitecture(root)
     const relationship = world.relationships.find(row => row.source === 'stock' && row.target === id)!
-    assert.deepEqual(relationship.connections?.map(row => [row.source, row.target]), [[link.name, id]])
+    assert.deepEqual(
+      relationship.connections?.map(row => [row.source, row.target]),
+      [[link.name, id]],
+    )
     await assert.rejects(writes.remove(root, { id }))
 
     const folder = 'systems/shop/containers/api/components'
-    const steps = ['| From | To | Action |', '| --- | --- | --- |',
-      `| [Stock](../${folder}/stock.md) | [Review](../${folder}/${id}.md) | Request review |`].join('\n')
+    const steps = [
+      '| From | To | Action |',
+      '| --- | --- | --- |',
+      `| [Stock](../${folder}/stock.md) | [Review](../${folder}/${id}.md) | Request review |`,
+    ].join('\n')
     const flow = await writes.add(root, { thing: 'flow', name: 'Order review', overview: 'Request a review.', steps })
     const after = await loadAnnotatedArchitecture(root)
     assert.equal(after.flows.find(record => record.id === flow)?.steps[0]?.relationshipId, relationship.id)
@@ -76,22 +103,38 @@ test.concurrent('a file links to a virtual component through its source owner un
     await writes.remove(root, address)
     await writes.remove(root, { id })
     assert.ok(!(await loadAnnotatedArchitecture(root)).elements.some(element => element.id === id))
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('web edits reject conflicting fields as one request and accept unrelated or already-applied edits', async () => {
   const root = await fixture()
   let session: Awaited<ReturnType<typeof createWebMapSession>> | undefined
   try {
-    session = await createWebMapSession(root, { scan: false, workSource: {
-      async read() { return EMPTY_WORK_SNAPSHOT },
-      async readItem() { throw new Error('No task') },
-      watch() { return { close() {} } },
-    } })
+    session = await createWebMapSession(root, {
+      scan: false,
+      workSource: {
+        async read() {
+          return EMPTY_WORK_SNAPSHOT
+        },
+        async readItem() {
+          throw new Error('No task')
+        },
+        watch() {
+          return { close() {} }
+        },
+      },
+    })
     const read = async () => (await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock')!
-    const send = (input: object) => session!.fetch(new Request('http://localhost/edit', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'stock', ...input }),
-    }))
+    const send = (input: object) =>
+      session!.fetch(
+        new Request('http://localhost/edit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: 'stock', ...input }),
+        }),
+      )
     const original = await read()
     const accepted = { title: 'Inventory', original: { title: original.title } }
     assert.equal((await send(accepted)).status, 200)
@@ -101,13 +144,16 @@ test.concurrent('web edits reject conflicting fields as one request and accept u
     const filename = 'systems/shop/containers/api/components/stock.md'
     const before = await filesystem.read(filename)
     const rejected = await send({
-      title: 'Purchases', overview: 'A second field must stay unchanged on conflict.',
+      title: 'Purchases',
+      overview: 'A second field must stay unchanged on conflict.',
       original: { title: original.title, overview: original.overview },
     })
     assert.equal(rejected.status, 409)
     const error = await rejected.json()
     assert.equal(error.code, 'edit_conflict')
-    assert.deepEqual(error.conflicts, [{ field: 'title', original: original.title, current: 'Availability', proposed: 'Purchases' }])
+    assert.deepEqual(error.conflicts, [
+      { field: 'title', original: original.title, current: 'Availability', proposed: 'Purchases' },
+    ])
     assert.equal(await filesystem.read(filename), before)
     assert.equal((await send({ overview: 'Reserves items.', original: { overview: original.overview } })).status, 200)
     const current = await read()
@@ -119,7 +165,9 @@ test.concurrent('web edits reject conflicting fields as one request and accept u
     const overview = { overview: ' Holds inventory. ', original: { overview: current.overview } }
     assert.equal((await send(overview)).status, 200)
     assert.equal((await send(overview)).status, 200)
-    const profile = await import('../../src/features/workspaces/project-profile.ts').then(module => module.loadProjectProfile(root))
+    const profile = await import('../../src/features/workspaces/project-profile.ts').then(module =>
+      module.loadProjectProfile(root),
+    )
     const project = { id: 'project', title: ' Inventory service ', original: { title: profile!.title } }
     assert.equal((await send(project)).status, 200)
     assert.equal((await send(project)).status, 200)
@@ -131,8 +179,10 @@ test.concurrent('web edits reject conflicting fields as one request and accept u
     assert.equal((await read()).technology, 'TypeScript')
     await writes.add(root, relation)
     const relationship = {
-      id: relation.name, relation: relation.relation,
-      description: ' Reserves items. ', technology: ' HTTP ',
+      id: relation.name,
+      relation: relation.relation,
+      description: ' Reserves items. ',
+      technology: ' HTTP ',
       original: { description: relation.description, technology: relation.technology },
     }
     assert.equal((await send(relationship)).status, 200)
@@ -147,26 +197,38 @@ test.concurrent('tag edits keep carried tags in order, append new tags once and 
   const root = await fixture()
   try {
     const filesystem = GromaFileSystem.open(root)
-    const frontmatter = async () => parseFrontmatter(await filesystem.read('systems/shop/containers/api/components/stock.md')).data
+    const frontmatter = async () =>
+      parseFrontmatter(await filesystem.read('systems/shop/containers/api/components/stock.md')).data
     await writes.edit(root, { id: 'stock', addTags: 'inventory, legacy, checkout, audit' })
-    await writes.edit(root, { id: 'stock', addTags: 'inventory, warehouse, cold, warehouse', removeTags: 'legacy, unused' })
+    await writes.edit(root, {
+      id: 'stock',
+      addTags: 'inventory, warehouse, cold, warehouse',
+      removeTags: 'legacy, unused',
+    })
     await writes.edit(root, { id: 'stock', title: 'Availability' })
     await scanRepository(root)
-    const { tags, groma } = await frontmatter() as { tags: unknown; groma: Record<string, unknown> }
+    const { tags, groma } = (await frontmatter()) as { tags: unknown; groma: Record<string, unknown> }
     assert.deepEqual(tags, ['inventory', 'checkout', 'audit', 'warehouse', 'cold'])
     assert.equal('tags' in groma, false)
     await assert.rejects(writes.edit(root, { id: 'stock', addTags: 'cold', removeTags: 'cold' }))
     await writes.edit(root, { id: 'stock', removeTags: 'cold, warehouse, audit, inventory, checkout' })
-    assert.equal('tags' in await frontmatter(), false)
+    assert.equal('tags' in (await frontmatter()), false)
     await assert.rejects(writes.edit(root, { id: 'project', title: 'Shop', addTags: 'warehouse' }))
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('one edit adds a tag and sets the color on every named element', async () => {
   const root = await fixture()
   try {
     await writes.edit(root, { id: 'stock', addTags: 'inventory' })
-    const result = await writes.edit(root, { id: 'shop', alsoIds: ['api', 'stock'], addTags: 'checkout', color: 'blue' })
+    const result = await writes.edit(root, {
+      id: 'shop',
+      alsoIds: ['api', 'stock'],
+      addTags: 'checkout',
+      color: 'blue',
+    })
     assert.ok(typeof result !== 'string')
     assert.equal(result.id, 'shop')
     assert.deepEqual(new Set(result.affectedIds), new Set(['shop', 'api', 'stock']))
@@ -181,7 +243,9 @@ test.concurrent('one edit adds a tag and sets the color on every named element',
       api: { color: 'blue', tags: ['checkout'] },
       stock: { color: 'blue', tags: ['inventory', 'checkout'] },
     })
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('a refused edit of several elements leaves every document unchanged', async () => {
@@ -191,10 +255,14 @@ test.concurrent('a refused edit of several elements leaves every document unchan
     const bytes = () => Promise.all(documents.map(document => readFile(path.join(root, document.sourceFilename))))
     const before = await bytes()
     // An unknown id after two known ones, and a field several elements do not take.
-    await assert.rejects(writes.edit(root, { id: 'shop', alsoIds: ['api', 'missing'], addTags: 'checkout', color: 'blue' }))
+    await assert.rejects(
+      writes.edit(root, { id: 'shop', alsoIds: ['api', 'missing'], addTags: 'checkout', color: 'blue' }),
+    )
     await assert.rejects(writes.edit(root, { id: 'shop', alsoIds: ['api'], addTags: 'checkout', title: 'Storefront' }))
     assert.deepEqual(await bytes(), before)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('color edits set and clear the name, refuse an unknown one, and other edits and scans keep it', async () => {
@@ -208,11 +276,15 @@ test.concurrent('color edits set and clear the name, refuse an unknown one, and 
     await assert.rejects(writes.edit(root, { id: 'api', color: 'teal' }))
     assert.equal((await read()).color, 'violet')
     // A form opened while the element had no color proposes blue: the color stored meanwhile is not overwritten.
-    await assert.rejects(writes.edit(root, { id: 'api', color: 'blue', original: { color: '' } }), { code: 'edit_conflict' })
+    await assert.rejects(writes.edit(root, { id: 'api', color: 'blue', original: { color: '' } }), {
+      code: 'edit_conflict',
+    })
     assert.equal((await read()).color, 'violet')
     await writes.edit(root, { id: 'api', color: '' })
     assert.equal((await read()).color, undefined)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('icon edits set and clear the name, refuse an unknown one and the project record, and other edits and scans keep it', async () => {
@@ -228,5 +300,7 @@ test.concurrent('icon edits set and clear the name, refuse an unknown one and th
     assert.equal((await read()).icon, 'database')
     await writes.edit(root, { id: 'api', icon: '' })
     assert.equal((await read()).icon, undefined)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

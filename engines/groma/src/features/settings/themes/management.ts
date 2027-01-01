@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { isPluginId, readGromaConfig, updateGromaConfig, type ConfiguredTheme } from '../../../infrastructure/config.ts'
+import { type ConfiguredTheme, isPluginId, readGromaConfig, updateGromaConfig } from '../../../infrastructure/config.ts'
 import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
 import { bundledTheme } from './bundled.ts'
 import { loadTheme, themeEntries } from './configured.ts'
@@ -33,7 +33,10 @@ export async function enableTheme(root: string, entry: ConfiguredTheme): Promise
 
 /** Takes a theme out of the picker; config.json refuses to end up without any theme. A theme file stays on disk. */
 export async function disableTheme(root: string, id: string): Promise<void> {
-  await updateGromaConfig(root, current => ({ ...current, themes: themeEntries(current).filter(theme => theme.id !== id) }))
+  await updateGromaConfig(root, current => ({
+    ...current,
+    themes: themeEntries(current).filter(theme => theme.id !== id),
+  }))
 }
 
 /**
@@ -41,13 +44,15 @@ export async function disableTheme(root: string, id: string): Promise<void> {
  * colour of the theme, so editing it is how a project makes its own.
  */
 export async function cloneTheme(root: string, from: string, id: string): Promise<ConfiguredTheme> {
-  if (!isPluginId(id) || id === AUTO_THEME) throw new Error(`a theme id is lowercase kebab-case, such as midnight, and not ${AUTO_THEME}`)
+  if (!isPluginId(id) || id === AUTO_THEME)
+    throw new Error(`a theme id is lowercase kebab-case, such as midnight, and not ${AUTO_THEME}`)
   const config = await readGromaConfig(root)
   const themes = themeEntries(config)
   if ([...config.scanners, ...config.workSources, ...themes].some(plugin => plugin.id === id)) {
     throw new Error(`config.json already uses the id ${id}`)
   }
-  const original = themes.find(theme => theme.id === from) ?? (bundledTheme(from) === undefined ? undefined : { id: from })
+  const original =
+    themes.find(theme => theme.id === from) ?? (bundledTheme(from) === undefined ? undefined : { id: from })
   if (original === undefined) throw new Error(`unknown theme: ${from}`)
   const source = await loadTheme(root, original)
   const filesystem = GromaFileSystem.open(root)
@@ -56,7 +61,10 @@ export async function cloneTheme(root: string, from: string, id: string): Promis
   const definition = { title, scheme: source.scheme, chromeOpacity: source.chromeOpacity, palette: source.palette }
   await filesystem.withAccess(async () => {
     // A theme taken out of the picker keeps its file, so an existing file may hold someone's palette.
-    if (filesystem.exists(filename)) throw new Error(`${filesystem.sourceFilename(filename)} already exists; enable it with devkit architecture plugin add, or choose another id`)
+    if (filesystem.exists(filename))
+      throw new Error(
+        `${filesystem.sourceFilename(filename)} already exists; enable it with devkit architecture plugin add, or choose another id`,
+      )
     await filesystem.write(filename, `${JSON.stringify(definition, null, 2)}\n`)
   })
   return enableTheme(root, { id, source: `./${filesystem.sourceFilename(filename)}` })

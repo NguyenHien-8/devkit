@@ -1,11 +1,11 @@
 import type { Placement } from '../../layout/types.ts'
 import type { TerminalViewModel } from '../model.ts'
+import type { Size } from './bounds.ts'
 import { ZOOM_LAYOUTS } from './layout/densities.ts'
 import { layoutOf, type MapLayout } from './layout/layout.ts'
 import type { Lit } from './lit.ts'
-import { routeWires, type Route } from './routes/router.ts'
+import { type Route, routeWires } from './routes/router.ts'
 import { wiresOf } from './routes/wires.ts'
-import type { Size } from './bounds.ts'
 import type { Zoom } from './zoom.ts'
 
 /** One zoom of the map: where everything stands, and the routes between. */

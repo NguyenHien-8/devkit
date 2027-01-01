@@ -1,7 +1,7 @@
 import { PLANE } from '../../layout/measure.ts'
 import type { Camera } from './camera/camera.ts'
-import { DEFAULT_PROJECTION, planeMatrix, type ProjectionView } from './projection/project.ts'
-import { mark, node, patch, svg, type SvgNode } from './painting/svg.ts'
+import { mark, node, patch, type SvgNode, svg } from './painting/svg.ts'
+import { DEFAULT_PROJECTION, type ProjectionView, planeMatrix } from './projection/project.ts'
 
 /** A graph-paper tile: minor rows one plane cell apart, and a major row at its edge. */
 const TILE_CELLS = 5
@@ -24,13 +24,26 @@ function lineWidth(k: number, pitch: number): number {
 /** The graph paper under one camera: its tile follows the map's projection and camera, and its lines thin as rows close up. */
 export function gridPattern(camera: Camera, view: ProjectionView = DEFAULT_PROJECTION): SvgNode {
   const minorHidden = camera.k * PLANE < MIN_ROW_PITCH_PX
-  return node('pattern', {
-    id: 'grid', patternUnits: 'userSpaceOnUse', width: TILE_SIZE, height: TILE_SIZE,
-    patternTransform: `translate(${camera.x} ${camera.y}) scale(${camera.k}) ${planeMatrix('ground', undefined, view)}`,
-  }, '', [
-    mark('path', { class: 'grid', d: MINOR_ROWS, 'stroke-width': lineWidth(camera.k, PLANE), ...(minorHidden ? { display: 'none' } : {}) }),
-    mark('path', { class: 'grid major', d: MAJOR_ROWS, 'stroke-width': lineWidth(camera.k, TILE_SIZE) }),
-  ])
+  return node(
+    'pattern',
+    {
+      id: 'grid',
+      patternUnits: 'userSpaceOnUse',
+      width: TILE_SIZE,
+      height: TILE_SIZE,
+      patternTransform: `translate(${camera.x} ${camera.y}) scale(${camera.k}) ${planeMatrix('ground', undefined, view)}`,
+    },
+    '',
+    [
+      mark('path', {
+        class: 'grid',
+        d: MINOR_ROWS,
+        'stroke-width': lineWidth(camera.k, PLANE),
+        ...(minorHidden ? { display: 'none' } : {}),
+      }),
+      mark('path', { class: 'grid major', d: MAJOR_ROWS, 'stroke-width': lineWidth(camera.k, TILE_SIZE) }),
+    ],
+  )
 }
 
 /** The map pane's endless grid, fixed to the viewport outside the cached camera layer. */

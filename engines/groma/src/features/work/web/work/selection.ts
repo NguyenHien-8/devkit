@@ -14,9 +14,6 @@ export function toggleWorkSelection(
   return { active: remaining, selected: remaining.at(-1) }
 }
 /** Opening a search result always selects it, even if that task is already open. */
-export function openWorkSelection(
-  active: readonly string[],
-  id: string,
-): { active: string[]; selected: string } {
+export function openWorkSelection(active: readonly string[], id: string): { active: string[]; selected: string } {
   return { active: active.includes(id) ? [...active] : [...active, id], selected: id }
 }

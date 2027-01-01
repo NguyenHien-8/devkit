@@ -1,15 +1,14 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
-
 import {
-  visibleObstacle,
   type Endpoint,
   type Point,
   type RouteRequest,
+  visibleObstacle,
 } from '../../src/features/visualization/layout/route/geometry.ts'
-import { ROUTE_UNIT } from '../../src/features/visualization/layout/route/space.ts'
 import { routeAll } from '../../src/features/visualization/layout/route/route.ts'
+import { ROUTE_UNIT } from '../../src/features/visualization/layout/route/space.ts'
 
 type BuildingSpec = readonly [key: string, gx: number, gy: number, w: number, d: number, roof: number]
 
@@ -50,22 +49,24 @@ function building([key, gx, gy, w, d, roof]: BuildingSpec): Endpoint {
   return { key, kind: 'building', rect: { gx, gy, w, d }, owner: 'surface', roof }
 }
 
-function relationship([id, source, target]: typeof relationshipSpecs[number]): RouteRequest {
+function relationship([id, source, target]: (typeof relationshipSpecs)[number]): RouteRequest {
   return { id: `relationship:${id}`, source, target, description: 'Uses', origin: 'observed' }
 }
 
 function pointOnSegment(point: Point, from: Point, to: Point): boolean {
   const cross = (point.x - from.x) * (to.y - from.y) - (point.y - from.y) * (to.x - from.x)
-  return Math.abs(cross) < 0.01
-    && point.x >= Math.min(from.x, to.x) - 0.01
-    && point.x <= Math.max(from.x, to.x) + 0.01
-    && point.y >= Math.min(from.y, to.y) - 0.01
-    && point.y <= Math.max(from.y, to.y) + 0.01
+  return (
+    Math.abs(cross) < 0.01 &&
+    point.x >= Math.min(from.x, to.x) - 0.01 &&
+    point.x <= Math.max(from.x, to.x) + 0.01 &&
+    point.y >= Math.min(from.y, to.y) - 0.01 &&
+    point.y <= Math.max(from.y, to.y) + 0.01
+  )
 }
 
 function onVisibleBoundary(point: Point, endpoint: Endpoint): boolean {
   const polygon = visibleObstacle(endpoint)
-  return polygon.some((from, index) => pointOnSegment(point, from, polygon[(index + 1) % polygon.length]!))
+  return polygon.some((from, index) => pointOnSegment(point, from, polygon[(index + 1) % polygon.length]))
 }
 
 test.concurrent('nudged busy-building endpoints stay attached to visible boundaries', () => {
@@ -78,7 +79,7 @@ test.concurrent('nudged busy-building endpoints stay attached to visible boundar
   for (const route of routes) {
     const source = endpoints.get(route.source)!
     const target = endpoints.get(route.target)!
-    const start = { x: route.points[0]!.gx * ROUTE_UNIT, y: route.points[0]!.gy * ROUTE_UNIT }
+    const start = { x: route.points[0].gx * ROUTE_UNIT, y: route.points[0].gy * ROUTE_UNIT }
     const end = { x: route.points.at(-1)!.gx * ROUTE_UNIT, y: route.points.at(-1)!.gy * ROUTE_UNIT }
     assert.equal(onVisibleBoundary(start, source), true, `${route.id} source`)
     assert.equal(onVisibleBoundary(end, target), true, `${route.id} target`)

@@ -1,7 +1,7 @@
-import { sourceOutline } from '../../observations.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createScanObservation, type ScannerPlugin } from '@groma/scanner'
+import { sourceOutline } from '../../observations.ts'
 import { mojoLanguage, parseMojo } from './parser.ts'
 import { analyzeMojo } from './source.ts'
 
@@ -27,13 +27,24 @@ export default {
       scanner: { id: 'mojo', technology: 'Mojo', engine: 'tree-sitter-mojo', engineVersion: 'e5905c4+groma1' },
       roots: [{ id: 'mojo', kind: 'source-set', name: path.basename(root) }],
       files: parsed.map(({ file, source }) => ({ file, roots: ['mojo'], symbols: source.symbols })),
-      entryPoints: parsed.filter(({ source }) => source.main).map(({ file }) => ({
-        file, declaration: file, name: 'main', files: [file],
-      })),
+      entryPoints: parsed
+        .filter(({ source }) => source.main)
+        .map(({ file }) => ({
+          file,
+          declaration: file,
+          name: 'main',
+          files: [file],
+        })),
       operations: parsed.flatMap(({ source }) => source.operations),
       invocations: parsed.flatMap(({ source }) => source.invocations),
-      diagnostics: [{ severity: 'info', code: 'MOJO_SOURCE_SCOPE',
-        message: 'Modern Mojo declarations and unresolved syntax calls only. No overload, trait, import or compile-time specialization resolution. Bracket contents, lambda/generator bodies, compile-time statements and declaration headers are not attributed to enclosing runtime operations. main entries contain only their own file.' }],
+      diagnostics: [
+        {
+          severity: 'info',
+          code: 'MOJO_SOURCE_SCOPE',
+          message:
+            'Modern Mojo declarations and unresolved syntax calls only. No overload, trait, import or compile-time specialization resolution. Bracket contents, lambda/generator bodies, compile-time statements and declaration headers are not attributed to enclosing runtime operations. main entries contain only their own file.',
+        },
+      ],
     })
   },
   readCodeStructure: sourceOutline(isSource, readSource),

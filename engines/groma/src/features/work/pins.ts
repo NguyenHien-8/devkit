@@ -1,5 +1,5 @@
-import type { ArchitectureFlow, ArchitectureGraph, WorkItem, WorkSnapshot } from '../model/types.ts'
 import { sourceIndex } from '../model/source-index.ts'
+import type { ArchitectureFlow, ArchitectureGraph, WorkItem, WorkSnapshot } from '../model/types.ts'
 import { localTaskId, qualifySupergraphId, taskLabelFor } from '../workspaces/supergraph-id.ts'
 
 /** Eight hues that read on paper and on dark paper; the brand green stays out of it for the checkmark and the selection. */
@@ -29,7 +29,8 @@ export function monogram(assignee: string): string {
   return assignee.replace(/^@/, '').slice(0, 2).toUpperCase()
 }
 
-const taskNumber = (item: WorkItem): number => Number.parseFloat(localTaskId(item.id, item.projectKey).replace(/^\D+/, ''))
+const taskNumber = (item: WorkItem): number =>
+  Number.parseFloat(localTaskId(item.id, item.projectKey).replace(/^\D+/, ''))
 
 function mapFile(item: WorkItem, original: string): string {
   const current = item.renamedFiles?.[original]
@@ -53,7 +54,11 @@ export function resolveTaskReference(item: WorkItem, reference: string, world: P
 }
 
 /** Match one saved reference against this project's flow IDs. A flow has no single element, so it places no pin. */
-export function resolveTaskFlow(item: WorkItem, reference: string, world: Pick<ArchitectureGraph, 'flows'>): ArchitectureFlow | undefined {
+export function resolveTaskFlow(
+  item: WorkItem,
+  reference: string,
+  world: Pick<ArchitectureGraph, 'flows'>,
+): ArchitectureFlow | undefined {
   const id = mapId(item, reference)
   return world.flows.find(flow => flow.id === id)
 }
@@ -71,7 +76,10 @@ export function touchedElements(item: WorkItem, world: Pick<ArchitectureGraph, '
 export type WorkStage = 'todo' | 'progress' | 'done'
 
 /** What the status of a task means: the default one is still to do, and the last one is done. */
-export function stageOf({ statuses, defaultStatus }: Pick<WorkSnapshot, 'statuses' | 'defaultStatus'>, { status }: WorkItem): WorkStage {
+export function stageOf(
+  { statuses, defaultStatus }: Pick<WorkSnapshot, 'statuses' | 'defaultStatus'>,
+  { status }: WorkItem,
+): WorkStage {
   if (status === defaultStatus) return 'todo'
   return status === statuses.at(-1) ? 'done' : 'progress'
 }

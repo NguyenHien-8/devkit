@@ -4,14 +4,13 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createScanObservation } from '@groma/scanner'
-
-import { typeScriptSources } from '../../plugins/scanners/typescript/src/files.ts'
 import manifest from '../../plugins/scanners/typescript/package.json'
+import { typeScriptSources } from '../../plugins/scanners/typescript/src/files.ts'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
-import { requireGromaMapping } from '../../src/features/okf/okf-profile.ts'
-import { upsertCode } from '../../src/features/okf/markdown-emitter.ts'
 import { loadAnnotatedArchitecture, reconcileScanObservations } from '../../src/app/core.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
+import { upsertCode } from '../../src/features/okf/markdown-emitter.ts'
+import { requireGromaMapping } from '../../src/features/okf/okf-profile.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 
 /** The files Groma hands the TypeScript scanner with its package defaults. */
@@ -69,16 +68,15 @@ async function gitAdd(root: string): Promise<void> {
   }
 }
 
-function observation(
-  files: { file: string; symbols?: string[] }[],
-) {
+function observation(files: { file: string; symbols?: string[] }[]) {
   return createScanObservation({
     scanner: { technology: 'fixture', id: 'typescript', engine: 'test', engineVersion: '1' },
     roots: [
       { id: 'root', kind: 'package', name: 'Shop', file: 'package.json' },
       { kind: 'project', parent: 'root', id: 'scope:src/api.ts', name: 'Api' },
     ],
-    files: files.map(item => ({ roots: ['scope:src/api.ts'],
+    files: files.map(item => ({
+      roots: ['scope:src/api.ts'],
       file: item.file,
       symbols: (item.symbols ?? []).map(name => ({
         id: `${item.file}#${name}`,
@@ -106,12 +104,13 @@ test.concurrent('the shared contract validates and orders complete evidence', ()
   })
 
   expect(value.files.map(file => file.file)).toEqual(['a.ts', 'b.ts'])
-  expect(() => createScanObservation({
-    ...value,
-    files: [{ file: 'a.ts', roots: ['missing'], symbols: [] }],
-  })).toThrow()
-  expect(() => createScanObservation({ ...value, files: [{ file: 'a.ts', roots: [], symbols: [] }] }))
-    .toThrow()
+  expect(() =>
+    createScanObservation({
+      ...value,
+      files: [{ file: 'a.ts', roots: ['missing'], symbols: [] }],
+    }),
+  ).toThrow()
+  expect(() => createScanObservation({ ...value, files: [{ file: 'a.ts', roots: [], symbols: [] }] })).toThrow()
 })
 
 test.concurrent('TypeScript emits one file fact and separate inferred placement', async () => {
@@ -125,12 +124,7 @@ test.concurrent('TypeScript emits one file fact and separate inferred placement'
   try {
     await gitAdd(root)
     const files = await typescriptFiles(root)
-    expect(typeScriptSources(files)).toEqual([
-      'src/cli.ts',
-      'src/parse.ts',
-      'src/scanner.ts',
-      'src/unused.ts',
-    ])
+    expect(typeScriptSources(files)).toEqual(['src/cli.ts', 'src/parse.ts', 'src/scanner.ts', 'src/unused.ts'])
     const result = await scanTypeScriptSource(root, files)
     expect(result?.files.map(file => file.file)).toEqual([
       'src/cli.ts',
@@ -138,12 +132,15 @@ test.concurrent('TypeScript emits one file fact and separate inferred placement'
       'src/scanner.ts',
       'src/unused.ts',
     ])
-    expect(result?.files.every(file => file.symbols.every(symbol => {
-      return symbol.id.startsWith(`${file.file}#`)
-    }))).toBeTrue()
+    expect(
+      result?.files.every(file =>
+        file.symbols.every(symbol => {
+          return symbol.id.startsWith(`${file.file}#`)
+        }),
+      ),
+    ).toBeTrue()
     expect(result?.files.every(file => file.roots.length === 1)).toBeTrue()
     expect(result?.roots.some(root => root.id === 'scope:src/cli.ts' && root.parent === 'package')).toBeTrue()
-
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -195,15 +192,28 @@ test.concurrent('reconciliation drops unreferenced missing Code files without ch
     await cp(path.resolve(import.meta.dir, '../../test/fixtures/flows'), root, { recursive: true })
     const before = await loadAnnotatedArchitecture(root)
     const element = before.elements.find(item => item.code.length > 0)!
-    const file = element.code[0]!.file
-    const record = (await loadArchitecture(root)).documents.find(item => item.frontmatter.groma !== undefined && requireGromaMapping(item.frontmatter, item.sourceFilename).id === element.id)!
-    await upsertCode(root, record.sourceFilename, [...element.code.map(({ scanner, file, symbol }) => ({ scanner, file, symbol })), { scanner: 'typescript', file: 'src/moved.fixture' }])
+    const file = element.code[0].file
+    const record = (await loadArchitecture(root)).documents.find(
+      item =>
+        item.frontmatter.groma !== undefined &&
+        requireGromaMapping(item.frontmatter, item.sourceFilename).id === element.id,
+    )!
+    await upsertCode(root, record.sourceFilename, [
+      ...element.code.map(({ scanner, file, symbol }) => ({ scanner, file, symbol })),
+      { scanner: 'typescript', file: 'src/moved.fixture' },
+    ])
     await reconcileScanObservations(root, [observation([{ file }])])
     const after = await loadAnnotatedArchitecture(root)
-    expect(after.elements.find(item => item.id === element.id)?.code.some(code => code.file === 'src/moved.fixture')).toBe(false)
-    expect(after.elements.map(item => [item.id, item.parent, item.origin])).toEqual(before.elements.map(item => [item.id, item.parent, item.origin]))
+    expect(
+      after.elements.find(item => item.id === element.id)?.code.some(code => code.file === 'src/moved.fixture'),
+    ).toBe(false)
+    expect(after.elements.map(item => [item.id, item.parent, item.origin])).toEqual(
+      before.elements.map(item => [item.id, item.parent, item.origin]),
+    )
     expect(after.relationships).toEqual(before.relationships)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('an observed name alone never claims an unknown file', async () => {
@@ -222,9 +232,9 @@ Curated without source evidence.
 `,
   })
   try {
-    const summary = await reconcileScanObservations(root, [observation([
-      { file: 'src/orders.ts', symbols: ['placeOrder'] },
-    ])])
+    const summary = await reconcileScanObservations(root, [
+      observation([{ file: 'src/orders.ts', symbols: ['placeOrder'] }]),
+    ])
 
     expect(summary).toEqual({ created: 1, refreshed: 0 })
   } finally {
@@ -235,19 +245,20 @@ Curated without source evidence.
 test.concurrent('reconciliation qualifies reserved document names', async () => {
   const root = await temporaryTree(packageFiles)
   try {
-    expect(await reconcileScanObservations(root, [observation([
-      { file: 'src/index.ts' },
-      { file: 'src/log.ts' },
-    ])])).toEqual({ created: 2, refreshed: 0 })
+    expect(
+      await reconcileScanObservations(root, [observation([{ file: 'src/index.ts' }, { file: 'src/log.ts' }])]),
+    ).toEqual({ created: 2, refreshed: 0 })
 
     const qualified = (await loadArchitecture(root)).documents.flatMap(document => {
       if (!document.sourceFilename.includes('/components/src-')) return []
       const groma = document.frontmatter.groma as { id?: unknown }
-      return [{
-        id: groma.id,
-        title: document.frontmatter.title,
-        sourceFilename: document.sourceFilename,
-      }]
+      return [
+        {
+          id: groma.id,
+          title: document.frontmatter.title,
+          sourceFilename: document.sourceFilename,
+        },
+      ]
     })
     expect(qualified).toEqual([
       {
@@ -280,10 +291,8 @@ test.concurrent('an empty source project does not create architecture on repeat 
     diagnostics: [],
   })
   try {
-    expect(await reconcileScanObservations(root, [emptyProject]))
-      .toEqual({ created: 0, refreshed: 0 })
-    expect(await reconcileScanObservations(root, [emptyProject]))
-      .toEqual({ created: 0, refreshed: 0 })
+    expect(await reconcileScanObservations(root, [emptyProject])).toEqual({ created: 0, refreshed: 0 })
+    expect(await reconcileScanObservations(root, [emptyProject])).toEqual({ created: 0, refreshed: 0 })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

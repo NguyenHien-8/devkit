@@ -1,5 +1,12 @@
 import path from 'node:path'
-import { createScanObservation, type CodeFile, type ScanInvocation, type ScanOperation, type ScanRoot, type ScannerPlugin } from '@groma/scanner'
+import {
+  type CodeFile,
+  createScanObservation,
+  type ScanInvocation,
+  type ScannerPlugin,
+  type ScanOperation,
+  type ScanRoot,
+} from '@groma/scanner'
 import type { Node } from 'web-tree-sitter'
 import { callsIn } from './calls.ts'
 import { declarations } from './declarations.ts'
@@ -75,8 +82,14 @@ export default {
       entryPoints: sources.flatMap(source => source.entryPoints),
       operations: sources.flatMap(source => source.operations),
       invocations: sources.flatMap(source => source.invocations),
-      diagnostics: [{ severity: 'info', code: 'BLOOD_SOURCE_SCOPE',
-        message: 'Blood syntax only. Calls and service providers remain unresolved. Each public main entry covers only its own file.' }],
+      diagnostics: [
+        {
+          severity: 'info',
+          code: 'BLOOD_SOURCE_SCOPE',
+          message:
+            'Blood syntax only. Calls and service providers remain unresolved. Each public main entry covers only its own file.',
+        },
+      ],
     })
   },
   async readCodeStructure(root, references): Promise<CodeFile[]> {

@@ -1,8 +1,7 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-
-import { placeWorld } from '../../src/features/visualization/layout/place.ts'
+import assert from 'node:assert/strict'
 import type { ArchitectureGraph } from '../../src/features/model/types.ts'
+import { placeWorld } from '../../src/features/visualization/layout/place.ts'
 import { box, uses } from '../../tests/support/helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }
@@ -18,13 +17,13 @@ function localWorld(): ArchitectureGraph {
       box('host', 'container', unit, { parent: 'observed:system' }),
       ...helpers.map(id => box(id, 'container', unit, { parent: 'observed:system' })),
       ...helpers.map(id => box(`${id}-entry`, 'component', unit, { parent: `observed:${id}` })),
-      ...['a', 'b', 'c', 'd'].flatMap(region => Array.from({ length: 9 }, (_, index) =>
-        box(`${region}${index}`, 'component', unit, { parent: 'observed:host', group: region }))),
+      ...['a', 'b', 'c', 'd'].flatMap(region =>
+        Array.from({ length: 9 }, (_, index) =>
+          box(`${region}${index}`, 'component', unit, { parent: 'observed:host', group: region }),
+        ),
+      ),
     ],
-    relationships: [
-      uses('entry', 'person', 'a0'),
-      ...helpers.map((id, index) => uses(id, `b${index}`, `${id}-entry`)),
-    ],
+    relationships: [uses('entry', 'person', 'a0'), ...helpers.map((id, index) => uses(id, `b${index}`, `${id}-entry`))],
   }
 }
 
@@ -39,8 +38,10 @@ test.concurrent('separate helpers serving one local region remain beside that re
       Math.max(0, region.gx - rect.gx - rect.w, rect.gx - region.gx - region.w),
       Math.max(0, region.gy - rect.gy - rect.d, rect.gy - region.gy - region.d),
     )
-    assert.ok(distance < Math.max(region.w, region.d) + Math.max(rect.w, rect.d),
-      'a helper was placed far from the region it serves')
+    assert.ok(
+      distance < Math.max(region.w, region.d) + Math.max(rect.w, rect.d),
+      'a helper was placed far from the region it serves',
+    )
   }
   assert.deepEqual(world, original)
   assert.deepEqual(placeWorld(world), placement)

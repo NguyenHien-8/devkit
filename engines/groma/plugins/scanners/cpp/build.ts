@@ -9,10 +9,14 @@ const root = fileURLToPath(new URL('./', import.meta.url))
 /** Bundle JavaScript and copy the parser WASM imports. This package is the same on every host. */
 export function buildPackage(destination: string): Promise<void> {
   const require = createRequire(import.meta.url)
-  return buildParserPackage(root, destination, { target: 'bun', exports: true, assets: {
-    'TREE-SITTER-LICENSE': path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'),
-    'CPP-GRAMMAR-LICENSE': path.join(path.dirname(require.resolve('tree-sitter-cpp/package.json')), 'LICENSE'),
-  } })
+  return buildParserPackage(root, destination, {
+    target: 'bun',
+    exports: true,
+    assets: {
+      'TREE-SITTER-LICENSE': path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'),
+      'CPP-GRAMMAR-LICENSE': path.join(path.dirname(require.resolve('tree-sitter-cpp/package.json')), 'LICENSE'),
+    },
+  })
 }
 
 if (import.meta.main) {

@@ -9,10 +9,13 @@ const root = fileURLToPath(new URL('./', import.meta.url))
 /** Both WASM assets are emitted by Bun's file loader; the installed module has no external imports. */
 export function buildPackage(destination: string): Promise<void> {
   const require = createRequire(import.meta.url)
-  return buildParserPackage(root, destination, { target: 'bun', assets: {
-    'tree-sitter.LICENSE': path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'),
-    'THIRD-PARTY-NOTICES.txt': path.join(root, 'THIRD-PARTY-NOTICES.txt'),
-  } })
+  return buildParserPackage(root, destination, {
+    target: 'bun',
+    assets: {
+      'tree-sitter.LICENSE': path.join(path.dirname(require.resolve('web-tree-sitter')), 'LICENSE'),
+      'THIRD-PARTY-NOTICES.txt': path.join(root, 'THIRD-PARTY-NOTICES.txt'),
+    },
+  })
 }
 
 if (import.meta.main) {

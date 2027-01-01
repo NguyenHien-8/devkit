@@ -1,6 +1,5 @@
-import assert from 'node:assert/strict'
-
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 
 import { withAppearance } from '../../src/features/authoring/web/editing/appearance-preview.ts'
 import { box, sheetScene, worldOf } from '../../tests/support/helpers.ts'
@@ -9,12 +8,14 @@ const unit = { x: 0, y: 0, width: 1, height: 1 }
 
 /** A container with two components. Stock carries a saved color and icon. */
 function shopSheet() {
-  return sheetScene(worldOf([
-    box('shop', 'system', unit, { children: ['observed:api'] }),
-    box('api', 'container', unit, { parent: 'observed:shop', children: ['observed:cart', 'observed:stock'] }),
-    box('cart', 'component', unit, { parent: 'observed:api' }),
-    { ...box('stock', 'component', unit, { parent: 'observed:api' }), color: 'red', icon: 'package' },
-  ]))
+  return sheetScene(
+    worldOf([
+      box('shop', 'system', unit, { children: ['observed:api'] }),
+      box('api', 'container', unit, { parent: 'observed:shop', children: ['observed:cart', 'observed:stock'] }),
+      box('cart', 'component', unit, { parent: 'observed:api' }),
+      { ...box('stock', 'component', unit, { parent: 'observed:api' }), color: 'red', icon: 'package' },
+    ]),
+  )
 }
 
 test.concurrent('a picked color and icon show on the edited element and leave the others as saved', () => {

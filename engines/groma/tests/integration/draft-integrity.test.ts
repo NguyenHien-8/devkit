@@ -9,8 +9,13 @@ import { okfFixtureRoot, withFixture } from '../support/helpers.ts'
 async function records(root: string): Promise<Map<string, string>> {
   const names = await readdir(path.join(root, 'groma'), { recursive: true })
   const markdown = names.filter(name => name.endsWith('.md')).sort()
-  return new Map(await Promise.all(markdown.map(async name =>
-    [name.replaceAll('\\', '/'), await readFile(path.join(root, 'groma', name), 'utf8')] as const)))
+  return new Map(
+    await Promise.all(
+      markdown.map(
+        async name => [name.replaceAll('\\', '/'), await readFile(path.join(root, 'groma', name), 'utf8')] as const,
+      ),
+    ),
+  )
 }
 
 test.concurrent('creating and removing a draft leave an ordinary note alone', async () => {

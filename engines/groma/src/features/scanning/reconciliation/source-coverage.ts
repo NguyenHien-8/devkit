@@ -1,6 +1,6 @@
+import { exclusion, exclusionPatterns, type GromaConfig, readGromaConfig } from '../../../infrastructure/config.ts'
 import { repositoryListing } from '../../../infrastructure/repository-listing.ts'
-import { exclusion, exclusionPatterns, readGromaConfig, type GromaConfig } from '../../../infrastructure/config.ts'
-import { loadScannerRegistry, type FileReaders } from '../runtime/registry.ts'
+import { type FileReaders, loadScannerRegistry } from '../runtime/registry.ts'
 
 /**
  * The combined list decides, because a later negation can restore a file an earlier pattern hid.
@@ -18,7 +18,7 @@ function excludingPattern(patterns: readonly string[], file: string): string | u
  * with its error, beside the other scanners' answer.
  */
 export async function missingOwnerReason(repositoryRoot: string, file: string): Promise<string> {
-  return (await missingOwnerReasons(repositoryRoot, [file]))[0]!
+  return (await missingOwnerReasons(repositoryRoot, [file]))[0]
 }
 
 /** Explain a page of files from one set of listings, loading readers only for files they might cover. */
@@ -53,12 +53,19 @@ export async function missingOwnerReasons(repositoryRoot: string, files: readonl
 function readerReason(file: string, config: GromaConfig, { byFile, failures }: FileReaders): string {
   const readers = byFile.get(file) ?? []
   const readerPatterns = readers.map(scanner => ({
-    scanner, pattern: excludingPattern(exclusionPatterns(config, scanner), file),
+    scanner,
+    pattern: excludingPattern(exclusionPatterns(config, scanner), file),
   }))
   const waiting = readerPatterns.filter(({ pattern }) => pattern === undefined).map(({ scanner }) => scanner)
   const reasons = [
-    ...(waiting.length > 0 ? [`read by ${waiting.join(', ')} with no owner, review Unassigned in Browser or run devkit architecture scan --preview`] : []),
-    ...readerPatterns.flatMap(({ scanner, pattern }) => pattern === undefined ? [] : [`excluded for ${scanner} by config.json pattern ${pattern}`]),
+    ...(waiting.length > 0
+      ? [
+          `read by ${waiting.join(', ')} with no owner, review Unassigned in Browser or run devkit architecture scan --preview`,
+        ]
+      : []),
+    ...readerPatterns.flatMap(({ scanner, pattern }) =>
+      pattern === undefined ? [] : [`excluded for ${scanner} by config.json pattern ${pattern}`],
+    ),
     ...failures.map(({ scanner, message }) => `${scanner} could not list its sources: ${message}`),
   ]
   return `no owner: ${file}; ${reasons.length > 0 ? reasons.join('; ') : 'no enabled scanner reads it'}`

@@ -1,5 +1,5 @@
-import { isElement } from '../../shared/values.ts'
 import type { ElementNode as ComarkElement, Node as ComarkNode } from 'comark'
+import { isElement } from '../../shared/values.ts'
 
 import { parseArchitectureMarkdown } from '../okf/architecture-markdown.ts'
 
@@ -19,18 +19,20 @@ const childrenOf = (node: ComarkElement): ComarkNode[] => node.slice(2) as Comar
 
 function styleOf(tag: string): MarkdownStyle | undefined {
   switch (tag) {
-    case 'strong': return 'strong'
-    case 'em': return 'emphasis'
-    case 'code': return 'code'
-    case 'a': return 'link'
-    default: return undefined
+    case 'strong':
+      return 'strong'
+    case 'em':
+      return 'emphasis'
+    case 'code':
+      return 'code'
+    case 'a':
+      return 'link'
+    default:
+      return undefined
   }
 }
 
-function spansOf(
-  nodes: readonly ComarkNode[],
-  styles: readonly MarkdownStyle[] = [],
-): MarkdownSpan[] {
+function spansOf(nodes: readonly ComarkNode[], styles: readonly MarkdownStyle[] = []): MarkdownSpan[] {
   return nodes.flatMap(node => {
     if (typeof node === 'string') {
       if (node === '') return []
@@ -53,17 +55,19 @@ function listBlocks(node: ComarkElement): MarkdownBlock[] {
 }
 
 function blocksOf(nodes: readonly ComarkNode[]): MarkdownBlock[] {
-  return nodes.flatMap(node => {
-    if (typeof node === 'string') return [{ spans: spansOf([node]) }]
-    if (!isElement(node)) return []
-    if (/^h[1-6]$/.test(node[0])) return [{ spans: spansOf(childrenOf(node), ['strong']) }]
-    if (node[0] === 'pre') return [{ spans: spansOf(childrenOf(node), ['code']) }]
-    if (node[0] === 'blockquote') {
-      return blocksOf(childrenOf(node)).map(block => ({ ...block, marker: '›' }))
-    }
-    if (node[0] === 'ul' || node[0] === 'ol') return listBlocks(node)
-    return [{ spans: spansOf(childrenOf(node)) }]
-  }).filter(block => block.spans.some(span => span.text.trim() !== ''))
+  return nodes
+    .flatMap(node => {
+      if (typeof node === 'string') return [{ spans: spansOf([node]) }]
+      if (!isElement(node)) return []
+      if (/^h[1-6]$/.test(node[0])) return [{ spans: spansOf(childrenOf(node), ['strong']) }]
+      if (node[0] === 'pre') return [{ spans: spansOf(childrenOf(node), ['code']) }]
+      if (node[0] === 'blockquote') {
+        return blocksOf(childrenOf(node)).map(block => ({ ...block, marker: '›' }))
+      }
+      if (node[0] === 'ul' || node[0] === 'ol') return listBlocks(node)
+      return [{ spans: spansOf(childrenOf(node)) }]
+    })
+    .filter(block => block.spans.some(span => span.text.trim() !== ''))
 }
 
 /** Project prose reduced to the rich text that the SVG title plate can paint. */

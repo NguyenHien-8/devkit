@@ -1,13 +1,11 @@
-import assert from 'node:assert/strict'
-
 import { test } from 'bun:test'
-
+import assert from 'node:assert/strict'
+import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { containerFlow } from '../../src/features/visualization/layout/compose.ts'
-import { MARGIN, contains, unionRects } from '../../src/features/visualization/layout/grid.ts'
-import { ISLAND_FONT, contentInset, labelBand } from '../../src/features/visualization/layout/measure.ts'
+import { contains, MARGIN, unionRects } from '../../src/features/visualization/layout/grid.ts'
+import { contentInset, ISLAND_FONT, labelBand } from '../../src/features/visualization/layout/measure.ts'
 import { placeWorld } from '../../src/features/visualization/layout/place.ts'
 import { ROUTE_SPACING, ROUTE_UNIT, routeReach } from '../../src/features/visualization/layout/route/space.ts'
-import type { AnnotatedArchitectureModel } from '../../src/features/model/types.ts'
 import { box, sheetScene, uses } from '../support/helpers.ts'
 
 const unit = { x: 0, y: 0, width: 1, height: 1 }
@@ -35,10 +33,12 @@ function flowWorld(): AnnotatedArchitectureModel {
       box('architect', 'actor', unit),
       box('service', 'system', unit),
       ...containerIds.map(id => box(id, 'container', unit, { parent: 'observed:service' })),
-      ...containerIds.map(id => box(`${id}-leaf`, 'component', unit, {
-        parent: `observed:${id}`,
-        ...(id === 'mid-a' ? { group: 'Work' } : {}),
-      })),
+      ...containerIds.map(id =>
+        box(`${id}-leaf`, 'component', unit, {
+          parent: `observed:${id}`,
+          ...(id === 'mid-a' ? { group: 'Work' } : {}),
+        }),
+      ),
       ...['entry-a-second', 'entry-a-third'].map(id => box(id, 'component', unit, { parent: 'observed:entry-a' })),
       box('git', 'system', unit, { external: true }),
     ],
@@ -47,7 +47,9 @@ function flowWorld(): AnnotatedArchitectureModel {
 
 test.concurrent('internal routes reserve lanes at their endpoints without inflating each enclosing surface', () => {
   const world: AnnotatedArchitectureModel = {
-    drafts: [], flows: [], groups: [],
+    drafts: [],
+    flows: [],
+    groups: [],
     elements: [
       box('system', 'system', unit),
       box('container', 'container', unit, { parent: 'observed:system' }),
@@ -57,10 +59,13 @@ test.concurrent('internal routes reserve lanes at their endpoints without inflat
     relationships: Array.from({ length: 32 }, (_, i) => uses(`route:${i}`, 'input', 'output')),
   }
   const scene = sheetScene(world)
-  const system = scene.islands[0]!.rect
-  const container = scene.slabs[0]!.rect
+  const system = scene.islands[0].rect
+  const container = scene.slabs[0].rect
   assert.equal(system.w - container.w, 2 * contentInset('system'))
-  assert.deepEqual(scene.routes.map(route => route.id), world.relationships.map(link => link.id))
+  assert.deepEqual(
+    scene.routes.map(route => route.id),
+    world.relationships.map(link => link.id),
+  )
 })
 
 test.concurrent('leaf relationships derive weighted entry, mediator, and core roles', () => {
@@ -73,8 +78,12 @@ test.concurrent('leaf relationships derive weighted entry, mediator, and core ro
   assert.deepEqual(flow.mediators, ['observed:mid-a', 'observed:mid-b'])
   assert.equal(flow.core, 'observed:core')
   assert.equal(flow.ownerByElement.get('observed:entry-a-leaf'), 'observed:entry-a')
-  assert.equal(flow.connections.find(connection =>
-    connection.source === 'observed:entry-a' && connection.target === 'observed:core')?.weight, 3)
+  assert.equal(
+    flow.connections.find(
+      connection => connection.source === 'observed:entry-a' && connection.target === 'observed:core',
+    )?.weight,
+    3,
+  )
 })
 
 test.concurrent('a disconnected edge cannot turn a direct entry fan-out into columns', () => {
@@ -103,9 +112,11 @@ test.concurrent('the composed system reads west to east while complete subtrees 
   assert.ok(slabs.get('mid-b')!.rect.gy > slabs.get('core')!.rect.gy)
 
   for (const building of placement.buildings.filter(item => item.kind === 'component')) {
-    const slab = placement.slabs.find(item => item.representationId === building.surface)
-      ?? placement.slabs.find(item => placement.zones.some(zone =>
-        zone.key === building.surface && zone.parent === item.representationId))
+    const slab =
+      placement.slabs.find(item => item.representationId === building.surface) ??
+      placement.slabs.find(item =>
+        placement.zones.some(zone => zone.key === building.surface && zone.parent === item.representationId),
+      )
     assert.ok(slab)
     assert.equal(contains(slab.rect, building.rect), true, `${building.id} left ${slab.id}`)
   }
@@ -134,11 +145,11 @@ test.concurrent('final container positions determine the system and sheet bounds
   assert.deepEqual(world, original)
 })
 
-
 test.concurrent('mediator composition preserves connection space as the same flow becomes busier', () => {
   const world = flowWorld()
   world.relationships = world.relationships.flatMap(relationship =>
-    Array.from({ length: 8 }, (_, index) => ({ ...relationship, id: `${relationship.id}:${index}` })))
+    Array.from({ length: 8 }, (_, index) => ({ ...relationship, id: `${relationship.id}:${index}` })),
+  )
   const before = structuredClone(world)
   const scene = sheetScene(world)
   const flow = containerFlow(scene, 'observed:service', world.relationships)!
@@ -158,6 +169,6 @@ test.concurrent('container composition retains the enclosing system port capacit
   world.relationships.push(...Array.from({ length: 96 }, (_, index) => uses(`system:${index}`, 'architect', 'service')))
   const scene = sheetScene(world)
   const island = scene.islands.find(item => item.kind === 'system')!
-  assert.ok(Math.min(island.rect.w, island.rect.d) * ROUTE_UNIT / 2 >= 2 * 95 * ROUTE_SPACING)
+  assert.ok((Math.min(island.rect.w, island.rect.d) * ROUTE_UNIT) / 2 >= 2 * 95 * ROUTE_SPACING)
   assert.equal(scene.routes.length, world.relationships.length)
 })

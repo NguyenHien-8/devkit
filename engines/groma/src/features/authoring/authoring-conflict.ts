@@ -1,5 +1,7 @@
 /** Fields a web form can check against the opening values of one record. */
-export type EditValues = Partial<Record<'title' | 'description' | 'overview' | 'technology' | 'project' | 'color' | 'icon' | 'parent', string>>
+export type EditValues = Partial<
+  Record<'title' | 'description' | 'overview' | 'technology' | 'project' | 'color' | 'icon' | 'parent', string>
+>
 
 /** Pair each changed value with the value the field had when editing began. */
 export function changedEdit(original: EditValues, values: EditValues): EditValues & { original: EditValues } {
@@ -22,8 +24,14 @@ export class EditConflict extends Error {
   readonly conflicts: FieldConflict[]
 
   constructor(conflicts: FieldConflict[]) {
-    super(conflicts.map(({ field, original, current, proposed }) =>
-      `${field} changed: original ${JSON.stringify(original)}, current ${JSON.stringify(current)}, proposed ${JSON.stringify(proposed)}.`).join('\n'))
+    super(
+      conflicts
+        .map(
+          ({ field, original, current, proposed }) =>
+            `${field} changed: original ${JSON.stringify(original)}, current ${JSON.stringify(current)}, proposed ${JSON.stringify(proposed)}.`,
+        )
+        .join('\n'),
+    )
     this.conflicts = conflicts
   }
 }

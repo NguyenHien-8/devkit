@@ -1,13 +1,13 @@
+import { tagRow } from '../../../authoring/web/tags/tag-row.ts'
 import type { AnnotatedArchitectureModel, ArchitectureFlow, ArchitectureGraph } from '../../../model/types.ts'
-import { paragraph, showIdOnHover } from '../../../visualization/web/atoms/text.ts'
-import { chromeButton } from '../../../visualization/web/atoms/button.ts'
 import type { FlowRef } from '../../../visualization/shared/flows.ts'
+import { chromeButton } from '../../../visualization/web/atoms/button.ts'
+import { paragraph, showIdOnHover } from '../../../visualization/web/atoms/text.ts'
 import { markdownBlock } from '../../../visualization/web/markdown/render-markdown.ts'
 import { flowEditEntry } from '../../../visualization/web/organisms/commands.ts'
 import { planRow } from '../../../visualization/web/organisms/record-rows.ts'
 import { isWriteViewOpen, paintWriteEntries } from '../../../visualization/web/organisms/write-view.ts'
 import type { FlowWrites } from '../../../visualization/web/organisms/writes.ts'
-import { tagRow } from '../../../authoring/web/tags/tag-row.ts'
 import { flowReturn, type WebFlowRef } from './state.ts'
 
 function button(label: string, action: () => void): HTMLButtonElement {
@@ -107,8 +107,12 @@ export function paintFlowDetails(
 
 /** The reader returns to its origin; endpoint inspection returns to the same flow. */
 export function paintFlowReturn(
-  host: HTMLElement, active: WebFlowRef | undefined, readingFlow: boolean,
-  world: ArchitectureGraph, onSelect: (id: string) => void, onBack: () => void,
+  host: HTMLElement,
+  active: WebFlowRef | undefined,
+  readingFlow: boolean,
+  world: ArchitectureGraph,
+  onSelect: (id: string) => void,
+  onBack: () => void,
   fileOpen: boolean,
 ): void {
   host.querySelector('.flow-back')?.remove()

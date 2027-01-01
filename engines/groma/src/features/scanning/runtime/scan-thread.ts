@@ -1,4 +1,5 @@
 declare const DEVKIT_JS_BUNDLE: boolean
+
 import { Worker } from 'node:worker_threads'
 import type { ScanContext, ScannerSettings, ScanObservation } from '@groma/scanner'
 
@@ -27,7 +28,13 @@ export async function scanInThread(
   request: ScanRequest,
   { signal, reportProgress }: ScanContext,
 ): Promise<ScanObservation | undefined> {
-  const worker = new Worker(new URL(typeof DEVKIT_JS_BUNDLE !== 'undefined' ? './scan-thread-worker.js' : './scan-thread-worker.ts', import.meta.url), { workerData: request })
+  const worker = new Worker(
+    new URL(
+      typeof DEVKIT_JS_BUNDLE !== 'undefined' ? './scan-thread-worker.js' : './scan-thread-worker.ts',
+      import.meta.url,
+    ),
+    { workerData: request },
+  )
   const askToStop = () => worker.postMessage('stop')
   signal?.addEventListener('abort', askToStop, { once: true })
   try {

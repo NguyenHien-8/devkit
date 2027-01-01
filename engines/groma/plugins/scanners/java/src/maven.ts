@@ -2,16 +2,20 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 
 /** Character data with its character and predefined entity references resolved. */
 function decoded(text: string): string {
-  return text.replace(/&(?:#x([\da-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g, (_, hex, decimal, name) => (
-    hex ? String.fromCodePoint(Number.parseInt(hex, 16)) : decimal ? String.fromCodePoint(Number(decimal)) : ENTITIES[name]!
-  ))
+  return text.replace(/&(?:#x([\da-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g, (_, hex, decimal, name) =>
+    hex
+      ? String.fromCodePoint(Number.parseInt(hex, 16))
+      : decimal
+        ? String.fromCodePoint(Number(decimal))
+        : ENTITIES[name],
+  )
 }
 
 /** Comments dropped and CDATA sections re-escaped as ordinary character data. */
 function markup(pom: string): string {
-  return pom.replace(/<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, cdata?: string) => (
-    cdata === undefined ? '' : cdata.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-  ))
+  return pom.replace(/<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, cdata?: string) =>
+    cdata === undefined ? '' : cdata.replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
+  )
 }
 
 interface PomElement {
@@ -30,8 +34,8 @@ function pomTree(pom: string): PomElement {
       if (open.length > 1) open.pop()
       continue
     }
-    const empty = attributes!.endsWith('/')
-    const element = { name: name!, text: empty ? '' : decoded(text!).trim(), children: [] }
+    const empty = attributes.endsWith('/')
+    const element = { name: name, text: empty ? '' : decoded(text).trim(), children: [] }
     open.at(-1)!.children.push(element)
     if (!empty) open.push(element)
   }
@@ -40,7 +44,10 @@ function pomTree(pom: string): PomElement {
 
 /** The first element down this path of child names. */
 function at(element: PomElement | undefined, ...names: string[]): PomElement | undefined {
-  return names.reduce<PomElement | undefined>((current, name) => current?.children.find(child => child.name === name), element)
+  return names.reduce<PomElement | undefined>(
+    (current, name) => current?.children.find(child => child.name === name),
+    element,
+  )
 }
 
 export interface MavenProject {
@@ -69,10 +76,19 @@ export function readMavenProject(directory: string, pom: string): MavenProject |
   }
   const first = (...elements: (PomElement | undefined)[]) => elements.map(value).find(text => text !== '') ?? ''
   if (value(at(project, 'packaging')) === 'pom') return undefined
-  const compiler = at(at(project, 'build', 'plugins')?.children
-    .find(plugin => plugin.name === 'plugin' && at(plugin, 'artifactId')?.text === 'maven-compiler-plugin'), 'configuration')
+  const compiler = at(
+    at(project, 'build', 'plugins')?.children.find(
+      plugin => plugin.name === 'plugin' && at(plugin, 'artifactId')?.text === 'maven-compiler-plugin',
+    ),
+    'configuration',
+  )
   const property = (name: string) => at(project, 'properties', name)
-  const release = first(at(compiler, 'release'), property('maven.compiler.release'), property('java.version'), property('maven.compiler.source'))
+  const release = first(
+    at(compiler, 'release'),
+    property('maven.compiler.release'),
+    property('java.version'),
+    property('maven.compiler.source'),
+  )
   return {
     release: release.startsWith('1.') ? release.slice(2) : release,
     encoding: first(at(compiler, 'encoding'), property('project.build.sourceEncoding')) || 'UTF-8',

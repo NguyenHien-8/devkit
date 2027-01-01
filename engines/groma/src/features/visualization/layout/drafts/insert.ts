@@ -1,7 +1,21 @@
 import { unionRects } from '../grid.ts'
 import type { CellRect, RoutePoint } from '../types.ts'
-import { groundOf, move, shadeBehind, stand, type Box } from './boxes.ts'
-import { AXES, axesOf, end, EPSILON, inTheWay, isBeyond, isColumn, LEAST_ROOM, open, ROOM, seamFor, type Axis, type Seam } from './seam.ts'
+import { type Box, groundOf, move, shadeBehind, stand } from './boxes.ts'
+import {
+  AXES,
+  type Axis,
+  axesOf,
+  EPSILON,
+  end,
+  inTheWay,
+  isBeyond,
+  isColumn,
+  LEAST_ROOM,
+  open,
+  ROOM,
+  type Seam,
+  seamFor,
+} from './seam.ts'
 import { settle } from './settle.ts'
 import { innerGround, lanesInside, wholeCells } from './surface.ts'
 
@@ -21,7 +35,7 @@ function growthFor(holder: Box, ground: CellRect, seam: Seam): number {
   if (holder.kind === 'sheet') return 0
   const inner = innerGround(holder)
   const beyond = (axis: Axis): number => {
-    const shift = (other: Box): number => axis === seam.axis && isBeyond(other, seam) ? seam.by : 0
+    const shift = (other: Box): number => (axis === seam.axis && isBeyond(other, seam) ? seam.by : 0)
     const ends = holder.contents.map(other => end(other.item.rect, axis) + shift(other))
     return Math.max(0, Math.max(end(ground, axis), ...ends) - end(inner, axis))
   }
@@ -45,16 +59,25 @@ function cheapestSpot(holder: Box, box: Box, wish: RoutePoint): Spot {
   const distance = ({ gx, gy }: RoutePoint): number => Math.hypot(gx - wish.gx, gy - wish.gy)
   const priced = (at: RoutePoint): Spot => {
     const ground = groundAt(box, at)
-    const seams = axesOf(holder).map(axis => seamFor(ground, holder.contents, room, axis))
-      .map(seam => seam.by > 0 && placed.some(other => isBeyond(other, seam)) ? { ...seam, by: Infinity } : seam)
-    const seam = seams.reduce((least, other) => other.by < least.by ? other : least)
+    const seams = axesOf(holder)
+      .map(axis => seamFor(ground, holder.contents, room, axis))
+      .map(seam =>
+        seam.by > 0 && placed.some(other => isBeyond(other, seam)) ? { ...seam, by: Number.POSITIVE_INFINITY } : seam,
+      )
+    const seam = seams.reduce((least, other) => (other.by < least.by ? other : least))
     return { at, seam, cost: distance(at) + seam.by + growthFor(holder, ground, seam) }
   }
   // Besides the wish, only places right beside a neighbor can be the cheapest. Many neighbors stand in one row or column.
-  const positions = (axis: Axis): Set<number> => new Set([wish[axis], ...holder.contents.map(groundOf).flatMap(other => [
-    cell(axis, end(other, axis) + room + shadeBehind(box) - EPSILON, Math.ceil),
-    cell(axis, other[axis] - room - box.item.rect[axis === 'gx' ? 'w' : 'd'] + EPSILON, Math.floor),
-  ])])
+  const positions = (axis: Axis): Set<number> =>
+    new Set([
+      wish[axis],
+      ...holder.contents
+        .map(groundOf)
+        .flatMap(other => [
+          cell(axis, end(other, axis) + room + shadeBehind(box) - EPSILON, Math.ceil),
+          cell(axis, other[axis] - room - box.item.rect[axis === 'gx' ? 'w' : 'd'] + EPSILON, Math.floor),
+        ]),
+    ])
   const columns = isColumn(holder) ? [wish.gx] : positions('gx')
   const rows = positions('gy')
   let best = priced(wish)

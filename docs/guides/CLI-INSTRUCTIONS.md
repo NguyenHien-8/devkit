@@ -152,6 +152,21 @@ sources appear in `coverage.excluded` and prevent certification. The profile
 `aggregate` counts each canonical source line once, covered if any pass hit it.
 Different line sets for one file prevent aggregation. Never add totals across runs.
 
+For a stable versioned checkout, `--coverage --json` also reports an `inventory`
+of production candidates by module. `measured` means at least one observed line
+was hit. `uncovered` means executable lines were reported with zero hits.
+`unmeasured` means that no compatible line evidence is available. `unsupported`
+identifies known native sources outside Bun instrumentation. Only the first two
+contribute line counts. Compare `inventory.totals` with `inventory.sources` before
+interpreting any percentage. The [selection rules](../development/QUALITY.md)
+describe the supported paths and exclusions.
+
+`inventory.lcov` contains sorted project-relative line hits for compatible files.
+External modules remain in the original report. Conflicting source line sets are
+listed in `inventory.incompatible`. In either case this partial view cannot certify
+the run. Check both evidence flags before reusing results. A missing project
+source, failed pass, invalid report or stale checkout prevents inventory export.
+
 ## Branch visibility and concurrent edits
 
 Task lists, search, boards, statistics and exports use the configured branches of each selected project. Documents and decisions use the same scope. Drafts stay in the current checkout. In a workspace, use `devkit --project api task view 7 --plain` to choose a project if several have task 7.

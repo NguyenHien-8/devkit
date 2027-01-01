@@ -1,15 +1,15 @@
-import { isElement as isElementNode } from '../../../../shared/values.ts'
 import { createHtmlRenderer } from '@comark/html'
 import type { ComarkPlugin, ElementNode, Node } from 'comark'
 import security from 'comark/plugins/security'
 import taskList from 'comark/plugins/task-list'
+import { isElement as isElementNode } from '../../../../shared/values.ts'
 
 import {
   lookupRecordMap,
+  type MarkdownRecordTarget,
   markdownEnvironment,
   RECORD_TOKEN,
   resolveRecordToken,
-  type MarkdownRecordTarget,
 } from './context.ts'
 
 const CALLOUT_TITLES: Readonly<Record<string, string>> = {
@@ -22,16 +22,44 @@ const CALLOUT_TITLES: Readonly<Record<string, string>> = {
 
 const SKIP_AUTOLINK_TAGS = new Set(['a', 'code', 'pre', 'script', 'style'])
 const ALLOWED_TAGS = [
-  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'strong', 'em', 'del', 's', 'code', 'pre',
-  'blockquote', 'ul', 'ol', 'li', 'a', 'img',
-  'table', 'thead', 'tbody', 'tr', 'th', 'td',
-  'hr', 'br', 'input', 'label', 'span', 'div',
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'strong',
+  'em',
+  'del',
+  's',
+  'code',
+  'pre',
+  'blockquote',
+  'ul',
+  'ol',
+  'li',
+  'a',
+  'img',
+  'table',
+  'thead',
+  'tbody',
+  'tr',
+  'th',
+  'td',
+  'hr',
+  'br',
+  'input',
+  'label',
+  'span',
+  'div',
 ]
 
 function normalizeAssetUrl(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
-  const match = raw.match(/^(?:\.\/|(?:\.\.\/)+)?assets\/([A-Za-z0-9._-]+\.(?:png|jpe?g|gif|webp|svg|avif|pdf))([?#].*)?$/i)
+  const match = raw.match(
+    /^(?:\.\/|(?:\.\.\/)+)?assets\/([A-Za-z0-9._-]+\.(?:png|jpe?g|gif|webp|svg|avif|pdf))([?#].*)?$/i,
+  )
   if (!match) return undefined
   const revision = globalThis.document?.body?.dataset.published
   const suffix = match[2] ?? ''
@@ -66,10 +94,7 @@ function upgradeCallout(element: ElementNode): void {
   element.splice(2, 0, ['div', { class: 'md-callout-title' }, title])
 }
 
-function upgradeExplicitLink(
-  element: ElementNode,
-  lookup: ReadonlyMap<string, MarkdownRecordTarget>,
-): void {
+function upgradeExplicitLink(element: ElementNode, lookup: ReadonlyMap<string, MarkdownRecordTarget>): void {
   const props = element[1] as Record<string, unknown>
   const normalizedAsset = normalizeAssetUrl(props.href)
   if (normalizedAsset !== undefined) {
@@ -87,10 +112,7 @@ function upgradeExplicitLink(
   props.title = `${record.subtitle}: ${record.title}`
 }
 
-export function autolinkTextNodes(
-  text: string,
-  lookup: ReadonlyMap<string, MarkdownRecordTarget>,
-): Node[] {
+export function autolinkTextNodes(text: string, lookup: ReadonlyMap<string, MarkdownRecordTarget>): Node[] {
   if (lookup.size === 0 || text === '') return [text]
   const out: Node[] = []
   let cursor = 0
@@ -118,10 +140,7 @@ export function autolinkTextNodes(
   return out
 }
 
-function transformNode(
-  element: ElementNode,
-  lookup: ReadonlyMap<string, MarkdownRecordTarget>,
-): void {
+function transformNode(element: ElementNode, lookup: ReadonlyMap<string, MarkdownRecordTarget>): void {
   const tag = element[0].toLowerCase()
   if (tag === 'blockquote') upgradeCallout(element)
   if (tag === 'img') {
@@ -198,10 +217,7 @@ function rememberHtml(key: string, html: string): void {
 
 let renderQueue = Promise.resolve()
 
-export async function renderMarkdownHtml(
-  markdown: string,
-  records?: readonly MarkdownRecordTarget[],
-): Promise<string> {
+export async function renderMarkdownHtml(markdown: string, records?: readonly MarkdownRecordTarget[]): Promise<string> {
   if (markdown.trim() === '') return ''
   const lookup = records === undefined ? markdownEnvironment().lookup() : lookupRecordMap(records)
   const key = cacheKey(markdown, lookup)
@@ -213,7 +229,10 @@ export async function renderMarkdownHtml(
     rememberHtml(key, rendered)
     return rendered
   })
-  renderQueue = task.then(() => {}, () => {})
+  renderQueue = task.then(
+    () => {},
+    () => {},
+  )
   return task
 }
 

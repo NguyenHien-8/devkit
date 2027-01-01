@@ -1,11 +1,14 @@
-import { idsInUse, resolvePages, storedDrafts } from '../drafts/stored-drafts.ts'
 import { isReservedId, kebabCase } from '../../shared/naming.ts'
+import { idsInUse, resolvePages, storedDrafts } from '../drafts/stored-drafts.ts'
 import type { ArchitectureModel, ArchitectureRecords } from '../model/types.ts'
 
 /** Every id a project uses, with what holds it: its records, and the parts that its drafts plan. */
 export function takenIds(records: ArchitectureRecords, model: ArchitectureModel): ReadonlyMap<string, string> {
   const stored = storedDrafts(records, model)
-  return idsInUse(stored, resolvePages(stored).map(page => page.draft))
+  return idsInUse(
+    stored,
+    resolvePages(stored).map(page => page.draft),
+  )
 }
 
 /** Why a new record cannot take this id: something holds it, or it is reserved. */

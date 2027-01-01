@@ -1,8 +1,8 @@
 import type { AnnotatedElement } from '../../../model/types.ts'
-import { leaveFileDiff } from './diff-view.ts'
-import { chromeButton } from '../atoms/button.ts'
-import { highlightedLine } from './highlight.ts'
 import type { SourcePayload } from '../../shared/source/read.ts'
+import { chromeButton } from '../atoms/button.ts'
+import { leaveFileDiff } from './diff-view.ts'
+import { highlightedLine } from './highlight.ts'
 
 /** Paints the selected file as one level deeper inside the existing details pane. */
 export function paintSource(

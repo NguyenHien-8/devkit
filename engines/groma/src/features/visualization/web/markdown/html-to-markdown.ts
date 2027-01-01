@@ -29,7 +29,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
 function decodeEntities(raw: string): string {
   return raw.replace(/&(#x[0-9a-f]+|#\d+|[a-z0-9]+);/gi, (full, entity: string) => {
     const lower = entity.toLowerCase()
-    if (ENTITIES[lower] !== undefined) return ENTITIES[lower]!
+    if (ENTITIES[lower] !== undefined) return ENTITIES[lower]
     if (lower.startsWith('#x')) {
       const point = Number.parseInt(lower.slice(2), 16)
       return Number.isFinite(point) ? String.fromCodePoint(point) : full
@@ -112,13 +112,15 @@ function serializeTable(node: HtmlElementNode, minHeading: number): string {
   collectRows(node)
   if (rows.length === 0) return ''
   const matrix = rows.map(row => {
-    const cells = row.children.filter((cell): cell is HtmlElementNode =>
-      cell.kind === 'element' && (cell.tag === 'th' || cell.tag === 'td'))
+    const cells = row.children.filter(
+      (cell): cell is HtmlElementNode => cell.kind === 'element' && (cell.tag === 'th' || cell.tag === 'td'),
+    )
     return cells.map(cell =>
       serializeChildren(cell.children, minHeading, false)
         .replace(/\s*\n+\s*/g, ' ')
         .replace(/\|/g, '\\|')
-        .trim())
+        .trim(),
+    )
   })
   const cols = Math.max(...matrix.map(row => row.length), 0)
   if (cols === 0) return ''
@@ -128,14 +130,25 @@ function serializeTable(node: HtmlElementNode, minHeading: number): string {
 }
 
 function serializeList(node: HtmlElementNode, ordered: boolean, minHeading: number): string {
-  const items = node.children.filter((child): child is HtmlElementNode => child.kind === 'element' && child.tag === 'li')
+  const items = node.children.filter(
+    (child): child is HtmlElementNode => child.kind === 'element' && child.tag === 'li',
+  )
   const lines = items.map((item, index) => {
-    const checkbox = item.children.find((child): child is HtmlElementNode =>
-      child.kind === 'element' && child.tag === 'input' && child.attrs.type === 'checkbox')
-    const content = serializeChildren(item.children.filter(child => child !== checkbox), minHeading, false)
+    const checkbox = item.children.find(
+      (child): child is HtmlElementNode =>
+        child.kind === 'element' && child.tag === 'input' && child.attrs.type === 'checkbox',
+    )
+    const content = serializeChildren(
+      item.children.filter(child => child !== checkbox),
+      minHeading,
+      false,
+    )
       .trim()
       .replace(/\n{2,}/g, '\n')
-    const indented = content.split('\n').map((line, lineIndex) => (lineIndex === 0 ? line : `  ${line}`)).join('\n')
+    const indented = content
+      .split('\n')
+      .map((line, lineIndex) => (lineIndex === 0 ? line : `  ${line}`))
+      .join('\n')
     if (checkbox !== undefined) {
       const checked = 'checked' in checkbox.attrs && checkbox.attrs.checked !== 'false'
       return `- [${checked ? 'x' : ' '}] ${indented}`
@@ -146,7 +159,9 @@ function serializeList(node: HtmlElementNode, ordered: boolean, minHeading: numb
 }
 
 function serializePre(node: HtmlElementNode): string {
-  const codeChild = node.children.find((child): child is HtmlElementNode => child.kind === 'element' && child.tag === 'code')
+  const codeChild = node.children.find(
+    (child): child is HtmlElementNode => child.kind === 'element' && child.tag === 'code',
+  )
   const classAttr = codeChild?.attrs.class ?? node.attrs.class ?? ''
   const lang = classAttr.match(/language-([a-z0-9_+-]+)/i)?.[1] ?? ''
   const raw = plainTextOf(codeChild ?? node).replace(/\n$/, '')
@@ -190,13 +205,20 @@ function serializeInlineTag(node: HtmlElementNode, inner: string): string | unde
 
 function serializeSpecialBlock(node: HtmlElementNode, minHeading: number): string | undefined {
   switch (node.tag) {
-    case 'br': return '\n'
-    case 'hr': return '\n\n---\n\n'
-    case 'pre': return serializePre(node)
-    case 'ul': return serializeList(node, false, minHeading)
-    case 'ol': return serializeList(node, true, minHeading)
-    case 'table': return serializeTable(node, minHeading)
-    default: return undefined
+    case 'br':
+      return '\n'
+    case 'hr':
+      return '\n\n---\n\n'
+    case 'pre':
+      return serializePre(node)
+    case 'ul':
+      return serializeList(node, false, minHeading)
+    case 'ol':
+      return serializeList(node, true, minHeading)
+    case 'table':
+      return serializeTable(node, minHeading)
+    default:
+      return undefined
   }
 }
 
@@ -204,7 +226,10 @@ function formatBlockWrapper(tag: string, inner: string): string {
   const trimmed = inner.trim()
   if (tag === 'blockquote') {
     if (trimmed === '') return ''
-    const quoted = trimmed.split('\n').map(line => (line === '' ? '>' : `> ${line}`)).join('\n')
+    const quoted = trimmed
+      .split('\n')
+      .map(line => (line === '' ? '>' : `> ${line}`))
+      .join('\n')
     return `\n\n${quoted}\n\n`
   }
   if (PARAGRAPH_TAGS.has(tag)) {
@@ -227,10 +252,12 @@ function serializeElement(node: HtmlElementNode, minHeading: number, inPre: bool
 }
 
 function serializeChildren(children: readonly HtmlNode[], minHeading: number, inPre: boolean): string {
-  return children.map(child => {
-    if (child.kind === 'text') return inPre ? child.value : child.value.replace(/[ \t\r\n]+/g, ' ')
-    return serializeElement(child, minHeading, inPre)
-  }).join('')
+  return children
+    .map(child => {
+      if (child.kind === 'text') return inPre ? child.value : child.value.replace(/[ \t\r\n]+/g, ' ')
+      return serializeElement(child, minHeading, inPre)
+    })
+    .join('')
 }
 
 export function htmlToMarkdown(html: string, options: { minHeadingLevel?: number } = {}): string {

@@ -33,9 +33,13 @@ function requestSegment(part: string): HttpRequestSegment {
 
 /** The path stops before the query and fragment, whose text never reaches the fact. */
 function segmentsOf(parts: readonly UrlPart[]): HttpRequestSegment[] {
-  const url = parts.map(part => part.kind === 'text' ? part.text : HOLE).join('')
-  const end = Math.min(...['?', '#'].map(mark => url.includes(mark) ? url.indexOf(mark) : url.length))
-  return url.slice(0, end).split('/').filter(part => part !== '').map(requestSegment)
+  const url = parts.map(part => (part.kind === 'text' ? part.text : HOLE)).join('')
+  const end = Math.min(...['?', '#'].map(mark => (url.includes(mark) ? url.indexOf(mark) : url.length)))
+  return url
+    .slice(0, end)
+    .split('/')
+    .filter(part => part !== '')
+    .map(requestSegment)
 }
 
 /** A literal scheme and authority state a host, which is never comparable path text. */
@@ -49,7 +53,8 @@ function joinedText(input: readonly UrlPart[]): UrlPart[] {
   const parts: UrlPart[] = []
   for (const part of input) {
     const last = parts.at(-1)
-    if (part.kind === 'text' && last?.kind === 'text') parts[parts.length - 1] = { kind: 'text', text: last.text + part.text }
+    if (part.kind === 'text' && last?.kind === 'text')
+      parts[parts.length - 1] = { kind: 'text', text: last.text + part.text }
     else if (part.kind === 'hole' || part.text !== '') parts.push(part)
   }
   return parts

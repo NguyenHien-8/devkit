@@ -16,7 +16,9 @@ export function hasComponents({ elements }: { elements: readonly { kind: C4Kind 
  */
 export function awaitsCuration(world: Pick<ArchitectureGraph | ArchitectureModel, 'elements'>): boolean {
   const elements = world.elements.filter(element => !('origin' in element && element.origin === 'draft'))
-  return hasComponents({ elements }) && elements.every(element => !element.description && element.overview.trim() === '')
+  return (
+    hasComponents({ elements }) && elements.every(element => !element.description && element.overview.trim() === '')
+  )
 }
 
 export const noComponentsTitle = 'No component found!'
@@ -27,12 +29,5 @@ export const firstScanHint = 'Ask your coding agent to curate this architecture.
 
 /** The shared next steps for an initialized project whose architecture is still empty. */
 export function emptyWorldLines(projectTitle: string): readonly string[] {
-  return [
-    projectTitle,
-    '',
-    noComponentsTitle,
-    noComponentsHint,
-    '',
-    scannerSupportNote,
-  ]
+  return [projectTitle, '', noComponentsTitle, noComponentsHint, '', scannerSupportNote]
 }

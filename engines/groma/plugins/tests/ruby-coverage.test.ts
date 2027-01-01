@@ -17,7 +17,9 @@ async function packaged(run: (scanner: ScannerPlugin, selected: string[]) => Pro
     const scanner = (await import(pathToFileURL(path.join(directory, 'src/index.js')).href)).default as ScannerPlugin
     const manifest = JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'))
     await run(scanner, await scannerFiles(fixture, manifest.groma.scanner))
-  } finally { await rm(directory, { recursive: true, force: true }) }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }
 
 test.concurrent('Ruby project roots and explicit entries retain their own local source units', async () => {
@@ -54,15 +56,22 @@ test.concurrent('Ruby compared method bodies normalize bindings while retaining 
     expect([first.startLine, first.endLine]).toEqual([2, 5])
     expect(operation('(factory)#convert').tokens!.length).toBeGreaterThanOrEqual(8)
     const constructed = await scanner.readCodeStructure!(fixture, [{ file: 'constructed.rb', symbols: ['transform'] }])
-    expect(constructed[0]!.declarations.map(declaration => [declaration.kind, declaration.name, declaration.entry]))
-      .toEqual([['function', 'transform', true]])
+    expect(
+      constructed[0].declarations.map(declaration => [declaration.kind, declaration.name, declaration.entry]),
+    ).toEqual([['function', 'transform', true]])
     expect(observation.operations!.some(operation => operation.name === 'transform')).toBeFalse()
     const comparison = prepareArchitectureFindings([observation])
     try {
       const findings = await comparison.complete(new Map(observation.files.map(file => [file.file, file.file])))
-      expect(findings.some(finding => finding.instances.some(instance => instance.name === 'Calculations#first') &&
-        finding.instances.some(instance => instance.name === 'Calculations#second'))).toBeTrue()
-    } finally { await comparison.close() }
+      expect(
+        findings.some(
+          finding =>
+            finding.instances.some(instance => instance.name === 'Calculations#first') &&
+            finding.instances.some(instance => instance.name === 'Calculations#second'),
+        ),
+      ).toBeTrue()
+    } finally {
+      await comparison.close()
+    }
   })
 }, 60000)
-

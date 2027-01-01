@@ -1,6 +1,6 @@
 import path from 'node:path'
-import { pluralize, singularize } from 'inflection'
 import type { HttpEndpointSegment, ScanHttpEndpoint, ScanOperation } from '@groma/scanner'
+import { pluralize, singularize } from 'inflection'
 import type { Node } from 'web-tree-sitter'
 import type { RubySource } from './source.ts'
 import { argumentsOf, literal, literalList, statements } from './syntax.ts'
@@ -13,17 +13,31 @@ interface Route {
   position: number
 }
 
-interface Resource { controller: string; collection: string; member: string }
-interface RoutingScope { prefix: string; namespace: string; resource?: Resource; controller?: string }
+interface Resource {
+  controller: string
+  collection: string
+  member: string
+}
+interface RoutingScope {
+  prefix: string
+  namespace: string
+  resource?: Resource
+  controller?: string
+}
 
 const verbs = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options'])
 const unreadableScopes = new Set(['scope', 'controller', 'defaults'])
 // These standard wrappers restrict requests but do not prepend a path. Their children remain uncertain.
 const guardedScopes = new Set(['constraints', 'authenticate', 'authenticated', 'devise_scope'])
 const resourceActions = [
-  ['GET', '', 'index'], ['GET', '/new', 'new'], ['POST', '', 'create'],
-  ['GET', '/:id', 'show'], ['GET', '/:id/edit', 'edit'],
-  ['PATCH', '/:id', 'update'], ['PUT', '/:id', 'update'], ['DELETE', '/:id', 'destroy'],
+  ['GET', '', 'index'],
+  ['GET', '/new', 'new'],
+  ['POST', '', 'create'],
+  ['GET', '/:id', 'show'],
+  ['GET', '/:id/edit', 'edit'],
+  ['PATCH', '/:id', 'update'],
+  ['PUT', '/:id', 'update'],
+  ['DELETE', '/:id', 'destroy'],
 ] as const
 
 function options(args: Node[]): Map<string, Node> | undefined {
@@ -75,7 +89,8 @@ function actionList(node: Node | undefined): string[] | undefined {
 function resourceDefinition(args: Node[], scope: RoutingScope, singular: boolean) {
   const name = literal(args[0])
   const config = options(args.slice(1))
-  if (!name || !config || [...config.keys()].some(key => !['only', 'except', 'controller', 'path'].includes(key))) return undefined
+  if (!name || !config || [...config.keys()].some(key => !['only', 'except', 'controller', 'path'].includes(key)))
+    return undefined
   const only = actionList(config.get('only'))
   const except = actionList(config.get('except'))
   if ((config.has('only') && !only) || (config.has('except') && !except)) return undefined
@@ -83,8 +98,14 @@ function resourceDefinition(args: Node[], scope: RoutingScope, singular: boolean
   const routePath = config.has('path') ? literal(config.get('path')) : name
   if (!controller || routePath === undefined) return undefined
   const collection = `${scope.prefix}/${routePath}`
-  return { name, only, except, collection, member: singular ? collection : `${collection}/:id`,
-    controller: `${scope.namespace}${controller}` }
+  return {
+    name,
+    only,
+    except,
+    collection,
+    member: singular ? collection : `${collection}/:id`,
+    controller: `${scope.namespace}${controller}`,
+  }
 }
 
 function resourceRoutes(node: Node, scope: RoutingScope): Route[] {
@@ -93,21 +114,39 @@ function resourceRoutes(node: Node, scope: RoutingScope): Route[] {
   if (!resource) return [unreadableRoute(undefined, scope, node.startIndex)]
   const block = node.childForFieldName('block')
   const nestedPrefix = singular ? resource.collection : `${resource.collection}/:${singularize(resource.name)}_id`
-  const children = block ? routeCalls(statements(block), { prefix: nestedPrefix, namespace: scope.namespace, resource }) : []
+  const children = block
+    ? routeCalls(statements(block), { prefix: nestedPrefix, namespace: scope.namespace, resource })
+    : []
   const routes = resourceActions.flatMap(([method, suffix, action]) => {
     if (singular && action === 'index') return []
     if ((resource.only && !resource.only.includes(action)) || resource.except?.includes(action)) return []
     const tail = singular ? suffix.replace(/^\/:id/, '') : suffix
     const segments = pathSegments(`${resource.collection}${tail}`)
-    return segments ? [{ controller: resource.controller, action, method, path: segments,
-      position: block ? node.endIndex : node.startIndex }] : [unreadableRoute(undefined, scope, node.startIndex)]
+    return segments
+      ? [
+          {
+            controller: resource.controller,
+            action,
+            method,
+            path: segments,
+            position: block ? node.endIndex : node.startIndex,
+          },
+        ]
+      : [unreadableRoute(undefined, scope, node.startIndex)]
   })
   return [...children, ...routes]
 }
 
-function routeTarget(config: Map<string, Node>, first: Node | undefined, isRoot: boolean, scope: RoutingScope): string | undefined {
-  const pairTarget = first?.type === 'pair' && literal(first.childForFieldName('key')) !== undefined
-    ? literal(first.childForFieldName('value')) : undefined
+function routeTarget(
+  config: Map<string, Node>,
+  first: Node | undefined,
+  isRoot: boolean,
+  scope: RoutingScope,
+): string | undefined {
+  const pairTarget =
+    first?.type === 'pair' && literal(first.childForFieldName('key')) !== undefined
+      ? literal(first.childForFieldName('value'))
+      : undefined
   const target = literal(config.get('to')) ?? pairTarget ?? (isRoot ? literal(first) : undefined)
   if (target) return `${scope.namespace}${target}`
   const action = config.has('action') ? literal(config.get('action')) : literal(first)
@@ -125,8 +164,17 @@ function directRoute(name: string, args: Node[], scope: RoutingScope, position: 
   if (value === undefined || !resolved || !/^[a-zA-Z_][\w/]*#[a-zA-Z_]\w*[!?]?$/.test(resolved)) return unreadable()
   const [controller, handler] = resolved.split('#')
   const segments = pathSegments(`${scope.prefix}/${value}`)
-  return segments ? [{ controller: controller!, action: handler!,
-    method: isRoot ? 'GET' : name.toUpperCase(), path: segments, position }] : unreadable()
+  return segments
+    ? [
+        {
+          controller: controller,
+          action: handler,
+          method: isRoot ? 'GET' : name.toUpperCase(),
+          path: segments,
+          position,
+        },
+      ]
+    : unreadable()
 }
 
 function mountedRoute(node: Node, scope: RoutingScope): Route {
@@ -147,7 +195,8 @@ function scopedRoutes(node: Node, scope: RoutingScope): Route[] {
   if (guardedScopes.has(name)) return guardedRoutes(node, scope)
   const unreadablePrefix = name === 'scope' ? literal(args[0]) : undefined
   if (unreadableScopes.has(name)) return [unreadableRoute(unreadablePrefix, scope, node.startIndex)]
-  if (name === 'draw' || name === 'concerns' || name === 'match') return [unreadableRoute(undefined, scope, node.startIndex)]
+  if (name === 'draw' || name === 'concerns' || name === 'match')
+    return [unreadableRoute(undefined, scope, node.startIndex)]
   if (block) return []
   return verbs.has(name) || name === 'root' ? directRoute(name, args, scope, node.startIndex) : []
 }
@@ -155,20 +204,29 @@ function scopedRoutes(node: Node, scope: RoutingScope): Route[] {
 function guardedRoutes(node: Node, scope: RoutingScope): Route[] {
   const block = node.childForFieldName('block')
   if (!block) return [unreadableRoute(undefined, scope, node.startIndex)]
-  return routeCalls(statements(block), scope).map(route => ({ method: '*', path: route.path, position: route.position }))
+  return routeCalls(statements(block), scope).map(route => ({
+    method: '*',
+    path: route.path,
+    position: route.position,
+  }))
 }
 
 function resourceScope(node: Node, scope: RoutingScope, name: 'member' | 'collection'): Route[] {
   const block = node.childForFieldName('block')
   if (!block || argumentsOf(node).length || !scope.resource) return [unreadableRoute(undefined, scope, node.startIndex)]
-  return routeCalls(statements(block), { ...scope, prefix: scope.resource[name], controller: scope.resource.controller })
+  return routeCalls(statements(block), {
+    ...scope,
+    prefix: scope.resource[name],
+    controller: scope.resource.controller,
+  })
 }
 
 function conditionalRoutes(node: Node, scope: RoutingScope): Route[] {
   if (['method', 'class', 'module', 'lambda'].includes(node.type)) return []
   if (node.type === 'call') {
-    return node.childForFieldName('receiver') ? [] : scopedRoutes(node, scope)
-      .map(route => ({ method: '*', path: route.path, position: route.position }))
+    return node.childForFieldName('receiver')
+      ? []
+      : scopedRoutes(node, scope).map(route => ({ method: '*', path: route.path, position: route.position }))
   }
   return node.namedChildren.flatMap(child => conditionalRoutes(child, scope))
 }
@@ -197,7 +255,11 @@ function namespaceRoutes(args: Node[], block: Node | null, scope: RoutingScope, 
     const prefix = config.has('path') ? literal(config.get('path')) : value
     return [unreadableRoute(prefix, scope, position)]
   }
-  return routeCalls(statements(block), { ...scope, prefix: `${scope.prefix}/${value}`, namespace: `${scope.namespace}${value}/` })
+  return routeCalls(statements(block), {
+    ...scope,
+    prefix: `${scope.prefix}/${value}`,
+    namespace: `${scope.namespace}${value}/`,
+  })
 }
 
 /** A format default changes the response format, not the path without its optional suffix. */
@@ -209,8 +271,15 @@ function formatDefault(node: Node | undefined): boolean {
 }
 
 function controllerName(controller: string): string {
-  const name = controller.split('/').map(part => part.split('_').map(word =>
-    word.charAt(0).toUpperCase() + word.slice(1)).join('')).join('::')
+  const name = controller
+    .split('/')
+    .map(part =>
+      part
+        .split('_')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(''),
+    )
+    .join('::')
   return `${name}Controller`
 }
 
@@ -223,16 +292,19 @@ export function resolveRailsRoutes(file: string, routes: Route[], sources: RubyS
   return routes.map(route => {
     const targets = route.controller && route.action ? publicTargets(route, project, sources) : []
     const order = { application: file, position: route.position }
-    if (targets.length !== 1) return { operation: routeModule(file).id, method: '*', path: blockerPath(route.path), order }
-    return { operation: targets[0]!.id, method: route.method, path: route.path, order }
+    if (targets.length !== 1)
+      return { operation: routeModule(file).id, method: '*', path: blockerPath(route.path), order }
+    return { operation: targets[0].id, method: route.method, path: route.path, order }
   })
 }
 
 function publicTargets(route: Route, project: string, sources: RubySource[]) {
   const file = path.posix.join(project, 'app/controllers', `${route.controller}_controller.rb`)
   const name = `${controllerName(route.controller!)}#${route.action}`
-  return sources.filter(source => source.file === file).flatMap(source => {
-    const targets = source.operations.filter(operation => operation.name === name)
-    return targets.length === 1 && source.publicInstanceMethods.includes(targets[0]!.id) ? targets : []
-  })
+  return sources
+    .filter(source => source.file === file)
+    .flatMap(source => {
+      const targets = source.operations.filter(operation => operation.name === name)
+      return targets.length === 1 && source.publicInstanceMethods.includes(targets[0].id) ? targets : []
+    })
 }

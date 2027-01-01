@@ -1,10 +1,10 @@
-import { TextAttributes } from '@opentui/core'
 import type { OptimizedBuffer } from '@opentui/core'
+import { TextAttributes } from '@opentui/core'
 
 import { emptyWorldLines, noComponentsTitle, scannerSupportNote } from '../../../../model/empty-world.ts'
 import type { MapColors } from '../../atoms/colors.ts'
 import { text } from '../../atoms/text.ts'
-import { bandTheme, viewerTheme, type ViewerTheme } from '../../atoms/theme.ts'
+import { bandTheme, type ViewerTheme, viewerTheme } from '../../atoms/theme.ts'
 
 function emptyLineColor(line: string, projectTitle: string, theme: ViewerTheme) {
   if (line === noComponentsTitle) return theme.selected
@@ -13,11 +13,7 @@ function emptyLineColor(line: string, projectTitle: string, theme: ViewerTheme) 
 }
 
 /** Centres the one empty-project invitation on the open ground of the map. */
-export function drawEmptyWorld(
-  buffer: OptimizedBuffer,
-  projectTitle: string,
-  colors: MapColors,
-): void {
+export function drawEmptyWorld(buffer: OptimizedBuffer, projectTitle: string, colors: MapColors): void {
   const theme = bandTheme(viewerTheme(colors), colors)
   buffer.clear(colors.open)
   const lines = emptyWorldLines(projectTitle)

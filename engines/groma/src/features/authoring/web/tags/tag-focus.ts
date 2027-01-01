@@ -1,8 +1,8 @@
-import { selectByTags, tagFocusInUse, type TagFocus, type TagSelection } from '../../tag-selection.ts'
 import { tagCounts } from '../../../model/tags.ts'
 import type { ArchitectureGraph } from '../../../model/types.ts'
 import { chromeButton } from '../../../visualization/web/atoms/button.ts'
 import { menuButton } from '../../../visualization/web/atoms/floating-bar.ts'
+import { selectByTags, type TagFocus, type TagSelection, tagFocusInUse } from '../../tag-selection.ts'
 import { bindTagList } from './tag-list.ts'
 
 /** One tag button, shared by the focus bar and the reading pane. */
@@ -69,8 +69,12 @@ function matchSwitch(choose: (match: TagFocus['match']) => void) {
  * focus that shows right now on the map; without focused tags it gets none.
  */
 export function bindTagFocus(
-  world: ArchitectureGraph, initial: TagFocus, paintFocus: (selection: TagSelection | undefined) => void, onCommit: () => void,
+  initialWorld: ArchitectureGraph,
+  initial: TagFocus,
+  paintFocus: (selection: TagSelection | undefined) => void,
+  onCommit: () => void,
 ) {
+  let world = initialWorld
   let focus = initial
   let committed: TagSelection | undefined
   const host = document.getElementById('tag-control')!
@@ -129,8 +133,12 @@ export function bindTagFocus(
     onCommit()
   }
 
-  function toggle(tag: string): void { commit(toggleFocusedTag(focus, tag)) }
-  function exclude(tag: string): void { commit(toggleExcludedTag(focus, tag)) }
+  function toggle(tag: string): void {
+    commit(toggleFocusedTag(focus, tag))
+  }
+  function exclude(tag: string): void {
+    commit(toggleExcludedTag(focus, tag))
+  }
 
   function setWorld(next: ArchitectureGraph): void {
     world = next
@@ -143,8 +151,12 @@ export function bindTagFocus(
   setWorld(world)
 
   return {
-    get focus(): TagFocus { return focus },
-    toggle, paint, setWorld,
+    get focus(): TagFocus {
+      return focus
+    },
+    toggle,
+    paint,
+    setWorld,
     open: list.open,
     close: list.close,
     /** A link supplies the whole focus and ends any preview of the previous view. */

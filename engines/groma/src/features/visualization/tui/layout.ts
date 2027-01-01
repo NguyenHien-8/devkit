@@ -21,7 +21,11 @@ export interface PaneVisibility {
 }
 
 /** Reserve room for the map; the pane receiving keys stays open. */
-export function fitPanes(width: number, panes: PaneVisibility, focus: 'architecture' | 'hierarchy' | 'details'): PaneVisibility {
+export function fitPanes(
+  width: number,
+  panes: PaneVisibility,
+  focus: 'architecture' | 'hierarchy' | 'details',
+): PaneVisibility {
   const next = { ...panes }
   const available = (): number => {
     const hierarchy = next.hierarchy ? HIERARCHY_PANE_WIDTH : 0
@@ -50,10 +54,13 @@ function openPanes({ panes, focus, overlay, flowReading }: ViewerState): PaneVis
 export function terminalLayout(state: ViewerState): PaneVisibility & { map: boolean; detailsWidth: number } {
   const { width } = state.screen
   const panes = openPanes(state)
-  const roomForTask = state.taskRecord !== undefined
-    && width >= READING_PANE_WIDTH + LEAST_MAP_WIDTH + (panes.hierarchy ? HIERARCHY_PANE_WIDTH : 0)
-  const reading = (state.focus === 'details' || roomForTask) && state.overlay === undefined
-    && (state.taskRecord !== undefined || state.sourceView !== undefined || state.diffView !== undefined)
+  const roomForTask =
+    state.taskRecord !== undefined &&
+    width >= READING_PANE_WIDTH + LEAST_MAP_WIDTH + (panes.hierarchy ? HIERARCHY_PANE_WIDTH : 0)
+  const reading =
+    (state.focus === 'details' || roomForTask) &&
+    state.overlay === undefined &&
+    (state.taskRecord !== undefined || state.sourceView !== undefined || state.diffView !== undefined)
   if (!reading) return { ...fitPanes(width, panes, state.focus), map: true, detailsWidth: DETAILS_PANE_WIDTH }
   const detailsWidth = Math.min(READING_PANE_WIDTH, width)
   const remaining = width - detailsWidth

@@ -1,19 +1,14 @@
-import {
-  BoxRenderable,
-  FrameBufferRenderable,
-  ScrollBoxRenderable,
-  TextRenderable,
-} from '@opentui/core'
 import type { CliRenderer, RGBA } from '@opentui/core'
+import { BoxRenderable, FrameBufferRenderable, ScrollBoxRenderable, TextRenderable } from '@opentui/core'
 
 import { fitted } from '../atoms/text.ts'
 import type { ViewerTheme } from '../atoms/theme.ts'
 import { DETAILS_PANE_WIDTH, HIERARCHY_PANE_WIDTH, ROWS_ABOVE, ROWS_BELOW, type terminalLayout } from '../layout.ts'
-import { pointerOptions, type PointerHandlers } from '../map/pointer.ts'
+import { type PointerHandlers, pointerOptions } from '../map/pointer.ts'
 import { ZOOMS, type Zoom } from '../map/zoom.ts'
 import type { ViewerFocus } from '../navigation.ts'
-import { DETAILS_TABS, DETAILS_TAB_NAMES } from './details.ts'
-import { accent, plain, quietText, styledLines, type Line, type PaneLines } from './text.ts'
+import { DETAILS_TAB_NAMES, DETAILS_TABS } from './details.ts'
+import { accent, type Line, type PaneLines, plain, quietText, styledLines } from './text.ts'
 
 /** Columns a hierarchy row may use: the pane minus its frame. */
 export const HIERARCHY_CONTENT_WIDTH = HIERARCHY_PANE_WIDTH - 2
@@ -137,10 +132,24 @@ export function detailsScrollOffset(pane: PaneLines, requested: number, height: 
 /** The top row: where the reader is, then the names of the zooms. */
 function topBand(renderer: CliRenderer, onZoomName: (zoom: Zoom) => void) {
   const box = new BoxRenderable(renderer, { height: ROWS_ABOVE, flexDirection: 'row' })
-  const path = new TextRenderable(renderer, { height: 1, flexGrow: 1, content: '', wrapMode: 'none', selectable: false })
-  const names = ZOOMS.map(zoom => new TextRenderable(renderer, {
-    height: 1, flexShrink: 0, content: '', wrapMode: 'none', selectable: false, onMouseUp: () => onZoomName(zoom),
-  }))
+  const path = new TextRenderable(renderer, {
+    height: 1,
+    flexGrow: 1,
+    content: '',
+    wrapMode: 'none',
+    selectable: false,
+  })
+  const names = ZOOMS.map(
+    zoom =>
+      new TextRenderable(renderer, {
+        height: 1,
+        flexShrink: 0,
+        content: '',
+        wrapMode: 'none',
+        selectable: false,
+        onMouseUp: () => onZoomName(zoom),
+      }),
+  )
   box.add(path)
   for (const name of names) box.add(name)
   return {
@@ -163,7 +172,12 @@ function topBand(renderer: CliRenderer, onZoomName: (zoom: Zoom) => void) {
  */
 export function mountScreen(renderer: CliRenderer, handlers: ScreenHandlers): Screen {
   const root = new BoxRenderable(renderer, {
-    id: 'groma-screen', width: '100%', height: '100%', flexDirection: 'column', onSizeChange: handlers.onResize, ...noFill,
+    id: 'groma-screen',
+    width: '100%',
+    height: '100%',
+    flexDirection: 'column',
+    onSizeChange: handlers.onResize,
+    ...noFill,
   })
   const top = topBand(renderer, handlers.onZoomName)
   const body = new BoxRenderable(renderer, { flexGrow: 1, flexDirection: 'row', ...noFill })
@@ -172,7 +186,12 @@ export function mountScreen(renderer: CliRenderer, handlers: ScreenHandlers): Sc
   bottom.add(rows)
 
   const hierarchyBox = new BoxRenderable(renderer, {
-    width: HIERARCHY_PANE_WIDTH, height: '100%', flexDirection: 'column', border: true, borderStyle: 'rounded', ...noFill,
+    width: HIERARCHY_PANE_WIDTH,
+    height: '100%',
+    flexDirection: 'column',
+    border: true,
+    borderStyle: 'rounded',
+    ...noFill,
   })
   let hierarchyIds: readonly (string | undefined)[] | undefined
   const hierarchy = scrollPane(renderer, 0, row => {
@@ -184,12 +203,21 @@ export function mountScreen(renderer: CliRenderer, handlers: ScreenHandlers): Sc
   hierarchyBox.add(legend)
 
   const map: FrameBufferRenderable = new FrameBufferRenderable(renderer, {
-    width: 1, height: 1, flexGrow: 1, onSizeChange: handlers.onResize, ...pointerOptions(handlers, () => map),
+    width: 1,
+    height: 1,
+    flexGrow: 1,
+    onSizeChange: handlers.onResize,
+    ...pointerOptions(handlers, () => map),
   })
   map.height = '100%'
 
   const detailsBox = new BoxRenderable(renderer, {
-    width: DETAILS_PANE_WIDTH, height: '100%', flexDirection: 'column', border: true, borderStyle: 'rounded', ...noFill,
+    width: DETAILS_PANE_WIDTH,
+    height: '100%',
+    flexDirection: 'column',
+    border: true,
+    borderStyle: 'rounded',
+    ...noFill,
   })
   const tabs = new TextRenderable(renderer, { height: 1, content: '', wrapMode: 'none' })
   const details = scrollPane(renderer, 1)

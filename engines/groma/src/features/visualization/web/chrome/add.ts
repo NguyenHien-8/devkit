@@ -33,10 +33,11 @@ export function createAddControl(button: HTMLElement, add: (input: AddInput) => 
   const dialog = document.createElement('dialog')
   dialog.id = 'add-dialog'
   dialog.className = 'verb-dialog'
-  dialog.innerHTML = '<form class="write-form"><h1>Add</h1>'
-    + '<label>What<select name="thing"><option value="actor">Person</option><option value="external">External system</option></select></label>'
-    + '<label>Name<input name="name" required></label>'
-    + '<label class="technology" hidden>Technology<input name="technology"></label></form>'
+  dialog.innerHTML =
+    '<form class="write-form"><h1>Add</h1>' +
+    '<label>What<select name="thing"><option value="actor">Person</option><option value="external">External system</option></select></label>' +
+    '<label>Name<input name="name" required></label>' +
+    '<label class="technology" hidden>Technology<input name="technology"></label></form>'
   document.body.append(dialog)
 
   const form = dialog.querySelector('form')!
@@ -56,12 +57,14 @@ export function createAddControl(button: HTMLElement, add: (input: AddInput) => 
   approval.cancel.addEventListener('click', () => dialog.close())
   form.addEventListener('submit', async event => {
     event.preventDefault()
-    const outcome = await approval.approve(() => add({
-      thing: thing.value,
-      name: name.value,
-      overview: overviewEditor.getValue(),
-      ...(thing.value === 'external' && technology.value !== '' ? { technology: technology.value } : {}),
-    }))
+    const outcome = await approval.approve(() =>
+      add({
+        thing: thing.value,
+        name: name.value,
+        overview: overviewEditor.getValue(),
+        ...(thing.value === 'external' && technology.value !== '' ? { technology: technology.value } : {}),
+      }),
+    )
     if (outcome === 'stored') dialog.close()
   })
   button.addEventListener('click', () => {

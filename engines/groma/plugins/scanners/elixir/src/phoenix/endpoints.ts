@@ -32,7 +32,10 @@ export interface PhoenixEndpoints {
 const routerCode = (file: string): ScanOperation => ({ id: `${file}:module`, file, name: '(module)' })
 
 /** The first handler candidate the routed module declares as a public run-time function. */
-function handlerOperation(route: Extract<RouteDeclaration, { kind: 'route' }>, moduleNamed: ModuleLookup): string | undefined {
+function handlerOperation(
+  route: Extract<RouteDeclaration, { kind: 'route' }>,
+  moduleNamed: ModuleLookup,
+): string | undefined {
   const functions = moduleNamed(route.module)?.functions ?? []
   for (const handler of route.handlers) {
     const declared = functions.find(candidate => candidate.name === handler.name && candidate.arity === handler.arity)
@@ -49,7 +52,8 @@ function handlerOperation(route: Extract<RouteDeclaration, { kind: 'route' }>, m
  */
 function servedGroups(route: RouteDeclaration, moduleNamed: ModuleLookup, mounted: MountLookup): ServedRoute[][] {
   if (route.kind === 'blocker') return [[{ method: '*', path: route.path }]]
-  if (route.kind === 'route') return [[{ method: route.method, path: route.path, operation: handlerOperation(route, moduleNamed) }]]
+  if (route.kind === 'route')
+    return [[{ method: route.method, path: route.path, operation: handlerOperation(route, moduleNamed) }]]
   const everythingBelow: ServedRoute = { method: '*', path: route.path }
   const below = mounted(route.module)
   // A plug whose routes are not readable here may answer anything under its mount path.
@@ -63,7 +67,9 @@ function servedGroups(route: RouteDeclaration, moduleNamed: ModuleLookup, mounte
  * it reports nothing. Any other router is assumed to be plugged at the root by its endpoint.
  */
 function rootRouters(routers: readonly RouterDeclaration[]): RouterDeclaration[] {
-  const mounted = new Set(routers.flatMap(router => router.routes.flatMap(route => route.kind === 'forward' ? [route.module] : [])))
+  const mounted = new Set(
+    routers.flatMap(router => router.routes.flatMap(route => (route.kind === 'forward' ? [route.module] : []))),
+  )
   return routers.filter(router => !mounted.has(router.module))
 }
 
@@ -71,7 +77,11 @@ function rootRouters(routers: readonly RouterDeclaration[]): RouterDeclaration[]
  * The endpoints of the proven Phoenix routers. Phoenix tries routes in the order they are written,
  * so each endpoint carries its position in its router's sequence.
  */
-export function phoenixEndpoints(routers: readonly RouterDeclaration[], moduleNamed: ModuleLookup, mounted: MountLookup): PhoenixEndpoints {
+export function phoenixEndpoints(
+  routers: readonly RouterDeclaration[],
+  moduleNamed: ModuleLookup,
+  mounted: MountLookup,
+): PhoenixEndpoints {
   const reporting = rootRouters(routers)
   const endpoints: ScanHttpEndpoint[] = []
   const blocked = new Set<string>()

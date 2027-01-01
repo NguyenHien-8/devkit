@@ -1,7 +1,8 @@
-import { RGBA, TextAttributes } from '@opentui/core'
 import type { OptimizedBuffer } from '@opentui/core'
+import { RGBA, TextAttributes } from '@opentui/core'
 
 import { fitted, text } from '../../visualization/tui/atoms/text.ts'
+import type { WelcomeModel, WelcomeRow, WelcomeSheet } from './model.ts'
 import {
   advancedCommands,
   advancedRows,
@@ -11,27 +12,15 @@ import {
   instructionRows,
   instructionViews,
   launcherRows,
+  missingPluginsSummary,
   nestedPageIndicator,
   welcomeVersion,
-  missingPluginsSummary,
-} from './model.ts'
-import type {
-  WelcomeModel,
-  WelcomeRow,
-  WelcomeSheet,
 } from './model.ts'
 
 const brandGreen = RGBA.fromHex('#1D9E75')
 const terminalForeground = RGBA.defaultForeground()
 const terminalBackground = RGBA.defaultBackground()
-const mark = [
-  '      ●',
-  '      │',
-  '  ┌───┼───┐',
-  '  │   │   │',
-  '  ▼   │   ▼',
-  '    ──┴──',
-] as const
+const mark = ['      ●', '      │', '  ┌───┼───┐', '  │   │   │', '  ▼   │   ▼', '    ──┴──'] as const
 
 interface PaintedText {
   value: string
@@ -49,12 +38,7 @@ export interface AdvancedPaintResult extends ScrollPaintResult {
   tableScroll: number
 }
 
-function drawParts(
-  buffer: OptimizedBuffer,
-  parts: readonly PaintedText[],
-  x: number,
-  y: number,
-): void {
+function drawParts(buffer: OptimizedBuffer, parts: readonly PaintedText[], x: number, y: number): void {
   let cursor = x
   for (const part of parts) {
     text(
@@ -72,9 +56,7 @@ function drawParts(
 }
 
 function commandParts(row: WelcomeRow, arrowVisible: boolean): PaintedText[] {
-  const attributes = row.selected
-    ? TextAttributes.BOLD
-    : row.dim ? TextAttributes.DIM : 0
+  const attributes = row.selected ? TextAttributes.BOLD : row.dim ? TextAttributes.DIM : 0
   const parts: PaintedText[] = [
     {
       value: row.selected && arrowVisible ? '> ' : '  ',
@@ -96,17 +78,8 @@ function commandParts(row: WelcomeRow, arrowVisible: boolean): PaintedText[] {
   return parts
 }
 
-function tableBorder(
-  sheet: WelcomeSheet,
-  left: string,
-  middle: string,
-  right: string,
-): string {
-  return left
-    + '─'.repeat(sheet.commandWidth + 2)
-    + middle
-    + '─'.repeat(sheet.descriptionWidth + 2)
-    + right
+function tableBorder(sheet: WelcomeSheet, left: string, middle: string, right: string): string {
+  return left + '─'.repeat(sheet.commandWidth + 2) + middle + '─'.repeat(sheet.descriptionWidth + 2) + right
 }
 
 function drawCommandRow(
@@ -153,35 +126,13 @@ function drawTable(
     )
     drawCommandRow(buffer, sheet, rowData, arrowVisible, x, row)
     if (index < rows.length - 1) {
-      text(
-        buffer,
-        tableBorder(sheet, '├', '┼', '┤'),
-        x,
-        row + 1,
-        width,
-        terminalForeground,
-        terminalBackground,
-      )
+      text(buffer, tableBorder(sheet, '├', '┼', '┤'), x, row + 1, width, terminalForeground, terminalBackground)
     }
   }
-  text(
-    buffer,
-    tableBorder(sheet, '└', '┴', '┘'),
-    x,
-    y + rows.length * 2,
-    width,
-    terminalForeground,
-    terminalBackground,
-  )
+  text(buffer, tableBorder(sheet, '└', '┴', '┘'), x, y + rows.length * 2, width, terminalForeground, terminalBackground)
 }
 
-function drawContext(
-  buffer: OptimizedBuffer,
-  sheet: WelcomeSheet,
-  model: WelcomeModel,
-  x: number,
-  y: number,
-): void {
+function drawContext(buffer: OptimizedBuffer, sheet: WelcomeSheet, model: WelcomeModel, x: number, y: number): void {
   const width = sheet.innerWidth + 2
   text(buffer, `┌${'─'.repeat(sheet.innerWidth)}┐`, x, y, width, terminalForeground, terminalBackground)
   text(buffer, `│${' '.repeat(sheet.innerWidth)}│`, x, y + 1, width, terminalForeground, terminalBackground)
@@ -194,14 +145,19 @@ function drawContext(
   const spaceForNames = remaining - folderLabel.length
   const project = showLabel ? model.project : fitted(model.project, Math.floor(spaceForNames / 2))
   const folder = fittedFolder(model.folder, spaceForNames - [...project].length)
-  drawParts(buffer, [
-    { value: projectLabel, attributes: TextAttributes.DIM },
-    { value: project, color: brandGreen },
-    { value: folderLabel, attributes: TextAttributes.DIM },
-    { value: folder, color: brandGreen },
-    { value: statusLabel, attributes: TextAttributes.DIM },
-    { value: model.status, color: brandGreen },
-  ], x + 2, y + 1)
+  drawParts(
+    buffer,
+    [
+      { value: projectLabel, attributes: TextAttributes.DIM },
+      { value: project, color: brandGreen },
+      { value: folderLabel, attributes: TextAttributes.DIM },
+      { value: folder, color: brandGreen },
+      { value: statusLabel, attributes: TextAttributes.DIM },
+      { value: model.status, color: brandGreen },
+    ],
+    x + 2,
+    y + 1,
+  )
   text(buffer, `└${'─'.repeat(sheet.innerWidth)}┘`, x, y + 2, width, terminalForeground, terminalBackground)
 }
 
@@ -216,15 +172,25 @@ export function paintShell(buffer: OptimizedBuffer, model: WelcomeModel, natural
       text(buffer, line, x, 2 + row, width, terminalForeground, terminalBackground)
     }
   }
-  drawParts(buffer, [
-    { value: 'groma', attributes: TextAttributes.BOLD },
-    { value: '.md', color: brandGreen, attributes: TextAttributes.BOLD },
-    { value: `  v${welcomeVersion}`, attributes: TextAttributes.DIM },
-  ], compact ? x : x + 16, compact ? 0 : 4)
-  drawParts(buffer, [
-    { value: 'architecture in Git  │  docs: ', attributes: TextAttributes.DIM },
-    { value: documentationUrl, color: brandGreen },
-  ], compact ? x + 22 : x + 16, compact ? 0 : 5)
+  drawParts(
+    buffer,
+    [
+      { value: 'groma', attributes: TextAttributes.BOLD },
+      { value: '.md', color: brandGreen, attributes: TextAttributes.BOLD },
+      { value: `  v${welcomeVersion}`, attributes: TextAttributes.DIM },
+    ],
+    compact ? x : x + 16,
+    compact ? 0 : 4,
+  )
+  drawParts(
+    buffer,
+    [
+      { value: 'architecture in Git  │  docs: ', attributes: TextAttributes.DIM },
+      { value: documentationUrl, color: brandGreen },
+    ],
+    compact ? x + 22 : x + 16,
+    compact ? 0 : 5,
+  )
 
   const contextY = compact ? 2 : mark.length + 3
   drawContext(buffer, sheet, model, x, contextY)
@@ -246,24 +212,17 @@ function wrap(value: string, width: number): string[] {
   return lines
 }
 
-function formattedRows(
-  value: string,
-  prefix: string,
-  width: number,
-  attributes = 0,
-): PaintedText[][] {
+function formattedRows(value: string, prefix: string, width: number, attributes = 0): PaintedText[][] {
   const available = Math.max(1, width - prefix.length)
-  return wrap(value, available).map((line, index) => [{
-    value: `${index === 0 ? prefix : ' '.repeat(prefix.length)}${line}`,
-    attributes,
-  }])
+  return wrap(value, available).map((line, index) => [
+    {
+      value: `${index === 0 ? prefix : ' '.repeat(prefix.length)}${line}`,
+      attributes,
+    },
+  ])
 }
 
-function markdownLineRows(
-  rawLine: string,
-  width: number,
-  code: boolean,
-): PaintedText[][] {
+function markdownLineRows(rawLine: string, width: number, code: boolean): PaintedText[][] {
   if (code) return [[{ value: rawLine, attributes: TextAttributes.DIM }]]
   if (rawLine.trim() === '') return [[]]
   const heading = rawLine.match(/^#{1,6}\s+(.+)$/)
@@ -304,9 +263,10 @@ function drawMarkdownViewport(
   const pageSize = Math.max(1, height)
   const maxScroll = Math.max(0, rows.length - pageSize)
   const scroll = Math.max(0, Math.min(requestedScroll, maxScroll))
+  let row = y
   for (const line of rows.slice(scroll, scroll + pageSize)) {
-    drawParts(buffer, line, x, y)
-    y += 1
+    drawParts(buffer, line, x, row)
+    row += 1
   }
   return { maxScroll, pageSize, scroll }
 }
@@ -314,7 +274,8 @@ function drawMarkdownViewport(
 /** The row above the key hints; it stays empty when this computer has every plugin config.json lists. */
 function drawMissingPlugins(buffer: OptimizedBuffer, model: WelcomeModel, x: number, y: number): void {
   const summary = missingPluginsSummary(model)
-  if (summary) drawParts(buffer, [{ value: 'missing plugins: ', attributes: TextAttributes.DIM }, { value: summary }], x, y)
+  if (summary)
+    drawParts(buffer, [{ value: 'missing plugins: ', attributes: TextAttributes.DIM }, { value: summary }], x, y)
 }
 
 export function paintLauncher(
@@ -328,15 +289,19 @@ export function paintLauncher(
   const rows = launcherRows(selectedIndex)
   const notice = model.pluginSettings?.notice
   if (notice?.message) {
-    text(buffer, `[s] Scanners · ${notice.message}`, shell.x + 2, shell.contentY, shell.width - 4,
-      RGBA.fromHex(notice.tone === 'hint' ? '#7AAFC5' : '#D8A652'), terminalBackground)
+    text(
+      buffer,
+      `[s] Scanners · ${notice.message}`,
+      shell.x + 2,
+      shell.contentY,
+      shell.width - 4,
+      RGBA.fromHex(notice.tone === 'hint' ? '#7AAFC5' : '#D8A652'),
+      terminalBackground,
+    )
   }
   const tableY = shell.contentY + (notice?.message ? 2 : 0)
   drawTable(buffer, shell.sheet, rows, arrowVisible, shell.x, tableY)
-  const missingY = Math.max(
-    tableY + rows.length * 2 + 1,
-    buffer.height - 2,
-  )
+  const missingY = Math.max(tableY + rows.length * 2 + 1, buffer.height - 2)
   drawMissingPlugins(buffer, model, shell.x + 2, missingY)
   text(
     buffer,
@@ -361,13 +326,21 @@ export function paintAdvanced(
   reading = false,
 ): AdvancedPaintResult {
   const shell = paintShell(buffer, model, sheet)
-  drawParts(buffer, commandParts({
-    command: '← Back',
-    description: '',
-    selected: selectedIndex === 0,
-    dim: false,
-    opensPage: false,
-  }, arrowVisible), shell.x + 2, shell.contentY)
+  drawParts(
+    buffer,
+    commandParts(
+      {
+        command: '← Back',
+        description: '',
+        selected: selectedIndex === 0,
+        dim: false,
+        opensPage: false,
+      },
+      arrowVisible,
+    ),
+    shell.x + 2,
+    shell.contentY,
+  )
   text(
     buffer,
     'Advanced commands',
@@ -382,16 +355,10 @@ export function paintAdvanced(
   const rows = advancedRows(selectedIndex)
   const tableY = shell.contentY + 3
   const missingY = buffer.height - 2
-  const tablePageSize = Math.min(
-    5,
-    rows.length,
-    Math.max(1, Math.floor((missingY - tableY - 5) / 2)),
-  )
+  const tablePageSize = Math.min(5, rows.length, Math.max(1, Math.floor((missingY - tableY - 5) / 2)))
   const maxTableScroll = Math.max(0, rows.length - tablePageSize)
   const selectedRow = selectedIndex - 1
-  let tableScroll = selectedIndex === 0
-    ? 0
-    : Math.max(0, Math.min(requestedTableScroll, maxTableScroll))
+  let tableScroll = selectedIndex === 0 ? 0 : Math.max(0, Math.min(requestedTableScroll, maxTableScroll))
   if (selectedRow >= 0) {
     if (selectedRow < tableScroll) tableScroll = selectedRow
     if (selectedRow >= tableScroll + tablePageSize) {
@@ -438,13 +405,21 @@ export function paintInstructions(
   reading = false,
 ): ScrollPaintResult {
   const shell = paintShell(buffer, model, sheet)
-  drawParts(buffer, commandParts({
-    command: '← Back',
-    description: '',
-    selected: selectedIndex === 0,
-    dim: false,
-    opensPage: false,
-  }, arrowVisible), shell.x + 2, shell.contentY)
+  drawParts(
+    buffer,
+    commandParts(
+      {
+        command: '← Back',
+        description: '',
+        selected: selectedIndex === 0,
+        dim: false,
+        opensPage: false,
+      },
+      arrowVisible,
+    ),
+    shell.x + 2,
+    shell.contentY,
+  )
 
   const rows = instructionRows(selectedIndex)
   const tableY = shell.contentY + 2

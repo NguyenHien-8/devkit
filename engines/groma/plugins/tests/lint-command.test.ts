@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
@@ -23,17 +23,30 @@ test('DevKit scans the scanner implementation but keeps sample projects separate
 })
 
 async function command(root: string, ...args: string[]) {
-  const child = Bun.spawn([process.execPath, cli, 'architecture', ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
-  const [code, out, error] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
+  const child = Bun.spawn([process.execPath, cli, 'architecture', ...args], {
+    cwd: root,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const [code, out, error] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ])
   return { code, out, error }
 }
 
 async function snapshot(root: string) {
   const files = await readdir(root, { recursive: true, withFileTypes: true })
-  const names = files.filter(file => file.isFile()).map(file => path.join(file.parentPath, file.name)).sort()
-  return Promise.all(names.map(async filename => {
-    return [path.relative(root, filename), await readFile(filename, 'utf8')]
-  }))
+  const names = files
+    .filter(file => file.isFile())
+    .map(file => path.join(file.parentPath, file.name))
+    .sort()
+  return Promise.all(
+    names.map(async filename => {
+      return [path.relative(root, filename), await readFile(filename, 'utf8')]
+    }),
+  )
 }
 
 test.concurrent('lint checks fresh scanner evidence and reports failures without changing saved architecture', async () => {
@@ -63,8 +76,18 @@ test.concurrent('lint checks fresh scanner evidence and reports failures without
 
     const plugin = path.join(root, 'broken')
     await mkdir(plugin)
-    await writeFile(path.join(plugin, 'package.json'), JSON.stringify({ name: 'broken', version: '1.0.0', groma: { scanner: { id: 'broken', entry: './index.js', include: ['**/*.ts'] } } }))
-    await writeFile(path.join(plugin, 'index.js'), `export default { id: 'broken', scan() { throw new Error('lint-fixture-failure') } }`)
+    await writeFile(
+      path.join(plugin, 'package.json'),
+      JSON.stringify({
+        name: 'broken',
+        version: '1.0.0',
+        groma: { scanner: { id: 'broken', entry: './index.js', include: ['**/*.ts'] } },
+      }),
+    )
+    await writeFile(
+      path.join(plugin, 'index.js'),
+      `export default { id: 'broken', scan() { throw new Error('lint-fixture-failure') } }`,
+    )
     await addScanner(root, plugin)
     const withFailure = await snapshot(path.join(root, 'groma'))
     const failed = await command(root, 'lint')
@@ -77,5 +100,7 @@ test.concurrent('lint checks fresh scanner evidence and reports failures without
     expect((await command(root, 'lint')).code).toBe(0)
     expect((await command(root, 'duplicates')).code).toBe(1)
     expect(await snapshot(path.join(root, 'groma'))).toEqual(empty)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

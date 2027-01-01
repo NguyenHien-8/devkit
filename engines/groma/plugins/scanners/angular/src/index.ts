@@ -11,6 +11,11 @@ export default {
   checkReadiness: checkAngularReadiness,
   listSourceFiles: (root, _settings, candidates) => angularSourceFiles(root, candidates),
   // Templates and stylesheets in a component's Code declare nothing.
-  readCodeStructure: (root, references) => readTypeScriptOutline(ts, root, references.filter(reference => reference.file.endsWith('.ts'))),
+  readCodeStructure: (root, references) =>
+    readTypeScriptOutline(
+      ts,
+      root,
+      references.filter(reference => reference.file.endsWith('.ts')),
+    ),
   scan: scanAngular,
 } satisfies ScannerPlugin

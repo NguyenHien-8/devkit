@@ -1,8 +1,8 @@
 import type { ScanHttpRequest } from '@groma/scanner'
 import { methodToken, type SentRequest } from './http-clients.ts'
-import { requestUrl, type Constants, type RequestUrl } from './http-url.ts'
+import { type Constants, type RequestUrl, requestUrl } from './http-url.ts'
 import { receiverName } from './receivers.ts'
-import { calledFunction, field, list, qualifiedName, type Fields } from './syntax.ts'
+import { calledFunction, type Fields, field, list, qualifiedName } from './syntax.ts'
 
 /** What one operation's cURL calls state about their handles. */
 interface CurlUse {
@@ -27,8 +27,12 @@ function switchedOn(value: Fields | undefined): boolean {
 /** An option a cURL call sets; any option the scanner cannot read leaves the request unproved. */
 function readOption(use: CurlUse, option: Fields | undefined, value: Fields | undefined, constants: Constants): void {
   const name = option?.kind === 'name' ? qualifiedName(String(option.name)) : undefined
-  const method = name === 'CURLOPT_CUSTOMREQUEST' ? methodToken(value, constants)
-    : name === 'CURLOPT_POST' && switchedOn(value) ? 'POST' : undefined
+  const method =
+    name === 'CURLOPT_CUSTOMREQUEST'
+      ? methodToken(value, constants)
+      : name === 'CURLOPT_POST' && switchedOn(value)
+        ? 'POST'
+        : undefined
   if (name === 'CURLOPT_URL') use.urls.push(requestUrl(value, constants, false))
   else if (method !== undefined) use.methods.add(method)
   else if (name === undefined || name === 'CURLOPT_CUSTOMREQUEST' || name === 'CURLOPT_POST') use.unreadable = true
@@ -57,7 +61,7 @@ function provedRequest(use: CurlUse): SentRequest | undefined {
   const [method] = use.methods
   const oneHandle = use.handles.size === 1 && handle !== '?' && use.inits === 1 && use.bound === 1
   if (!oneHandle || use.unreadable || use.urls.length !== 1 || use.methods.size > 1) return undefined
-  return { ...(method === undefined ? {} : { method }), ...url! }
+  return { ...(method === undefined ? {} : { method }), ...url }
 }
 
 /**
@@ -71,7 +75,14 @@ export function curlRequests() {
     record(operation: string, node: Fields, constants: Constants): void {
       const role = curlRole(node)
       if (role === undefined) return
-      const use = uses.get(operation) ?? { handles: new Set(), inits: 0, bound: 0, urls: [], methods: new Set(), unreadable: false }
+      const use = uses.get(operation) ?? {
+        handles: new Set(),
+        inits: 0,
+        bound: 0,
+        urls: [],
+        methods: new Set(),
+        unreadable: false,
+      }
       uses.set(operation, use)
       const args = list(node, 'arguments')
       if (role === 'bind') {

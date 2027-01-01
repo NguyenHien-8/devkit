@@ -1,6 +1,6 @@
-import { newPart, type Surface } from '../../edit.ts'
-import type { CellRect, RoutePoint } from '../../../visualization/layout/types.ts'
 import type { PlannedPart } from '../../../model/types.ts'
+import type { CellRect, RoutePoint } from '../../../visualization/layout/types.ts'
+import { newPart, type Surface } from '../../edit.ts'
 import { isUsable } from './pieces.ts'
 import type { Version } from './session.ts'
 import { NEW_PARTS } from './tools.ts'
@@ -54,18 +54,31 @@ function containerAt(version: Version, part: PlannedPart, cell: RoutePoint): Gro
   if (slab === undefined) return undefined
   const id = slab.representationId
   // A component that is put down in a group joins it.
-  const group = part.kind === 'group' ? undefined
-    : zones.find(({ parent, groupId, rect }) => parent === id && groupId !== undefined && covers(rect, cell) && isUsable(version, groupId))
-  return group === undefined ? { corner: slab.rect, surface: { parentId: id }, id }
+  const group =
+    part.kind === 'group'
+      ? undefined
+      : zones.find(
+          ({ parent, groupId, rect }) =>
+            parent === id && groupId !== undefined && covers(rect, cell) && isUsable(version, groupId),
+        )
+  return group === undefined
+    ? { corner: slab.rect, surface: { parentId: id }, id }
     : { corner: group.rect, surface: { parentId: id, group: group.groupId }, id: group.groupId }
 }
 
 function systemAt(version: Version, cell: RoutePoint): Ground | undefined {
-  const island = version.sheet.islands.find(({ kind, key, rect }) => kind === 'system' && covers(rect, cell) && isUsable(version, key))
+  const island = version.sheet.islands.find(
+    ({ kind, key, rect }) => kind === 'system' && covers(rect, cell) && isUsable(version, key),
+  )
   return island === undefined ? undefined : { corner: island.rect, surface: { parentId: island.key }, id: island.key }
 }
 
-export function foundationAt(version: Version, part: PlannedPart, cell: RoutePoint, { system, container }: NewSurfaces): Foundation {
+export function foundationAt(
+  version: Version,
+  part: PlannedPart,
+  cell: RoutePoint,
+  { system, container }: NewSurfaces,
+): Foundation {
   const missing: PlannedPart[] = []
   if (isInContainer(part)) {
     const ground = containerAt(version, part, cell)
@@ -74,7 +87,8 @@ export function foundationAt(version: Version, part: PlannedPart, cell: RoutePoi
   }
   if (isInContainer(part) || part.kind === 'container') {
     const ground = systemAt(version, cell)
-    if (ground !== undefined) return { ground, missing: missing.map(surface => ({ ...surface, parentId: ground.surface.parentId })) }
+    if (ground !== undefined)
+      return { ground, missing: missing.map(surface => ({ ...surface, parentId: ground.surface.parentId })) }
     missing.unshift(system)
   }
   return { ground: SHEET_GROUND, missing }

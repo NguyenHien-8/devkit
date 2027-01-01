@@ -1,6 +1,6 @@
-import { lazyLanguage } from '../../tree-sitter.ts'
-import { Parser, type Node } from 'web-tree-sitter'
+import { type Node, Parser } from 'web-tree-sitter'
 import runtimeWasm from 'web-tree-sitter/web-tree-sitter.wasm' with { type: 'file' }
+import { lazyLanguage } from '../../tree-sitter.ts'
 import grammarWasm from '../assets/tree-sitter-ada.wasm' with { type: 'file' }
 
 export type { Node } from 'web-tree-sitter'
@@ -25,11 +25,21 @@ export async function readSyntax<T>(file: string, source: string, consume: (root
     if (!tree) throw new Error(`ada: Cannot parse ${file}`)
     try {
       const invalid = invalidNode(tree.rootNode)
-      if (invalid) throw new Error(`ada: ${file}:${invalid.startPosition.row + 1}:${invalid.startPosition.column + 1}: ${
-        invalid.type.startsWith('gnatprep_') ? 'GNAT preprocessing requires an unsupported source configuration' : 'Unsupported or invalid Ada syntax'}`)
+      if (invalid)
+        throw new Error(
+          `ada: ${file}:${invalid.startPosition.row + 1}:${invalid.startPosition.column + 1}: ${
+            invalid.type.startsWith('gnatprep_')
+              ? 'GNAT preprocessing requires an unsupported source configuration'
+              : 'Unsupported or invalid Ada syntax'
+          }`,
+        )
       return consume(tree.rootNode)
-    } finally { tree.delete() }
-  } finally { parser.delete() }
+    } finally {
+      tree.delete()
+    }
+  } finally {
+    parser.delete()
+  }
 }
 
 export function nameNode(node: Node): Node | undefined {
@@ -37,8 +47,12 @@ export function nameNode(node: Node): Node | undefined {
 }
 
 export function specification(node: Node): Node | undefined {
-  return node.namedChildren.find(child => child.type === 'procedure_specification' || child.type === 'function_specification')
+  return node.namedChildren.find(
+    child => child.type === 'procedure_specification' || child.type === 'function_specification',
+  )
 }
 
 /** Ada identifiers are case-insensitive; punctuation in expanded names remains significant. */
-export function identity(name: string): string { return name.replace(/\s+/g, '').toLowerCase() }
+export function identity(name: string): string {
+  return name.replace(/\s+/g, '').toLowerCase()
+}

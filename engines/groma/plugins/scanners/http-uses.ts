@@ -1,6 +1,13 @@
 import {
-  unwrapped, wrapper,
-  type Call, type ImportOrigin, type Node, type SourceFile, type TextNode as Identifier, type Wrapped, type WrapperCompiler,
+  type Call,
+  type TextNode as Identifier,
+  type ImportOrigin,
+  type Node,
+  type SourceFile,
+  unwrapped,
+  type Wrapped,
+  type WrapperCompiler,
+  wrapper,
 } from './http-syntax.ts'
 
 /*
@@ -9,22 +16,54 @@ import {
  * value on or only reads it. Shared by every TypeScript-family scanner: the classic compiler's and the
  * native SDK's nodes have the same shape.
  */
-interface Access extends Node { expression: Node; name: Identifier }
-interface ElementAccess extends Node { expression: Node; argumentExpression: Node }
-interface Binary extends Node { left: Node; right: Node; operatorToken: { kind: number } }
-interface Unary extends Node { operator: number; operand: Node }
-interface Loop extends Node { initializer: Node }
-interface Named extends Node { name: Node }
-interface Initialized extends Node { initializer: Node }
-interface FunctionLike extends Node { parameters: readonly Named[] }
-interface ImportDeclaration extends Node { moduleSpecifier: Node }
-interface ImportSpecifier extends Named { name: Identifier; propertyName?: Identifier }
-interface Modified extends Node { modifiers?: readonly { kind: number }[] }
+interface Access extends Node {
+  expression: Node
+  name: Identifier
+}
+interface ElementAccess extends Node {
+  expression: Node
+  argumentExpression: Node
+}
+interface Binary extends Node {
+  left: Node
+  right: Node
+  operatorToken: { kind: number }
+}
+interface Unary extends Node {
+  operator: number
+  operand: Node
+}
+interface Loop extends Node {
+  initializer: Node
+}
+interface Named extends Node {
+  name: Node
+}
+interface Initialized extends Node {
+  initializer: Node
+}
+interface FunctionLike extends Node {
+  parameters: readonly Named[]
+}
+interface ImportDeclaration extends Node {
+  moduleSpecifier: Node
+}
+interface ImportSpecifier extends Named {
+  name: Identifier
+  propertyName?: Identifier
+}
+interface Modified extends Node {
+  modifiers?: readonly { kind: number }[]
+}
 
 export interface UseCompiler extends WrapperCompiler {
   SyntaxKind: {
-    FirstAssignment: number; LastAssignment: number; EqualsToken: number; PlusPlusToken: number
-    MinusMinusToken: number; ExportKeyword: number
+    FirstAssignment: number
+    LastAssignment: number
+    EqualsToken: number
+    PlusPlusToken: number
+    MinusMinusToken: number
+    ExportKeyword: number
   }
   isIdentifier(node: Node): node is Identifier
   isPropertyAccessExpression(node: Node): node is Access
@@ -76,8 +115,14 @@ export interface Use {
 /** A part of a destructuring pattern, which an assignment above it writes to. */
 function patternPart(ts: UseCompiler, parent: Node, target: Node): boolean {
   if (ts.isPropertyAssignment(parent)) return parent.initializer === target
-  return ts.isArrayLiteralExpression(parent) || ts.isObjectLiteralExpression(parent) || ts.isSpreadElement(parent)
-    || ts.isSpreadAssignment(parent) || ts.isShorthandPropertyAssignment(parent) || wrapper(ts, parent)
+  return (
+    ts.isArrayLiteralExpression(parent) ||
+    ts.isObjectLiteralExpression(parent) ||
+    ts.isSpreadElement(parent) ||
+    ts.isSpreadAssignment(parent) ||
+    ts.isShorthandPropertyAssignment(parent) ||
+    wrapper(ts, parent)
+  )
 }
 
 function assignment(ts: UseCompiler, parent: Binary, direct: boolean): { assigned?: Node } | undefined {
@@ -87,8 +132,10 @@ function assignment(ts: UseCompiler, parent: Binary, direct: boolean): { assigne
 }
 
 function counted(ts: UseCompiler, parent: Node): boolean {
-  return (ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent))
-    && (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken)
+  return (
+    (ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
+    (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken)
+  )
 }
 
 /**
@@ -132,7 +179,10 @@ export function useOf(ts: UseCompiler, reference: Node): Use {
   const path: string[] = []
   for (;;) {
     const parent = chain.parent
-    if (wrapper(ts, parent)) { chain = parent; continue }
+    if (wrapper(ts, parent)) {
+      chain = parent
+      continue
+    }
     const key = accessKey(ts, parent, chain)
     if (key === undefined) break
     receiver = chain
@@ -151,8 +201,10 @@ export function useOf(ts: UseCompiler, reference: Node): Use {
 export function importedName(ts: UseCompiler, node: Node): boolean {
   const parent = node.parent
   if (ts.isImportClause(parent)) return parent.name === node
-  return (ts.isImportSpecifier(parent) || ts.isNamespaceImport(parent) || ts.isImportEqualsDeclaration(parent))
-    && parent.name === node
+  return (
+    (ts.isImportSpecifier(parent) || ts.isNamespaceImport(parent) || ts.isImportEqualsDeclaration(parent)) &&
+    parent.name === node
+  )
 }
 
 /** A name in a type, such as `typeof config`, reads nothing at runtime. */
@@ -180,11 +232,18 @@ export function topLevel(ts: UseCompiler, declaration: Node): boolean {
 }
 
 /** A file with no import, export, `require` or `exports` is a script, whose top-level names are globals. */
-export function scriptFile(ts: UseCompiler, source: SourceFile, names: ReadonlyMap<string, readonly Identifier[]>): boolean {
+export function scriptFile(
+  ts: UseCompiler,
+  source: SourceFile,
+  names: ReadonlyMap<string, readonly Identifier[]>,
+): boolean {
   if (ts.isExternalModule(source) || /\.[cm]js$/.test(source.fileName)) return false
-  const required = (names.get('require') ?? []).some(node => ts.isCallExpression(node.parent) && node.parent.expression === node)
-  const exporting = ['module', 'exports'].some(name => (names.get(name) ?? [])
-    .some(node => ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node))
+  const required = (names.get('require') ?? []).some(
+    node => ts.isCallExpression(node.parent) && node.parent.expression === node,
+  )
+  const exporting = ['module', 'exports'].some(name =>
+    (names.get(name) ?? []).some(node => ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node),
+  )
   return !required && !exporting
 }
 
@@ -217,7 +276,8 @@ function dynamicBinding(ts: IndexCompiler, call: Call): Identifier | undefined {
   }
   const parent = holder.parent
   if (ts.isVariableDeclaration(parent)) return awaited && ts.isIdentifier(parent.name) ? parent.name : undefined
-  const then = ts.isPropertyAccessExpression(parent) && parent.expression === holder && !awaited ? parent.parent : undefined
+  const then =
+    ts.isPropertyAccessExpression(parent) && parent.expression === holder && !awaited ? parent.parent : undefined
   const callback = then !== undefined && ts.isCallExpression(then) ? then.arguments[0] : undefined
   if (callback === undefined || (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback))) return undefined
   const [first] = callback.parameters
@@ -241,8 +301,15 @@ export interface Index {
 
 /** The module a `require('m')` call, or the `require('m')` of `import x = require('m')`, loads. */
 export function requiredModule(ts: IndexCompiler, node: Node | undefined): string | undefined {
-  if (node !== undefined && ts.isExternalModuleReference(node)) return ts.isStringLiteral(node.expression) ? node.expression.text : undefined
-  if (node === undefined || !ts.isCallExpression(node) || !ts.isIdentifier(node.expression) || node.expression.text !== 'require') return undefined
+  if (node !== undefined && ts.isExternalModuleReference(node))
+    return ts.isStringLiteral(node.expression) ? node.expression.text : undefined
+  if (
+    node === undefined ||
+    !ts.isCallExpression(node) ||
+    !ts.isIdentifier(node.expression) ||
+    node.expression.text !== 'require'
+  )
+    return undefined
   const [specifier] = node.arguments
   return specifier !== undefined && ts.isStringLiteral(specifier) ? specifier.text : undefined
 }
@@ -250,7 +317,8 @@ export function requiredModule(ts: IndexCompiler, node: Node | undefined): strin
 /** The export an import statement binds under `name`, when its module is written as a string. */
 function importModule(ts: IndexCompiler, statement: Node, name: string): ImportOrigin | undefined {
   return ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)
-    ? { module: statement.moduleSpecifier.text, name } : undefined
+    ? { module: statement.moduleSpecifier.text, name }
+    : undefined
 }
 
 /** `require('m')`, the module's default export, and `require('m').name`, one of its exports. */
@@ -296,7 +364,8 @@ function indexName(ts: IndexCompiler, index: Index, node: Identifier): void {
   else same.push(node)
   if (importedName(ts, node)) index.imported.add(node.text)
   const imported = defaultImport(ts, node)
-  if (imported !== undefined) index.defaults.set(imported.module, [...index.defaults.get(imported.module) ?? [], imported.declaration])
+  if (imported !== undefined)
+    index.defaults.set(imported.module, [...(index.defaults.get(imported.module) ?? []), imported.declaration])
 }
 
 export function indexSources(ts: IndexCompiler, sources: readonly SourceFile[]): Index {
@@ -323,7 +392,8 @@ export function startsWith(path: readonly string[], prefix: readonly string[]): 
  */
 export function useAt(ts: IndexCompiler, node: Identifier): Use {
   const parent = node.parent
-  if (ts.isVariableDeclaration(parent) && parent.name === node) return { kind: 'write', path: [], reference: node, value: node }
+  if (ts.isVariableDeclaration(parent) && parent.name === node)
+    return { kind: 'write', path: [], reference: node, value: node }
   if (exportStatement(ts, node)) return { kind: 'export', path: [], reference: node, value: node }
   const accessed = ts.isPropertyAccessExpression(parent) && parent.name === node
   return useOf(ts, accessed ? parent : node)
@@ -349,6 +419,7 @@ export function settingEffect(use: Use, path: readonly string[], keys: readonly 
   if (startsWith(path, use.path)) return { kind: 'changes' }
   const key = startsWith(use.path, path) ? use.path[path.length] : undefined
   if (key === undefined || !keys.includes(key)) return { kind: 'none' }
-  if (use.assigned !== undefined && use.path.length === path.length + 1) return { kind: 'assigns', key, value: use.assigned }
+  if (use.assigned !== undefined && use.path.length === path.length + 1)
+    return { kind: 'assigns', key, value: use.assigned }
   return { kind: 'changes' }
 }

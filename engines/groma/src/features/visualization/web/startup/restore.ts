@@ -1,7 +1,7 @@
-import type { PluginPresence, RestoreState } from '../../../settings/plugins/management.ts'
 import { parseScannerSource } from '../../../scanning/runtime/modules/package.ts'
-import { escaped } from '../atoms/escape.ts'
 import { scannerName } from '../../../scanning/web/scanners/name.ts'
+import type { PluginPresence, RestoreState } from '../../../settings/plugins/management.ts'
+import { escaped } from '../atoms/escape.ts'
 
 /** One plugin config.json lists that this computer lacks, as the restore view shows it while restoring. */
 export interface RestoreRow {
@@ -16,28 +16,40 @@ export interface RestoreRow {
 
 export function restoreRows(missing: readonly PluginPresence[]): RestoreRow[] {
   return missing.map(plugin => {
-    if (plugin.kind === 'workSource') return {
-      id: plugin.id, name: `${plugin.name} CLI`, selection: `${plugin.selection} or newer`, state: 'missing', message: '',
-    }
+    if (plugin.kind === 'workSource')
+      return {
+        id: plugin.id,
+        name: `${plugin.name} CLI`,
+        selection: `${plugin.selection} or newer`,
+        state: 'missing',
+        message: '',
+      }
     const source = parseScannerSource('.', plugin.selection)
     return {
-      id: plugin.id, name: `${scannerName(plugin.id)} scanner`,
-      selection: source.kind === 'npm' ? `${source.name} (latest compatible)` : plugin.selection, state: 'missing', message: '',
+      id: plugin.id,
+      name: `${scannerName(plugin.id)} scanner`,
+      selection: source.kind === 'npm' ? `${source.name} (latest compatible)` : plugin.selection,
+      state: 'missing',
+      message: '',
     }
   })
 }
 
 function restoreRow(row: RestoreRow): string {
-  return `<li data-plugin="${escaped(row.id)}" data-state="${row.state}"><span class="restore-mark" aria-hidden="true"></span>`
-    + `<span class="restore-plugin"><strong>${escaped(row.name)}</strong><code>${escaped(row.selection)}</code>`
-    + `<span class="restore-message" data-message>${escaped(row.message)}</span></span></li>`
+  return (
+    `<li data-plugin="${escaped(row.id)}" data-state="${row.state}"><span class="restore-mark" aria-hidden="true"></span>` +
+    `<span class="restore-plugin"><strong>${escaped(row.name)}</strong><code>${escaped(row.selection)}</code>` +
+    `<span class="restore-message" data-message>${escaped(row.message)}</span></span></li>`
+  )
 }
 
 /** The missing plugins and the two ways forward: restore them, or open the map read-only without them. */
 export function restoreContent(rows: readonly RestoreRow[], error = ''): string {
-  return `<h1>Restore plugins</h1>${error}<form method="post" action="restore" id="plugin-restore">`
-    + `<ul class="restore-list">${rows.map(restoreRow).join('')}</ul><div class="restore-actions">`
-    + '<button type="submit">Restore</button><button type="submit" class="secondary" formaction="proceed">Proceed without them</button></div></form>'
+  return (
+    `<h1>Restore plugins</h1>${error}<form method="post" action="restore" id="plugin-restore">` +
+    `<ul class="restore-list">${rows.map(restoreRow).join('')}</ul><div class="restore-actions">` +
+    '<button type="submit">Restore</button><button type="submit" class="secondary" formaction="proceed">Proceed without them</button></div></form>'
+  )
 }
 
 export const restoreCss = `

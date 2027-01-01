@@ -2,7 +2,16 @@ import type { Command } from 'commander'
 import { GromaFileSystem } from '../../../infrastructure/groma-filesystem.ts'
 import { parseListWindow, printListPage, withListWindowOptions } from '../../../shared/list-window.ts'
 import { cloneTheme, enabledThemes } from '../themes/management.ts'
-import { addPlugin, pluginPresence, removePlugin, restoreFailure, restoreMissingPlugins, themeSelection, updatePlugin, type PluginSelection } from './management.ts'
+import {
+  addPlugin,
+  type PluginSelection,
+  pluginPresence,
+  removePlugin,
+  restoreFailure,
+  restoreMissingPlugins,
+  themeSelection,
+  updatePlugin,
+} from './management.ts'
 
 /** Runs one command action; a failure prints its message alone and sets the exit code. The scanner commands share it. */
 export async function runPluginCommand(action: () => Promise<void>): Promise<void> {
@@ -24,14 +33,17 @@ function selectionLine(plugin: PluginSelection): string {
 }
 
 export function registerPluginCommands(program: Command, cliArgs: readonly string[]): void {
-  const plugin = program
-    .command('plugin')
-    .description('Manage the plugins config.json lists for this project')
+  const plugin = program.command('plugin').description('Manage the plugins config.json lists for this project')
 
   plugin
     .command('add')
-    .description('Add a bundled plugin by id, a theme file, or install and add a scanner from npm, Git, or a local path')
-    .argument('<plugin>', 'bundled theme ( light, dark, blueprint), ./theme.json, package name, package@version, git+https://repository#tag-or-commit, or ./path')
+    .description(
+      'Add a bundled plugin by id, a theme file, or install and add a scanner from npm, Git, or a local path',
+    )
+    .argument(
+      '<plugin>',
+      'bundled theme ( light, dark, blueprint), ./theme.json, package name, package@version, git+https://repository#tag-or-commit, or ./path',
+    )
     .action(async (input: string) => {
       await runPluginCommand(async () => {
         const added = await addPlugin(process.cwd(), input)
@@ -76,22 +88,22 @@ export function registerPluginCommands(program: Command, cliArgs: readonly strin
       })
     })
 
-  withListWindowOptions(plugin
-    .command('list')
-    .description('List the plugins config.json lists and whether this computer has them'))
-    .action(async options => {
-      await runPluginCommand(async () => {
-        const root = process.cwd()
-        const lines = await GromaFileSystem.open(root).withRead(async () => {
-          const plugins = (await pluginPresence(root)).map(item =>
-            pluginLine([item.kind, item.id, item.present ? 'found' : 'missing', item.selection, item.message]))
-          // Themes have nothing to install, so list them as enabled.
-          const themes = (await enabledThemes(root)).map(theme => selectionLine(themeSelection(theme)))
-          return [...plugins, ...themes]
-        })
-        printListPage(lines, parseListWindow(options, cliArgs))
+  withListWindowOptions(
+    plugin.command('list').description('List the plugins config.json lists and whether this computer has them'),
+  ).action(async options => {
+    await runPluginCommand(async () => {
+      const root = process.cwd()
+      const lines = await GromaFileSystem.open(root).withRead(async () => {
+        const plugins = (await pluginPresence(root)).map(item =>
+          pluginLine([item.kind, item.id, item.present ? 'found' : 'missing', item.selection, item.message]),
+        )
+        // Themes have nothing to install, so list them as enabled.
+        const themes = (await enabledThemes(root)).map(theme => selectionLine(themeSelection(theme)))
+        return [...plugins, ...themes]
       })
+      printListPage(lines, parseListWindow(options, cliArgs))
     })
+  })
 
   plugin
     .command('remove')

@@ -15,14 +15,7 @@ export function text(
   const skipped = start - x
   const available = Math.min(maxWidth - skipped, buffer.width - start)
   if (available <= 0) return
-  buffer.drawText(
-    [...value].slice(skipped, skipped + available).join(''),
-    start,
-    y,
-    foreground,
-    background,
-    attributes,
-  )
+  buffer.drawText([...value].slice(skipped, skipped + available).join(''), start, y, foreground, background, attributes)
 }
 
 /** The terminal cells a text takes. Some characters, such as Chinese letters and emoji, take two. */
@@ -35,7 +28,8 @@ const graphemes = new Intl.Segmenter()
 /** A text as the characters a terminal draws, each with the cells it takes. */
 export function* cellsOf(value: string): Generator<{ character: string; width: number }> {
   // Nearly every text has one cell per letter, and splitting that needs no segmenter.
-  const characters = textWidth(value) === value.length ? value : Array.from(graphemes.segment(value), ({ segment }) => segment)
+  const characters =
+    textWidth(value) === value.length ? value : Array.from(graphemes.segment(value), ({ segment }) => segment)
   for (const character of characters) yield { character, width: characters === value ? 1 : textWidth(character) }
 }
 

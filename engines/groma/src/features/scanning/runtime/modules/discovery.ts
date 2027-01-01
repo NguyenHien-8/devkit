@@ -1,19 +1,18 @@
-import { scanSource } from '../../../../../../../shared/external-storage.ts'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { ScannerDiscoveryRule } from '@groma/scanner'
-import { compileWatchPatterns } from '../watch-patterns.ts'
-import { discoveryRuleFindings } from './discovery-rules.ts'
-
+import { scanSource } from '../../../../../../../shared/external-storage.ts'
 import engine from '../../../../../package.json'
+import { exclusion, type GromaConfig, readGromaConfig } from '../../../../infrastructure/config.ts'
 import { GromaFileSystem } from '../../../../infrastructure/groma-filesystem.ts'
 import { repositoryListing } from '../../../../infrastructure/repository-listing.ts'
+import { compileWatchPatterns } from '../watch-patterns.ts'
+import type { OfficialScanner, ScannerRecommendation, TechnologyFinding } from './catalog.ts'
 import { officialScannerCatalog, recommendScanners } from './catalog.ts'
-import type { TechnologyFinding, ScannerRecommendation, OfficialScanner } from './catalog.ts'
-import { inventoryItems, configuredScannerModules } from './inventory.ts'
-import { exclusion, readGromaConfig, type GromaConfig } from '../../../../infrastructure/config.ts'
+import { discoveryRuleFindings } from './discovery-rules.ts'
 import type { ScannerInventoryItem, ScannerResolutionOptions } from './inventory.ts'
+import { configuredScannerModules, inventoryItems } from './inventory.ts'
 
 export interface ScannerDiscovery {
   findings: TechnologyFinding[]
@@ -23,8 +22,20 @@ export interface ScannerDiscovery {
 }
 
 const excluded = new Set([
-  '.git', 'node_modules', 'vendor', 'target', 'dist', 'build', 'bin', 'obj',
-  '.gradle', '.angular', 'coverage', 'generated', 'groma', '.groma',
+  '.git',
+  'node_modules',
+  'vendor',
+  'target',
+  'dist',
+  'build',
+  'bin',
+  'obj',
+  '.gradle',
+  '.angular',
+  'coverage',
+  'generated',
+  'groma',
+  '.groma',
 ])
 
 interface CompiledRule {
@@ -36,8 +47,14 @@ function declarationFile(file: string, rules: CompiledRule[]): boolean {
   return !file.split('/').some(part => excluded.has(part)) && rules.some(rule => rule.matches(file))
 }
 
-async function projectDeclarations(repositoryRoot: string, rules: CompiledRule[], useGitignore: boolean): Promise<string[]> {
-  return [...new Set((await repositoryListing(repositoryRoot, useGitignore)).filter(file => declarationFile(file, rules)))].sort()
+async function projectDeclarations(
+  repositoryRoot: string,
+  rules: CompiledRule[],
+  useGitignore: boolean,
+): Promise<string[]> {
+  return [
+    ...new Set((await repositoryListing(repositoryRoot, useGitignore)).filter(file => declarationFile(file, rules))),
+  ].sort()
 }
 
 async function resolveDependencyVersion(
@@ -72,13 +89,19 @@ async function resolveDependencyVersion(
 
 function coverageLimits(findings: TechnologyFinding[], catalog: readonly OfficialScanner[]): string[] {
   const supported = new Set(catalog.flatMap(scanner => scanner.technologies))
-  const limits = findings.filter(finding => !supported.has(finding.technology)).map(finding => {
-    return `${finding.file}: no official scanner covers ${finding.technology} framework evidence.`
-  })
+  const limits = findings
+    .filter(finding => !supported.has(finding.technology))
+    .map(finding => {
+      return `${finding.file}: no official scanner covers ${finding.technology} framework evidence.`
+    })
   return [...new Set(limits)]
 }
 
-async function declarationFindings(repositoryRoot: string, file: string, rules: CompiledRule[]): Promise<TechnologyFinding[]> {
+async function declarationFindings(
+  repositoryRoot: string,
+  file: string,
+  rules: CompiledRule[],
+): Promise<TechnologyFinding[]> {
   const source = await readFile(path.join(repositoryRoot, file), 'utf8')
   const findings: TechnologyFinding[] = []
   for (const { rule, matches } of rules) {
@@ -103,7 +126,7 @@ async function declaredFindings(repositoryRoot: string, rules: CompiledRule[], c
   for (const file of await projectDeclarations(repositoryRoot, rules, config?.useGitignore ?? true)) {
     if (excluded(file)) continue
     try {
-      findings.push(...await declarationFindings(scanSource(repositoryRoot), file, rules))
+      findings.push(...(await declarationFindings(scanSource(repositoryRoot), file, rules)))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
       if (!(error instanceof SyntaxError)) throw error
@@ -125,18 +148,30 @@ export async function discoverScanners(
 export async function discoverWithModules(
   repositoryRoot: string,
   options: ScannerResolutionOptions,
-  catalog: readonly OfficialScanner[] = officialScannerCatalog,
+  available: readonly OfficialScanner[] = officialScannerCatalog,
 ) {
   const initialized = GromaFileSystem.find(repositoryRoot) !== undefined
   const modules = initialized ? await configuredScannerModules(repositoryRoot, options) : []
-  const installed = modules.flatMap(module => module.status === 'found' && module.discovery ? [{
-    id: module.id, package: module.name, description: '', ...module.discovery,
-    compatibility: module.discovery.compatibility,
-  }] : [])
-  catalog = [...catalog.filter(item => !installed.some(module => module.id === item.id)), ...installed]
-  const rules = catalog.flatMap(scanner => scanner.rules.map(rule => ({
-    rule, matches: compileWatchPatterns(rule.files),
-  })))
+  const installed = modules.flatMap(module =>
+    module.status === 'found' && module.discovery
+      ? [
+          {
+            id: module.id,
+            package: module.name,
+            description: '',
+            ...module.discovery,
+            compatibility: module.discovery.compatibility,
+          },
+        ]
+      : [],
+  )
+  const catalog = [...available.filter(item => !installed.some(module => module.id === item.id)), ...installed]
+  const rules = catalog.flatMap(scanner =>
+    scanner.rules.map(rule => ({
+      rule,
+      matches: compileWatchPatterns(rule.files),
+    })),
+  )
   const config = initialized ? await readGromaConfig(repositoryRoot) : undefined
   const { findings, limits } = await declaredFindings(repositoryRoot, rules, config)
   const inventory = inventoryItems(modules)
@@ -144,11 +179,17 @@ export async function discoverWithModules(
     const scanner = installed.find(scanner => scanner.id === candidate.id)
     const required = scanner?.compatibility?.groma
     return required && !Bun.semver.satisfies(engine.scannerHost, required)
-      ? { ...candidate, status: 'incompatible' as const, reason: `Requires Groma scanner host ${required}. Update DevKit to use this scanner.` }
+      ? {
+          ...candidate,
+          status: 'incompatible' as const,
+          reason: `Requires Groma scanner host ${required}. Update DevKit to use this scanner.`,
+        }
       : candidate
   })
   const proposal: ScannerDiscovery = {
-    findings, inventory, recommendations,
+    findings,
+    inventory,
+    recommendations,
     limits: [...limits, ...coverageLimits(findings, catalog)],
   }
   return { proposal, modules }
@@ -182,19 +223,24 @@ function findingLine({ finding, files }: FindingGroup): string {
     return `${finding.technology}\t${version}\t${finding.declaration}: ${evidence}`
   }
   const clue = finding.kind === 'framework' ? 'framework declaration, runtime use unverified' : 'project declaration'
-  const resolved = finding.resolvedVersion === undefined ? ''
-    : `; installed ${finding.resolvedVersion.version} at ${finding.resolvedVersion.file}`
+  const resolved =
+    finding.resolvedVersion === undefined
+      ? ''
+      : `; installed ${finding.resolvedVersion.version} at ${finding.resolvedVersion.file}`
   return `${finding.technology}\t${version}\t${finding.file} (${finding.declaration}; ${clue}${resolved})`
 }
 
 /** The closing note of every discovery report; it is not a listed item. */
-export const discoveryNote = 'Discovery covers supported project declarations, not every technology or runtime interaction.'
+export const discoveryNote =
+  'Discovery covers supported project declarations, not every technology or runtime interaction.'
 
 /** One item per summarized finding, recommendation, configured scanner, and coverage limit, in that order. */
 export function discoveryItems(discovery: ScannerDiscovery): string[] {
   const lines = findingGroups(discovery.findings).map(findingLine)
   for (const recommendation of discovery.recommendations) {
-    lines.push(`${recommendation.id}\t${recommendation.status}\t${recommendation.installSource ?? recommendation.package}\t${recommendation.reason}`)
+    lines.push(
+      `${recommendation.id}\t${recommendation.status}\t${recommendation.installSource ?? recommendation.package}\t${recommendation.reason}`,
+    )
   }
   for (const item of discovery.inventory) {
     if (!discovery.recommendations.some(recommendation => recommendation.id === item.id)) {

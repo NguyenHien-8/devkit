@@ -1,5 +1,13 @@
-import { ENTRY_DRIFT, GAP, PARTNER_ALIGN, PARTNER_PULL, SIBLING_PUSH, SIBLING_SPREAD, SURFACE_GRAVITY } from './forces.ts'
-import { shelfAround, type Partnered, type PartnerLink, type Shelf } from './pack.ts'
+import {
+  ENTRY_DRIFT,
+  GAP,
+  PARTNER_ALIGN,
+  PARTNER_PULL,
+  SIBLING_PUSH,
+  SIBLING_SPREAD,
+  SURFACE_GRAVITY,
+} from './forces.ts'
+import { type Partnered, type PartnerLink, type Shelf, shelfAround } from './pack.ts'
 
 /** Rounds of the force balance. */
 const ROUNDS = 240
@@ -39,7 +47,9 @@ class NearbyBodies {
     this.padding = padding
     this.width = Math.max(...bodies.map(body => body.w)) + padding
     this.depth = Math.max(...bodies.map(body => body.d)) + padding
-    bodies.forEach((_, index) => { this.move(index) })
+    bodies.forEach((_, index) => {
+      this.move(index)
+    })
   }
 
   move(index: number): void {
@@ -79,8 +89,7 @@ class NearbyBodies {
   }
 
   private close(a: Body, b: Body): boolean {
-    return Math.abs(b.x - a.x) - (b.w + a.w) / 2 < this.padding
-      && Math.abs(b.y - a.y) - (b.d + a.d) / 2 < this.padding
+    return Math.abs(b.x - a.x) - (b.w + a.w) / 2 < this.padding && Math.abs(b.y - a.y) - (b.d + a.d) / 2 < this.padding
   }
 }
 
@@ -105,7 +114,7 @@ function nearbyPairs(bodies: readonly Body[], padding: number, visit: (a: Body, 
 }
 
 /** The clear cells between two bodies and the axis across that gap: side by side (x) or one behind the other (y). */
-function gapBetween(a: Body, b: Body): { gap: number, alongX: boolean, sign: number } {
+function gapBetween(a: Body, b: Body): { gap: number; alongX: boolean; sign: number } {
   const dx = b.x - a.x
   const dy = b.y - a.y
   const gx = Math.abs(dx) - (a.w + b.w) / 2
@@ -167,7 +176,7 @@ function settleRound(bodies: readonly Body[], springs: readonly Spring[], step: 
 
 /** Nothing stands west of the entries: the outside feeds a surface from the west. */
 function keepEntriesWest(bodies: readonly Body[]): void {
-  const edges = bodies.flatMap(body => body.entry ? [body.x - body.w / 2] : [])
+  const edges = bodies.flatMap(body => (body.entry ? [body.x - body.w / 2] : []))
   if (edges.length === 0) return
   const west = Math.min(...edges)
   for (const body of bodies) {
@@ -176,7 +185,10 @@ function keepEntriesWest(bodies: readonly Body[]): void {
 }
 
 /** Calls `fix` for every pair closer than the sibling gap, with the gap still missing; reports whether any was. */
-function tooClose(bodies: readonly Body[], fix: (a: Body, b: Body, missing: number, alongX: boolean, sign: number) => void): boolean {
+function tooClose(
+  bodies: readonly Body[],
+  fix: (a: Body, b: Body, missing: number, alongX: boolean, sign: number) => void,
+): boolean {
   let found = false
   nearbyPairs(bodies, GAP, (a, b) => {
     const { gap, alongX, sign } = gapBetween(a, b)
@@ -192,8 +204,8 @@ function tooClose(bodies: readonly Body[], fix: (a: Body, b: Body, missing: numb
 function separate(bodies: readonly Body[]): boolean {
   return tooClose(bodies, (a, b, missing, alongX, sign) => {
     const axis = alongX ? 'x' : 'y'
-    b[axis] += sign * missing / 2
-    a[axis] -= sign * missing / 2
+    b[axis] += (sign * missing) / 2
+    a[axis] -= (sign * missing) / 2
   })
 }
 
@@ -222,10 +234,12 @@ export function balance(items: readonly Partnered[], start: Shelf): Shelf {
     return { x: at.gx + item.w / 2, y: at.gy + item.d / 2, w: item.w, d: item.d, entry: item.entry, fx: 0, fy: 0 }
   })
   const index = new Map(items.map((item, at) => [item.key, at]))
-  const springs = items.flatMap((item, i) => [...item.partners].flatMap(([key, links]): Spring[] => {
-    const j = index.get(key)
-    return j !== undefined && j > i ? [[bodies[i]!, bodies[j]!, links]] : []
-  }))
+  const springs = items.flatMap((item, i) =>
+    [...item.partners].flatMap(([key, links]): Spring[] => {
+      const j = index.get(key)
+      return j !== undefined && j > i ? [[bodies[i]!, bodies[j]!, links]] : []
+    }),
+  )
   // Without partners nothing pulls, and the growth placement stays.
   if (springs.length === 0) return start
   for (let round = 0; round < ROUNDS; round += 1) settleRound(bodies, springs, STEP * (1 - round / ROUNDS))
@@ -235,6 +249,15 @@ export function balance(items: readonly Partnered[], start: Shelf): Shelf {
     body.x = Math.round(body.x - body.w / 2 + 1e-3) + body.w / 2
     body.y = Math.round(body.y - body.d / 2 + 1e-3) + body.d / 2
   }
-  while (separateCells(bodies)) { /* until no pair is too close */ }
-  return shelfAround(new Map(bodies.map((body, i) => [items[i]!.key, { gx: body.x - body.w / 2, gy: body.y - body.d / 2, w: body.w, d: body.d }])))
+  while (separateCells(bodies)) {
+    /* until no pair is too close */
+  }
+  return shelfAround(
+    new Map(
+      bodies.map((body, i) => [
+        items[i]!.key,
+        { gx: body.x - body.w / 2, gy: body.y - body.d / 2, w: body.w, d: body.d },
+      ]),
+    ),
+  )
 }

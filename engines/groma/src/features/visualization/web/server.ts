@@ -29,7 +29,10 @@ async function configuredHost(repositoryRoot: string): Promise<string> {
  * The host this start listens on: `--host` when it is given, else the configured host. The setting names what chose the
  * host, so that an error or a warning says what to change.
  */
-async function listeningHost(repositoryRoot: string, hostOption: string | undefined): Promise<{ host: string; setting: string }> {
+async function listeningHost(
+  repositoryRoot: string,
+  hostOption: string | undefined,
+): Promise<{ host: string; setting: string }> {
   if (hostOption === undefined) {
     const host = await configuredHost(repositoryRoot)
     return { host, setting: `webHost ${JSON.stringify(host)} in config.json` }
@@ -70,7 +73,10 @@ function networkWarning(host: string, setting: string): string | undefined {
  * The two hosts that listen on every network interface are not addresses a browser can open. Each is printed as the
  * loopback address it certainly includes.
  */
-const everyInterfaceHosts = new Map([['0.0.0.0', '127.0.0.1'], ['::', '[::1]']])
+const everyInterfaceHosts = new Map([
+  ['0.0.0.0', '127.0.0.1'],
+  ['::', '[::1]'],
+])
 
 /**
  * The server of one project, or of a project that lists several. It listens on this computer only unless `host` or the
@@ -94,8 +100,10 @@ export async function startWebViewer(
   // Bun reports every failure to listen as an occupied port, so for a host this computer cannot listen on the command
   // would offer another port. The default host is not probed: a project that sets no webHost must never be told that
   // its webHost is wrong.
-  if (host !== defaultWebHost && !await canListenOn(host)) {
-    throw new Error(`Cannot listen on ${setting}. Set it to ${JSON.stringify(defaultWebHost)} or to an address this computer has.`)
+  if (host !== defaultWebHost && !(await canListenOn(host))) {
+    throw new Error(
+      `Cannot listen on ${setting}. Set it to ${JSON.stringify(defaultWebHost)} or to an address this computer has.`,
+    )
   }
   const server = Bun.serve({
     hostname: host,

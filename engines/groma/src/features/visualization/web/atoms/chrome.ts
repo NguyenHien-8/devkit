@@ -68,19 +68,25 @@ export const MOBILE_MAP_WIDTH = 900
 export const MOBILE_MAP = `(width < ${MOBILE_MAP_WIDTH}px)`
 
 /** A small line icon that marks a control in the chrome. `body` is the SVG drawing inside a 24 by 24 box. */
-export const controlIcon = (body: string, className = ''): string => `<svg class="control-icon${className === '' ? '' : ` ${className}`}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+export const controlIcon = (body: string, className = ''): string =>
+  `<svg class="control-icon${className === '' ? '' : ` ${className}`}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
 
 /** The size of every control icon. */
 export const controlIconCss = '.control-icon { width: 14px; height: 14px; display: block; flex: none; }'
 
 /** The mark of the revision field, on the map page and in the multi-project view. */
-export const historyIcon = controlIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>', 'revision-history')
+export const historyIcon = controlIcon(
+  '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  'revision-history',
+)
 
 /** The graph paper a page outside the map lies on: setup and the multi-project view. */
-export const graphPaper = 'background-image: repeating-linear-gradient(30deg, transparent 0 39px, var(--map-grid) 39px 40px), repeating-linear-gradient(150deg, transparent 0 39px, var(--map-grid) 39px 40px);'
+export const graphPaper =
+  'background-image: repeating-linear-gradient(30deg, transparent 0 39px, var(--map-grid) 39px 40px), repeating-linear-gradient(150deg, transparent 0 39px, var(--map-grid) 39px 40px);'
 
 /** The outline every floating chrome surface shares: the header and the two panes. */
-export const chromeFrame = 'border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: var(--chrome-radius); box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 6%, transparent);'
+export const chromeFrame =
+  'border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: var(--chrome-radius); box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 6%, transparent);'
 
 /**
  * The floating header bar of the map page and of the multi-project view: its frame, its place, and the row that

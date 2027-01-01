@@ -1,14 +1,12 @@
-import { inProjectSnapshot } from '../workspaces/project-discovery.ts'
-import { gitEnvironment } from '../../infrastructure/git-environment.ts'
-import { externalAggregate, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-
+import { externalAggregate, scanSource, sourceBinding } from '../../../../../shared/external-storage.ts'
 import { gromaDirectories, singleDirectory } from '../../infrastructure/architecture-location.ts'
-import { directoryIdentity, type ProjectTree } from '../workspaces/project-discovery.ts'
+import { gitEnvironment } from '../../infrastructure/git-environment.ts'
+import { directoryIdentity, inProjectSnapshot, type ProjectTree } from '../workspaces/project-discovery.ts'
 import { superprojectTreeIfConfigured } from '../workspaces/supergraph.ts'
 
 /** Metadata for one exact Git commit. */
@@ -91,7 +89,11 @@ export type GitFileChanges = Map<string, 'added' | 'modified' | 'removed'>
 export async function changedGitFiles(root: string, from: string, to?: string): Promise<GitFileChanges> {
   const endpoints = to === undefined ? [from] : [from, to]
   const [tracked, untracked] = await Promise.all([
-    runGit(['--no-optional-locks', 'diff', '--relative', '--name-status', '-z', '--no-renames', ...endpoints, '--', '.'], root, true),
+    runGit(
+      ['--no-optional-locks', 'diff', '--relative', '--name-status', '-z', '--no-renames', ...endpoints, '--', '.'],
+      root,
+      true,
+    ),
     to === undefined ? runGit(['ls-files', '--others', '--exclude-standard', '-z', '--', '.'], root, true) : '',
   ])
   const changes: GitFileChanges = new Map()
@@ -119,8 +121,10 @@ export async function readGitText(
 
 /** A repository whose branch has no commit yet has no history to offer. */
 export function hasGitCommits(repositoryRoot: string, isolateGitEnv = false): Promise<boolean> {
-  return runGit(['rev-parse', '--verify', '--quiet', 'HEAD'], repositoryRoot, isolateGitEnv)
-    .then(() => true, () => false)
+  return runGit(['rev-parse', '--verify', '--quiet', 'HEAD'], repositoryRoot, isolateGitEnv).then(
+    () => true,
+    () => false,
+  )
 }
 
 /** Current-branch commits, newest first, without reading architecture or source files. */
@@ -138,7 +142,12 @@ const REVISION_FORMAT = `--format=%H%x00%h%x00%cI%x00%s%x00%b%x00%(decorate:pref
  * Two commits from older to newer, the order every comparison runs in, for an export, which has no history list to
  * read it from: an ancestor before its descendant. Commits on diverging branches keep their order.
  */
-export async function olderFirst(repositoryRoot: string, a: GitRevision, b: GitRevision, isolateGitEnv = false): Promise<[GitRevision, GitRevision]> {
+export async function olderFirst(
+  repositoryRoot: string,
+  a: GitRevision,
+  b: GitRevision,
+  isolateGitEnv = false,
+): Promise<[GitRevision, GitRevision]> {
   const base = (await runGit(['merge-base', a.id, b.id], repositoryRoot, isolateGitEnv)).trim()
   return base === b.id ? [b, a] : [a, b]
 }
@@ -156,18 +165,21 @@ export async function readGitRevision(
   isolateGitEnv = false,
 ): Promise<GitRevision> {
   const id = await resolveGitCommit(repositoryRoot, reference, isolateGitEnv)
-  const output = await runGit(['log', '-1', '--decorate-refs=refs/tags/*', REVISION_FORMAT, id, '--'], repositoryRoot, isolateGitEnv)
+  const output = await runGit(
+    ['log', '-1', '--decorate-refs=refs/tags/*', REVISION_FORMAT, id, '--'],
+    repositoryRoot,
+    isolateGitEnv,
+  )
   return parseRevisions(output)[0]!
 }
 
 async function readRevisionLog(repositoryRoot: string, paths: string[], isolate = false): Promise<GitRevision[]> {
-  if (!await hasGitCommits(repositoryRoot, isolate)) return []
-  const output = await runGit([
-    'log',
-    '--decorate-refs=refs/tags/*',
-    REVISION_FORMAT,
-    '--', ...paths,
-  ], repositoryRoot, isolate)
+  if (!(await hasGitCommits(repositoryRoot, isolate))) return []
+  const output = await runGit(
+    ['log', '--decorate-refs=refs/tags/*', REVISION_FORMAT, '--', ...paths],
+    repositoryRoot,
+    isolate,
+  )
   return parseRevisions(output)
 }
 
@@ -216,7 +228,7 @@ export async function trackedSuperprojectHistoryPaths(
   repositoryRoot: string,
   tree: ProjectTree,
 ): Promise<string[] | undefined> {
-  if (externalAggregate(repositoryRoot) || !await hasGitCommits(repositoryRoot)) return undefined
+  if (externalAggregate(repositoryRoot) || !(await hasGitCommits(repositoryRoot))) return undefined
   const rootDir = (await directoryIdentity(repositoryRoot))?.canonicalRoot ?? path.resolve(repositoryRoot)
   const headTree = await listGitTreeEntries(repositoryRoot, 'HEAD')
   const gitlinks = headTree.gitlinks.map(entry => entry.path)
@@ -238,9 +250,8 @@ export async function listGromaRevisions(repositoryRoot: string): Promise<GitRev
   if (externalAggregate(repositoryRoot)) return []
   if (sourceBinding(repositoryRoot)) return listGitRevisions(repositoryRoot)
   const superTree = await superprojectTreeIfConfigured(repositoryRoot)
-  const paths = superTree === undefined
-    ? [...gromaDirectories]
-    : await trackedSuperprojectHistoryPaths(repositoryRoot, superTree)
+  const paths =
+    superTree === undefined ? [...gromaDirectories] : await trackedSuperprojectHistoryPaths(repositoryRoot, superTree)
   return paths === undefined ? [] : readRevisionLog(repositoryRoot, paths)
 }
 
@@ -353,16 +364,19 @@ async function writeSnapshotFiles(
   const directories = new Set(files.map(file => path.dirname(snapshotLocation(snapshotRoot, file.path))))
   for (const directory of directories) await mkdir(directory, { recursive: true })
   await readBlobs(repositoryRoot, files, isolateGitEnv, (file, content) =>
-    writeFile(snapshotLocation(snapshotRoot, file), content))
+    writeFile(snapshotLocation(snapshotRoot, file), content),
+  )
 }
 
 /** Read the saved map directly from Git, without checking out source or running a scanner. */
 export async function revisionMarkdown(root: string, revision: string): Promise<Map<string, string>> {
   const { blobs } = await listGitTreeEntries(root, revision, true, gromaDirectories)
-  const directory = singleDirectory(gromaDirectories.filter(dir => blobs.some(file => file.path.startsWith(dir + '/'))))
+  const directory = singleDirectory(gromaDirectories.filter(dir => blobs.some(file => file.path.startsWith(`${dir}/`))))
   const files = blobs.filter(file => file.path.endsWith('.md') && !file.path.startsWith(`${directory}/assets/`))
   const markdown = new Map<string, string>()
-  await readBlobs(root, files, true, (file, content) => { markdown.set(file, content.toString('utf8')) })
+  await readBlobs(root, files, true, (file, content) => {
+    markdown.set(file, content.toString('utf8'))
+  })
   return markdown
 }
 
@@ -436,7 +450,10 @@ async function populateGitTree(
 
 /** Source reads and outlines use the same bound checkout, even when OKF lives elsewhere. */
 export function withSourceRevision<T>(
-  root: string, revision: string | null, load: (source: string) => Promise<T>, isolate = false,
+  root: string,
+  revision: string | null,
+  load: (source: string) => Promise<T>,
+  isolate = false,
 ): Promise<T> {
   if (externalAggregate(root)) return Promise.reject(new Error('Select a repository for source inspection.'))
   const source = scanSource(root)
@@ -471,7 +488,7 @@ export async function withGitRevision<T>(
     if (!tree) return await load(snapshotRoot)
     const slot = (dir: string) => {
       const relative = path.relative(tree.root, dir)
-      if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+      if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
         throw new Error('A single revision cannot include projects outside its repository')
       }
       return path.join(snapshotRoot, relative)

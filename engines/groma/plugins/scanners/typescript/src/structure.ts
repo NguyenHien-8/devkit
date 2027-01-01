@@ -1,8 +1,6 @@
 import path from 'node:path'
-
-import { SyntaxKind } from 'typescript/ast'
-
 import type { CodeFile, SourceReference } from '@groma/scanner'
+import { SyntaxKind } from 'typescript/ast'
 import { outlineSource } from '../../typescript-outline.ts'
 import { closeCompilerApi, compilerApi } from './compiler.ts'
 
@@ -23,7 +21,7 @@ export async function readCodeStructure(
     for (const [index, filename] of filenames.entries()) {
       const source = await program.getSourceFile(filename)
       if (source === undefined) throw new Error(`TypeScript source not found: ${references[index]?.file}`)
-      const reference = references[index]!
+      const reference = references[index]
       const declarations = outlineSource({ SyntaxKind }, source, { symbols: reference.symbols })
       if (declarations.length > 0) files.push({ file: reference.file, declarations })
     }

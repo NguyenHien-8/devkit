@@ -1,24 +1,32 @@
 import { spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-
+import { fileURLToPath } from 'node:url'
+import {
+  type CodeFile,
+  parseScanObservation,
+  type ScanContext,
+  type ScannerPlugin,
+  type ScannerSettings,
+  type ScanObservation,
+  type SourceReference,
+} from '@groma/scanner'
 import { combineObservations } from '../../observations.ts'
 import { bindAbortTeardown, terminateChildProcess } from '../../worker-process.ts'
 import {
-  parseScanObservation,
-  type CodeFile,
-  type ScanContext,
-  type ScanObservation,
-  type ScannerPlugin,
-  type ScannerSettings,
-  type SourceReference,
-} from '@groma/scanner'
-import { exists, readRustProject, rustProjects, rustSourceFiles, rustTimeoutSeconds, type RustInput } from './project.ts'
+  exists,
+  type RustInput,
+  readRustProject,
+  rustProjects,
+  rustSourceFiles,
+  rustTimeoutSeconds,
+} from './project.ts'
 
-const executable = fileURLToPath(new URL(
-  `../dist/bin/${process.platform}-${process.arch}/groma-rust-scanner${process.platform === 'win32' ? '.exe' : ''}`,
-  import.meta.url,
-))
+const executable = fileURLToPath(
+  new URL(
+    `../dist/bin/${process.platform}-${process.arch}/groma-rust-scanner${process.platform === 'win32' ? '.exe' : ''}`,
+    import.meta.url,
+  ),
+)
 
 interface WorkerRunOptions {
   cwd: string
@@ -43,16 +51,23 @@ function workerFailureMessage(outcome: WorkerTermination): string {
     return `worker timed out after ${outcome.timeoutSeconds}s (elapsed ${outcome.elapsedSeconds}s${signalPart})${stderrPart}; increase scanners.rust.settings.timeoutSeconds if this project needs longer`
   }
   const status = outcome.signal !== null ? `terminated by signal ${outcome.signal}` : `exited with code ${outcome.code}`
-  return detail ? `${detail} (${status} after ${outcome.elapsedSeconds}s)` : `worker ${status} after ${outcome.elapsedSeconds}s`
+  return detail
+    ? `${detail} (${status} after ${outcome.elapsedSeconds}s)`
+    : `worker ${status} after ${outcome.elapsedSeconds}s`
 }
 
 /** Checks that the worker is installed, and returns the crate graph of the Cargo project `settings.manifest` names. */
 export async function checkRustReadiness(
-  repositoryRoot: string, settings: ScannerSettings, files: readonly string[], worker = executable,
+  repositoryRoot: string,
+  settings: ScannerSettings,
+  files: readonly string[],
+  worker = executable,
 ): Promise<RustInput> {
   rustTimeoutSeconds(settings)
-  if (!await exists(worker)) {
-    throw new Error('RUST_WORKER_MISSING: Install the packaged Rust scanner, or build it with bun plugins/scanners/rust/build.ts.')
+  if (!(await exists(worker))) {
+    throw new Error(
+      'RUST_WORKER_MISSING: Install the packaged Rust scanner, or build it with bun plugins/scanners/rust/build.ts.',
+    )
   }
   return readRustProject(path.resolve(repositoryRoot), settings, files)
 }
@@ -74,11 +89,16 @@ export async function scanRustSource(
   const selectedManifest = path.relative(root, input.manifest).split(path.sep).join('/') || 'Cargo.toml'
   const sources = files.filter(file => file.endsWith('.rs'))
   try {
-    const output = await runWorker(worker, [], { ...input, files: sources }, {
-      cwd: path.dirname(input.manifest),
-      timeoutSeconds,
-      signal,
-    })
+    const output = await runWorker(
+      worker,
+      [],
+      { ...input, files: sources },
+      {
+        cwd: path.dirname(input.manifest),
+        timeoutSeconds,
+        signal,
+      },
+    )
     return parseScanObservation(output)
   } catch (error) {
     if (signal?.aborted) throw error
@@ -96,10 +116,15 @@ export async function readRustCodeStructure(
   if (references.length === 0) return []
   const timeoutSeconds = rustTimeoutSeconds(settings)
   try {
-    const output = await runWorker(worker, ['outline'], { root: repositoryRoot, references }, {
-      cwd: repositoryRoot,
-      timeoutSeconds,
-    })
+    const output = await runWorker(
+      worker,
+      ['outline'],
+      { root: repositoryRoot, references },
+      {
+        cwd: repositoryRoot,
+        timeoutSeconds,
+      },
+    )
     return JSON.parse(output)
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
@@ -121,12 +146,13 @@ function runWorker(worker: string, args: string[], input: unknown, options: Work
     let stdout = ''
     let stderr = ''
     let timedOut = false
-    const timer = options.timeoutSeconds === undefined
-      ? undefined
-      : setTimeout(() => {
-        timedOut = true
-        void terminateChildProcess(child, 0)
-      }, options.timeoutSeconds * 1000)
+    const timer =
+      options.timeoutSeconds === undefined
+        ? undefined
+        : setTimeout(() => {
+            timedOut = true
+            void terminateChildProcess(child, 0)
+          }, options.timeoutSeconds * 1000)
 
     const unbindAbort = bindAbortTeardown(options.signal, () => {
       void terminateChildProcess(child, 0)
@@ -138,13 +164,19 @@ function runWorker(worker: string, args: string[], input: unknown, options: Work
 
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => { stdout += chunk })
-    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk
+    })
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk
+    })
     child.on('error', error => {
       cleanup()
       reject(error)
     })
-    child.stdin.on('error', () => { /* Early worker termination is reported on close. */ })
+    child.stdin.on('error', () => {
+      /* Early worker termination is reported on close. */
+    })
     child.stdin.end(JSON.stringify(input))
     child.on('close', (code, exitSignal) => {
       cleanup()
@@ -158,14 +190,18 @@ function runWorker(worker: string, args: string[], input: unknown, options: Work
         return
       }
       const elapsedSeconds = ((performance.now() - startedAt) / 1000).toFixed(1)
-      reject(new Error(workerFailureMessage({
-        timedOut,
-        timeoutSeconds: options.timeoutSeconds,
-        code,
-        signal: exitSignal,
-        elapsedSeconds,
-        stderr,
-      })))
+      reject(
+        new Error(
+          workerFailureMessage({
+            timedOut,
+            timeoutSeconds: options.timeoutSeconds,
+            code,
+            signal: exitSignal,
+            elapsedSeconds,
+            stderr,
+          }),
+        ),
+      )
     })
   })
 }
@@ -177,7 +213,9 @@ const scanner = {
     rustTimeoutSeconds(settings)
     const projects = await rustProjects(root, settings, files)
     if (!projects.length) {
-      throw new Error('RUST_PROJECT_MISSING: No Cargo project was found. The Rust scanner reads the Cargo.toml files among its files, or only the one settings.manifest names.')
+      throw new Error(
+        'RUST_PROJECT_MISSING: No Cargo project was found. The Rust scanner reads the Cargo.toml files among its files, or only the one settings.manifest names.',
+      )
     }
     for (const manifest of projects) await checkRustReadiness(root, { ...settings, manifest }, files)
   },

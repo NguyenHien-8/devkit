@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test'
-import { parseFrontmatter } from 'comark/plugins/frontmatter'
 import { chmod, cp, link, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
+import { parseFrontmatter } from 'comark/plugins/frontmatter'
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
+import { writes } from '../../src/features/authoring/authoring.ts'
+import { loadArchitecture } from '../../src/features/okf/architecture-reader.ts'
 import { loadProjectProfile } from '../../src/features/workspaces/project-profile.ts'
 import { GromaFileSystem } from '../../src/infrastructure/groma-filesystem.ts'
-import { writes } from '../../src/features/authoring/authoring.ts'
 
 const repository = path.resolve(import.meta.dir, '../..')
 const stock = 'systems/shop/containers/api/components/stock.md'
@@ -19,25 +19,35 @@ async function fixture() {
   return { root, filesystem: GromaFileSystem.open(root) }
 }
 
-test.skipIf(process.platform === 'win32' || process.getuid?.() === 0).concurrent(
-  'devkit architecture view --plain reads a checkout whose architecture directory is read-only', async () => {
-    const { root, filesystem } = await fixture()
-    try {
-      await chmod(filesystem.absolute(), 0o555)
-      const process = Bun.spawn(['bun', path.join(repository, '../../src/app/cli.ts'), 'architecture', 'view', '--plain'], {
-        cwd: root, stdout: 'pipe', stderr: 'pipe',
-      })
-      const [exit, stdout, stderr] = await Promise.all([
-        process.exited, new Response(process.stdout).text(), new Response(process.stderr).text(),
-      ])
-      expect({ exit, stderr }).toEqual({ exit: 0, stderr: '' })
-      expect(stdout).toContain('shop  system')
-    } finally {
-      await chmod(filesystem.absolute(), 0o755)
-      await rm(root, { recursive: true, force: true })
-    }
-  },
-)
+test
+  .skipIf(process.platform === 'win32' || process.getuid?.() === 0)
+  .concurrent(
+    'devkit architecture view --plain reads a checkout whose architecture directory is read-only',
+    async () => {
+      const { root, filesystem } = await fixture()
+      try {
+        await chmod(filesystem.absolute(), 0o555)
+        const process = Bun.spawn(
+          ['bun', path.join(repository, '../../src/app/cli.ts'), 'architecture', 'view', '--plain'],
+          {
+            cwd: root,
+            stdout: 'pipe',
+            stderr: 'pipe',
+          },
+        )
+        const [exit, stdout, stderr] = await Promise.all([
+          process.exited,
+          new Response(process.stdout).text(),
+          new Response(process.stderr).text(),
+        ])
+        expect({ exit, stderr }).toEqual({ exit: 0, stderr: '' })
+        expect(stdout).toContain('shop  system')
+      } finally {
+        await chmod(filesystem.absolute(), 0o755)
+        await rm(root, { recursive: true, force: true })
+      }
+    },
+  )
 
 test.concurrent('a read retries a mixed snapshot after a whole write finishes during the read', async () => {
   const { root, filesystem } = await fixture()
@@ -71,14 +81,24 @@ test.concurrent('separate CLI processes preserve independent field updates in on
   const { root, filesystem } = await fixture()
   const entered = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
-  const holding = filesystem.withAccess(async () => { entered.resolve(); await release.promise })
+  const holding = filesystem.withAccess(async () => {
+    entered.resolve()
+    await release.promise
+  })
   const processes: ReturnType<typeof Bun.spawn>[] = []
   try {
     await entered.promise
-    for (const args of [['--title', 'Inventory'], ['--overview', 'Reserves available items.']]) {
-      processes.push(Bun.spawn(['bun', path.join(repository, '../../src/app/cli.ts'), 'architecture', 'edit', 'stock', ...args], {
-        cwd: root, stdout: 'pipe', stderr: 'pipe',
-      }))
+    for (const args of [
+      ['--title', 'Inventory'],
+      ['--overview', 'Reserves available items.'],
+    ]) {
+      processes.push(
+        Bun.spawn(['bun', path.join(repository, '../../src/app/cli.ts'), 'architecture', 'edit', 'stock', ...args], {
+          cwd: root,
+          stdout: 'pipe',
+          stderr: 'pipe',
+        }),
+      )
     }
     release.resolve()
     await holding
@@ -116,8 +136,12 @@ test.concurrent('a separate process times out without entering the protected wri
       expect(await filesystem.read(stock)).toBe(before)
     })
     await writes.edit(root, { id: 'stock', title: 'After release' })
-    expect((await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock')!.title).toBe('After release')
-  } finally { await rm(root, { recursive: true, force: true }) }
+    expect((await loadAnnotatedArchitecture(root)).elements.find(element => element.id === 'stock')!.title).toBe(
+      'After release',
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test.concurrent('architecture reads wait until a multi-document change finishes', async () => {

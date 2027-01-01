@@ -8,8 +8,9 @@ import { surfaceTitle } from './names.ts'
 import { colorAttribute, node, pointsAttribute, round, type SvgNode } from './svg.ts'
 
 function pathOf(segments: readonly Segment[]): string {
-  return segments.map(segment =>
-    `M${round(segment.from.x)} ${round(segment.from.y)}L${round(segment.to.x)} ${round(segment.to.y)}`).join('')
+  return segments
+    .map(segment => `M${round(segment.from.x)} ${round(segment.from.y)}L${round(segment.to.x)} ${round(segment.to.y)}`)
+    .join('')
 }
 
 function compassGroup(compass: Compass, view: ProjectionView): SvgNode {
@@ -17,10 +18,16 @@ function compassGroup(compass: Compass, view: ProjectionView): SvgNode {
     node('polygon', { points: pointsAttribute(compass.ring) }, 'ring'),
     node('polygon', { points: pointsAttribute(compass.star) }, 'star'),
     node('polygon', { points: pointsAttribute(compass.north) }, 'north'),
-    ...compass.letters.map(letter => node('g', { transform: planeMatrix('ground', letter.at, view) }, '', [
-      node('text', { 'font-size': compass.fontSize, 'text-anchor': 'middle', 'dominant-baseline': 'middle' },
-        'text', letter.text),
-    ])),
+    ...compass.letters.map(letter =>
+      node('g', { transform: planeMatrix('ground', letter.at, view) }, '', [
+        node(
+          'text',
+          { 'font-size': compass.fontSize, 'text-anchor': 'middle', 'dominant-baseline': 'middle' },
+          'text',
+          letter.text,
+        ),
+      ]),
+    ),
   ])
 }
 
@@ -29,19 +36,34 @@ function lineAttributes(text: PlateText | RichPlateText, plain: string, index: n
     y: text.fontSize * 0.9 + index * text.lineHeight,
     'font-size': text.fontSize,
     ...(textWidth(plain, text.fontSize) > text.maxWidth
-      ? { textLength: text.maxWidth, lengthAdjust: 'spacingAndGlyphs' } : {}),
+      ? { textLength: text.maxWidth, lengthAdjust: 'spacingAndGlyphs' }
+      : {}),
   }
 }
 
 function plateText(text: PlateText, className: string, view: ProjectionView): SvgNode {
-  return node('g', { transform: planeMatrix('ground', text.origin, view) }, className,
-    text.lines.map((line, index) => node('text', lineAttributes(text, line, index), 'text', line)))
+  return node(
+    'g',
+    { transform: planeMatrix('ground', text.origin, view) },
+    className,
+    text.lines.map((line, index) => node('text', lineAttributes(text, line, index), 'text', line)),
+  )
 }
 
 function richPlateText(text: RichPlateText, view: ProjectionView): SvgNode {
-  return node('g', { transform: planeMatrix('ground', text.origin, view) }, 'project-overview',
-    text.lines.map((line, index) => node('text', lineAttributes(text, line.map(run => run.text).join(''), index), 'text',
-      line.map(run => node('tspan', {}, run.styles.map(style => `md-${style}`).join(' '), run.text)))))
+  return node(
+    'g',
+    { transform: planeMatrix('ground', text.origin, view) },
+    'project-overview',
+    text.lines.map((line, index) =>
+      node(
+        'text',
+        lineAttributes(text, line.map(run => run.text).join(''), index),
+        'text',
+        line.map(run => node('tspan', {}, run.styles.map(style => `md-${style}`).join(' '), run.text)),
+      ),
+    ),
+  )
 }
 
 function pencilGroup(plate: ProjectPlate, view: ProjectionView): SvgNode {
@@ -52,13 +74,21 @@ function pencilGroup(plate: ProjectPlate, view: ProjectionView): SvgNode {
   const lead = length - thickness * 0.2
   return node('g', { transform: planeMatrix('ground', origin, view) }, 'pencil', [
     node('polygon', { points: `0,0 ${thickness},0 ${thickness},${tip} ${thickness / 2},${length} 0,${tip}` }, 'body'),
-    node('polygon', {
-      points: `${thickness * 0.28},${ferrule} ${thickness * 0.72},${ferrule} ${thickness * 0.72},${tip} ${thickness * 0.28},${tip}`,
-    }, 'facet'),
+    node(
+      'polygon',
+      {
+        points: `${thickness * 0.28},${ferrule} ${thickness * 0.72},${ferrule} ${thickness * 0.72},${tip} ${thickness * 0.28},${tip}`,
+      },
+      'facet',
+    ),
     node('polygon', { points: `0,0 ${thickness},0 ${thickness},${eraser} 0,${eraser}` }, 'eraser'),
     node('polygon', { points: `0,${eraser} ${thickness},${eraser} ${thickness},${ferrule} 0,${ferrule}` }, 'ferrule'),
     node('polygon', { points: `0,${tip} ${thickness},${tip} ${thickness / 2},${length}` }, 'tip'),
-    node('polygon', { points: `${thickness * 0.4},${lead} ${thickness * 0.6},${lead} ${thickness / 2},${length}` }, 'lead'),
+    node(
+      'polygon',
+      { points: `${thickness * 0.4},${lead} ${thickness * 0.6},${lead} ${thickness / 2},${length}` },
+      'lead',
+    ),
     node('path', { d: `M0 ${eraser}H${thickness}M0 ${ferrule}H${thickness}M0 ${tip}H${thickness}` }, 'seams'),
   ])
 }
@@ -69,10 +99,12 @@ function projectPlateGroup(plate: ProjectPlate, view: ProjectionView): SvgNode {
     plateText(plate.title, 'project-title', view),
     richPlateText(plate.overview, view),
     plateText(plate.meta, 'project-meta', view),
-    node('g', { 'data-project-edit': '', role: 'button', tabindex: 0, 'aria-label': 'Edit project profile' }, 'project-edit', [
-      node('polygon', { points: pointsAttribute(plate.edit.polygon) }, 'edit-frame'),
-      pencilGroup(plate, view),
-    ]),
+    node(
+      'g',
+      { 'data-project-edit': '', role: 'button', tabindex: 0, 'aria-label': 'Edit project profile' },
+      'project-edit',
+      [node('polygon', { points: pointsAttribute(plate.edit.polygon) }, 'edit-frame'), pencilGroup(plate, view)],
+    ),
   ])
 }
 
@@ -112,8 +144,10 @@ function zoneGroup({ zone, polygon, text }: ProjectedZone, view: ProjectionView,
 export function islandsSvg(scene: ProjectedScene, zoom = 1, still?: Still): SvgNode[] {
   return [
     ...scene.islands.map(({ island, polygon, text }) => {
-      const attributes: Record<string, string> = island.element === null
-        ? { 'data-island': island.key } : { 'data-id': island.element.representationId, 'aria-label': island.name, ...colorAttribute(island.element) }
+      const attributes: Record<string, string> =
+        island.element === null
+          ? { 'data-island': island.key }
+          : { 'data-id': island.element.representationId, 'aria-label': island.name, ...colorAttribute(island.element) }
       return node('g', { ...attributes, ...draftAttribute(island) }, `island ${island.kind}${plannedClass(island)}`, [
         node('polygon', { points: pointsAttribute(polygon) }, 'ground'),
         ...(island.kind === 'system' ? [] : [node('polygon', { points: pointsAttribute(polygon) }, 'pattern')]),
@@ -121,7 +155,8 @@ export function islandsSvg(scene: ProjectedScene, zoom = 1, still?: Still): SvgN
         ...surfaceTitle(text, ISLAND_FONT, scene.view, ISLAND_SPACING, zoom, island.element?.icon, still),
       ])
     }),
-    ...scene.zones.filter(zone => scene.islands.some(item => item.island.key === zone.zone.parent))
+    ...scene.zones
+      .filter(zone => scene.islands.some(item => item.island.key === zone.zone.parent))
       .map(zone => zoneGroup(zone, scene.view, zoom, still)),
   ]
 }
@@ -130,13 +165,19 @@ export function islandsSvg(scene: ProjectedScene, zoom = 1, still?: Still): SvgN
 export function slabsSvg(scene: ProjectedScene, zoom = 1, still?: Still): SvgNode[] {
   return scene.slabs.map(({ slab, faces, text }) => {
     const top = faces.find(face => face.side === 'top')!
-    const attributes = { 'aria-label': slab.title, 'data-id': slab.representationId, ...colorAttribute(slab), ...draftAttribute(slab) }
+    const attributes = {
+      'aria-label': slab.title,
+      'data-id': slab.representationId,
+      ...colorAttribute(slab),
+      ...draftAttribute(slab),
+    }
     return node('g', attributes, `slab${plannedClass(slab)}`, [
       ...faces.map(face => node('polygon', { points: pointsAttribute(face.points) }, `face ${face.side}`)),
       node('polygon', { points: pointsAttribute(top.points) }, 'pattern'),
       ...stakes(slab, top.points),
       ...surfaceTitle(text, CONTAINER_FONT, scene.view, 0, zoom, slab.icon, still),
-      ...scene.zones.filter(zone => zone.zone.parent === slab.representationId)
+      ...scene.zones
+        .filter(zone => zone.zone.parent === slab.representationId)
         .map(zone => zoneGroup(zone, scene.view, zoom, still)),
     ])
   })

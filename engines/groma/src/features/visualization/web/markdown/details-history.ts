@@ -5,8 +5,8 @@ import {
   buildMarkdownRecords,
   configureMarkdownEnvironment,
   lookupRecordMap,
-  resolveRecordToken,
   type MarkdownRecordTarget,
+  resolveRecordToken,
 } from './context.ts'
 
 export interface DetailsHistoryEntry<State> {
@@ -26,7 +26,9 @@ export interface DetailsHistoryStack<State> {
 export function createDetailsHistoryStack<State>(maxDepth = 24): DetailsHistoryStack<State> {
   const entries: DetailsHistoryEntry<State>[] = []
   return {
-    get size(): number { return entries.length },
+    get size(): number {
+      return entries.length
+    },
     peek: () => entries.at(-1),
     push(entry) {
       const top = entries.at(-1)
@@ -38,7 +40,9 @@ export function createDetailsHistoryStack<State>(maxDepth = 24): DetailsHistoryS
       entries.push(entry)
     },
     pop: () => entries.pop(),
-    clear() { entries.length = 0 },
+    clear() {
+      entries.length = 0
+    },
   }
 }
 
@@ -65,9 +69,7 @@ function isModifiedClick(event: MouseEvent): boolean {
   return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 }
 
-export function bindMarkdownDetailsSession<State>(
-  bindings: DetailsSessionBindings<State>,
-): MarkdownDetailsSession {
+export function bindMarkdownDetailsSession<State>(bindings: DetailsSessionBindings<State>): MarkdownDetailsSession {
   const stack = createDetailsHistoryStack<State>()
   let records: MarkdownRecordTarget[] = []
   let lookup = new Map<string, MarkdownRecordTarget>()
@@ -111,7 +113,10 @@ export function bindMarkdownDetailsSession<State>(
     const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a.md-record-link')
     if (!anchor) return
     const navId = anchor.dataset.navId
-    const record = navId ? (records.find(item => item.representationId === navId && item.kind === anchor.dataset.navKind) ?? resolveRecordToken(navId, lookup)) : undefined
+    const record = navId
+      ? (records.find(item => item.representationId === navId && item.kind === anchor.dataset.navKind) ??
+        resolveRecordToken(navId, lookup))
+      : undefined
     if (record === undefined) return
     event.preventDefault()
     openFromDetailsOrTab(record, anchor.closest('dialog') !== null)
@@ -136,7 +141,9 @@ export function bindMarkdownDetailsSession<State>(
         navigatingFromHistory = false
       }
       bindings.detailsHost.scrollTop = entry.scrollTop
-      queueMicrotask(() => { bindings.detailsHost.scrollTop = entry.scrollTop })
+      queueMicrotask(() => {
+        bindings.detailsHost.scrollTop = entry.scrollTop
+      })
     })
     bindings.detailsHost.querySelector('.meta')?.before(back)
   }

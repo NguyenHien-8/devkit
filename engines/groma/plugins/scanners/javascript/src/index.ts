@@ -1,12 +1,12 @@
 import path from 'node:path'
 import { createScanObservation, type ScanDiagnostic, type ScannerPlugin } from '@groma/scanner'
 import ts from 'typescript'
-import { javaScriptEvidence, type FileEvidence } from './evidence.ts'
-import { javaScriptHttpFacts, type HttpFacts } from './http.ts'
-import { readJavaScriptOutline } from './outline.ts'
-import { javaScriptFiles, javaScriptSources, type JavaScriptSource } from './sources.ts'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
 import { javaScriptEntries } from './entries.ts'
+import { type FileEvidence, javaScriptEvidence } from './evidence.ts'
+import { type HttpFacts, javaScriptHttpFacts } from './http.ts'
+import { readJavaScriptOutline } from './outline.ts'
+import { type JavaScriptSource, javaScriptFiles, javaScriptSources } from './sources.ts'
 
 /** Strict-mode errors on octal literals and escapes, such as `0755` or `'\033'`, which scripts outside strict mode accept. */
 const SLOPPY_MODE_ONLY = new Set([1121, 1487, 1488, 1489])
@@ -35,7 +35,8 @@ function tooDeepWarning({ file }: JavaScriptSource): ScanDiagnostic {
     severity: 'warning',
     code: 'JAVASCRIPT_SOURCE_TOO_DEEP',
     file,
-    message: "The compiler exhausted the call stack resolving the file's names, as it can on a large generated bundle, so the file contributes no evidence.",
+    message:
+      "The compiler exhausted the call stack resolving the file's names, as it can on a large generated bundle, so the file contributes no evidence.",
   }
 }
 
@@ -76,18 +77,32 @@ export default {
       else scanned.push(result)
     }
     const symbols = new Map(scanned.map(({ source, evidence }) => [source.file, evidence.symbols]))
-    return withJavaScriptEntries(root, createScanObservation({
-      scanner: { id: 'javascript', technology: 'javascript', engine: 'typescript-sdk', engineVersion: ts.version },
-      roots: [{ id: 'javascript-source', kind: 'source-group', name: path.basename(root) }],
-      files: sources.map(({ file }) => ({ file, symbols: symbols.get(file) ?? [], roots: ['javascript-source'] })),
-      operations: scanned.flatMap(({ evidence }) => evidence.operations),
-      invocations: scanned.flatMap(({ evidence }) => evidence.invocations),
-      httpEndpoints: scanned.flatMap(({ facts }) => facts.httpEndpoints),
-      httpRequests: scanned.flatMap(({ facts }) => facts.httpRequests),
-      diagnostics: [{ severity: 'info', code: 'JAVASCRIPT_SOURCE_SCOPE',
-        message: 'Source syntax only. Module loading, dynamic dispatch, framework wiring and external symbols remain unresolved.' },
-      ...warnings],
-    }), await javaScriptEntries(root, scanned.map(({ source }) => source)), files)
+    return withJavaScriptEntries(
+      root,
+      createScanObservation({
+        scanner: { id: 'javascript', technology: 'javascript', engine: 'typescript-sdk', engineVersion: ts.version },
+        roots: [{ id: 'javascript-source', kind: 'source-group', name: path.basename(root) }],
+        files: sources.map(({ file }) => ({ file, symbols: symbols.get(file) ?? [], roots: ['javascript-source'] })),
+        operations: scanned.flatMap(({ evidence }) => evidence.operations),
+        invocations: scanned.flatMap(({ evidence }) => evidence.invocations),
+        httpEndpoints: scanned.flatMap(({ facts }) => facts.httpEndpoints),
+        httpRequests: scanned.flatMap(({ facts }) => facts.httpRequests),
+        diagnostics: [
+          {
+            severity: 'info',
+            code: 'JAVASCRIPT_SOURCE_SCOPE',
+            message:
+              'Source syntax only. Module loading, dynamic dispatch, framework wiring and external symbols remain unresolved.',
+          },
+          ...warnings,
+        ],
+      }),
+      await javaScriptEntries(
+        root,
+        scanned.map(({ source }) => source),
+      ),
+      files,
+    )
   },
   // Every file this scanner owns is a JavaScript source, so no reference is filtered out here.
   readCodeStructure: readJavaScriptOutline,

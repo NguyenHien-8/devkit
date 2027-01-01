@@ -9,7 +9,7 @@ import { body, callName, options, positional } from '../syntax.ts'
 
 /** The statements of every `name do ... end` section written directly among `statements`. */
 export function section(statements: readonly Node[], name: string): Node[] {
-  return statements.flatMap(statement => callName(statement) === name ? body(statement) ?? [] : [])
+  return statements.flatMap(statement => (callName(statement) === name ? (body(statement) ?? []) : []))
 }
 
 /** One option of an entity, in either spelling; undefined when the entity does not state it. */

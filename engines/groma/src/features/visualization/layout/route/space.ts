@@ -19,7 +19,7 @@ export function portStretch(low: number, high: number): [number, number] {
 
 /** Cells of wall whose middle half holds `connections` ports, each keeping a stroke lane on either side for turns and clearance. */
 export function portSideCells(connections: number): number {
-  return 2 * Math.max(0, connections - 1) * ROUTE_SPACING / (PORT_SPAN[1] - PORT_SPAN[0]) / ROUTE_UNIT
+  return (2 * Math.max(0, connections - 1) * ROUTE_SPACING) / (PORT_SPAN[1] - PORT_SPAN[0]) / ROUTE_UNIT
 }
 
 /** Clearance, one turning lane per connection, and a free lane beyond the fan. */

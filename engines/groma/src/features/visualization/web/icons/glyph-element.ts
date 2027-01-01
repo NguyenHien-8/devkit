@@ -15,7 +15,13 @@ export const glyphCss = `
  * draws it, with the line width an icon of that size gets on the map.
  */
 export function glyphElement(name: IconName, size: number): SVGSVGElement {
-  const look = { viewBox: `0 0 ${size} ${size}`, width: size, height: size, 'aria-hidden': 'true', style: `--icon-stroke: ${iconStroke(size)}px` }
+  const look = {
+    viewBox: `0 0 ${size} ${size}`,
+    width: size,
+    height: size,
+    'aria-hidden': 'true',
+    style: `--icon-stroke: ${iconStroke(size)}px`,
+  }
   const element = svg('svg', look, 'glyph')
   patch(element, fromAboveSvg(name, size))
   return element

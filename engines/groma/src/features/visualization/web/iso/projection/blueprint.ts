@@ -1,8 +1,8 @@
+import type { Point } from '../../../../model/types.ts'
 import type { MarkdownBlock, MarkdownSpan, MarkdownStyle } from '../../../../workspaces/project-markdown.ts'
 import type { ProjectProfile } from '../../../../workspaces/project-profile.ts'
 import { ISLAND_FONT, PLANE, PROJECT_FONT, textPadding, textWidth } from '../../../layout/measure.ts'
 import type { CellRect } from '../../../layout/types.ts'
-import type { Point } from '../../../../model/types.ts'
 
 const MAX_SCALE = 3
 const FRAME_MARGIN = 2.5
@@ -84,12 +84,12 @@ function calibrationTicks(frame: CellRect, scale: number, project: Projector): S
   const eastCount = count(frame.d)
   const southCount = count(frame.w)
   for (let index = 1; index <= eastCount; index += 1) {
-    const gy = frame.gy + frame.d * index / (eastCount + 1)
+    const gy = frame.gy + (frame.d * index) / (eastCount + 1)
     const depth = (index % 4 === 0 ? 0.3 : 0.18) * scale
     ticks.push({ from: project(east, gy, 0), to: project(east - depth, gy, 0) })
   }
   for (let index = 1; index <= southCount; index += 1) {
-    const gx = frame.gx + frame.w * index / (southCount + 1)
+    const gx = frame.gx + (frame.w * index) / (southCount + 1)
     const depth = (index % 4 === 0 ? 0.3 : 0.18) * scale
     ticks.push({ from: project(gx, south, 0), to: project(gx, south - depth, 0) })
   }
@@ -110,14 +110,25 @@ function compassOf(frame: CellRect, scale: number, project: Projector): Compass 
     at,
     centre: on(0, 0),
     ring: Array.from({ length: 32 }, (_, index) => {
-      const angle = index * Math.PI / 16
+      const angle = (index * Math.PI) / 16
       return on(radius * Math.cos(angle), radius * Math.sin(angle))
     }),
-    star: [on(0, -radius), on(notch, -notch), on(radius, 0), on(notch, notch), on(0, radius), on(-notch, notch), on(-radius, 0), on(-notch, -notch)],
+    star: [
+      on(0, -radius),
+      on(notch, -notch),
+      on(radius, 0),
+      on(notch, notch),
+      on(0, radius),
+      on(-notch, notch),
+      on(-radius, 0),
+      on(-notch, -notch),
+    ],
     north: [on(0, -radius), on(notch, -notch), on(0, 0), on(-notch, -notch)],
     letters: [
-      { text: 'N', at: on(0, -tip) }, { text: 'E', at: on(tip, 0) },
-      { text: 'S', at: on(0, tip) }, { text: 'W', at: on(-tip, 0) },
+      { text: 'N', at: on(0, -tip) },
+      { text: 'E', at: on(tip, 0) },
+      { text: 'S', at: on(0, tip) },
+      { text: 'W', at: on(-tip, 0) },
     ],
     fontSize: 12 * scale,
   }
@@ -125,7 +136,10 @@ function compassOf(frame: CellRect, scale: number, project: Projector): Compass 
 
 function wrapPlain(text: string, width: number, size: number): string[] {
   const lines: string[] = []
-  const words = text.replace(/\s+/g, ' ').trim().split(' ')
+  const words = text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
     .flatMap(word => chunksOf(word, width, size))
   for (const word of words) {
     const current = lines.at(-1)
@@ -138,7 +152,8 @@ function wrapPlain(text: string, width: number, size: number): string[] {
 function chunksOf(text: string, width: number, size: number): string[] {
   const characters = Math.max(1, Math.floor(width / textWidth('M', size)))
   return Array.from({ length: Math.ceil(text.length / characters) }, (_, index) =>
-    text.slice(index * characters, (index + 1) * characters))
+    text.slice(index * characters, (index + 1) * characters),
+  )
 }
 
 function sameStyle(left: PlateRun | undefined, right: MarkdownSpan): boolean {
@@ -155,9 +170,7 @@ function* plateTokens(spans: readonly MarkdownSpan[], width: number, size: numbe
 }
 
 function wrapBlock(block: MarkdownBlock, width: number, size: number): PlateRun[][] {
-  const spans = block.marker === undefined
-    ? block.spans
-    : [{ text: `${block.marker} `, styles: [] }, ...block.spans]
+  const spans = block.marker === undefined ? block.spans : [{ text: `${block.marker} `, styles: [] }, ...block.spans]
   const lines: PlateRun[][] = [[]]
   let lineText = ''
   let pendingSpace = false
@@ -182,10 +195,7 @@ function wrapBlock(block: MarkdownBlock, width: number, size: number): PlateRun[
 }
 
 function wrapMarkdown(blocks: readonly MarkdownBlock[], width: number, size: number): PlateRun[][] {
-  return blocks.flatMap((block, index) => [
-    ...(index === 0 ? [] : [[]]),
-    ...wrapBlock(block, width, size),
-  ])
+  return blocks.flatMap((block, index) => [...(index === 0 ? [] : [[]]), ...wrapBlock(block, width, size)])
 }
 
 function projectPlate(
@@ -205,12 +215,16 @@ function projectPlate(
   const contentInset = Math.max(0.25 * scale, textPadding(titleSize) / PLANE)
   const pencilGutter = 0.5 * scale
   const horizontalPadding = contentInset + pencilGutter
-  const limitedWidth = (text: string, size: number): number =>
-    textWidth(text.slice(0, MAX_PLATE_LINE_CHARACTERS), size)
-  const overviewWidth = Math.max(...profile.overviewBlocks.map(block => limitedWidth(
-    `${block.marker === undefined ? '' : `${block.marker} `}${block.spans.map(span => span.text).join('')}`,
-    overviewSize,
-  )), 0)
+  const limitedWidth = (text: string, size: number): number => textWidth(text.slice(0, MAX_PLATE_LINE_CHARACTERS), size)
+  const overviewWidth = Math.max(
+    ...profile.overviewBlocks.map(block =>
+      limitedWidth(
+        `${block.marker === undefined ? '' : `${block.marker} `}${block.spans.map(span => span.text).join('')}`,
+        overviewSize,
+      ),
+    ),
+    0,
+  )
   const contentWidth = Math.max(
     limitedWidth(profile.title, titleSize),
     overviewWidth,
@@ -218,11 +232,13 @@ function projectPlate(
   )
   const width = editReservationWidth + horizontalPadding + contentWidth / PLANE
   const titleLines = wrapPlain(profile.title, contentWidth, titleSize)
-  const overviewLines = wrapMarkdown(profile.overviewBlocks, contentWidth, overviewSize)
-    .slice(0, MAX_PLATE_OVERVIEW_LINES)
+  const overviewLines = wrapMarkdown(profile.overviewBlocks, contentWidth, overviewSize).slice(
+    0,
+    MAX_PLATE_OVERVIEW_LINES,
+  )
   const titleTop = contentInset
-  const overviewTop = titleTop + titleLines.length * titleLineHeight / PLANE + 0.18 * scale
-  const metaTop = overviewTop + overviewLines.length * overviewLineHeight / PLANE + 0.2 * scale
+  const overviewTop = titleTop + (titleLines.length * titleLineHeight) / PLANE + 0.18 * scale
+  const metaTop = overviewTop + (overviewLines.length * overviewLineHeight) / PLANE + 0.2 * scale
   const depth = Math.max(metaTop + 0.45 * scale, editSize + editInset * 2)
   const rect = {
     gx: sheet.gx + sheet.w + (FRAME_MARGIN - 0.4) * scale - width,
@@ -249,15 +265,24 @@ function projectPlate(
       polygon: projectedCorners(rect, project),
       title: {
         origin: project(rect.gx + contentInset, rect.gy + titleTop, 0),
-        lines: titleLines, fontSize: titleSize, lineHeight: titleLineHeight, maxWidth: contentWidth,
+        lines: titleLines,
+        fontSize: titleSize,
+        lineHeight: titleLineHeight,
+        maxWidth: contentWidth,
       },
       overview: {
         origin: project(rect.gx + contentInset, rect.gy + overviewTop, 0),
-        lines: overviewLines, fontSize: overviewSize, lineHeight: overviewLineHeight, maxWidth: contentWidth,
+        lines: overviewLines,
+        fontSize: overviewSize,
+        lineHeight: overviewLineHeight,
+        maxWidth: contentWidth,
       },
       meta: {
         origin: project(rect.gx + contentInset, rect.gy + metaTop, 0),
-        lines: [PROJECT_META], fontSize: metaSize, lineHeight: metaSize, maxWidth: contentWidth,
+        lines: [PROJECT_META],
+        fontSize: metaSize,
+        lineHeight: metaSize,
+        maxWidth: contentWidth,
       },
       edit: {
         polygon: projectedCorners(editRect, project),
@@ -274,10 +299,13 @@ export function projectBlueprint(sheet: CellRect, profile: ProjectProfile | unde
   const projectDepth = plate === undefined ? 0 : plate.rect.gy + plate.rect.d - sheet.gy - sheet.d
   const south = plate === undefined ? margin : Math.max(margin, projectDepth + 0.4 * scale)
   // A plate wider than the sheet widens the frame west, leaving the compass centred between the frame edge and the plate.
-  const west = plate === undefined ? sheet.gx - margin : Math.min(sheet.gx - margin, plate.rect.gx - 2 * compassInset(scale))
+  const west =
+    plate === undefined ? sheet.gx - margin : Math.min(sheet.gx - margin, plate.rect.gx - 2 * compassInset(scale))
   const frame = {
-    gx: west, gy: sheet.gy - margin,
-    w: sheet.gx + sheet.w + margin - west, d: sheet.d + margin + south,
+    gx: west,
+    gy: sheet.gy - margin,
+    w: sheet.gx + sheet.w + margin - west,
+    d: sheet.d + margin + south,
   }
   const framePoints = projectedCorners(frame, project)
   return {

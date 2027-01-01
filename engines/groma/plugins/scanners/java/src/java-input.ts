@@ -21,8 +21,10 @@ export interface JavaInput extends Omit<JavaProject, 'sourceRoots'> {
 }
 
 export async function exists(file: string): Promise<boolean> {
-  try { await access(file); return true }
-  catch (error) {
+  try {
+    await access(file)
+    return true
+  } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
     throw error
   }
@@ -34,7 +36,7 @@ export async function exists(file: string): Promise<boolean> {
  */
 async function readJavaProject(directory: string, files: readonly string[]): Promise<JavaProject | undefined> {
   if (!files.includes('pom.xml')) {
-    return { release: '', ...await readGradleProject(directory, files), encoding: 'UTF-8', kind: 'gradle-project' }
+    return { release: '', ...(await readGradleProject(directory, files)), encoding: 'UTF-8', kind: 'gradle-project' }
   }
   const maven = readMavenProject(directory, await readFile(path.join(directory, 'pom.xml'), 'utf8'))
   return maven && { ...maven, kind: 'maven-project', file: 'pom.xml' }
@@ -50,7 +52,9 @@ export async function readJavaInput(projectRoot: string, files: readonly string[
   if (!project) return undefined
   const { sourceRoots, ...input } = project
   // Each root as a folder of the project, where '' is the project directory itself.
-  const folders = sourceRoots.map(sourceRoot => path.relative(root, path.resolve(root, sourceRoot)).split(path.sep).join('/'))
+  const folders = sourceRoots.map(sourceRoot =>
+    path.relative(root, path.resolve(root, sourceRoot)).split(path.sep).join('/'),
+  )
   const sources = files.filter(file => file.endsWith('.java') && folders.some(folder => isUnder(file, folder)))
   if (!sources.length) return undefined
   return { ...input, root, files: sources }

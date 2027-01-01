@@ -1,11 +1,20 @@
-import { bindingUses, type Bindings } from './http-bindings.ts'
+import { type Bindings, bindingUses } from './http-bindings.ts'
 import type { Checker } from './http-checker.ts'
 import {
-  ownProperty, propertyKey, unwrapped,
-  type Call, type Held, type ImportOrigin, type Node, type SourceFile, type SyntaxCompiler, type TextNode, type Wrapped,
+  type Call,
+  type Held,
+  type ImportOrigin,
+  type Node,
+  ownProperty,
+  propertyKey,
+  type SourceFile,
+  type SyntaxCompiler,
+  type TextNode,
+  unwrapped,
+  type Wrapped,
 } from './http-syntax.ts'
 import { computedPart, configuredPart, methodText, type UrlPart } from './http-url.ts'
-import { boundExport, requiredModule, useAt, type IndexCompiler } from './http-uses.ts'
+import { boundExport, type IndexCompiler, requiredModule, useAt } from './http-uses.ts'
 
 /*
  * The values the TypeScript-family HTTP readers fold: what a name certainly holds, URL text, methods,
@@ -13,19 +22,48 @@ import { boundExport, requiredModule, useAt, type IndexCompiler } from './http-u
  * them here, the framework scanners over the classic compiler they bundle and the TypeScript scanner
  * over the native SDK, each through its own Checker adapter.
  */
-interface Access extends Node { expression: Node; name: TextNode }
+interface Access extends Node {
+  expression: Node
+  name: TextNode
+}
 interface Template extends Node {
   head: { text: string }
   templateSpans: readonly { expression: Node; literal: { text: string } }[]
 }
-interface Binary extends Node { left: Node; right: Node; operatorToken: { kind: number } }
-interface ObjectLiteral extends Node { properties: readonly (Node & { name?: Node })[] }
-interface Variable extends Node { name: Node; initializer?: Node; parent: Node & { flags: number } }
-interface BindingElement extends Node { name?: Node; propertyName?: Node; parent: Node & { parent: Node } }
-interface Field extends Node { name: Node; initializer?: Node; parent: Node }
-interface ClassLike extends Node { heritageClauses?: ArrayLike<{ token: number; types: ArrayLike<{ expression: Node }> }> }
-interface Enum extends Node { members: readonly (Node & { name: Node; initializer?: Node })[] }
-interface Parameter extends Node { name: Node; initializer?: Node; dotDotDotToken?: Node }
+interface Binary extends Node {
+  left: Node
+  right: Node
+  operatorToken: { kind: number }
+}
+interface ObjectLiteral extends Node {
+  properties: readonly (Node & { name?: Node })[]
+}
+interface Variable extends Node {
+  name: Node
+  initializer?: Node
+  parent: Node & { flags: number }
+}
+interface BindingElement extends Node {
+  name?: Node
+  propertyName?: Node
+  parent: Node & { parent: Node }
+}
+interface Field extends Node {
+  name: Node
+  initializer?: Node
+  parent: Node
+}
+interface ClassLike extends Node {
+  heritageClauses?: ArrayLike<{ token: number; types: ArrayLike<{ expression: Node }> }>
+}
+interface Enum extends Node {
+  members: readonly (Node & { name: Node; initializer?: Node })[]
+}
+interface Parameter extends Node {
+  name: Node
+  initializer?: Node
+  dotDotDotToken?: Node
+}
 /** A function with the parameters and body the scan reads; an arrow function may have an expression body. */
 export interface FunctionBody extends Node {
   parameters: readonly Parameter[]
@@ -35,9 +73,14 @@ export interface FunctionBody extends Node {
 }
 
 export interface UrlCompiler extends IndexCompiler, SyntaxCompiler {
-  SyntaxKind: IndexCompiler['SyntaxKind'] & SyntaxCompiler['SyntaxKind'] & {
-    ThisKeyword: number; ExtendsKeyword: number; AsyncKeyword: number; QuestionQuestionToken: number; BarBarToken: number
-  }
+  SyntaxKind: IndexCompiler['SyntaxKind'] &
+    SyntaxCompiler['SyntaxKind'] & {
+      ThisKeyword: number
+      ExtendsKeyword: number
+      AsyncKeyword: number
+      QuestionQuestionToken: number
+      BarBarToken: number
+    }
   NodeFlags: { Const: number }
   isStringLiteral(node: Node): node is TextNode
   isNumericLiteral(node: Node): node is TextNode
@@ -77,7 +120,10 @@ export interface UrlContext {
  * anywhere in them is seen; `fileAlone` marks a scanner that reads each file by itself.
  */
 export function urlContext<C extends UrlCompiler>(
-  ts: C, checker: Checker, sources: readonly SourceFile[], fileAlone = false,
+  ts: C,
+  checker: Checker,
+  sources: readonly SourceFile[],
+  fileAlone = false,
 ): { ts: C; checker: Checker; bindings: Bindings } {
   return { ts, checker, bindings: bindingUses(ts, checker, sources, { fileAlone }) }
 }
@@ -127,8 +173,9 @@ export async function importOrigin(context: UrlContext, node: Node): Promise<Imp
   const [symbol] = await checker.symbolsAt([node])
   const declaration = symbol === undefined ? undefined : await checker.declaration(symbol)
   const origin = declaration === undefined ? undefined : boundExport(ts, declaration)
-  if (origin === undefined || (!ts.isVariableDeclaration(declaration!) && !ts.isBindingElement(declaration!))) return origin
-  return await unassigned(context, declaration) ? origin : undefined
+  if (origin === undefined || (!ts.isVariableDeclaration(declaration!) && !ts.isBindingElement(declaration!)))
+    return origin
+  return (await unassigned(context, declaration)) ? origin : undefined
 }
 
 /**
@@ -136,7 +183,7 @@ export async function importOrigin(context: UrlContext, node: Node): Promise<Imp
  * runtime provides, such as `fetch` or `Bun`.
  */
 export async function runtimeGlobal(context: UrlContext, node: Node): Promise<boolean> {
-  if (await importOrigin(context, node) !== undefined) return false
+  if ((await importOrigin(context, node)) !== undefined) return false
   const declaration = await declarationOf(context, node)
   return declaration === undefined || declarationFile(declaration)
 }
@@ -156,11 +203,15 @@ function ambient(ts: UrlCompiler, declaration: Node & { flags?: number }): boole
  */
 export async function unassigned(context: UrlContext, declaration: Variable | BindingElement): Promise<boolean> {
   const { ts, checker } = context
-  const list = ts.isVariableDeclaration(declaration) ? declaration.parent : declaration.parent.parent.parent as Node & { flags?: number }
+  const list = ts.isVariableDeclaration(declaration)
+    ? declaration.parent
+    : (declaration.parent.parent.parent as Node & { flags?: number })
   if (((list.flags ?? 0) & ts.NodeFlags.Const) !== 0) return true
   if (declaration.name === undefined) return false
   const [symbol] = await checker.symbolsAt([declaration.name])
-  return symbol !== undefined && checker.declarationCount(symbol) === 1 && !await context.bindings.reassigned(declaration)
+  return (
+    symbol !== undefined && checker.declarationCount(symbol) === 1 && !(await context.bindings.reassigned(declaration))
+  )
 }
 
 /** A variable holds its initializer; a property path through it holds only while no use can change it. */
@@ -177,8 +228,8 @@ async function variableHeld(context: UrlContext, name: Node, path: readonly stri
     return member?.initializer === undefined ? 'unknown' : held(context, member.initializer, [], depth + 1)
   }
   if (!ts.isVariableDeclaration(declaration) || declaration.initializer === undefined) return 'unknown'
-  if (!ts.isIdentifier(declaration.name) || !await unassigned(context, declaration)) return 'unknown'
-  if (path.length > 0 && !await context.bindings.unchanged(declaration, path, name)) return 'unknown'
+  if (!ts.isIdentifier(declaration.name) || !(await unassigned(context, declaration))) return 'unknown'
+  if (path.length > 0 && !(await context.bindings.unchanged(declaration, path, name))) return 'unknown'
   return held(context, declaration.initializer, path, depth + 1)
 }
 
@@ -199,7 +250,10 @@ async function extendsClass(context: UrlContext, klass: Node, base: Node, depth 
  * declaration of the field; nothing for any other name.
  */
 async function assignmentAt(
-  context: UrlContext, node: Node, same: boolean, declaration: Node | undefined,
+  context: UrlContext,
+  node: Node,
+  same: boolean,
+  declaration: Node | undefined,
 ): Promise<{ value: Node | undefined } | undefined> {
   const { ts } = context
   const parent = node.parent
@@ -207,8 +261,9 @@ async function assignmentAt(
     const use = same ? useAt(ts, node as TextNode) : undefined
     return use?.kind === 'write' ? { value: use.path.length === 0 ? use.assigned : undefined } : undefined
   }
-  if (!ts.isPropertyDeclaration(parent) || parent.name !== node || declaration === undefined || parent === declaration) return undefined
-  return await extendsClass(context, parent.parent, declaration.parent) ? { value: parent.initializer } : undefined
+  if (!ts.isPropertyDeclaration(parent) || parent.name !== node || declaration === undefined || parent === declaration)
+    return undefined
+  return (await extendsClass(context, parent.parent, declaration.parent)) ? { value: parent.initializer } : undefined
 }
 
 /**
@@ -216,11 +271,17 @@ async function assignmentAt(
  * write through any object that holds the instance, and a subclass's own declaration of it. An
  * assignment the scan cannot read, such as `+=` or a write below the field, is undefined.
  */
-async function fieldAssignments(context: UrlContext, name: TextNode, declaration: Node | undefined): Promise<(Node | undefined)[]> {
+async function fieldAssignments(
+  context: UrlContext,
+  name: TextNode,
+  declaration: Node | undefined,
+): Promise<(Node | undefined)[]> {
   const { ts, checker } = context
   const [symbol] = await checker.symbolsAt([name])
-  const initialized = declaration !== undefined && (ts.isPropertyDeclaration(declaration) || ts.isPropertyAssignment(declaration))
-    ? declaration.initializer : undefined
+  const initialized =
+    declaration !== undefined && (ts.isPropertyDeclaration(declaration) || ts.isPropertyAssignment(declaration))
+      ? declaration.initializer
+      : undefined
   const assignments: (Node | undefined)[] = initialized === undefined ? [] : [initialized]
   const others = context.bindings.named(name.text).filter(node => node !== name)
   const symbols = await checker.symbolsAt(others)
@@ -239,7 +300,12 @@ async function fieldAssignments(context: UrlContext, name: TextNode, declaration
  * which is configuration; more than one assignment, or one the scan cannot read, leaves it unknown, and
  * so does any assignment when the scan reads a file alone, since other files can assign the field too.
  */
-async function fieldHeld(context: UrlContext, access: Node & { name: TextNode }, path: readonly string[], depth: number): Promise<Held> {
+async function fieldHeld(
+  context: UrlContext,
+  access: Node & { name: TextNode },
+  path: readonly string[],
+  depth: number,
+): Promise<Held> {
   const { ts, checker } = context
   const [symbol] = await checker.symbolsAt([access.name])
   const declaration = symbol === undefined ? undefined : await checker.declaration(symbol)
@@ -247,7 +313,8 @@ async function fieldHeld(context: UrlContext, access: Node & { name: TextNode },
   const injected = declaration !== undefined && ts.isParameter(declaration)
   if (assignments.length === 0) return 'unseen'
   const [only] = assignments
-  if (injected || assignments.length > 1 || only === undefined || path.length > 0 || context.bindings.fileAlone) return 'unknown'
+  if (injected || assignments.length > 1 || only === undefined || path.length > 0 || context.bindings.fileAlone)
+    return 'unknown'
   return held(context, only, path, depth + 1)
 }
 
@@ -306,8 +373,14 @@ export async function functionOf(context: UrlContext, name: Node): Promise<Funct
   const { ts } = context
   const declaration = await declarationOf(context, name)
   if (declaration === undefined || declarationFile(declaration)) return undefined
-  if (ts.isFunctionDeclaration(declaration)) return await context.bindings.reassigned(declaration) ? undefined : declaration
-  if (!ts.isVariableDeclaration(declaration) || declaration.initializer === undefined || !await unassigned(context, declaration)) return undefined
+  if (ts.isFunctionDeclaration(declaration))
+    return (await context.bindings.reassigned(declaration)) ? undefined : declaration
+  if (
+    !ts.isVariableDeclaration(declaration) ||
+    declaration.initializer === undefined ||
+    !(await unassigned(context, declaration))
+  )
+    return undefined
   const value = unwrapped(ts, declaration.initializer)
   return ts.isArrowFunction(value) || ts.isFunctionExpression(value) ? value : undefined
 }
@@ -322,7 +395,10 @@ function returned(ts: UrlCompiler, fn: FunctionBody): Node | undefined {
 
 /** An async or generator function returns a Promise or an iterator, not what its body returns. */
 function deferred(ts: UrlCompiler, fn: FunctionBody): boolean {
-  return fn.asteriskToken !== undefined || fn.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword) === true
+  return (
+    fn.asteriskToken !== undefined ||
+    fn.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword) === true
+  )
 }
 
 /**
@@ -338,9 +414,17 @@ async function helperParts(context: UrlContext, call: Call, depth: number, scope
   if (fn === undefined || result === undefined || deferred(ts, fn)) return [computedPart]
   const parameters = new Map<Node, UrlPart[]>()
   for (const [position, parameter] of fn.parameters.entries()) {
-    if (!ts.isIdentifier(parameter.name) || parameter.initializer !== undefined || parameter.dotDotDotToken !== undefined) return [computedPart]
+    if (
+      !ts.isIdentifier(parameter.name) ||
+      parameter.initializer !== undefined ||
+      parameter.dotDotDotToken !== undefined
+    )
+      return [computedPart]
     const argument = call.arguments[position]
-    parameters.set(parameter, argument === undefined ? [computedPart] : await urlParts(context, argument, depth + 1, scope))
+    parameters.set(
+      parameter,
+      argument === undefined ? [computedPart] : await urlParts(context, argument, depth + 1, scope),
+    )
   }
   return urlParts(context, result, depth + 1, { helpers: true, bound: parameters })
 }
@@ -357,32 +441,56 @@ async function boundParts(context: UrlContext, name: Node, scope: RequestScope):
   return declaration === undefined ? undefined : scope.bound?.get(declaration)
 }
 
-async function templateParts(context: UrlContext, value: Template, depth: number, scope: RequestScope | undefined): Promise<UrlPart[]> {
+async function templateParts(
+  context: UrlContext,
+  value: Template,
+  depth: number,
+  scope: RequestScope | undefined,
+): Promise<UrlPart[]> {
   const parts: UrlPart[] = [{ kind: 'text', text: value.head.text }]
   for (const span of value.templateSpans) {
-    parts.push(...await urlParts(context, span.expression, depth + 1, scope), { kind: 'text', text: span.literal.text })
+    parts.push(...(await urlParts(context, span.expression, depth + 1, scope)), {
+      kind: 'text',
+      text: span.literal.text,
+    })
   }
   return parts
 }
 
 /** `+` joins its sides; within a request, a configured value with a fallback is configuration. */
-async function operatorParts(context: UrlContext, value: Binary, depth: number, scope: RequestScope | undefined): Promise<UrlPart[]> {
+async function operatorParts(
+  context: UrlContext,
+  value: Binary,
+  depth: number,
+  scope: RequestScope | undefined,
+): Promise<UrlPart[]> {
   const { SyntaxKind } = context.ts
   const operator = value.operatorToken.kind
   if (operator === SyntaxKind.PlusToken) {
-    return [...await urlParts(context, value.left, depth + 1, scope), ...await urlParts(context, value.right, depth + 1, scope)]
+    return [
+      ...(await urlParts(context, value.left, depth + 1, scope)),
+      ...(await urlParts(context, value.right, depth + 1, scope)),
+    ]
   }
   const fallback = operator === SyntaxKind.QuestionQuestionToken || operator === SyntaxKind.BarBarToken
   return fallback && scope !== undefined ? fallbackParts(context, value.left, depth, scope) : [computedPart]
 }
 
 /** A name or property path: a parameter of the helper being read, else the value it certainly holds. */
-async function nameParts(context: UrlContext, value: Node, depth: number, scope: RequestScope | undefined): Promise<UrlPart[]> {
-  const argument = scope !== undefined && context.ts.isIdentifier(value) ? await boundParts(context, value, scope) : undefined
+async function nameParts(
+  context: UrlContext,
+  value: Node,
+  depth: number,
+  scope: RequestScope | undefined,
+): Promise<UrlPart[]> {
+  const argument =
+    scope !== undefined && context.ts.isIdentifier(value) ? await boundParts(context, value, scope) : undefined
   if (argument !== undefined) return argument
   const resolved = await held(context, value, [], depth + 1)
   // A variable's initializer is outside the helper being read, so its parameters stand for nothing there.
-  return typeof resolved === 'string' ? heldParts(context, resolved) : urlParts(context, resolved.node, depth + 1, scope && requestScope)
+  return typeof resolved === 'string'
+    ? heldParts(context, resolved)
+    : urlParts(context, resolved.node, depth + 1, scope && requestScope)
 }
 
 /**
@@ -393,11 +501,15 @@ export async function urlParts(context: UrlContext, node: Node, depth = 0, scope
   const { ts } = context
   if (depth > MAX_DEPTH) return [computedPart]
   const value = unwrapped(ts, node)
-  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return [{ kind: 'text', text: value.text }]
+  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value))
+    return [{ kind: 'text', text: value.text }]
   if (ts.isTemplateExpression(value)) return templateParts(context, value, depth, scope)
   if (ts.isBinaryExpression(value)) return operatorParts(context, value, depth, scope)
-  if (ts.isCallExpression(value)) return scope === undefined ? [computedPart] : helperParts(context, value, depth, scope)
-  return ts.isIdentifier(value) || ts.isPropertyAccessExpression(value) ? nameParts(context, value, depth, scope) : [computedPart]
+  if (ts.isCallExpression(value))
+    return scope === undefined ? [computedPart] : helperParts(context, value, depth, scope)
+  return ts.isIdentifier(value) || ts.isPropertyAccessExpression(value)
+    ? nameParts(context, value, depth, scope)
+    : [computedPart]
 }
 
 /** Literal text an expression states; anything computed states none. */
@@ -416,14 +528,18 @@ export async function methodName(context: UrlContext, node: Node | undefined): P
  * The properties of the object literal an expression certainly holds, by name, the last of a name
  * winning; undefined when the literal has a key the scanner cannot read, such as a spread.
  */
-export async function objectEntries(context: UrlContext, node: Node | undefined): Promise<Map<string, Node> | undefined> {
+export async function objectEntries(
+  context: UrlContext,
+  node: Node | undefined,
+): Promise<Map<string, Node> | undefined> {
   const { ts } = context
   const value = node === undefined ? undefined : await heldAt(context, node)
   if (typeof value !== 'object' || !ts.isObjectLiteralExpression(value.node)) return undefined
   const entries = new Map<string, Node>()
   for (const property of value.node.properties) {
     const key = propertyKey(ts, property)
-    if (key === undefined || ts.isGetAccessorDeclaration(property) || ts.isSetAccessorDeclaration(property)) return undefined
+    if (key === undefined || ts.isGetAccessorDeclaration(property) || ts.isSetAccessorDeclaration(property))
+      return undefined
     if (ts.isPropertyAssignment(property)) entries.set(key, property.initializer)
     else entries.delete(key)
   }

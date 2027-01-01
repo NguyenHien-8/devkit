@@ -46,7 +46,9 @@ export function flowHighlight(active: readonly FlowRef[], world: ArchitectureGra
   const focused = active.at(-1)
   const flow = world.flows.find(flow => flow.id === focused?.id)
   return {
-    routes: new Set(world.flows.filter(flow => ids.has(flow.id)).flatMap(flow => flow.steps.map(step => step.relationshipId))),
+    routes: new Set(
+      world.flows.filter(flow => ids.has(flow.id)).flatMap(flow => flow.steps.map(step => step.relationshipId)),
+    ),
     focusedRoute: focused?.step === undefined ? undefined : flow?.steps[focused.step]?.relationshipId,
   }
 }

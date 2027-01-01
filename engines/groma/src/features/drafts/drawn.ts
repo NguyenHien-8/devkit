@@ -15,7 +15,11 @@ const ORDER: readonly PartKind[] = ['actor', 'system', 'container', 'group', 'co
 export function withStoredIds(draft: ArchitectureDraft, taken: ReadonlyMap<string, string>): ArchitectureDraft {
   const planned = draft.parts.filter(part => part.state === 'planned')
   const holder = `a part of the draft "${draft.id}"`
-  const inUse = new Map([...taken, [draft.id, 'a draft'], ...planned.filter(part => !isDrawnId(part.id)).map(part => [part.id, holder] as const)])
+  const inUse = new Map([
+    ...taken,
+    [draft.id, 'a draft'],
+    ...planned.filter(part => !isDrawnId(part.id)).map(part => [part.id, holder] as const),
+  ])
   const ids = new Map<string, string>()
   const idOf = (id: string): string => ids.get(id) ?? id
   const drawn = planned.filter(({ id }) => isDrawnId(id))
@@ -31,6 +35,11 @@ export function withStoredIds(draft: ArchitectureDraft, taken: ReadonlyMap<strin
 
 /** What was built while a person drew is built in the drawing too. */
 export function withBuiltParts(draft: ArchitectureDraft, stored: ArchitectureDraft): ArchitectureDraft {
-  const built = new Set(stored.parts.flatMap(part => part.state === 'built' ? part.id : []))
-  return { ...draft, parts: draft.parts.map(part => part.state === 'planned' && built.has(part.id) ? { state: 'built', id: part.id } : part) }
+  const built = new Set(stored.parts.flatMap(part => (part.state === 'built' ? part.id : [])))
+  return {
+    ...draft,
+    parts: draft.parts.map(part =>
+      part.state === 'planned' && built.has(part.id) ? { state: 'built', id: part.id } : part,
+    ),
+  }
 }

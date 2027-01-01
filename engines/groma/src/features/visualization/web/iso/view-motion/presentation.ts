@@ -1,11 +1,19 @@
 import type { ProjectProfile } from '../../../../workspaces/project-profile.ts'
 import { ROOF_SHADOW } from '../../../layout/grid.ts'
 import type { Building, RoutePoint, SheetScene } from '../../../layout/types.ts'
-import type { LayerPose } from './orbit.ts'
-import { EXPLODED_POSE, NESTED_POSE, OVERHEAD_POSE, ORBIT_DURATION_MS, PLAN_DURATION_MS, interpolatePose, orbitPose } from './orbit.ts'
-import { sceneAtSeparation, type LayeredScene } from '../projection/separation.ts'
-import { MORPH_DURATION_MS, MORPH_FASTEST_MS, MORPH_LIMIT, sameSheet, tweenSheet } from './morph.ts'
 import { projectScene } from '../projection/project.ts'
+import { type LayeredScene, sceneAtSeparation } from '../projection/separation.ts'
+import { MORPH_DURATION_MS, MORPH_FASTEST_MS, MORPH_LIMIT, sameSheet, tweenSheet } from './morph.ts'
+import type { LayerPose } from './orbit.ts'
+import {
+  EXPLODED_POSE,
+  interpolatePose,
+  NESTED_POSE,
+  ORBIT_DURATION_MS,
+  OVERHEAD_POSE,
+  orbitPose,
+  PLAN_DURATION_MS,
+} from './orbit.ts'
 
 export type MapView = 'iso' | '2d' | 'layers'
 
@@ -39,12 +47,18 @@ export interface MapAnimator {
   orbit(dx: number, dy: number): void
 }
 
-const EMPTY_SHEET: SheetScene = { sheet: { gx: 0, gy: 0, w: 0, d: 0 }, islands: [], zones: [], slabs: [], buildings: [], routes: [] }
+const EMPTY_SHEET: SheetScene = {
+  sheet: { gx: 0, gy: 0, w: 0, d: 0 },
+  islands: [],
+  zones: [],
+  slabs: [],
+  buildings: [],
+  routes: [],
+}
 
 function ease(progress: number): number {
   return 1 - (1 - Math.min(1, Math.max(0, progress))) ** 3
 }
-
 
 /** Settle a back-wall port with its roof while preserving the routed ground path. */
 function flattenRouteEnd(points: RoutePoint[], building: Building | undefined, amount: number): RoutePoint[] {
@@ -59,9 +73,8 @@ function flattenRouteEnd(points: RoutePoint[], building: Building | undefined, a
   let join = 1
   // The settled port can overtake several short bends in the roof shadow.
   // Consume those bends instead of reversing their perpendicular runs.
-  while (join + 2 < points.length
-    && points[join + 1]![along] > at[along]
-    && points[join + 1]![along] <= end[along]) join += 2
+  while (join + 2 < points.length && points[join + 1]![along] > at[along] && points[join + 1]![along] <= end[along])
+    join += 2
   const bend = { ...points[join]!, [along]: end[along] }
   return [end, bend, ...points.slice(join + 1)]
 }
@@ -81,25 +94,36 @@ function flattenSheet(sheet: SheetScene, amount: number): SheetScene {
       }
       const fromSource = flattenRouteEnd(points, buildings.get(route.source), amount)
       const settled = flattenRouteEnd(fromSource.reverse(), buildings.get(route.target), amount).reverse()
-      return { ...route, points: settled.filter((point, index) => index === 0
-        || point.gx !== settled[index - 1]!.gx || point.gy !== settled[index - 1]!.gy) }
+      return {
+        ...route,
+        points: settled.filter(
+          (point, index) => index === 0 || point.gx !== settled[index - 1]!.gx || point.gy !== settled[index - 1]!.gy,
+        ),
+      }
     }),
     buildings: sheet.buildings.map(building => ({
       ...building,
       heightUnits: building.heightUnits * height,
-      floors: amount === 1 ? building.kind !== 'component' ? [] : [{
-        files: building.floors.flatMap(floor => floor.files),
-        facadeFileType: building.floors[0]?.facadeFileType ?? '',
-        heightUnits: 0,
-        footprint: { w: building.rect.w, d: building.rect.d },
-      }] : building.floors.map(floor => ({
-        ...floor,
-        heightUnits: floor.heightUnits * height,
-        footprint: {
-          w: floor.footprint.w + (building.rect.w - floor.footprint.w) * amount,
-          d: floor.footprint.d + (building.rect.d - floor.footprint.d) * amount,
-        },
-      })),
+      floors:
+        amount === 1
+          ? building.kind !== 'component'
+            ? []
+            : [
+                {
+                  files: building.floors.flatMap(floor => floor.files),
+                  facadeFileType: building.floors[0]?.facadeFileType ?? '',
+                  heightUnits: 0,
+                  footprint: { w: building.rect.w, d: building.rect.d },
+                },
+              ]
+          : building.floors.map(floor => ({
+              ...floor,
+              heightUnits: floor.heightUnits * height,
+              footprint: {
+                w: floor.footprint.w + (building.rect.w - floor.footprint.w) * amount,
+                d: floor.footprint.d + (building.rect.d - floor.footprint.d) * amount,
+              },
+            })),
     })),
   }
 }
@@ -107,11 +131,14 @@ function flattenSheet(sheet: SheetScene, amount: number): SheetScene {
 /** Geometry follows the displayed pose, even while the selected destination is another view. */
 export function presentScene(sheet: SheetScene, profile: ProjectProfile | undefined, pose: LayerPose): LayeredScene {
   const projected = projectScene(flattenSheet(sheet, pose.flatten), profile, pose)
-  projected.routes.forEach((item, index) => { item.route = sheet.routes[index]! })
+  projected.routes.forEach((item, index) => {
+    item.route = sheet.routes[index]!
+  })
   if (pose.flatten === 1) {
     projected.slabs = projected.slabs.map(item => ({ ...item, faces: item.faces.filter(face => face.side === 'top') }))
     projected.buildings = projected.buildings.map(item => ({
-      ...item, floors: item.floors.map(floor => floor.filter(face => face.side === 'top')),
+      ...item,
+      floors: item.floors.map(floor => floor.filter(face => face.side === 'top')),
     }))
   }
   return sceneAtSeparation(projected, pose.separation)
@@ -160,7 +187,12 @@ export function createMapMotion(initial: SheetScene = EMPTY_SHEET): MapMotion {
       return false
     }
     framing = pose.flatten !== target.flatten ? 0 : 1
-    transition = { from: pose, to: target, started: now, duration: pose.flatten !== target.flatten ? PLAN_DURATION_MS : ORBIT_DURATION_MS }
+    transition = {
+      from: pose,
+      to: target,
+      started: now,
+      duration: pose.flatten !== target.flatten ? PLAN_DURATION_MS : ORBIT_DURATION_MS,
+    }
     return true
   }
 
@@ -171,9 +203,15 @@ export function createMapMotion(initial: SheetScene = EMPTY_SHEET): MapMotion {
     get pose() {
       return pose
     },
-    get framing() { return framing },
-    get sheet() { return displayed },
-    get morphing() { return morph !== undefined },
+    get framing() {
+      return framing
+    },
+    get sheet() {
+      return displayed
+    },
+    get morphing() {
+      return morph !== undefined
+    },
     choose,
     toggleLayers(now, animate) {
       return choose(view === 'layers' ? nested : 'layers', now, animate)
@@ -186,7 +224,10 @@ export function createMapMotion(initial: SheetScene = EMPTY_SHEET): MapMotion {
         return transition !== undefined
       }
       // Updates arriving faster than a transition are followed at their own pace, from the blend shown now.
-      const duration = morph === undefined ? MORPH_DURATION_MS : Math.max(MORPH_FASTEST_MS, Math.min(MORPH_DURATION_MS, now - morph.started))
+      const duration =
+        morph === undefined
+          ? MORPH_DURATION_MS
+          : Math.max(MORPH_FASTEST_MS, Math.min(MORPH_DURATION_MS, now - morph.started))
       morph = { from: displayed, to: sheet, started: now, duration }
       framing = 0
       return true
@@ -234,7 +275,9 @@ export function createMapAnimator(motion: MapMotion, repaint: (fit: boolean) => 
   }
 
   return {
-    choose: view => { if (view !== motion.view) change((now, animate) => motion.choose(view, now, animate)) },
+    choose: view => {
+      if (view !== motion.view) change((now, animate) => motion.choose(view, now, animate))
+    },
     toggleLayers: () => change(motion.toggleLayers),
     retarget: sheet => change((now, animate) => motion.retarget(sheet, now, animate), false),
     orbit(dx, dy) {

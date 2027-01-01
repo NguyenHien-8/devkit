@@ -6,8 +6,11 @@ const root = import.meta.dir
 /** Bun copies both WebAssembly imports beside the bundled plugin. */
 export async function buildPackage(destination: string): Promise<void> {
   const built = await Bun.build({
-    entrypoints: [path.join(root, 'src/index.ts')], outdir: path.join(destination, 'dist'),
-    target: 'bun', format: 'esm', naming: 'index.js',
+    entrypoints: [path.join(root, 'src/index.ts')],
+    outdir: path.join(destination, 'dist'),
+    target: 'bun',
+    format: 'esm',
+    naming: 'index.js',
   })
   if (!built.success) throw new AggregateError(built.logs, 'Blood scanner build failed')
   const { dependencies: _, ...manifest } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))

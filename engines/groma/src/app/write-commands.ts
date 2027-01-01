@@ -2,18 +2,18 @@ import { readFile } from 'node:fs/promises'
 import { text } from 'node:stream/consumers'
 
 import type { Command } from 'commander'
-
-import { writes } from '../features/authoring/authoring.ts'
 import type { AddInput, EditArchitectureInput, RemoveInput } from '../features/authoring/authoring.ts'
-import { COLOR_NAMES } from '../shared/colors.ts'
-import { ICON_KINDS } from '../shared/icons.ts'
+import { writes } from '../features/authoring/authoring.ts'
 import type { StructuralResult } from '../features/authoring/curate.ts'
 import { NotFoundByScan } from '../features/drafts/take-code.ts'
-import { resolveWriteCommandRoot } from '../features/workspaces/project-cli.ts'
 import { previewRepository } from '../features/scanning/scanner.ts'
+import { resolveWriteCommandRoot } from '../features/workspaces/project-cli.ts'
+import { COLOR_NAMES } from '../shared/colors.ts'
+import { ICON_KINDS } from '../shared/icons.ts'
 
 /** The --steps help of add flow and edit <flow>: an endpoint links an element's document or its ID. */
-const STEPS_HELP = 'flow Steps table: From | To | Action; link each endpoint to its document or element ID, such as [Entry](entry)'
+const STEPS_HELP =
+  'flow Steps table: From | To | Action; link each endpoint to its document or element ID, such as [Entry](entry)'
 
 function printWriteResult(result: string | StructuralResult): void {
   console.log('ok')
@@ -62,14 +62,21 @@ function addedIds(thing: string, ids: string[]): Pick<AddInput, 'relation' | 'me
 function iconNamesHelp(): string {
   const kinds = Object.entries(ICON_KINDS)
   const width = Math.max(...kinds.map(([kind]) => kind.length))
-  return ['Icon names. Pick the area a part is about, not what it does to it:', ...kinds.map(([kind, names]) => `  ${kind.padEnd(width)}  ${names.join(', ')}`)].join('\n')
+  return [
+    'Icon names. Pick the area a part is about, not what it does to it:',
+    ...kinds.map(([kind, names]) => `  ${kind.padEnd(width)}  ${names.join(', ')}`),
+  ].join('\n')
 }
 
 /** The whole page that `devkit architecture draft` stores: from a file, or piped in. */
 async function draftPage(filename: string | undefined): Promise<string> {
   const example = 'devkit architecture agent-instructions draft shows one'
   if (filename !== undefined) {
-    return readFile(filename, 'utf8').catch(() => { throw new Error(`cannot read "${filename}"; devkit architecture draft takes a file with the whole page, and ${example}`) })
+    return readFile(filename, 'utf8').catch(() => {
+      throw new Error(
+        `cannot read "${filename}"; devkit architecture draft takes a file with the whole page, and ${example}`,
+      )
+    })
   }
   if (process.stdin.isTTY) throw new Error(`name the file with the page or pipe the page in; ${example}`)
   return text(process.stdin)
@@ -86,9 +93,11 @@ export function registerWriteCommands(program: Command): void {
     .action(async (page: string | undefined, options) => {
       try {
         const root = await resolveWriteCommandRoot(process.cwd(), program.opts().in, { allowsSuperprojectHub: true })
-        printWriteResult(options.approve === undefined
-          ? await writes.draft(root, await draftPage(page))
-          : await writes.approve(root, { id: options.approve }))
+        printWriteResult(
+          options.approve === undefined
+            ? await writes.draft(root, await draftPage(page))
+            : await writes.approve(root, { id: options.approve }),
+        )
       } catch (error) {
         console.error(error instanceof Error ? error.message : String(error))
         process.exitCode = 1
@@ -103,13 +112,15 @@ export function registerWriteCommands(program: Command): void {
     .action(async (id: string, found: string[]) => {
       try {
         const root = await resolveWriteCommandRoot(process.cwd(), program.opts().in)
-        printWriteResult(await writes.accept(root, { id, found }).catch(async error => {
-          if (!(error instanceof NotFoundByScan)) throw error
-          const plan = await previewRepository(root, { id, found })
-          if (!plan.accepted) throw error
-          await plan.apply()
-          return plan.accepted
-        }))
+        printWriteResult(
+          await writes.accept(root, { id, found }).catch(async error => {
+            if (!(error instanceof NotFoundByScan)) throw error
+            const plan = await previewRepository(root, { id, found })
+            if (!plan.accepted) throw error
+            await plan.apply()
+            return plan.accepted
+          }),
+        )
       } catch (error) {
         console.error(error instanceof Error ? error.message : String(error))
         process.exitCode = 1
@@ -126,7 +137,10 @@ export function registerWriteCommands(program: Command): void {
     .option('--parent <container-id>', 'internal container for a virtual component')
     .option('--steps <markdown>', STEPS_HELP)
     .option('--description <text>', 'optional short summary, or how the source uses the target')
-    .option('--technology <text>', 'technology of an external system or virtual component, or the mechanism of a relation')
+    .option(
+      '--technology <text>',
+      'technology of an external system or virtual component, or the mechanism of a relation',
+    )
     .option('--project <path>', 'relative folder path to another DevKit Architecture project for an external system')
     .addHelpText('after', '\nAgent guides: devkit architecture agent-instructions')
     .action(async (thing: string, name: string, ids: string[], options) => {
@@ -175,21 +189,36 @@ export function registerWriteCommands(program: Command): void {
     .command('edit')
     .description('Update authored meaning')
     .argument('<id>', 'element id, flow id, group id, project, or relation')
-    .argument('[ids...]', 'more elements taking the same tag changes, color and icon, or the two endpoints of a relation')
+    .argument(
+      '[ids...]',
+      'more elements taking the same tag changes, color and icon, or the two endpoints of a relation',
+    )
     .option('--title <text>', 'new title; the id stays')
     .option('--overview <markdown>', 'full Markdown explanation')
     .option('--steps <markdown>', STEPS_HELP)
     .option('--description <text>', 'optional short summary (empty removes it), or how a relation works')
     .option('--technology <text>', 'technology of an element (empty removes it) or of a relation')
-    .option('--project <path>', 'relative folder path to another DevKit Architecture project on an external system (empty removes it)')
+    .option(
+      '--project <path>',
+      'relative folder path to another DevKit Architecture project on an external system (empty removes it)',
+    )
     .option('--add-tags <tags>', 'comma-separated OKF tags to add to a group, a flow or one or more elements')
     .option('--remove-tags <tags>', 'comma-separated OKF tags to remove from a group, a flow or one or more elements')
-    .option('--color <name>', `map color for a group or one or more elements, one of ${COLOR_NAMES.join(', ')} (empty removes it)`)
-    .option('--icon <name>', 'map icon for a group or one or more elements, one of the icon names below (empty removes it)')
+    .option(
+      '--color <name>',
+      `map color for a group or one or more elements, one of ${COLOR_NAMES.join(', ')} (empty removes it)`,
+    )
+    .option(
+      '--icon <name>',
+      'map icon for a group or one or more elements, one of the icon names below (empty removes it)',
+    )
     .option('--group <group-id>', 'put this component in a group of its container; it leaves the group it was in')
     .option('--ungroup', 'take this component out of its group')
     .option('--parent <id>', 'move an empty scanned component to this container, or a container to this system')
-    .option('--combine <ids...>', 'combine empty sibling systems, containers or components into this one; their containers, components or files move to it')
+    .option(
+      '--combine <ids...>',
+      'combine empty sibling systems, containers or components into this one; their containers, components or files move to it',
+    )
     .option('--detach <files...>', 'detach these source files from the component')
     .option('--id <new-id>', 'rename this element; its document and the documents under it move with it')
     .option('--new-source <endpoint>', 'repoint the source file or concept ID of a relation')

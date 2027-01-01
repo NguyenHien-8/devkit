@@ -1,10 +1,9 @@
-import { StyledText, TextAttributes } from '@opentui/core'
 import type { RGBA, TextChunk } from '@opentui/core'
-
+import { StyledText, TextAttributes } from '@opentui/core'
+import type { C4Kind } from '../../../model/types.ts'
 import { kindGlyph } from '../../shared/atoms/kind.ts'
 import { textWidth } from '../atoms/text.ts'
 import type { ViewerTheme } from '../atoms/theme.ts'
-import type { C4Kind } from '../../../model/types.ts'
 
 /** One pane row: chunks the toolkit lays out left to right. */
 export type Line = TextChunk[]
@@ -30,7 +29,8 @@ export const accent = (theme: ViewerTheme, text: string): TextChunk => chunk(tex
 /** Quiet text in the palette's bright black. */
 export const quietText = (theme: ViewerTheme, text: string): TextChunk => chunk(text, theme.quiet)
 /** Text on the green of the cursor row. */
-export const inverse = (theme: ViewerTheme, text: string): TextChunk => chunk(text, theme.onSelected, TextAttributes.BOLD, theme.selected)
+export const inverse = (theme: ViewerTheme, text: string): TextChunk =>
+  chunk(text, theme.onSelected, TextAttributes.BOLD, theme.selected)
 
 /** The kind glyph; external systems stay dim. */
 export function kindMark(theme: ViewerTheme, kind: C4Kind, external: boolean): TextChunk {
@@ -53,5 +53,5 @@ export function styleRow(theme: ViewerTheme, line: Line, width: number, lit: boo
 }
 
 export function styledLines(lines: readonly Line[]): StyledText {
-  return new StyledText(lines.flatMap((line, index) => index === 0 ? line : [chunk('\n'), ...line]))
+  return new StyledText(lines.flatMap((line, index) => (index === 0 ? line : [chunk('\n'), ...line])))
 }

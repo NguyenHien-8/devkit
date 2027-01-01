@@ -4,11 +4,15 @@ import type { Node } from 'web-tree-sitter'
 function member(callee: Node): string | undefined {
   switch (callee.type) {
     case 'primary':
-    case 'applied_head': return member(callee.firstNamedChild!)
-    case 'path': return callee.lastNamedChild!.childForFieldName('name')!.text
-    case 'implicit_variant': return callee.lastNamedChild!.text
+    case 'applied_head':
+      return member(callee.firstNamedChild!)
+    case 'path':
+      return callee.lastNamedChild!.childForFieldName('name')!.text
+    case 'implicit_variant':
+      return callee.lastNamedChild!.text
     case 'member_expr':
-    case 'applied_member_expr': return callee.childForFieldName('property')!.text
+    case 'applied_member_expr':
+      return callee.childForFieldName('property')!.text
   }
 }
 
@@ -33,8 +37,14 @@ export function callsIn(body: Node, source: string): ScanInvocation[] {
   const calls: ScanInvocation[] = []
 
   function record(node: Node, callee: Node): void {
-    calls.push({ source, targets: [], unresolved: true, member: member(callee),
-      line: node.startPosition.row + 1, position: node.startIndex })
+    calls.push({
+      source,
+      targets: [],
+      unresolved: true,
+      member: member(callee),
+      line: node.startPosition.row + 1,
+      position: node.startIndex,
+    })
   }
 
   function visit(node: Node): void {

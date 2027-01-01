@@ -1,30 +1,41 @@
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
-
 import { loadAnnotatedArchitecture } from '../../src/app/core.ts'
-import { ROOF_SHADOW, centredRect } from '../../src/features/visualization/layout/grid.ts'
-import { CONTAINER_FONT, GROUP_FONT, ISLAND_FONT, PLANE, buildingFont, curved, roofBlock, textPadding, textWidth } from '../../src/features/visualization/layout/measure.ts'
-import type { Building, RoutePoint, SheetScene } from '../../src/features/visualization/layout/types.ts'
 import type { Bounds, Point } from '../../src/features/model/types.ts'
-import type { ProjectProfile } from '../../src/features/workspaces/project-profile.ts'
+import { centredRect, ROOF_SHADOW } from '../../src/features/visualization/layout/grid.ts'
 import {
-  fitCamera,
-  pan,
-  zoomAbout,
-  zoomLimits,
-} from '../../src/features/visualization/web/iso/camera/camera.ts'
+  buildingFont,
+  CONTAINER_FONT,
+  curved,
+  GROUP_FONT,
+  ISLAND_FONT,
+  PLANE,
+  roofBlock,
+  textPadding,
+  textWidth,
+} from '../../src/features/visualization/layout/measure.ts'
+import type { Building, RoutePoint, SheetScene } from '../../src/features/visualization/layout/types.ts'
+import { fitCamera, pan, zoomAbout, zoomLimits } from '../../src/features/visualization/web/iso/camera/camera.ts'
+import { surfaceLabelLayout } from '../../src/features/visualization/web/iso/painting/text.ts'
+import type { ProjectedScene, ProjectionView } from '../../src/features/visualization/web/iso/projection/project.ts'
 import {
   boxFaces,
   paintOrder,
   project,
   projectScene,
 } from '../../src/features/visualization/web/iso/projection/project.ts'
-import type { ProjectedScene, ProjectionView } from '../../src/features/visualization/web/iso/projection/project.ts'
-import { presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
 import { NESTED_POSE, OVERHEAD_POSE } from '../../src/features/visualization/web/iso/view-motion/orbit.ts'
-import { surfaceLabelLayout } from '../../src/features/visualization/web/iso/painting/text.ts'
-import { box, openclawFixtureRoot, repositoryRoot, sheetScene, viewerFixtureRoot, worldOf } from '../../tests/support/helpers.ts'
+import { presentScene } from '../../src/features/visualization/web/iso/view-motion/presentation.ts'
+import type { ProjectProfile } from '../../src/features/workspaces/project-profile.ts'
+import {
+  box,
+  openclawFixtureRoot,
+  repositoryRoot,
+  sheetScene,
+  viewerFixtureRoot,
+  worldOf,
+} from '../../tests/support/helpers.ts'
 
 const profile = (title: string, overview: string): ProjectProfile => ({
   title,
@@ -65,8 +76,11 @@ function overlaps(a: Bounds, b: Bounds): boolean {
 test.concurrent('a box shows its top and the two faces turned to the viewer', () => {
   const rect = { gx: 2, gy: 3, w: 2, d: 2 }
   const faces = boxFaces(rect, 0, 1)
-  assert.deepEqual(faces.map(face => face.side), ['left', 'right', 'top'])
-  const top = faces[2]!.points
+  assert.deepEqual(
+    faces.map(face => face.side),
+    ['left', 'right', 'top'],
+  )
+  const top = faces[2].points
   assert.deepEqual(top[0], project(2, 3, 1))
   const south = project(4, 5, 0)
   for (const side of faces.slice(0, 2)) {
@@ -78,14 +92,29 @@ test.concurrent('orbit projection turns visible walls and painter depth around t
   const rect = { gx: 2, gy: 3, w: 2, d: 2 }
   const front = boxFaces(rect, 0, 1, { yaw: 45, pitch: 36 })
   const back = boxFaces(rect, 0, 1, { yaw: 225, pitch: 36 })
-  assert.deepEqual(front.map(face => face.side), ['left', 'right', 'top'])
-  assert.deepEqual(back.map(face => face.side), ['left', 'right', 'top'])
-  assert.notDeepEqual(front.flatMap(face => face.points), back.flatMap(face => face.points))
+  assert.deepEqual(
+    front.map(face => face.side),
+    ['left', 'right', 'top'],
+  )
+  assert.deepEqual(
+    back.map(face => face.side),
+    ['left', 'right', 'top'],
+  )
+  assert.notDeepEqual(
+    front.flatMap(face => face.points),
+    back.flatMap(face => face.points),
+  )
 
   const far = { id: 'far', rect: { gx: 0, gy: 0, w: 1, d: 1 } }
   const near = { id: 'near', rect: { gx: 10, gy: 10, w: 1, d: 1 } }
-  assert.deepEqual(paintOrder([near, far], { yaw: 45, pitch: 36 }).map(item => item.id), ['far', 'near'])
-  assert.deepEqual(paintOrder([near, far], { yaw: 225, pitch: 36 }).map(item => item.id), ['near', 'far'])
+  assert.deepEqual(
+    paintOrder([near, far], { yaw: 45, pitch: 36 }).map(item => item.id),
+    ['far', 'near'],
+  )
+  assert.deepEqual(
+    paintOrder([near, far], { yaw: 225, pitch: 36 }).map(item => item.id),
+    ['near', 'far'],
+  )
 })
 
 test.concurrent('a many-file component projects as one centred compressed tower', () => {
@@ -97,15 +126,19 @@ test.concurrent('a many-file component projects as one centred compressed tower'
     dependencies: index,
     dependents: 7 - index,
   }))
-  const scene = projectScene(sheetScene(worldOf([
-    box('shop', 'system', unit),
-    box('api', 'container', unit, { parent: 'observed:shop' }),
-    box('single', 'component', unit, {
-      parent: 'observed:api',
-      code: [{ scanner: 'fixture', file: 'src/single.ts', lines: 0, dependencies: 0, dependents: 0 }],
-    }),
-    box('tower', 'component', unit, { parent: 'observed:api', code }),
-  ])))
+  const scene = projectScene(
+    sheetScene(
+      worldOf([
+        box('shop', 'system', unit),
+        box('api', 'container', unit, { parent: 'observed:shop' }),
+        box('single', 'component', unit, {
+          parent: 'observed:api',
+          code: [{ scanner: 'fixture', file: 'src/single.ts', lines: 0, dependencies: 0, dependents: 0 }],
+        }),
+        box('tower', 'component', unit, { parent: 'observed:api', code }),
+      ]),
+    ),
+  )
   const tower = scene.buildings.find(item => item.building.id === 'tower')!
   assert.equal(tower.floors.length, 5)
   assert.ok(tower.floors.every(floor => floor.some(face => face.side === 'left')))
@@ -129,8 +162,8 @@ test.concurrent('buildings paint back to front', async () => {
       for (const later of boxes.slice(index + 1)) {
         if (!overlaps(earlier.screen, later.screen)) continue
         overlappingPairs += 1
-        const laterBehind = later.rect.gx + later.rect.w <= earlier.rect.gx
-          || later.rect.gy + later.rect.d <= earlier.rect.gy
+        const laterBehind =
+          later.rect.gx + later.rect.w <= earlier.rect.gx || later.rect.gy + later.rect.d <= earlier.rect.gy
         assert.equal(laterBehind, false)
       }
     }
@@ -140,7 +173,10 @@ test.concurrent('buildings paint back to front', async () => {
 
 test.concurrent('the fitted camera shows every point inside the viewport', async () => {
   const scene = await fixtureScene(viewerFixtureRoot)
-  for (const viewport of [{ width: 1200, height: 400 }, { width: 400, height: 1200 }]) {
+  for (const viewport of [
+    { width: 1200, height: 400 },
+    { width: 400, height: 1200 },
+  ]) {
     const camera = fitCamera(scene.bounds, viewport)
     for (const point of [...everyPoint(scene), ...compassPoints(scene), ...scene.frame]) {
       const x = point.x * camera.k + camera.x
@@ -170,12 +206,15 @@ test.concurrent('zooming keeps the point under the cursor still and clamps to th
 test.concurrent('every relationship has a polyline whose arrowhead lies on the sheet along its last step', async () => {
   const world = await loadAnnotatedArchitecture(viewerFixtureRoot)
   const scene = projectScene(sheetScene(world), projectProfile)
-  assert.deepEqual(scene.routes.map(item => item.route.id), world.relationships.map(item => item.id))
+  assert.deepEqual(
+    scene.routes.map(item => item.route.id),
+    world.relationships.map(item => item.id),
+  )
   for (const { route, points, arrow } of scene.routes) {
     assert.ok(points.length >= 2)
     assert.deepEqual(arrow.at, points[points.length - 1])
-    const last = route.points[route.points.length - 1]!
-    const before = route.points[route.points.length - 2]!
+    const last = route.points[route.points.length - 1]
+    const before = route.points[route.points.length - 2]
     const step = { 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] }[arrow.turn]
     assert.deepEqual(step, [Math.sign(last.gx - before.gx), Math.sign(last.gy - before.gy)], route.id)
   }
@@ -193,19 +232,34 @@ for (const shape of [{ kind: 'round' }, { kind: 'pill' }, { kind: 'block' }] as 
   for (const pose of [NESTED_POSE, OVERHEAD_POSE]) {
     test.concurrent(`${shape.kind} route ends meet visible outlines at pitch ${pose.pitch} without moving route bodies`, () => {
       const building: Building = {
-        representationId: 'observed:end', id: 'end', title: 'End', origin: 'observed',
-        kind: shape.kind === 'round' ? 'actor' : 'component', external: shape.kind === 'pill',
-        surface: 'surface', rect: { gx: 4, gy: 4, w: 6, d: 4 },
-        heightUnits: shape.kind === 'block' ? 4 : 1, shape, floors: [], lines: ['End'],
+        representationId: 'observed:end',
+        id: 'end',
+        title: 'End',
+        origin: 'observed',
+        kind: shape.kind === 'round' ? 'actor' : 'component',
+        external: shape.kind === 'pill',
+        surface: 'surface',
+        rect: { gx: 4, gy: 4, w: 6, d: 4 },
+        heightUnits: shape.kind === 'block' ? 4 : 1,
+        shape,
+        floors: [],
+        lines: ['End'],
       }
       const leg = (id: string, from: RoutePoint, to: RoutePoint, arriving = false): SheetScene['routes'][number] => ({
-        id, source: arriving ? 'other' : building.representationId,
+        id,
+        source: arriving ? 'other' : building.representationId,
         target: arriving ? building.representationId : 'other',
-        description: '', origin: 'observed', points: arriving ? [to, from] : [from, to],
+        description: '',
+        origin: 'observed',
+        points: arriving ? [to, from] : [from, to],
       })
       const shadow = building.heightUnits * ROOF_SHADOW
       const scene: SheetScene = {
-        sheet: { gx: 0, gy: 0, w: 14, d: 12 }, islands: [], zones: [], slabs: [], buildings: [building],
+        sheet: { gx: 0, gy: 0, w: 14, d: 12 },
+        islands: [],
+        zones: [],
+        slabs: [],
+        buildings: [building],
         routes: [
           leg('south', { gx: 7, gy: 8 }, { gx: 7, gy: 11 }),
           leg('east', { gx: 10, gy: 7 }, { gx: 13, gy: 7 }, true),
@@ -215,17 +269,25 @@ for (const shape of [{ kind: 'round' }, { kind: 'pill' }, { kind: 'block' }] as 
       }
       const before = structuredClone(scene)
       const drawn = presentScene(scene, undefined, pose)
-      const faces = drawn.buildings[0]!.floors.flat()
+      const faces = drawn.buildings[0].floors.flat()
       for (const { route, points } of drawn.routes) {
         const arriving = route.target === building.representationId
-        const at = points[arriving ? points.length - 1 : 0]!
-        const adjacent = points[arriving ? 0 : points.length - 1]!
-        const originalAdjacent = route.points[arriving ? route.points.length - 2 : 1]!
+        const at = points[arriving ? points.length - 1 : 0]
+        const adjacent = points[arriving ? 0 : points.length - 1]
+        const originalAdjacent = route.points[arriving ? route.points.length - 2 : 1]
         assert.deepEqual(adjacent, project(originalAdjacent.gx, originalAdjacent.gy, 0, pose))
-        if (pose.flatten === 1) assert.ok(points.slice(1).every((point, index) =>
-          Math.abs(point.x - points[index]!.x) < 1e-6 || Math.abs(point.y - points[index]!.y) < 1e-6))
-        const onEdge = faces.some(face => face.points.some((start, index) =>
-          onSegment(at, start, face.points[(index + 1) % face.points.length]!)))
+        if (pose.flatten === 1)
+          assert.ok(
+            points
+              .slice(1)
+              .every(
+                (point, index) =>
+                  Math.abs(point.x - points[index].x) < 1e-6 || Math.abs(point.y - points[index].y) < 1e-6,
+              ),
+          )
+        const onEdge = faces.some(face =>
+          face.points.some((start, index) => onSegment(at, start, face.points[(index + 1) % face.points.length])),
+        )
         assert.ok(onEdge, `${shape.kind} ${pose.pitch} ${route.id} misses its visible outline`)
       }
       assert.deepEqual(scene, before)
@@ -235,24 +297,45 @@ for (const shape of [{ kind: 'round' }, { kind: 'pill' }, { kind: 'block' }] as 
 
 test.concurrent('a route meets the visible upper face of a stepped tower', () => {
   const tower: Building = {
-    representationId: 'observed:tower', id: 'tower', title: 'Tower', origin: 'observed',
-    kind: 'component', external: false, surface: 'surface', rect: { gx: 4, gy: 4, w: 4, d: 4 },
-    heightUnits: 4, shape: { kind: 'block' }, lines: ['Tower'],
+    representationId: 'observed:tower',
+    id: 'tower',
+    title: 'Tower',
+    origin: 'observed',
+    kind: 'component',
+    external: false,
+    surface: 'surface',
+    rect: { gx: 4, gy: 4, w: 4, d: 4 },
+    heightUnits: 4,
+    shape: { kind: 'block' },
+    lines: ['Tower'],
     floors: [
       { files: ['base.ts'], facadeFileType: '.ts', heightUnits: 2, footprint: { w: 4, d: 4 } },
       { files: ['top.ts'], facadeFileType: '.ts', heightUnits: 2, footprint: { w: 4, d: 2 } },
     ],
   }
   const scene: SheetScene = {
-    sheet: { gx: 0, gy: 0, w: 12, d: 12 }, islands: [], zones: [], slabs: [], buildings: [tower],
-    routes: [{
-      id: 'arrives', source: 'other', target: tower.representationId,
-      description: '', origin: 'observed',
-      points: [{ gx: 6, gy: 0 }, { gx: 6, gy: 1.5 }, { gx: 6, gy: 2 }],
-    }],
+    sheet: { gx: 0, gy: 0, w: 12, d: 12 },
+    islands: [],
+    zones: [],
+    slabs: [],
+    buildings: [tower],
+    routes: [
+      {
+        id: 'arrives',
+        source: 'other',
+        target: tower.representationId,
+        description: '',
+        origin: 'observed',
+        points: [
+          { gx: 6, gy: 0 },
+          { gx: 6, gy: 1.5 },
+          { gx: 6, gy: 2 },
+        ],
+      },
+    ],
   }
 
-  const route = projectScene(scene, projectProfile).routes[0]!
+  const route = projectScene(scene, projectProfile).routes[0]
   assert.deepEqual(route.points.at(-1), project(6, 3, 0))
   assert.deepEqual(route.arrow.at, route.points.at(-1))
   assert.notDeepEqual(route.arrow.at, project(6, 2, 0))
@@ -267,7 +350,7 @@ test.concurrent('roof text keeps its owning shape inset', async () => {
     const size = buildingFont(building)
     for (const line of text.lines) assert.ok(textWidth(line, size) + 2 * textPadding(size) <= roofWidth)
     if (curved(building.shape)) continue
-    const roofNorth = floors.at(-1)!.find(face => face.side === 'top')!.points[0]!
+    const roofNorth = floors.at(-1)!.find(face => face.side === 'top')!.points[0]
     assert.deepEqual(text.origin, roofNorth)
   }
 })
@@ -279,12 +362,21 @@ test.concurrent('curved roof titles stay centered in their owning shape', async 
   for (const { building, text, floors } of rounded) {
     const { rect, lines } = building
     const block = roofBlock(lines, buildingFont(building))
-    assert.deepEqual(text.origin, project(rect.gx + (rect.w - block.w / PLANE) / 2, rect.gy + (rect.d - block.d / PLANE) / 2, building.heightUnits))
+    assert.deepEqual(
+      text.origin,
+      project(rect.gx + (rect.w - block.w / PLANE) / 2, rect.gy + (rect.d - block.d / PLANE) / 2, building.heightUnits),
+    )
     assert.equal(floors.length, 1)
-    const [band, top] = floors[0]!
-    assert.ok(top!.side === 'top' && top!.points.length > 4 && band!.side === 'left')
+    const [band, top] = floors[0]
+    assert.ok(top.side === 'top' && top.points.length > 4 && band.side === 'left')
     const box = screenBox(boxFaces(rect, 0, building.heightUnits).find(face => face.side === 'top')!.points)
-    for (const point of top!.points) assert.ok(point.x >= box.x - 0.01 && point.x <= box.x + box.width + 0.01 && point.y >= box.y - 0.01 && point.y <= box.y + box.height + 0.01)
+    for (const point of top.points)
+      assert.ok(
+        point.x >= box.x - 0.01 &&
+          point.x <= box.x + box.width + 0.01 &&
+          point.y >= box.y - 0.01 &&
+          point.y <= box.y + box.height + 0.01,
+      )
   }
 })
 
@@ -307,7 +399,12 @@ for (const mode of ['iso', '2d'] as const) {
     const scene = presentScene(sheet, projectProfile, mode === 'iso' ? NESTED_POSE : OVERHEAD_POSE)
     const surfaces = [
       ...scene.islands.map(({ island, polygon, text }) => ({ rect: island.rect, polygon, text, size: ISLAND_FONT })),
-      ...scene.slabs.map(({ slab, faces, text }) => ({ rect: slab.rect, polygon: faces.find(face => face.side === 'top')!.points, text, size: CONTAINER_FONT })),
+      ...scene.slabs.map(({ slab, faces, text }) => ({
+        rect: slab.rect,
+        polygon: faces.find(face => face.side === 'top')!.points,
+        text,
+        size: CONTAINER_FONT,
+      })),
       ...scene.zones.map(({ zone, polygon, text }) => ({ rect: zone.rect, polygon, text, size: GROUP_FONT })),
     ]
     assert.ok(scene.zones.length > 0 && scene.slabs.length > 0)
@@ -315,43 +412,70 @@ for (const mode of ['iso', '2d'] as const) {
       const origin = groundPoint(text.origin, scene.view)
       const body = screenBox(polygon.map(point => groundPoint(point, scene.view)))
       assert.ok(Math.abs(origin.y - (body.y + body.height)) < 1e-8, 'leader starts on the boundary')
-      assert.ok(Math.abs(origin.x + text.width / (2 * PLANE) - (rect.gx + rect.w / 2)) < 1e-8, 'label anchor is centered')
+      assert.ok(
+        Math.abs(origin.x + text.width / (2 * PLANE) - (rect.gx + rect.w / 2)) < 1e-8,
+        'label anchor is centered',
+      )
     }
-    const roofs = scene.buildings.flatMap(item => item.floors.flatMap(floor => floor
-      .filter(face => face.side === 'top')
-      .map(face => screenBox(face.points.map(point => groundPoint(point, scene.view))))))
-    for (const viewport of [{ width: 1200, height: 400 }, { width: 400, height: 1200 }]) {
+    const roofs = scene.buildings.flatMap(item =>
+      item.floors.flatMap(floor =>
+        floor
+          .filter(face => face.side === 'top')
+          .map(face => screenBox(face.points.map(point => groundPoint(point, scene.view)))),
+      ),
+    )
+    for (const viewport of [
+      { width: 1200, height: 400 },
+      { width: 400, height: 1200 },
+    ]) {
       const camera = fitCamera(scene.bounds, viewport)
       for (const zoom of [camera.k / 2, camera.k, camera.k * 2, 4]) {
         const fitted = surfaces.map(({ rect, text, size }) => {
           const layout = surfaceLabelLayout(text, size, zoom, scene.view)
           const origin = groundPoint(text.origin, scene.view)
           const label = {
-            x: origin.x + layout.x / PLANE, y: origin.y,
-            width: layout.width / PLANE, height: layout.height / PLANE,
+            x: origin.x + layout.x / PLANE,
+            y: origin.y,
+            width: layout.width / PLANE,
+            height: layout.height / PLANE,
           }
-          assert.ok(label.x >= rect.gx - 1e-8 && label.x + label.width <= rect.gx + rect.w + 1e-8,
-            'the complete selectable label stays within its owner width')
+          assert.ok(
+            label.x >= rect.gx - 1e-8 && label.x + label.width <= rect.gx + rect.w + 1e-8,
+            'the complete selectable label stays within its owner width',
+          )
           assert.ok(label.y + label.height <= rect.gy + rect.d + 1e-8, 'the label never leaves its reserved band')
           assert.ok(layout.baseline - layout.fontSize * 0.9 >= layout.leader, 'text clears its leader')
-          for (const [x, y] of [[layout.x, 0], [layout.x + layout.width, 0], [layout.x, layout.height], [layout.x + layout.width, layout.height]]) {
-            const delta = project(x! / PLANE, y! / PLANE, 0, scene.view)
+          for (const [x, y] of [
+            [layout.x, 0],
+            [layout.x + layout.width, 0],
+            [layout.x, layout.height],
+            [layout.x + layout.width, layout.height],
+          ]) {
+            const delta = project(x / PLANE, y / PLANE, 0, scene.view)
             const px = (text.origin.x + delta.x) * camera.k + camera.x
             const py = (text.origin.y + delta.y) * camera.k + camera.y
-            assert.ok(px >= 0 && px <= viewport.width && py >= 0 && py <= viewport.height, 'fitted camera includes bounded labels')
+            assert.ok(
+              px >= 0 && px <= viewport.width && py >= 0 && py <= viewport.height,
+              'fitted camera includes bounded labels',
+            )
           }
           return label
         })
         for (const [index, label] of fitted.entries()) {
-          assert.ok(roofs.every(roof => !overlaps(label, roof)), 'added clearance keeps text off roofs')
-          assert.ok(fitted.slice(index + 1).every(other => !overlaps(label, other)), 'bounded labels remain separate')
+          assert.ok(
+            roofs.every(roof => !overlaps(label, roof)),
+            'added clearance keeps text off roofs',
+          )
+          assert.ok(
+            fitted.slice(index + 1).every(other => !overlaps(label, other)),
+            'bounded labels remain separate',
+          )
         }
       }
     }
     assert.deepEqual(sheet, before)
   })
 }
-
 
 test.concurrent('projecting a frozen world leaves it untouched', async () => {
   const world = await loadAnnotatedArchitecture(viewerFixtureRoot)
@@ -375,7 +499,6 @@ test.concurrent('the project plate stays outside architecture and inside the fit
   }
 })
 
-
 /** A ground-plane screen point back in grid cells: x is gx and y is gy. */
 function cells(point: Point): Point {
   const unit = project(1, 0, 0)
@@ -397,7 +520,10 @@ test.concurrent('a plate wider than its sheet keeps whole lines and widens the f
   const scene = projectScene(sheetScene(worldOf([])), profile('Empty project', 'Architecture for Empty project.'))
   const plate = scene.projectPlate!
   assert.deepEqual(plate.title.lines, ['Empty project'])
-  assert.deepEqual(plate.overview.lines.map(line => line.map(run => run.text).join('')), ['Architecture for Empty project.'])
+  assert.deepEqual(
+    plate.overview.lines.map(line => line.map(run => run.text).join('')),
+    ['Architecture for Empty project.'],
+  )
   const frame = screenBox(scene.frame.map(cells))
   const body = screenBox(plate.polygon.map(cells))
   assert.ok(body.x > frame.x && body.x + body.width < frame.x + frame.width)
@@ -414,7 +540,11 @@ test.concurrent('the compass and its direction letters fit the frame without tou
   assert.ok(compass.y + compass.height < frame.y + frame.height)
   for (const { island } of scene.islands) {
     const rect = island.rect
-    assert.ok(compass.x + compass.width < rect.gx || rect.gx + rect.w < compass.x
-      || compass.y + compass.height < rect.gy || rect.gy + rect.d < compass.y)
+    assert.ok(
+      compass.x + compass.width < rect.gx ||
+        rect.gx + rect.w < compass.x ||
+        compass.y + compass.height < rect.gy ||
+        rect.gy + rect.d < compass.y,
+    )
   }
 })

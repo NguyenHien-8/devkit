@@ -1,17 +1,17 @@
+import type { ThemeDefinition } from '../../../settings/themes/definition.ts'
+import { textWidth } from '../../../visualization/layout/measure.ts'
 import { coverLockup } from '../../../visualization/web/atoms/brand.ts'
 import { escaped } from '../../../visualization/web/atoms/escape.ts'
-import type { ThemeDefinition } from '../../../settings/themes/definition.ts'
 import { webFontFamily } from '../../../visualization/web/atoms/theme.ts'
-import { textWidth } from '../../../visualization/layout/measure.ts'
 import { fitCamera, pan } from '../../../visualization/web/iso/camera/camera.ts'
 import { gridPattern } from '../../../visualization/web/iso/grid.ts'
 import { buildingsSvg, facadeDefs } from '../../../visualization/web/iso/painting/buildings.ts'
 import { islandsSvg, sheetSvg, slabsSvg } from '../../../visualization/web/iso/painting/ground.ts'
 import { routesSvg } from '../../../visualization/web/iso/painting/routes.ts'
-import { presentScene } from '../../../visualization/web/iso/view-motion/presentation.ts'
 import { mapDefs, mapDrawingCss, patternAttributes } from '../../../visualization/web/iso/painting/style.ts'
 import { markup, node } from '../../../visualization/web/iso/painting/svg.ts'
 import { NESTED_POSE } from '../../../visualization/web/iso/view-motion/orbit.ts'
+import { presentScene } from '../../../visualization/web/iso/view-motion/presentation.ts'
 import type { WebMapPayload } from '../../../visualization/web/payload.ts'
 
 export const COVER_SIZE = { width: 1200, height: 630 } as const
@@ -37,7 +37,10 @@ export function renderCover(payload: CoverPayload, { palette, scheme }: ThemeDef
     node('g', {}, 'routes', routesSvg(scene)),
     node('g', {}, 'items', buildingsSvg(scene, still)),
   ])
-  const definitions = markup([...mapDefs(scene.view), ...facadeDefs(scene)]).replaceAll('var(--map-hatch)', palette.hatch)
+  const definitions = markup([...mapDefs(scene.view), ...facadeDefs(scene)]).replaceAll(
+    'var(--map-hatch)',
+    palette.hatch,
+  )
   const title = titleWithin(payload.project?.title ?? 'DevKit Architecture', 600)
   const brand = coverLockup(scheme).replace('<svg ', '<svg x="86" y="548" width="140" height="35" ')
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -58,7 +61,9 @@ export function renderCover(payload: CoverPayload, { palette, scheme }: ThemeDef
     <rect width="1200" height="630" fill="${palette.paper}"/>
     <g clip-path="url(#cover-frame)">
       <use xlink:href="#field"/>
-      <g class="camera"${Object.entries(patternAttributes(camera.k)).map(([name, set]) => (set ? ` ${name}=""` : '')).join('')}
+      <g class="camera"${Object.entries(patternAttributes(camera.k))
+        .map(([name, set]) => (set ? ` ${name}=""` : ''))
+        .join('')}
         transform="translate(${camera.x} ${camera.y}) scale(${camera.k})">${drawing}</g>
       <g clip-path="url(#cover-footer)"><use xlink:href="#field" filter="url(#frost)"/></g>
       <rect x="28" y="478" width="1144" height="126" rx="20" fill="${palette.paper}" fill-opacity="0.56"

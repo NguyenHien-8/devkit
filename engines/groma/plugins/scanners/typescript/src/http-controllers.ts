@@ -1,7 +1,14 @@
 import {
-  isCallExpression, isClassDeclaration, isDecorator, isIdentifier, isMethodDeclaration, isNewExpression,
+  type CallExpression,
+  isCallExpression,
+  isClassDeclaration,
+  isDecorator,
+  isIdentifier,
+  isMethodDeclaration,
+  isNewExpression,
   isPropertyAccessExpression,
-  type CallExpression, type Node, type SourceFile,
+  type Node,
+  type SourceFile,
 } from 'typescript/ast'
 
 import { below, type Placed, type Placement } from '../../http-order.ts'
@@ -11,8 +18,14 @@ import { heldAt, heldParts, importOrigin } from '../../http-values.ts'
 
 /** NestJS method decorators from `@nestjs/common`. */
 const controllerMembers = new Map([
-  ['Get', 'GET'], ['Post', 'POST'], ['Put', 'PUT'], ['Patch', 'PATCH'],
-  ['Delete', 'DELETE'], ['Head', 'HEAD'], ['Options', 'OPTIONS'], ['All', '*'],
+  ['Get', 'GET'],
+  ['Post', 'POST'],
+  ['Put', 'PUT'],
+  ['Patch', 'PATCH'],
+  ['Delete', 'DELETE'],
+  ['Head', 'HEAD'],
+  ['Options', 'OPTIONS'],
+  ['All', '*'],
 ])
 
 interface NestApplication {
@@ -41,7 +54,7 @@ async function nestApplication(context: RouterContext, calls: readonly CallExpre
   for (const call of calls) if (await nestFactoryCreate(context, call)) creations.push(call)
   const [only] = creations
   if (only === undefined || creations.length > 1) return { ordered: true }
-  return { application: context.file(only), ordered: !await fastifyAdapter(context, only) }
+  return { application: context.file(only), ordered: !(await fastifyAdapter(context, only)) }
 }
 
 async function decoratorCall(context: RouterContext, node: Node, name: string): Promise<CallExpression | undefined> {
@@ -59,14 +72,22 @@ async function decoratorCall(context: RouterContext, node: Node, name: string): 
  * A decorator's path, or undefined with the literal text it starts with when the path is computed. A controller may
  * state it as an option, `@Controller({ path: 'cats' })`, and one without the option serves from its root.
  */
-async function decoratorPath(context: RouterContext, decorator: CallExpression): Promise<{ path?: string; prefix: string }> {
+async function decoratorPath(
+  context: RouterContext,
+  decorator: CallExpression,
+): Promise<{ path?: string; prefix: string }> {
   const [argument] = decorator.arguments
   if (argument === undefined) return { path: '', prefix: '' }
   const held = await heldAt(context, argument)
-  const stated = typeof held === 'object' && context.ts.isObjectLiteralExpression(held.node) ? await heldAt(context, argument, 'path') : held
+  const stated =
+    typeof held === 'object' && context.ts.isObjectLiteralExpression(held.node)
+      ? await heldAt(context, argument, 'path')
+      : held
   if (stated === 'absent') return { path: '', prefix: '' }
   const parts = await heldParts(context, stated)
-  return parts.length === 1 && parts[0]!.kind === 'text' ? { path: parts[0]!.text, prefix: '' } : { prefix: readablePrefix(parts) }
+  return parts.length === 1 && parts[0].kind === 'text'
+    ? { path: parts[0].text, prefix: '' }
+    : { prefix: readablePrefix(parts) }
 }
 
 /** One controller method serves every route its decorators declare; a computed route blocks its prefix. */
@@ -79,7 +100,14 @@ async function controllerMethod(context: RouterContext, member: Node, controller
     const { path, prefix } = await decoratorPath(context, decorator)
     const placement = below(controller, path ?? prefix)
     const operation = await context.handlerOperation(member, member)
-    placed.push({ endpoint: { operation, method, path: path === undefined ? blockedPath(placement.prefix) : endpointPath(placement.prefix) }, placement })
+    placed.push({
+      endpoint: {
+        operation,
+        method,
+        path: path === undefined ? blockedPath(placement.prefix) : endpointPath(placement.prefix),
+      },
+      placement,
+    })
   }
   return placed
 }
@@ -91,9 +119,16 @@ async function controllerClass(context: RouterContext, statement: Node, nest: Ne
   if (decorator === undefined) return []
   const { path, prefix } = await decoratorPath(context, decorator)
   const application = nest.application ?? context.file(statement)
-  const controller: Placement = { prefix: path ?? prefix, application, rank: [], known: false, ordered: nest.ordered, certain: true }
+  const controller: Placement = {
+    prefix: path ?? prefix,
+    application,
+    rank: [],
+    known: false,
+    ordered: nest.ordered,
+    certain: true,
+  }
   const placed: Placed[] = []
-  for (const member of statement.members) placed.push(...await controllerMethod(context, member, controller))
+  for (const member of statement.members) placed.push(...(await controllerMethod(context, member, controller)))
   if (path !== undefined) return placed
   return placed.map(entry => ({ ...entry, endpoint: { ...entry.endpoint, path: blockedPath(prefix) } }))
 }
@@ -103,12 +138,14 @@ async function controllerClass(context: RouterContext, statement: Node, nest: Ne
  * follow across modules, so every endpoint of the application shares one position.
  */
 export async function controllerEndpoints(
-  context: RouterContext, sources: readonly SourceFile[], calls: readonly CallExpression[],
+  context: RouterContext,
+  sources: readonly SourceFile[],
+  calls: readonly CallExpression[],
 ): Promise<Placed[]> {
   const nest = await nestApplication(context, calls)
   const placed: Placed[] = []
   for (const source of sources) {
-    for (const statement of source.statements) placed.push(...await controllerClass(context, statement, nest))
+    for (const statement of source.statements) placed.push(...(await controllerClass(context, statement, nest)))
   }
   return placed
 }

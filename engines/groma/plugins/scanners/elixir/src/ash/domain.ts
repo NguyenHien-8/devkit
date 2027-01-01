@@ -4,7 +4,7 @@ import type { GeneratedFunction } from '../source.ts'
 import { body, callName, positional } from '../syntax.ts'
 import { interfaceFunctions } from './code-interface.ts'
 import { section } from './dsl.ts'
-import { jsonApiRoutes, servesSchema, type JsonApiRoute } from './json-api.ts'
+import { type JsonApiRoute, jsonApiRoutes, servesSchema } from './json-api.ts'
 
 /*
  * An Ash domain (`use Ash.Domain`): the resources it lists in `resources do ... end`, the code
@@ -31,7 +31,7 @@ export function ashDomain(scope: ModuleScope): { domain: AshDomain; generated: G
   return {
     domain: {
       module: scope.name,
-      resources: names.every(name => name !== undefined) ? names as string[] : undefined,
+      resources: names.every(name => name !== undefined) ? (names as string[]) : undefined,
       routes: jsonApiRoutes(scope),
       servesSchema: servesSchema(scope),
     },

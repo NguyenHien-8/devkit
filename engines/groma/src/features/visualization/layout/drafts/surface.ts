@@ -1,8 +1,8 @@
 import { EMPTY, PAD } from '../grid.ts'
 import { contentInset, nameBand, nameCells } from '../measure.ts'
 import type { CellRect } from '../types.ts'
-import { shadeBehind, type Box } from './boxes.ts'
-import { EPSILON, type Axis } from './seam.ts'
+import { type Box, shadeBehind } from './boxes.ts'
+import { type Axis, EPSILON } from './seam.ts'
 
 /*
  * What a surface of the map offers to the boxes on it.
@@ -24,12 +24,17 @@ export function innerGround(surface: Box): CellRect {
 }
 
 /** Gives a position along an axis as a whole cell of the surface, not before the first one where the box fits. */
-export function wholeCells(surface: Box, box: Box): (axis: Axis, position: number, round: (cells: number) => number) => number {
+export function wholeCells(
+  surface: Box,
+  box: Box,
+): (axis: Axis, position: number, round: (cells: number) => number) => number {
   const corner = surface.item.rect
   const inner = innerGround(surface)
   const first = (axis: Axis): number =>
     // Islands stand on every side of what is there already.
-    surface.kind === 'sheet' ? -Infinity : Math.ceil(inner[axis] + shadeBehind(box) - corner[axis] - EPSILON)
+    surface.kind === 'sheet'
+      ? Number.NEGATIVE_INFINITY
+      : Math.ceil(inner[axis] + shadeBehind(box) - corner[axis] - EPSILON)
   return (axis, position, round) => corner[axis] + Math.max(first(axis), round(position - corner[axis]))
 }
 

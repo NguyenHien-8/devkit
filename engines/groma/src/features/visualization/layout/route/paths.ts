@@ -1,7 +1,7 @@
 import { BEND, CROSSING, CROWDING, OTHER_WALL, OVERFLOW } from './costs.ts'
-import { EAST, NORTH, SOUTH, WEST, exitDirection, type RouteGraph } from './graph.ts'
 import type { Point, PortPair } from './geometry.ts'
-import { LineRuns, type LineRun, type RunEnds } from './order.ts'
+import { EAST, exitDirection, NORTH, type RouteGraph, SOUTH, WEST } from './graph.ts'
+import { type LineRun, LineRuns, type RunEnds } from './order.ts'
 import type { PortChoice, PortChoices } from './ports.ts'
 import { SearchQueue } from './queue.ts'
 
@@ -14,15 +14,17 @@ const axisOf = (direction: number): number => direction & 1
 /** East and south run toward larger coordinates. */
 const forward = (direction: number): boolean => direction === EAST || direction === SOUTH
 /** Toward larger (1) or smaller (-1) coordinates: the side of a line a move toward `direction` leaves by. */
-const signOf = (direction: number): number => forward(direction) ? 1 : -1
+const signOf = (direction: number): number => (forward(direction) ? 1 : -1)
 /** By heading: a run heading forward joined its line at the low end; heading north or east, left is the -1 side. */
-const ENDS: readonly RunEnds[] = [EAST, SOUTH, WEST, NORTH]
-  .map(direction => ({ joinedAtLow: forward(direction), left: direction === NORTH || direction === EAST ? -1 : 1 }))
+const ENDS: readonly RunEnds[] = [EAST, SOUTH, WEST, NORTH].map(direction => ({
+  joinedAtLow: forward(direction),
+  left: direction === NORTH || direction === EAST ? -1 : 1,
+}))
 /** A search state packs a node, the heading, and how the path came onto its current line: 0 from its port, else 1 + heading. */
 const STATES = 4 * 5
 const stateOf = (node: number, heading: number, joined: number): number => node * STATES + heading * 5 + joined
 const nodeOf = (state: number): number => Math.floor(state / STATES)
-const headingOf = (state: number): number => Math.floor(state % STATES / 5)
+const headingOf = (state: number): number => Math.floor((state % STATES) / 5)
 const joinedOf = (state: number): number => state % 5
 
 /**
@@ -55,7 +57,7 @@ interface Goal {
   choice: number
 }
 
-const wallCost = (choice: PortChoice): number => choice.preferred ? 0 : OTHER_WALL
+const wallCost = (choice: PortChoice): number => (choice.preferred ? 0 : OTHER_WALL)
 
 /**
  * Finds every route's path through the route graph, and the walls it leaves and enters by. Routes may share channel
@@ -125,15 +127,18 @@ export class RoutePaths {
   /** The ports the route's path leaves and enters by. */
   ports(index: number): PortPair {
     const path = this.paths.get(index)!
-    return { source: this.choices[index]!.source[path.source]!.port, target: this.choices[index]!.target[path.target]!.port }
+    return {
+      source: this.choices[index]!.source[path.source]!.port,
+      target: this.choices[index]!.target[path.target]!.port,
+    }
   }
 
   /** Places the route's first path; false when it has none, even through full channels. */
   route(index: number): boolean {
-    let path = this.search(index, Infinity)
+    let path = this.search(index, Number.POSITIVE_INFINITY)
     if (!path) {
       this.overfill = true
-      path = this.search(index, Infinity)
+      path = this.search(index, Number.POSITIVE_INFINITY)
       this.overfill = false
     }
     if (!path) return false
@@ -171,7 +176,8 @@ export class RoutePaths {
   }
 
   private directionBetween(from: number, to: number): number {
-    for (let direction = 0; direction < 4; direction += 1) if (this.graph.next[from * 4 + direction] === to) return direction
+    for (let direction = 0; direction < 4; direction += 1)
+      if (this.graph.next[from * 4 + direction] === to) return direction
     throw new Error('Path nodes are not neighbours')
   }
 
@@ -204,15 +210,24 @@ export class RoutePaths {
   private crowding(from: number, direction: number, load = this.load(this.edge(from, direction))): number {
     const edge = this.edge(from, direction)
     const length = this.step(from, this.graph.next[from * 4 + direction]!)
-    return CROWDING * length * Math.max(0, load - this.graph.comfort[edge]!) + OVERFLOW * Math.max(0, load - this.graph.capacity[edge]!)
+    return (
+      CROWDING * length * Math.max(0, load - this.graph.comfort[edge]!) +
+      OVERFLOW * Math.max(0, load - this.graph.capacity[edge]!)
+    )
   }
 
   /**
    * The straight stretch from `from` to `to` heading `direction`, joined after heading `before` and left toward
    * `after`; -1 for either where the path starts or ends at a port there.
    */
-  private lineRun(from: number, to: number, direction: number, before: number, after: number,
-    run: LineRun = { line: 0, low: 0, high: 0, lowSide: 0, highSide: 0 }): LineRun {
+  private lineRun(
+    from: number,
+    to: number,
+    direction: number,
+    before: number,
+    after: number,
+    run: LineRun = { line: 0, low: 0, high: 0, lowSide: 0, highSide: 0 },
+  ): LineRun {
     const along = axisOf(direction) === 0 ? this.graph.x : this.graph.y
     const start = before < 0 ? 0 : -signOf(before)
     const end = after < 0 ? 0 : signOf(after)
@@ -246,8 +261,14 @@ export class RoutePaths {
    * toward `after` (-1 at a port), with the orders `carried` round the corner at `join`. Leaves in `placed.carry` the
    * orders to carry round the corner at `end`.
    */
-  private stretchCrossings(join: number, end: number, heading: number, before: number, after: number,
-    carried: ReadonlyMap<number, number> | undefined): number {
+  private stretchCrossings(
+    join: number,
+    end: number,
+    heading: number,
+    before: number,
+    after: number,
+    carried: ReadonlyMap<number, number> | undefined,
+  ): number {
     return this.placed.crossings(this.lineRun(join, end, heading, before, after, this.stretch), ENDS[heading]!, carried)
   }
 
@@ -256,8 +277,16 @@ export class RoutePaths {
    * `before` (-1 from the port) with the orders `carried`: a straight move crosses the routes running straight across
    * the node, and a turn ends the stretch along the line, crossing the routes it alternates with there.
    */
-  private moveCost(node: number, heading: number, join: number, before: number, carried: ReadonlyMap<number, number> | undefined,
-    direction: number, to: number, load?: number): number {
+  private moveCost(
+    node: number,
+    heading: number,
+    join: number,
+    before: number,
+    carried: ReadonlyMap<number, number> | undefined,
+    direction: number,
+    to: number,
+    load?: number,
+  ): number {
     const base = this.step(node, to) + this.crowding(node, direction, load)
     // Going straight crosses the routes that run straight through the node on the other axis.
     if (direction === heading) return base + CROSSING * this.straight[node * 2 + (axisOf(heading) ^ 1)]!
@@ -265,16 +294,27 @@ export class RoutePaths {
   }
 
   /** Cost of a last stretch that enters a target guard at `to` heading `direction`: its wall and its crossings. */
-  private arrival(to: number, direction: number, join: number, before: number, carried: ReadonlyMap<number, number> | undefined): number {
-    return this.goals[this.goalAt[to]!]!.cost + CROSSING * this.stretchCrossings(join, to, direction, before, -1, carried)
+  private arrival(
+    to: number,
+    direction: number,
+    join: number,
+    before: number,
+    carried: ReadonlyMap<number, number> | undefined,
+  ): number {
+    return (
+      this.goals[this.goalAt[to]!]!.cost + CROSSING * this.stretchCrossings(join, to, direction, before, -1, carried)
+    )
   }
 
   private cost(path: Path, index: number): number {
     const { nodes } = path
     const source = this.choices[index]!.source[path.source]!
     let heading = exitDirection[source.port.side]
-    let total = wallCost(source) + wallCost(this.choices[index]!.target[path.target]!)
-      + this.step(nodes[0]!, nodes[1]!) + this.crowding(nodes[0]!, heading)
+    let total =
+      wallCost(source) +
+      wallCost(this.choices[index]!.target[path.target]!) +
+      this.step(nodes[0]!, nodes[1]!) +
+      this.crowding(nodes[0]!, heading)
     let join = nodes[0]!
     let before = -1
     let carried: ReadonlyMap<number, number> | undefined
@@ -302,13 +342,16 @@ export class RoutePaths {
    */
   private estimate(node: number, heading: number): number {
     if (this.isGoal(node)) return 0
-    let best = Infinity
+    let best = Number.POSITIVE_INFINITY
     for (const goal of this.goals) {
       const dx = this.graph.x[goal.node]! - this.graph.x[node]!
       const dy = this.graph.y[goal.node]! - this.graph.y[node]!
       const ahead = dx * STEP_X[heading]! + dy * STEP_Y[heading]!
       const aside = dy * STEP_X[heading]! - dx * STEP_Y[heading]!
-      best = Math.min(best, Math.abs(dx) + Math.abs(dy) + BEND * fewestBends(heading, goal.entry, ahead, aside) + goal.cost)
+      best = Math.min(
+        best,
+        Math.abs(dx) + Math.abs(dy) + BEND * fewestBends(heading, goal.entry, ahead, aside) + goal.cost,
+      )
     }
     return best
   }
@@ -344,7 +387,8 @@ export class RoutePaths {
   private search(index: number, limit: number): Path | undefined {
     this.markGoals(index)
     this.queue.size = 0
-    for (const [choice, source] of this.choices[index]!.source.entries()) if (this.allowed(source)) this.start(index, choice, limit)
+    for (const [choice, source] of this.choices[index]!.source.entries())
+      if (this.allowed(source)) this.start(index, choice, limit)
     while (this.queue.size > 0) {
       const state = this.queue.pop()
       if (this.closed[state] === this.run) continue
@@ -363,8 +407,11 @@ export class RoutePaths {
     const load = this.open(start, exit, index)
     if (load < 0) return
     const first = this.graph.next[start * 4 + exit]!
-    const cost = wallCost(source) + this.step(start, first) + this.crowding(start, exit, load)
-      + (this.isGoal(first) ? this.arrival(first, exit, start, -1, undefined) : 0)
+    const cost =
+      wallCost(source) +
+      this.step(start, first) +
+      this.crowding(start, exit, load) +
+      (this.isGoal(first) ? this.arrival(first, exit, start, -1, undefined) : 0)
     const state = stateOf(first, exit, 0)
     const estimate = this.estimate(first, exit)
     if (cost + estimate >= limit || (this.seen[state] === this.run && cost >= this.scores[state]!)) return

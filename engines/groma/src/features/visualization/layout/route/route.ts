@@ -7,8 +7,8 @@
 import type { Route } from '../types.ts'
 import { crossingRouteIdsFor, sharedPathMeasure } from './checks.ts'
 import { alignFacingRoutes, compactPath, orderBuildingFans, shortenDirect, shortenEnds } from './finish.ts'
-import { EPSILON, type Endpoint, type FlatRoute, type RouteRequest } from './geometry.ts'
-import { routeGraph, type Box } from './graph.ts'
+import { type Endpoint, EPSILON, type FlatRoute, type RouteRequest } from './geometry.ts'
+import { type Box, routeGraph } from './graph.ts'
 import { nudgeRoutes } from './nudge.ts'
 import { RoutePaths } from './paths.ts'
 import { portChoices, portSpan } from './ports.ts'
@@ -28,15 +28,25 @@ function routeOrder(requests: readonly RouteRequest[]): number[] {
 }
 
 /** Spreads the found paths into bundles and applies the finishing passes. */
-function drawn(endpoints: ReadonlyMap<string, Endpoint>, requests: readonly RouteRequest[], paths: RoutePaths,
-  boxes: readonly Box[]): FlatRoute[] {
+function drawn(
+  endpoints: ReadonlyMap<string, Endpoint>,
+  requests: readonly RouteRequest[],
+  paths: RoutePaths,
+  boxes: readonly Box[],
+): FlatRoute[] {
   const ports = requests.map((_, index) => paths.ports(index))
   // compactPath copies the points, so nudging moves the lines and never the ports.
-  const lines = requests.map((_, index) => compactPath([ports[index]!.source.wall, ...paths.points(index), ports[index]!.target.wall]))
-  nudgeRoutes(lines, boxes, requests.map((request, index) => ({
-    source: { key: request.source, span: portSpan(endpoints.get(request.source)!, ports[index]!.source.side) },
-    target: { key: request.target, span: portSpan(endpoints.get(request.target)!, ports[index]!.target.side) },
-  })))
+  const lines = requests.map((_, index) =>
+    compactPath([ports[index]!.source.wall, ...paths.points(index), ports[index]!.target.wall]),
+  )
+  nudgeRoutes(
+    lines,
+    boxes,
+    requests.map((request, index) => ({
+      source: { key: request.source, span: portSpan(endpoints.get(request.source)!, ports[index]!.source.side) },
+      target: { key: request.target, span: portSpan(endpoints.get(request.target)!, ports[index]!.target.side) },
+    })),
+  )
   const routes: FlatRoute[] = requests.map((request, index) => ({ ...request, points: compactPath(lines[index]!) }))
   orderBuildingFans(endpoints, routes)
   alignFacingRoutes(endpoints, routes)

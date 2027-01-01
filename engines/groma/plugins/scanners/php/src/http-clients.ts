@@ -1,20 +1,29 @@
 import type { ScanHttpRequest } from '@groma/scanner'
 import type { FileScope } from './http-endpoints.ts'
-import { literalText, requestUrl, type Constants } from './http-url.ts'
+import { type Constants, literalText, requestUrl } from './http-url.ts'
 import { proved } from './receivers.ts'
-import { calledFunction, field, list, memberOf, receiverOf, type Fields } from './syntax.ts'
+import { calledFunction, type Fields, field, list, memberOf, receiverOf } from './syntax.ts'
 
 /** A request without the operation that sends it, which the file walk supplies. */
 export type SentRequest = Omit<ScanHttpRequest, 'operation'>
 
 /** Client members that name the method, as Guzzle and clients modelled on it spell them. */
 const clientMethods = new Map([
-  ['get', 'GET'], ['post', 'POST'], ['put', 'PUT'], ['patch', 'PATCH'],
-  ['delete', 'DELETE'], ['head', 'HEAD'], ['options', 'OPTIONS'],
+  ['get', 'GET'],
+  ['post', 'POST'],
+  ['put', 'PUT'],
+  ['patch', 'PATCH'],
+  ['delete', 'DELETE'],
+  ['head', 'HEAD'],
+  ['options', 'OPTIONS'],
 ])
 const wordpressMethods = new Map([
-  ['wp_remote_get', 'GET'], ['wp_safe_remote_get', 'GET'], ['wp_remote_post', 'POST'],
-  ['wp_safe_remote_post', 'POST'], ['wp_remote_head', 'HEAD'], ['wp_safe_remote_head', 'HEAD'],
+  ['wp_remote_get', 'GET'],
+  ['wp_safe_remote_get', 'GET'],
+  ['wp_remote_post', 'POST'],
+  ['wp_safe_remote_post', 'POST'],
+  ['wp_remote_head', 'HEAD'],
+  ['wp_safe_remote_head', 'HEAD'],
 ])
 const wordpressRequest = new Set(['wp_remote_request', 'wp_safe_remote_request'])
 
@@ -30,7 +39,9 @@ export function methodToken(node: Fields | undefined, constants: Constants): str
  */
 function clientRequest(call: Fields, scope: FileScope): SentRequest[] {
   if (proved(receiverOf(call), scope)?.role !== 'client') return []
-  const member = memberOf(call)?.toLowerCase().replace(/async$/, '')
+  const member = memberOf(call)
+    ?.toLowerCase()
+    .replace(/async$/, '')
   const args = list(call, 'arguments')
   if (member === 'request') {
     const method = methodToken(args[0], scope.constants)
@@ -48,9 +59,10 @@ function wordpressRequests(call: Fields, constants: Constants): SentRequest[] {
   const named = wordpressMethods.get(name)
   if (named !== undefined) return [{ method: named, ...requestUrl(url, constants, false) }]
   if (!wordpressRequest.has(name)) return []
-  const entry = options?.kind === 'array'
-    ? list(options, 'items').find(item => literalText(field(item, 'key'), constants)?.toLowerCase() === 'method')
-    : undefined
+  const entry =
+    options?.kind === 'array'
+      ? list(options, 'items').find(item => literalText(field(item, 'key'), constants)?.toLowerCase() === 'method')
+      : undefined
   const method = methodToken(entry === undefined ? undefined : field(entry, 'value'), constants)
   return [{ ...(method === undefined ? {} : { method }), ...requestUrl(url, constants, false) }]
 }

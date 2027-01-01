@@ -1,25 +1,19 @@
 import { compareSemanticElements } from '../../model/element-order.ts'
 import { EXTERNAL_ISLAND, PEOPLE_ISLAND } from '../../model/shared-islands.ts'
 import type { AnnotatedElement, AnnotatedGroup, AnnotatedRelationship, ArchitectureGraph } from '../../model/types.ts'
-import { measuredBuilding, type MeasuredBuilding } from './building.ts'
+import { type MeasuredBuilding, measuredBuilding } from './building.ts'
 import { composePlacement } from './compose.ts'
 import { GAP, ISLAND_GAP } from './forces.ts'
 import { MARGIN, PAD, shadeOf, translate, unionRects } from './grid.ts'
 import { contentInset, type FileMeasureRanges, fileMeasureRanges, nameBand, nameCells } from './measure.ts'
 import { compareNames } from './name-order.ts'
+import type { Partnered, PartnerLink } from './pack.ts'
 import { grow, shelf } from './pack.ts'
 import { balance } from './pack-forces.ts'
-import type { Partnered, PartnerLink } from './pack.ts'
 import { flowRanks } from './rank.ts'
 import { mapRelationships } from './route/relationships.ts'
 import { connectionCounts, portSideCells, routeReach } from './route/space.ts'
-import type {
-  CellRect,
-  IslandKind,
-  Placement,
-  SheetItem,
-  Zone,
-} from './types.ts'
+import type { CellRect, IslandKind, Placement, SheetItem, Zone } from './types.ts'
 
 /** What a zone shows, before packing gives it a key, a parent surface and a rectangle. */
 type ZoneContent = Omit<Zone, 'key' | 'parent' | 'rect'>
@@ -36,7 +30,7 @@ interface Node {
   d: number
   connections: number
   children: { node: Node; gx: number; gy: number }[]
-  paint: SurfacePaint | { kind: 'building'; element: AnnotatedElement } & Omit<MeasuredBuilding, 'w' | 'd'>
+  paint: SurfacePaint | ({ kind: 'building'; element: AnnotatedElement } & Omit<MeasuredBuilding, 'w' | 'd'>)
 }
 
 function item(element: AnnotatedElement): SheetItem {
@@ -52,7 +46,14 @@ function item(element: AnnotatedElement): SheetItem {
 
 function buildingNode(element: AnnotatedElement, ranges: FileMeasureRanges, connections: number): Node {
   const { w, d, ...drawn } = measuredBuilding(element, ranges, connections)
-  return { key: element.representationId, w, d, connections, children: [], paint: { kind: 'building', element, ...drawn } }
+  return {
+    key: element.representationId,
+    w,
+    d,
+    connections,
+    children: [],
+    paint: { kind: 'building', element, ...drawn },
+  }
 }
 
 /** Reserve a node's connection fan beyond the minimum gap already supplied by packing. */
@@ -160,7 +161,11 @@ function packed(
     d: Math.max(placed.d + 2 * extra + nameBand(paint.kind), portSide),
     children: children.map(child => {
       const at = placed.at.get(child.key)!
-      return { node: child, gx: at.gx + behind(child) + routeMargin(child) + extra, gy: at.gy + behind(child) + routeMargin(child) + extra }
+      return {
+        node: child,
+        gx: at.gx + behind(child) + routeMargin(child) + extra,
+        gy: at.gy + behind(child) + routeMargin(child) + extra,
+      }
     }),
     paint,
   }
@@ -172,11 +177,17 @@ function packed(
  * name. Centring preserves the complete roof and connection allowance.
  */
 function centredIsland(node: Node): Node {
-  const content = unionRects(node.children.map(child => ({
-    gx: child.gx, gy: child.gy, w: child.node.w, d: child.node.d,
-  })))!
-  const shadow = Math.max(...node.children.map(child =>
-    child.node.paint.kind === 'building' ? shadeOf(child.node.paint.heightUnits) : 0))
+  const content = unionRects(
+    node.children.map(child => ({
+      gx: child.gx,
+      gy: child.gy,
+      w: child.node.w,
+      d: child.node.d,
+    })),
+  )!
+  const shadow = Math.max(
+    ...node.children.map(child => (child.node.paint.kind === 'building' ? shadeOf(child.node.paint.heightUnits) : 0)),
+  )
   const padding = Math.max(PAD, routeReach(node.connections)) + shadow
   const band = nameBand('island')
   const w = Math.max(node.w, content.w + 2 * padding)
@@ -235,9 +246,8 @@ function withZones(
 export function placeWorld(world: ArchitectureGraph, ranges = fileMeasureRanges(world.elements)): Placement {
   const relationships = mapRelationships(world)
   const degree = connectionCounts(relationships)
-  const childrenOf = (parent: string | null): AnnotatedElement[] => world.elements
-    .filter(element => element.parent === parent)
-    .sort(compareSemanticElements)
+  const childrenOf = (parent: string | null): AnnotatedElement[] =>
+    world.elements.filter(element => element.parent === parent).sort(compareSemanticElements)
 
   const building = (element: AnnotatedElement): Node =>
     buildingNode(element, ranges, degree.get(element.representationId) ?? 0)
@@ -257,10 +267,18 @@ export function placeWorld(world: ArchitectureGraph, ranges = fileMeasureRanges(
     const surfaces = containers.map(slab)
     if (components.length > 0) {
       const zone: ZoneContent = {
-        name: 'Unidentified container', unidentifiedContainer: true,
+        name: 'Unidentified container',
+        unidentifiedContainer: true,
         members: components.map(component => component.representationId),
       }
-      surfaces.push(packed(`unidentified:${system.representationId}`, components.map(building), { kind: 'zone', zone }, relationships))
+      surfaces.push(
+        packed(
+          `unidentified:${system.representationId}`,
+          components.map(building),
+          { kind: 'zone', zone },
+          relationships,
+        ),
+      )
     }
     const islandName = system.domainTitle === undefined ? system.title : `${system.domainTitle} / ${system.title}`
     return packed(
@@ -277,15 +295,40 @@ export function placeWorld(world: ArchitectureGraph, ranges = fileMeasureRanges(
 
   const islands: Node[] = []
   if (actors.length > 0) {
-    islands.push(centredIsland(packed(PEOPLE_ISLAND, actors.map(building),
-      { kind: 'island', islandKind: 'actors', name: 'Actors', element: null }, relationships, true)))
+    islands.push(
+      centredIsland(
+        packed(
+          PEOPLE_ISLAND,
+          actors.map(building),
+          { kind: 'island', islandKind: 'actors', name: 'Actors', element: null },
+          relationships,
+          true,
+        ),
+      ),
+    )
   }
   const systemIslands = systems.map(systemIsland)
-  const externalIslands = externals.length === 0 ? [] : [centredIsland(packed(EXTERNAL_ISLAND, externals.map(building),
-    { kind: 'island', islandKind: 'external', name: 'External systems', element: null }, relationships, true))]
+  const externalIslands =
+    externals.length === 0
+      ? []
+      : [
+          centredIsland(
+            packed(
+              EXTERNAL_ISLAND,
+              externals.map(building),
+              { kind: 'island', islandKind: 'external', name: 'External systems', element: null },
+              relationships,
+              true,
+            ),
+          ),
+        ]
   const all = [...islands, ...systemIslands, ...externalIslands]
   const { entries, edges } = lifted(all, relationships)
-  const ranks = flowRanks(all.map(island => island.key), entries, edges)
+  const ranks = flowRanks(
+    all.map(island => island.key),
+    entries,
+    edges,
+  )
   const rankOf = (island: Node): number => ranks.get(island.key) ?? Number.MAX_SAFE_INTEGER
   const sortedSystems = [...systemIslands].sort((a, b) => {
     const rankDiff = rankOf(a) - rankOf(b)
@@ -295,10 +338,13 @@ export function placeWorld(world: ArchitectureGraph, ranges = fileMeasureRanges(
     return compareNames(domainA, domainB)
   })
   const ordered = [...islands, ...sortedSystems, ...externalIslands]
-  const isSupergraph = sortedSystems.some(island => island.paint.kind === 'island' && island.paint.element?.projectKey !== undefined)
-  const origins = isSupergraph && sortedSystems.length >= 3
-    ? placeColumns(islands, sortedSystems, externalIslands, ranks, relationships)
-    : placeRow(ordered, relationships)
+  const isSupergraph = sortedSystems.some(
+    island => island.paint.kind === 'island' && island.paint.element?.projectKey !== undefined,
+  )
+  const origins =
+    isSupergraph && sortedSystems.length >= 3
+      ? placeColumns(islands, sortedSystems, externalIslands, ranks, relationships)
+      : placeRow(ordered, relationships)
   return composePlacement(collect(ordered, origins), relationships)
 }
 
@@ -347,7 +393,9 @@ function alignEdgeIslands(
       walk(child.node, { gx: rect.gx + child.gx, gy: rect.gy + child.gy, w: child.node.w, d: child.node.d }, island)
     }
   }
-  islands.forEach((island, index) => { walk(island, origins[index]!, island.key) })
+  islands.forEach((island, index) => {
+    walk(island, origins[index]!, island.key)
+  })
   const centre = (id: string): number => rects.get(id)!.gy + rects.get(id)!.d / 2
   islands.forEach((island, index) => {
     if (island.paint.kind !== 'island' || island.paint.islandKind === 'system') return
@@ -388,7 +436,9 @@ function placeColumns(
     for (const [rowIndex, island] of column.entries()) {
       origins.push({ gx: gx + Math.round((colWidth - island.w) / 2), gy, w: island.w, d: island.d })
       const next = column[rowIndex + 1]
-      gy += island.d + (next === undefined ? 0 : Math.max(ISLAND_GAP, routeReach(island.connections) + routeReach(next.connections)))
+      gy +=
+        island.d +
+        (next === undefined ? 0 : Math.max(ISLAND_GAP, routeReach(island.connections) + routeReach(next.connections)))
     }
     gx += colWidth + Math.max(ISLAND_GAP, colReach + nextReach)
   }
@@ -401,7 +451,10 @@ function placeColumns(
  * cells apart; then the actors and external islands slide along gy so the
  * centre of their buildings faces the centre of what those buildings talk to.
  */
-function placeRow(islands: readonly Node[], relationships: readonly Pick<AnnotatedRelationship, 'source' | 'target'>[]): CellRect[] {
+function placeRow(
+  islands: readonly Node[],
+  relationships: readonly Pick<AnnotatedRelationship, 'source' | 'target'>[],
+): CellRect[] {
   const deepest = Math.max(0, ...islands.map(island => island.d))
   const origins: CellRect[] = []
   let gx = 0

@@ -1,9 +1,9 @@
-import { drawnId, emptyDraft, isSamePlan } from '../../edit.ts'
-import { withDraft } from '../../graph.ts'
+import type { AnnotatedArchitectureModel, ArchitectureDraft } from '../../../model/types.ts'
 import { settledPlaces } from '../../../visualization/layout/drafts/places.ts'
 import { measuredSheetScene } from '../../../visualization/layout/scene.ts'
 import type { SheetScene } from '../../../visualization/layout/types.ts'
-import type { AnnotatedArchitectureModel, ArchitectureDraft } from '../../../model/types.ts'
+import { drawnId, emptyDraft, isSamePlan } from '../../edit.ts'
+import { withDraft } from '../../graph.ts'
 
 /** The map that a drawing begins on. */
 export interface StoredMap {
@@ -27,8 +27,10 @@ export type DrawingSession = ReturnType<typeof createDrawingSession>
  */
 export function createDrawingSession(stored: StoredMap, opened?: ArchitectureDraft) {
   // DevKit Architecture may have arranged an opened draft. From here on every part has a place, so no step moves the others.
-  let now: Version = opened === undefined ? { ...stored, draft: emptyDraft(drawnId(0)) }
-    : { ...stored, draft: { ...opened, places: settledPlaces(stored.world, opened.id) } }
+  let now: Version =
+    opened === undefined
+      ? { ...stored, draft: emptyDraft(drawnId(0)) }
+      : { ...stored, draft: { ...opened, places: settledPlaces(stored.world, opened.id) } }
   let past: Version[] = []
   let future: Version[] = []
   let ids = 0
@@ -53,9 +55,15 @@ export function createDrawingSession(stored: StoredMap, opened?: ArchitectureDra
 
   return {
     opened,
-    get now(): Version { return now },
-    get canUndo(): boolean { return past.length > 0 },
-    get canRedo(): boolean { return future.length > 0 },
+    get now(): Version {
+      return now
+    },
+    get canUndo(): boolean {
+      return past.length > 0
+    },
+    get canRedo(): boolean {
+      return future.length > 0
+    },
     /** An id for a new part. */
     nextId: (): string => drawnId(++ids),
     /** Takes one step. `arrival` is what the person puts down with it: the rest of the draft makes room for that. */

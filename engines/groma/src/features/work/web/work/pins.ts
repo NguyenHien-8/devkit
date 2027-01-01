@@ -1,10 +1,10 @@
 import type { Point } from '../../../model/types.ts'
+import { type Camera, pan } from '../../../visualization/web/iso/camera/camera.ts'
+import type { MapFocus } from '../../../visualization/web/iso/painting/map.ts'
+import type { Tip } from '../../../visualization/web/organisms/tip.ts'
 import type { WorkPin } from '../../pins.ts'
 import { fillWorkBadge, finishingWorkKeys, WORK_BADGE, WORK_BADGE_FINISH_MS } from './badge.ts'
 import { createPinLayout, type PinArea } from './pin-layout.ts'
-import { pan, type Camera } from '../../../visualization/web/iso/camera/camera.ts'
-import type { MapFocus } from '../../../visualization/web/iso/painting/map.ts'
-import type { Tip } from '../../../visualization/web/organisms/tip.ts'
 
 const TRAVEL_MS = 850
 
@@ -33,7 +33,13 @@ function positionOf(pin: Pinned, now: number, reducedMotion: boolean): Point {
   }
 }
 
-function travelTo(previous: Pinned | undefined, elementId: string, anchor: Point, camera: Camera | undefined, reduced: boolean) {
+function travelTo(
+  previous: Pinned | undefined,
+  elementId: string,
+  anchor: Point,
+  camera: Camera | undefined,
+  reduced: boolean,
+) {
   if (!previous || previous.elementId === elementId) return previous?.travel
   if (!camera || previous.node.hidden || reduced) return
   const now = performance.now()
@@ -206,9 +212,9 @@ export function createPins(
   }
   return {
     paint(next) {
-      const previouslyShown = new Set(pins
-        .filter(pin => pinned.has(pin.key) && enabledStatuses.includes(pin.status))
-        .map(pin => pin.key))
+      const previouslyShown = new Set(
+        pins.filter(pin => pinned.has(pin.key) && enabledStatuses.includes(pin.status)).map(pin => pin.key),
+      )
       const started = finishingWorkKeys(pins, next)
       for (const key of started) {
         if (previouslyShown.has(key)) finishing.set(key, Date.now())
@@ -229,13 +235,14 @@ export function createPins(
       painted = true
       showPins()
       place()
-      if (started.size > 0) setTimeout(() => {
-        for (const key of started) {
-          finishing.delete(key)
-          pinned.get(key)?.node.classList.remove('work-finishing', 'work-disappearing')
-        }
-        showPins()
-      }, WORK_BADGE_FINISH_MS)
+      if (started.size > 0)
+        setTimeout(() => {
+          for (const key of started) {
+            finishing.delete(key)
+            pinned.get(key)?.node.classList.remove('work-finishing', 'work-disappearing')
+          }
+          showPins()
+        }, WORK_BADGE_FINISH_MS)
     },
     place(current) {
       const scaleChanged = camera?.k !== current.k

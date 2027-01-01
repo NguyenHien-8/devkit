@@ -1,9 +1,9 @@
-import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 
 import { initialState, reduceViewer, type ViewerState } from '../../src/features/visualization/tui/navigation.ts'
 import { initialTree, semanticTreeRows, toggleExpansion } from '../../src/features/visualization/tui/tree.ts'
-import { SCREEN, navigationWorld } from '../../tests/support/helpers.ts'
+import { navigationWorld, SCREEN } from '../../tests/support/helpers.ts'
 
 test.concurrent('the containment tree lists every element once and tracks collapse state', () => {
   const world = navigationWorld()
@@ -27,17 +27,10 @@ test.concurrent('the containment tree lists every element once and tracks collap
   assert.equal(all.find(row => row.id === 'observed:ext')?.external, true)
   assert.deepEqual(
     all.filter(row => row.depth === 0).map(row => row.id),
-    [
-      'observed:ann',
-      'observed:alpha',
-      'observed:empty',
-      'observed:zeta',
-      'observed:ext',
-    ],
+    ['observed:ann', 'observed:alpha', 'observed:empty', 'observed:zeta', 'observed:ext'],
   )
   assert.deepEqual(
-    all.filter(row => row.id === 'observed:cleft' || row.id === 'observed:cright')
-      .map(row => row.id),
+    all.filter(row => row.id === 'observed:cleft' || row.id === 'observed:cright').map(row => row.id),
     ['observed:cleft', 'observed:cright'],
   )
 

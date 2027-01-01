@@ -1,8 +1,8 @@
 import type { DraftAboutPart } from '../../../drafts/marks.ts'
+import { miniature } from '../../../drafts/web/draft/miniature.ts'
 import type { ArchitectureDraft, LinkedGromaProject, PartKind } from '../../../model/types.ts'
 import { factRow } from '../atoms/fact-row.ts'
 import { node, showIdOnHover } from '../atoms/text.ts'
-import { miniature } from '../../../drafts/web/draft/miniature.ts'
 
 /* The titled rows of a reading pane that lead to another record. */
 
@@ -26,7 +26,10 @@ export function repositoryRow(projectKey: string, projectTitle: string, domainTi
   return factRow('Repository', [link])
 }
 
-function recordLink({ id, title }: { id: string; title: string }, onSelect: (id: string, additive: boolean) => void): HTMLElement {
+function recordLink(
+  { id, title }: { id: string; title: string },
+  onSelect: (id: string, additive: boolean) => void,
+): HTMLElement {
   const link = node('button', title, 'link')
   link.type = 'button'
   showIdOnHover(link, id)
@@ -35,21 +38,33 @@ function recordLink({ id, title }: { id: string; title: string }, onSelect: (id:
 }
 
 /** The group a component is in, as a link that selects the group. */
-export function groupRow(group: { id: string; title: string }, onSelect: (id: string, additive: boolean) => void): HTMLElement {
+export function groupRow(
+  group: { id: string; title: string },
+  onSelect: (id: string, additive: boolean) => void,
+): HTMLElement {
   return factRow('Group', [recordLink(group, onSelect)])
 }
 
 /** The draft that plans a connection or a flow, as a link that opens it. */
-export function planRow(draftId: string | undefined, drafts: readonly ArchitectureDraft[], onSelect: (id: string, additive: boolean) => void): HTMLElement[] {
+export function planRow(
+  draftId: string | undefined,
+  drafts: readonly ArchitectureDraft[],
+  onSelect: (id: string, additive: boolean) => void,
+): HTMLElement[] {
   return drafts.filter(({ id }) => id === draftId).map(draft => factRow('Draft', [recordLink(draft, onSelect)]))
 }
 
 /** Each draft that speaks about a part: the part as the map draws it for the draft, a link that opens the draft, and what it changes. */
 export function draftRows(
-  part: { kind: PartKind; external: boolean }, drafts: readonly DraftAboutPart[], onSelect: (id: string, additive: boolean) => void,
+  part: { kind: PartKind; external: boolean },
+  drafts: readonly DraftAboutPart[],
+  onSelect: (id: string, additive: boolean) => void,
 ): HTMLElement[] {
-  return drafts.map(draft => factRow('Draft', [
-    miniature({ ...part, mark: draft.mark }), recordLink(draft, onSelect),
-    ...(draft.change === undefined ? [] : [node('span', draft.change, 'note')]),
-  ]))
+  return drafts.map(draft =>
+    factRow('Draft', [
+      miniature({ ...part, mark: draft.mark }),
+      recordLink(draft, onSelect),
+      ...(draft.change === undefined ? [] : [node('span', draft.change, 'note')]),
+    ]),
+  )
 }

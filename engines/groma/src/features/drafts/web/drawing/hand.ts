@@ -1,13 +1,13 @@
-import { clamp as within } from '../../../visualization/layout/grid.ts'
-import { plannedPart, withSurface } from '../../edit.ts'
 import { EXTERNAL_ISLAND, PEOPLE_ISLAND } from '../../../model/shared-islands.ts'
-import { boxesOf, type Box } from '../../../visualization/layout/drafts/boxes.ts'
+import type { PlannedPart } from '../../../model/types.ts'
+import { type Box, boxesOf } from '../../../visualization/layout/drafts/boxes.ts'
 import type { Places } from '../../../visualization/layout/drafts/layer.ts'
 import { innerGround } from '../../../visualization/layout/drafts/surface.ts'
 import { GAP } from '../../../visualization/layout/forces.ts'
+import { clamp as within } from '../../../visualization/layout/grid.ts'
 import type { Placement, RoutePoint, SheetScene } from '../../../visualization/layout/types.ts'
-import type { PlannedPart } from '../../../model/types.ts'
-import { foundationAt, isInContainer, newSurfaces, SHEET_GROUND, type Foundation, type Ground } from './ground.ts'
+import { plannedPart, withSurface } from '../../edit.ts'
+import { type Foundation, foundationAt, type Ground, isInContainer, newSurfaces, SHEET_GROUND } from './ground.ts'
 import { contentsOf, difference, mapOfAlone, piecesOf, rectOf } from './pieces.ts'
 import type { Step, Version } from './session.ts'
 
@@ -35,10 +35,12 @@ export interface Hand {
 
 /** The place of each thing in a chain, on the one before it. The first one stands where the person wants it. */
 function placesIn(chain: readonly string[], wish: RoutePoint, source: Placement): Places {
-  return Object.fromEntries(chain.map((id, index) => {
-    const { gx, gy } = index === 0 ? wish : difference(rectOf(source, id), rectOf(source, chain[index - 1]!))
-    return [id, [Math.round(gx), Math.round(gy)]]
-  }))
+  return Object.fromEntries(
+    chain.map((id, index) => {
+      const { gx, gy } = index === 0 ? wish : difference(rectOf(source, id), rectOf(source, chain[index - 1]!))
+      return [id, [Math.round(gx), Math.round(gy)]]
+    }),
+  )
 }
 
 /** Takes a part in hand. `grabbed` is the cell of the map where the person picked it up. A new part is held in the middle. */
@@ -79,7 +81,11 @@ export function takeInHand(part: PlannedPart, version: Version, nextId: () => st
   function putDown({ ground, missing }: Foundation, places: Places): Step {
     const surface = missing.length === 0 ? ground.surface : { parentId: missing.at(-1)!.id }
     return before => {
-      const next = withSurface({ ...before, parts: [...before.parts, ...missing, ...isNew ? [part] : []] }, part.id, surface)
+      const next = withSurface(
+        { ...before, parts: [...before.parts, ...missing, ...(isNew ? [part] : [])] },
+        part.id,
+        surface,
+      )
       return { ...next, places: { ...next.places, ...places } }
     }
   }
@@ -103,7 +109,12 @@ export function takeInHand(part: PlannedPart, version: Version, nextId: () => st
     const island = boxesOf(map).get(key)!
     const { gx, gy } = island.item.rect
     const { wish, pieces } = hang(cell, [part.id], source, { ...SHEET_GROUND, corner: { gx, gy }, id: key })
-    return { pieces, takes: key, arrival: part.id, step: putDown(foundation, placesIn([part.id], inColumn(island, wish), source)) }
+    return {
+      pieces,
+      takes: key,
+      arrival: part.id,
+      step: putDown(foundation, placesIn([part.id], inColumn(island, wish), source)),
+    }
   }
 
   function overSurface(cell: RoutePoint): Landing {
@@ -116,5 +127,9 @@ export function takeInHand(part: PlannedPart, version: Version, nextId: () => st
     return { pieces, takes: ground.id, arrival: chain[0]!, step: putDown(foundation, placesIn(chain, wish, source)) }
   }
 
-  return { part, isNew, over: cell => sharedIsland === undefined ? overSurface(cell) : overSharedIsland(cell, sharedIsland) }
+  return {
+    part,
+    isNew,
+    over: cell => (sharedIsland === undefined ? overSurface(cell) : overSharedIsland(cell, sharedIsland)),
+  }
 }

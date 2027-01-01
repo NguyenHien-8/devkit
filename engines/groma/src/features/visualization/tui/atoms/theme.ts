@@ -1,9 +1,8 @@
 import { RGBA } from '@opentui/core'
-
-import { mixColour } from '../../../settings/themes/mix.ts'
 import type { Origin } from '../../../model/types.ts'
+import { mixColour } from '../../../settings/themes/mix.ts'
 import type { TokenKind } from '../../shared/source/highlight.ts'
-import { mapColors, type MapColors } from './colors.ts'
+import { type MapColors, mapColors } from './colors.ts'
 
 export interface ViewerTheme extends Record<Origin, RGBA> {
   background: RGBA

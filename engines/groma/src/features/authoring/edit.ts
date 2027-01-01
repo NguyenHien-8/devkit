@@ -1,25 +1,20 @@
-import { leadingSectionSource } from '../okf/architecture-markdown.ts'
-import { buildArchitectureModel } from '../model/architecture-model.ts'
-import { loadArchitecture } from '../okf/architecture-reader.ts'
-import { curateElement } from './curate.ts'
-import type { StructuralResult } from './curate.ts'
-import {
-  readDocument,
-  withMeaning,
-  writeDocument,
-  validateElementSource,
-} from '../okf/markdown-emitter.ts'
-import type { MeaningChanges } from '../okf/markdown-emitter.ts'
 import { requireText } from '../../shared/naming.ts'
-import { loadProjectProfile, saveProjectProfile } from '../workspaces/project-profile.ts'
-import { assignGroup, editGroup, groupContext, groupFields } from './group.ts'
-import { editRelation, type RelationInput } from '../relationships/relation.ts'
-import { unknownRecord } from '../okf/record-ids.ts'
-import { relinkElement } from '../relationships/relink.ts'
-import { editFlow } from '../relationships/flow-authoring.ts'
-import { requireGromaMapping } from '../okf/okf-profile.ts'
+import { buildArchitectureModel } from '../model/architecture-model.ts'
 import type { ArchitectureElement, ArchitectureModel, ArchitectureRecords } from '../model/types.ts'
+import { leadingSectionSource } from '../okf/architecture-markdown.ts'
+import { loadArchitecture } from '../okf/architecture-reader.ts'
+import type { MeaningChanges } from '../okf/markdown-emitter.ts'
+import { readDocument, validateElementSource, withMeaning, writeDocument } from '../okf/markdown-emitter.ts'
+import { requireGromaMapping } from '../okf/okf-profile.ts'
+import { unknownRecord } from '../okf/record-ids.ts'
+import { editFlow } from '../relationships/flow-authoring.ts'
+import { editRelation, type RelationInput } from '../relationships/relation.ts'
+import { relinkElement } from '../relationships/relink.ts'
+import { loadProjectProfile, saveProjectProfile } from '../workspaces/project-profile.ts'
 import { checkEdit, type EditValues } from './authoring-conflict.ts'
+import type { StructuralResult } from './curate.ts'
+import { curateElement } from './curate.ts'
+import { assignGroup, editGroup, groupContext, groupFields } from './group.ts'
 
 /** One edit of a record, or the same tag and appearance changes on several elements. */
 export interface EditArchitectureInput extends MeaningChanges {
@@ -56,10 +51,12 @@ function changesMembership(input: EditArchitectureInput): boolean {
 
 /** The edits that curateElement applies to the element's own document and the documents under it. */
 function movesOrReshapes(input: EditArchitectureInput): boolean {
-  return input.parent !== undefined
-    || (input.combine?.length ?? 0) > 0
-    || (input.detach?.length ?? 0) > 0
-    || input.newId !== undefined
+  return (
+    input.parent !== undefined ||
+    (input.combine?.length ?? 0) > 0 ||
+    (input.detach?.length ?? 0) > 0 ||
+    input.newId !== undefined
+  )
 }
 
 /** Every flag that only an element takes besides its meaning. */
@@ -86,7 +83,13 @@ function hasAppearance(input: EditArchitectureInput): boolean {
 
 /** The project record: its title, description and overview, merged into the current profile. */
 async function editProject(repositoryRoot: string, input: EditArchitectureInput): Promise<string> {
-  if (isStructural(input) || input.technology !== undefined || input.project !== undefined || hasTagChange(input) || hasAppearance(input)) {
+  if (
+    isStructural(input) ||
+    input.technology !== undefined ||
+    input.project !== undefined ||
+    hasTagChange(input) ||
+    hasAppearance(input)
+  ) {
     throw new Error('only --title, --description and --overview are valid on the project')
   }
   const overview = input.overview
@@ -121,9 +124,12 @@ export function assertValidFlowEdit(input: EditArchitectureInput): void {
   }
   if (input.newId !== undefined) throw new Error('--id renames systems, containers, and components')
   if (input.project !== undefined) throw new Error('--project is only valid on an external system')
-  if (hasAppearance(input)) throw new Error('--color and --icon are valid only on actors, systems, containers, components, and groups')
+  if (hasAppearance(input))
+    throw new Error('--color and --icon are valid only on actors, systems, containers, components, and groups')
   if (isStructural(input)) {
-    throw new Error('only --title, --description, --overview, --steps, --add-tags and --remove-tags are valid on a flow')
+    throw new Error(
+      'only --title, --description, --overview, --steps, --add-tags and --remove-tags are valid on a flow',
+    )
   }
 }
 
@@ -158,7 +164,9 @@ async function editGroupRecord(
   const allowed = new Set<string>(['id', 'original', ...groupFields])
   const unsupported = Object.entries(input).some(([field, value]) => value !== undefined && !allowed.has(field))
   if (unsupported) {
-    throw new Error('only --title, --description, --overview, --add-tags, --remove-tags, --color and --icon are valid on a group')
+    throw new Error(
+      'only --title, --description, --overview, --add-tags, --remove-tags, --color and --icon are valid on a group',
+    )
   }
   return editGroup(context, group, input)
 }
@@ -190,14 +198,20 @@ export async function editArchitecture(
   if (input.id === 'project') return editProject(repositoryRoot, input)
   const records = await loadArchitecture(repositoryRoot)
   const model = buildArchitectureModel(records.documents)
-  const flow = records.flows.find(document => requireGromaMapping(document.frontmatter, document.sourceFilename).id === input.id)
+  const flow = records.flows.find(
+    document => requireGromaMapping(document.frontmatter, document.sourceFilename).id === input.id,
+  )
   if (flow !== undefined) {
     assertValidFlowEdit(input)
-    checkEdit(input.original, {
-      title: String(flow.frontmatter.title ?? ''),
-      description: typeof flow.frontmatter.description === 'string' ? flow.frontmatter.description : undefined,
-      overview: leadingSectionSource(flow.body),
-    }, input)
+    checkEdit(
+      input.original,
+      {
+        title: String(flow.frontmatter.title ?? ''),
+        description: typeof flow.frontmatter.description === 'string' ? flow.frontmatter.description : undefined,
+        overview: leadingSectionSource(flow.body),
+      },
+      input,
+    )
     return editFlow(repositoryRoot, records, flow, input)
   }
   const element = model.elements.find(candidate => candidate.id === input.id)
@@ -207,13 +221,17 @@ export async function editArchitecture(
 
 /** Prepare and validate every document before writing the first, so a refusal leaves them all as they were. */
 async function editSeveralElements(
-  repositoryRoot: string, input: EditArchitectureInput, alsoIds: readonly string[],
+  repositoryRoot: string,
+  input: EditArchitectureInput,
+  alsoIds: readonly string[],
 ): Promise<StructuralResult> {
   const allowed = new Set<string>(['id', 'alsoIds', ...fieldsOfSeveralElements])
   const unsupported = Object.entries(input).some(([field, value]) => value !== undefined && !allowed.has(field))
   const hasSharedField = hasTagChange(input) || hasAppearance(input)
   if (unsupported || !hasSharedField) {
-    throw new Error('with several elements, use only --add-tags, --remove-tags, --color or --icon and supply at least one')
+    throw new Error(
+      'with several elements, use only --add-tags, --remove-tags, --color or --icon and supply at least one',
+    )
   }
   const records = await loadArchitecture(repositoryRoot)
   const model = buildArchitectureModel(records.documents)
@@ -241,7 +259,9 @@ function validateElementMeaningFlags(element: ArchitectureElement, input: EditAr
   const meaning = [input.title, input.overview, input.description, input.technology, input.project]
   const hasMeaning = hasTagChange(input) || hasAppearance(input) || meaning.some(value => value !== undefined)
   if (!hasMeaning && !isStructural(input)) {
-    throw new Error('--title, --overview, --description, --technology, --project, --add-tags, --remove-tags, --color or --icon is required')
+    throw new Error(
+      '--title, --overview, --description, --technology, --project, --add-tags, --remove-tags, --color or --icon is required',
+    )
   }
   return hasMeaning
 }

@@ -9,7 +9,10 @@ import { packageManifest } from './typescript-project.ts'
  */
 
 /** Where a build writes a source folder: a file under `outDir` comes from the same path under `rootDir`. */
-export interface BuildOutput { outDir: string; rootDir: string }
+export interface BuildOutput {
+  outDir: string
+  rootDir: string
+}
 
 /** The same path under `rootDir` for a repository-relative path under a build's `outDir`, or none. */
 function inRootDir(file: string, outputs: readonly BuildOutput[]): string | undefined {
@@ -18,9 +21,15 @@ function inRootDir(file: string, outputs: readonly BuildOutput[]): string | unde
 }
 
 /** The source file among `files` a built file under an `outDir` comes from, by its `.ts` or `.tsx` name, or none. */
-export function sourceOf(file: string, outputs: readonly BuildOutput[], files: ReadonlySet<string>): string | undefined {
+export function sourceOf(
+  file: string,
+  outputs: readonly BuildOutput[],
+  files: ReadonlySet<string>,
+): string | undefined {
   const stem = inRootDir(file, outputs)?.replace(/\.(?:d\.[cm]?ts|[cm]?jsx?)$/, '')
-  return stem === undefined ? undefined : ['.ts', '.tsx'].map(extension => `${stem}${extension}`).find(candidate => files.has(candidate))
+  return stem === undefined
+    ? undefined
+    : ['.ts', '.tsx'].map(extension => `${stem}${extension}`).find(candidate => files.has(candidate))
 }
 
 /**
@@ -39,10 +48,18 @@ function exportTargets(value: unknown): string[] {
   if (typeof value === 'string') return [value]
   if (Array.isArray(value)) return value.flatMap(exportTargets)
   if (value === null || typeof value !== 'object') return []
-  return Object.entries(value).flatMap(([condition, target]) => conditions.has(condition) ? exportTargets(target) : [])
+  return Object.entries(value).flatMap(([condition, target]) =>
+    conditions.has(condition) ? exportTargets(target) : [],
+  )
 }
 
-interface Manifest { name?: unknown; exports?: unknown; types?: unknown; typings?: unknown; main?: unknown }
+interface Manifest {
+  name?: unknown
+  exports?: unknown
+  types?: unknown
+  typings?: unknown
+  main?: unknown
+}
 
 /**
  * Each import subpath a package serves, `.` for its bare name, with the targets it names in order: its `exports`, else
@@ -50,8 +67,11 @@ interface Manifest { name?: unknown; exports?: unknown; types?: unknown; typings
  */
 function servedTargets({ exports, types, typings, main }: Manifest): [string, string[]][] {
   if (exports === undefined) return [['.', [types, typings, main].filter(field => typeof field === 'string')]]
-  const subpaths = exports !== null && typeof exports === 'object' && !Array.isArray(exports)
-    && Object.keys(exports).some(key => key.startsWith('.'))
+  const subpaths =
+    exports !== null &&
+    typeof exports === 'object' &&
+    !Array.isArray(exports) &&
+    Object.keys(exports).some(key => key.startsWith('.'))
   return subpaths
     ? Object.entries(exports as Record<string, unknown>).map(([subpath, value]) => [subpath, exportTargets(value)])
     : [['.', exportTargets(exports)]]
@@ -61,23 +81,49 @@ function servedTargets({ exports, types, typings, main }: Manifest): [string, st
  * One package's mappings, from its name and each subpath it serves to every absolute target in order; the compiler takes
  * the first that names a file, so a target that names none leaves the import unresolved.
  */
-function packageMappings(root: string, file: string, name: string, manifest: Manifest, outputs: readonly BuildOutput[]): [string, string[]][] {
-  return servedTargets(manifest).flatMap(([subpath, targets]) => targets.length === 0 ? [] : [[
-    subpath === '.' ? name : `${name}/${subpath.slice(2)}`,
-    targets.map(target => path.join(root, compilerTarget(path.posix.join(path.posix.dirname(file), target), outputs))),
-  ]])
+function packageMappings(
+  root: string,
+  file: string,
+  name: string,
+  manifest: Manifest,
+  outputs: readonly BuildOutput[],
+): [string, string[]][] {
+  return servedTargets(manifest).flatMap(([subpath, targets]) =>
+    targets.length === 0
+      ? []
+      : [
+          [
+            subpath === '.' ? name : `${name}/${subpath.slice(2)}`,
+            targets.map(target =>
+              path.join(root, compilerTarget(path.posix.join(path.posix.dirname(file), target), outputs)),
+            ),
+          ],
+        ],
+  )
 }
 
 /**
  * Compiler path mappings from the name of each workspace package among `files`, and each subpath it serves, to absolute
  * targets. A name two packages share is ambiguous, so its imports stay unresolved.
  */
-export async function packagePaths(root: string, outputs: readonly BuildOutput[], files: readonly string[]): Promise<Record<string, string[]>> {
-  const manifests = await Promise.all(files.filter(file => path.posix.basename(file) === 'package.json')
-    .map(async file => ({ file, manifest: await packageManifest(root, file) as Manifest | undefined })))
-  const named = manifests.flatMap(({ file, manifest }) => typeof manifest?.name === 'string' ? [{ file, name: manifest.name, manifest }] : [])
+export async function packagePaths(
+  root: string,
+  outputs: readonly BuildOutput[],
+  files: readonly string[],
+): Promise<Record<string, string[]>> {
+  const manifests = await Promise.all(
+    files
+      .filter(file => path.posix.basename(file) === 'package.json')
+      .map(async file => ({ file, manifest: (await packageManifest(root, file)) as Manifest | undefined })),
+  )
+  const named = manifests.flatMap(({ file, manifest }) =>
+    typeof manifest?.name === 'string' ? [{ file, name: manifest.name, manifest }] : [],
+  )
   const counts = new Map<string, number>()
   for (const { name } of named) counts.set(name, (counts.get(name) ?? 0) + 1)
-  return Object.fromEntries(named.filter(({ name }) => counts.get(name) === 1)
-    .flatMap(({ file, name, manifest }) => packageMappings(root, file, name, manifest, outputs)))
+  return Object.fromEntries(
+    named
+      .filter(({ name }) => counts.get(name) === 1)
+      .flatMap(({ file, name, manifest }) => packageMappings(root, file, name, manifest, outputs)),
+  )
 }

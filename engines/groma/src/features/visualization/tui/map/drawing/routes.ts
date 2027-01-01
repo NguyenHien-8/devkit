@@ -1,6 +1,6 @@
-import { mixColour } from '../../../../settings/themes/mix.ts'
 import type { Point } from '../../../../model/types.ts'
-import { DOWN, LEFT, RIGHT, UP, directionTo } from '../routes/directions.ts'
+import { mixColour } from '../../../../settings/themes/mix.ts'
+import { DOWN, directionTo, LEFT, RIGHT, UP } from '../routes/directions.ts'
 import type { Route } from '../routes/router.ts'
 import { FRAME_LINES } from './boxes.ts'
 import type { Pen } from './pen.ts'
@@ -11,8 +11,8 @@ const RESTING = 0.85
 /** The line through a cell is the sum of its ways out: 1 up, 2 right, 4 down, 8 left. These hold a character for each sum. */
 const THIN = ' ╵╶╰╷│╭├╴╯─┴╮┤┬┼'
 const HEAVY = ' ╹╺┗╻┃┏┣╸┛━┻┓┫┳╋'
-const UPRIGHT = 1 << UP | 1 << DOWN
-const LEVEL = 1 << LEFT | 1 << RIGHT
+const UPRIGHT = (1 << UP) | (1 << DOWN)
+const LEVEL = (1 << LEFT) | (1 << RIGHT)
 
 /** By the direction a route goes in: up, right, down, left. */
 const HEADS = '▲▶▼◀'
@@ -38,7 +38,7 @@ export function drawRoutes(routes: readonly Route[], litIds: ReadonlySet<string>
     const lit = isRouteLit(route, litIds)
     for (const [index, at] of route.cells.entries()) {
       const ends = [route.cells[index - 1] ?? route.leaves, route.cells[index + 1] ?? route.arrives]
-      const ways = ends.reduce((sum, end) => sum | 1 << directionTo(at, end), 0)
+      const ways = ends.reduce((sum, end) => sum | (1 << directionTo(at, end)), 0)
       const key = `${at.x},${at.y}`
       const known = passes.get(key) ?? { at, all: [] }
       known.all.push({ route, ways, lit })
@@ -70,7 +70,9 @@ function drawLine(at: Point, all: readonly Pass[], pen: Pen): void {
 
 /** Where two bundles meet, only the one that goes up or down there is drawn, so it never looks like a fork. */
 function waysOf(passes: readonly Pass[]): number {
-  const { route: { bundle } } = passes.find(({ ways }) => (ways & UPRIGHT) !== 0) ?? passes[0]!
+  const {
+    route: { bundle },
+  } = passes.find(({ ways }) => (ways & UPRIGHT) !== 0) ?? passes[0]!
   return passes.filter(({ route }) => route.bundle === bundle).reduce((sum, { ways }) => sum | ways, 0)
 }
 
@@ -92,7 +94,7 @@ export function drawDots(routes: readonly Route[], litIds: ReadonlySet<string>, 
     if (!isRouteLit(route, litIds)) continue
     // The first and the last cell keep their line and arrowhead.
     const last = route.cells.length - 1
-    for (let index = 1 + clock % DOT_SPACING; index < last; index += DOT_SPACING) {
+    for (let index = 1 + (clock % DOT_SPACING); index < last; index += DOT_SPACING) {
       pen.put(route.cells[index]!, '●', pen.colors.accent)
     }
   }

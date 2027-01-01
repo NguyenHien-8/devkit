@@ -18,11 +18,21 @@ export class ScannerPool {
         canScan: observer.canScan,
         canManagePlugins: observer.canManagePlugins,
         watchesFile: file => [...listeners].some(item => item.watchesFile?.(file)),
-        onSettings: state => { for (const item of listeners) item.onSettings?.(state) },
-        onProgress: progress => { for (const item of listeners) item.onProgress?.(progress) },
-        onError: error => { for (const item of listeners) item.onError?.(error) },
-        onPluginsChanged: async () => { await Promise.all([...listeners].map(item => item.onPluginsChanged?.())) },
-        onFold: async summary => { await Promise.all([...listeners].map(item => item.onFold?.(summary))) },
+        onSettings: state => {
+          for (const item of listeners) item.onSettings?.(state)
+        },
+        onProgress: progress => {
+          for (const item of listeners) item.onProgress?.(progress)
+        },
+        onError: error => {
+          for (const item of listeners) item.onError?.(error)
+        },
+        onPluginsChanged: async () => {
+          await Promise.all([...listeners].map(item => item.onPluginsChanged?.()))
+        },
+        onFold: async summary => {
+          await Promise.all([...listeners].map(item => item.onFold?.(summary)))
+        },
       })
       entry = { listeners, opening, initialScan: observer.scan ? Promise.resolve() : undefined }
       this.entries.set(key, entry)
@@ -47,9 +57,14 @@ export class ScannerPool {
         await current.initialScan
       }
       return {
-        get state() { return session.state },
-        scanState: session.scanState, review: session.review,
-        change: session.change, refresh: session.refresh, reconfigure: session.reconfigure,
+        get state() {
+          return session.state
+        },
+        scanState: session.scanState,
+        review: session.review,
+        change: session.change,
+        refresh: session.refresh,
+        reconfigure: session.reconfigure,
         close: release,
       }
     } catch (error) {

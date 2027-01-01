@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { isPluginId, readGromaConfig, type ConfiguredTheme, type GromaConfig } from '../../../infrastructure/config.ts'
+import { type ConfiguredTheme, type GromaConfig, isPluginId, readGromaConfig } from '../../../infrastructure/config.ts'
 import { bundledTheme, bundledThemes } from './bundled.ts'
+import { AUTO_THEME, type ThemeDefinition, themeDefinition } from './definition.ts'
 import { devkitThemes } from './devkit.ts'
-import { AUTO_THEME, themeDefinition, type ThemeDefinition } from './definition.ts'
 
 /** What a project enables while config.json has no themes list: every bundled theme. */
 const defaultThemes: readonly ConfiguredTheme[] = bundledThemes.map(theme => ({ id: theme.id }))
@@ -18,7 +18,9 @@ export function themeIdFromFile(filename: string): string {
   if (!filename.endsWith('.json')) throw new Error(`theme file must end with .json: ${filename}`)
   const id = path.basename(filename, '.json').replace(/\.theme$/, '')
   if (!isPluginId(id) || id === AUTO_THEME) {
-    throw new Error(`a theme file name must be lowercase kebab-case, such as midnight.theme.json, and not ${AUTO_THEME}: ${filename}`)
+    throw new Error(
+      `a theme file name must be lowercase kebab-case, such as midnight.theme.json, and not ${AUTO_THEME}: ${filename}`,
+    )
   }
   return id
 }
@@ -50,7 +52,10 @@ export async function loadThemeFiles(
 export async function loadTheme(repositoryRoot: string, entry: ConfiguredTheme): Promise<ThemeDefinition> {
   if (entry.source === undefined) {
     const bundled = bundledTheme(entry.id)
-    if (bundled === undefined) throw new Error(`config.json lists the theme ${entry.id} without a source, and DevKit bundles no theme of that id`)
+    if (bundled === undefined)
+      throw new Error(
+        `config.json lists the theme ${entry.id} without a source, and DevKit bundles no theme of that id`,
+      )
     return bundled
   }
   let text: string

@@ -50,15 +50,31 @@ export function createNameTag(host: HTMLElement) {
     event.preventDefault()
     answer()
   })
-  field.addEventListener('blur', () => { if (question !== undefined) answer() })
+  field.addEventListener('blur', () => {
+    if (question !== undefined) answer()
+  })
   // A tap ends with a mouse press that the browser makes up. It has no pointer of its own, and it would take the focus
   // from a field that the same tap opened.
   let isPressed = false
-  document.addEventListener('pointerdown', () => { isPressed = true }, true)
-  document.addEventListener('mousedown', event => { if (!isPressed && question !== undefined) event.preventDefault() }, true)
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      isPressed = true
+    },
+    true,
+  )
+  document.addEventListener(
+    'mousedown',
+    event => {
+      if (!isPressed && question !== undefined) event.preventDefault()
+    },
+    true,
+  )
 
   return {
-    get isOpen(): boolean { return question !== undefined },
+    get isOpen(): boolean {
+      return question !== undefined
+    },
     ask(next: Question): void {
       question = next
       isPressed = false

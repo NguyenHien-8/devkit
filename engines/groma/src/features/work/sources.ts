@@ -54,7 +54,12 @@ function singleWorkSourceSession(root: string, source: WorkSource = EMPTY_WORK_S
     watch(onChange) {
       listener = onChange
       const subscription = source.watch(onChange)
-      return { close: async () => { listener = undefined; await subscription.close() } }
+      return {
+        close: async () => {
+          listener = undefined
+          await subscription.close()
+        },
+      }
     },
     async reconfigure() {
       if (await files.refresh()) listener?.()
@@ -62,11 +67,17 @@ function singleWorkSourceSession(root: string, source: WorkSource = EMPTY_WORK_S
   }
 }
 
-export async function workSourceSession(root: string, supplied?: WorkSource, sourceFor?: (root: string) => Promise<WorkSource>): Promise<WorkSourceSession> {
+export async function workSourceSession(
+  root: string,
+  supplied?: WorkSource,
+  sourceFor?: (root: string) => Promise<WorkSource>,
+): Promise<WorkSourceSession> {
   if (supplied !== undefined) return singleWorkSourceSession(root, supplied)
   const tree = await superprojectTreeIfConfigured(root)
   if (tree !== undefined) {
-    return createSupergraphWorkSource(tree, async leafRoot => singleWorkSourceSession(leafRoot, await sourceFor?.(leafRoot)))
+    return createSupergraphWorkSource(tree, async leafRoot =>
+      singleWorkSourceSession(leafRoot, await sourceFor?.(leafRoot)),
+    )
   }
   return singleWorkSourceSession(root, await sourceFor?.(root))
 }

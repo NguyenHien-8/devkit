@@ -1,7 +1,7 @@
-import { mixColour } from '../../../../settings/themes/mix.ts'
 import type { Point } from '../../../../model/types.ts'
+import { mixColour } from '../../../../settings/themes/mix.ts'
 import type { MapColors } from '../../atoms/colors.ts'
-import { rolesOf, type Lit } from '../lit.ts'
+import { type Lit, rolesOf } from '../lit.ts'
 import type { ZoomedMap } from '../map.ts'
 import { boxColors, drawBox } from './boxes.ts'
 import type { CellGrid } from './cells.ts'
@@ -59,6 +59,7 @@ export function drawOpenGround(pen: Pen): void {
   const { x, y, width, height } = pen.window
   const ink = mixColour(pen.colors.paper, pen.colors.muted, GRID_DOT)
   for (let row = Math.ceil(y / GRID.y) * GRID.y; row < y + height; row += GRID.y) {
-    for (let column = Math.ceil(x / GRID.x) * GRID.x; column < x + width; column += GRID.x) pen.put({ x: column, y: row }, '·', ink)
+    for (let column = Math.ceil(x / GRID.x) * GRID.x; column < x + width; column += GRID.x)
+      pen.put({ x: column, y: row }, '·', ink)
   }
 }

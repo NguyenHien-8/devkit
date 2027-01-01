@@ -1,6 +1,6 @@
 import type { ColorName } from '../../../../../shared/colors.ts'
-import type { Building, CellRect, Island, Placement, SheetItem, Slab, Zone } from '../../../layout/types.ts'
 import type { AnnotatedElement, Bounds } from '../../../../model/types.ts'
+import type { Building, CellRect, Island, Placement, SheetItem, Slab, Zone } from '../../../layout/types.ts'
 import { countOf } from '../../atoms/text.ts'
 import type { TerminalViewModel } from '../../model.ts'
 import { draws, type Zoom } from '../zoom.ts'
@@ -55,9 +55,9 @@ export type MapPart =
   | MapCard
   | MapList
   /** An outline (frame) or a filled ground (zone) with other parts on it. */
-  | Placed & { look: 'frame' | 'zone'; parts: MapPart[] }
+  | (Placed & { look: 'frame' | 'zone'; parts: MapPart[] })
   /** Cards that stand together with nothing drawn around them. */
-  | Placed & { look: 'open'; cards: MapCard[] }
+  | (Placed & { look: 'open'; cards: MapCard[] })
 
 export function partsOf(model: TerminalViewModel, zoom: Zoom): MapPart[] {
   return new SheetReader(model, zoom).islands()
@@ -88,9 +88,9 @@ class SheetReader {
   }
 
   islands(): MapPart[] {
-    return this.sheet.islands.map(island => island.element === null
-      ? this.actorsOrExternals(island)
-      : this.system(island, island.element))
+    return this.sheet.islands.map(island =>
+      island.element === null ? this.actorsOrExternals(island) : this.system(island, island.element),
+    )
   }
 
   /** The actors, or the external systems: a list at Components, cards at every other zoom. */
@@ -98,7 +98,14 @@ class SheetReader {
     const kind = island.kind === 'actors' ? 'actor' : 'external'
     const standing = this.buildingsOn(island.key)
     const members = standing.map(building => building.representationId)
-    const item = { key: island.key, kind, title: island.name, members, draft: false, web: webBounds(island.rect) } as const
+    const item = {
+      key: island.key,
+      kind,
+      title: island.name,
+      members,
+      draft: false,
+      web: webBounds(island.rect),
+    } as const
     if (this.zoom === 'components') return { ...item, look: 'list', names: this.names(standing, kind) }
     return { ...item, look: 'open', cards: standing.map(building => this.card(building, kind)) }
   }
@@ -113,12 +120,18 @@ class SheetReader {
       const surfaces = [island.key, ...containers.map(slab => slab.representationId)]
       const components = surfaces.flatMap(surface => this.buildingsOn(surface))
       const count = `${countOf(containers.length, 'container')}, ${countOf(components.length, 'component')}`
-      return { ...item, look: 'card', text: { description, holds: { count, names: containers.map(slab => slab.title) } } }
+      return {
+        ...item,
+        look: 'card',
+        text: { description, holds: { count, names: containers.map(slab => slab.title) } },
+      }
     }
     // As on the web map, an open system has its name in capitals.
     return {
-      ...item, title: island.name.toUpperCase(),
-      look: 'frame', parts: [...containers.map(slab => this.container(slab)), ...unplaced.map(zone => this.group(zone))],
+      ...item,
+      title: island.name.toUpperCase(),
+      look: 'frame',
+      parts: [...containers.map(slab => this.container(slab)), ...unplaced.map(zone => this.group(zone))],
     }
   }
 
@@ -135,34 +148,55 @@ class SheetReader {
       ]
       const { technology } = this.elements.get(slab.representationId)!
       return {
-        ...item, look: 'card',
+        ...item,
+        look: 'card',
         text: {
-          description: this.describe(slab), holds: { count: countOf(components.length, 'component'), names },
+          description: this.describe(slab),
+          holds: { count: countOf(components.length, 'component'), names },
           ...(technology === undefined ? {} : { technology }),
         },
       }
     }
-    if (this.zoom === 'components' && groups.length === 0) return { ...item, look: 'list', names: this.names(components, 'component') }
-    return { ...item, look: 'frame', parts: [...groups.map(zone => this.group(zone)), ...ungrouped.map(building => this.card(building, 'component'))] }
+    if (this.zoom === 'components' && groups.length === 0)
+      return { ...item, look: 'list', names: this.names(components, 'component') }
+    return {
+      ...item,
+      look: 'frame',
+      parts: [...groups.map(zone => this.group(zone)), ...ungrouped.map(building => this.card(building, 'component'))],
+    }
   }
 
   /** A group in a container, or the components of a system whose container is not known. */
   private group(zone: Zone): MapPart {
     const item = {
-      key: zone.key, kind: 'group', title: zone.name, members: zone.members, draft: false, web: webBounds(zone.rect),
+      key: zone.key,
+      kind: 'group',
+      title: zone.name,
+      members: zone.members,
+      draft: false,
+      web: webBounds(zone.rect),
       ...(zone.color === undefined ? {} : { color: zone.color }),
     } as const
     const members = this.buildingsOn(zone.parent).filter(building => zone.members.includes(building.representationId))
     if (!draws(this.zoom, 'component')) {
       const names = inReadingOrder(members).map(building => building.title)
-      return { ...item, look: 'card', text: { description: '', holds: { count: countOf(members.length, 'component'), names } } }
+      return {
+        ...item,
+        look: 'card',
+        text: { description: '', holds: { count: countOf(members.length, 'component'), names } },
+      }
     }
     if (this.zoom === 'components') return { ...item, look: 'list', names: this.names(members, 'component') }
     return { ...item, look: 'zone', parts: members.map(building => this.card(building, 'component')) }
   }
 
   private card(building: Building, kind: MapItem['kind']): MapCard {
-    return { ...this.item(building, kind), web: webBounds(building.rect), look: 'card', text: { description: this.describe(building) } }
+    return {
+      ...this.item(building, kind),
+      web: webBounds(building.rect),
+      look: 'card',
+      text: { description: this.describe(building) },
+    }
   }
 
   private names(buildings: readonly Building[], kind: MapItem['kind']): ListedName[] {
@@ -174,7 +208,10 @@ class SheetReader {
 
   private item(element: SheetItem, kind: MapItem['kind']): MapItem {
     return {
-      key: element.representationId, kind, title: element.title, draft: element.origin === 'draft',
+      key: element.representationId,
+      kind,
+      title: element.title,
+      draft: element.origin === 'draft',
       ...(element.color === undefined ? {} : { color: element.color }),
     }
   }

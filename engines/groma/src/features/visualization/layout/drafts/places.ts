@@ -1,6 +1,6 @@
 import { askedParts } from '../../../drafts/progress.ts'
 import type { AnnotatedArchitectureModel, ArchitectureDraft } from '../../../model/types.ts'
-import { placeKey, type Box, type Boxes } from './boxes.ts'
+import { type Box, type Boxes, placeKey } from './boxes.ts'
 import { layMap } from './lay.ts'
 import type { Places } from './layer.ts'
 
@@ -18,13 +18,16 @@ function placesOn(map: Boxes, { parts }: ArchitectureDraft): Places {
   const boxes = new Map([...map.values()].map(box => [placeKey(box), box]))
   const own = askedParts(parts).flatMap(part => boxes.get(part.id) ?? [])
   const islands = new Set(own.map(box => box.holder!).filter(isDraftedIsland))
-  return Object.fromEntries([...islands, ...own].map(box => {
-    const { gx, gy } = box.holder!.item.rect
-    return [placeKey(box), [cellsBetween(gx, box.item.rect.gx), cellsBetween(gy, box.item.rect.gy)]]
-  }))
+  return Object.fromEntries(
+    [...islands, ...own].map(box => {
+      const { gx, gy } = box.holder!.item.rect
+      return [placeKey(box), [cellsBetween(gx, box.item.rect.gx), cellsBetween(gy, box.item.rect.gy)]]
+    }),
+  )
 }
 
-const isSame = (one: Places, other: Places): boolean => Object.keys(other).every(id => one[id]?.join() === other[id]!.join())
+const isSame = (one: Places, other: Places): boolean =>
+  Object.keys(other).every(id => one[id]?.join() === other[id]!.join())
 
 /**
  * The places of all parts of a draft on the map, for its page. Laying the map with them gives the same map again.
@@ -33,7 +36,7 @@ const isSame = (one: Places, other: Places): boolean => Object.keys(other).every
 export function settledPlaces(world: AnnotatedArchitectureModel, draftId: string, arrival?: string): Places {
   const draft = world.drafts.find(candidate => candidate.id === draftId)!
   const laidWith = (places: Places, part?: string): Places => {
-    const drafts = world.drafts.map(other => other === draft ? { ...draft, places } : other)
+    const drafts = world.drafts.map(other => (other === draft ? { ...draft, places } : other))
     return placesOn(layMap({ ...world, drafts }, part === undefined ? undefined : { draft: draftId, part }), draft)
   }
   let places = laidWith(draft.places, arrival)

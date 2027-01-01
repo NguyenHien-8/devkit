@@ -1,6 +1,5 @@
-import assert from 'node:assert/strict'
-
 import { test } from 'bun:test'
+import assert from 'node:assert/strict'
 
 import { bundledThemes } from '../../src/features/settings/themes/bundled.ts'
 import { renderPage } from '../../src/features/visualization/web/page.ts'
@@ -18,7 +17,8 @@ const payload = {
   themes: bundledThemes,
 } as unknown as WebBootPayload
 
-const body = (url?: string) => renderPage(payload, url === undefined ? undefined : new URL(url)).match(/<body[^>]*>/)![0]
+const body = (url?: string) =>
+  renderPage(payload, url === undefined ? undefined : new URL(url)).match(/<body[^>]*>/)![0]
 
 test.concurrent('an embedding page keeps its inset when a synchronized view is reloaded', () => {
   const url = new URL('http://localhost:4747/?inset=32')
@@ -31,7 +31,14 @@ test.concurrent('an embedding page keeps its inset when a synchronized view is r
 })
 
 test.concurrent('the page keeps its usual layout without a usable inset', () => {
-  for (const url of [undefined, 'http://localhost:4747/', 'http://localhost:4747/?inset=0', 'http://localhost:4747/?inset=-8', 'http://localhost:4747/?inset=1.5', 'http://localhost:4747/?inset=wide']) {
+  for (const url of [
+    undefined,
+    'http://localhost:4747/',
+    'http://localhost:4747/?inset=0',
+    'http://localhost:4747/?inset=-8',
+    'http://localhost:4747/?inset=1.5',
+    'http://localhost:4747/?inset=wide',
+  ]) {
     assert.equal(body(url), '<body data-delivery="live">')
     const reloaded = new URL(url ?? 'http://localhost:4747/')
     reloaded.search = writeView(readView(reloaded, payload.world, []), payload.world, [], reloaded.pathname)
