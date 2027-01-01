@@ -262,13 +262,59 @@ original source bytes using lowercase SHA-256.
 }
 ```
 
+To keep a missing producer's files in the eligible denominator, declare the
+full package-to-language selection at manifest level, for example
+`"packages":{"packages/api":["python"]}`. Reports must stay within that
+selection. Without it, supported languages come from report declarations.
+Inventory always lists recognized production sources, including unsupported ones.
+
 Paths in `sources` use exact native names as keys and slash-separated
 package-relative targets. For absolute keys declare an absolute `sourceRoot`
 on that report. Use `packageRoot: "."` at repository level. An authoritative
 generated-to-original mapping may supply a complete one-to-one `lineMap`
 on the source entry, for example `{"8": 2}` for a single generated line 8.
-Only line-only mappings are supported. Resolve source maps with the producer,
-never by filename guessing. Native reports and any source maps remain private.
+Supply `generatedSha256` on that entry when the reported file differs from the
+target. The generated file must exist in the package outside production inventory.
+Both coordinate sets and digests are checked. Native reports and maps stay private.
+
+To translate producer paths add `"prefixes":[{"from":"/ci/app","to":"."}]`
+to the report. Longest complete prefix wins. Windows drive letters, UNC roots
+and mixed separators are accepted. Preserve the exact case and Unicode spelling
+of every directory and filename. No suffix search, parent traversal or URL
+resolution occurs.
+
+For a flat Source Map v3, bind the generated file in `sources` as follows.
+
+```json
+{
+  "dist/main.js": {
+    "path": "dist/main.js", "sha256": "<generated-sha256>",
+    "sourceMap": {
+      "file": "coverage/main.js.map", "sha256": "<map-sha256>",
+      "originals": {"src/app.ts": "<original-sha256>"}
+    }
+  }
+}
+```
+
+Map artifacts use repository-relative paths. Map sources (including any
+`sourceRoot`) and optional `file` use package-relative paths. The originals
+must be tracked. Each measured generated line must map from column zero
+to one original line across all segments. Bundles may span originals.
+Repeated projections use binary union. Use native reports for branch,
+function and statement attribution. Ambiguous spans and non-line mappings
+are rejected. Limits include 4 MiB per map, 1,024 sources per map, 250,000
+segments across maps and the bounded JSON reader's 65,536-character strings.
+
+For the selected workspace, Organization or Project, run
+`devkit quality coverage --rollup --manifest coverage/campaign.json --json`.
+Each active repository supplies its own manifest at that relative path.
+The command reports separate revision partitions and combined file and line
+counts. Unavailable repositories make the rollup partial. Invalid manifests
+block the operation. Use individual repositories for LCOV and patch exports.
+
+See [measurement compatibility](../development/QUALITY.md#measurement-compatibility)
+before declaring shared instrumentation across environments.
 Verify the producer and mapping authority separately. Hashes detect byte changes
 but do not authenticate whoever prepared a manifest.
 

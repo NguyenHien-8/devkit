@@ -123,6 +123,8 @@ LCOV. The validator matches the actual files and outcomes with discovery.
 V8 owns tooling in the published aggregate. Core and Architecture use Bun.
 Bun can also measure scanner code directly in the root suites.
 
+### Measurement compatibility
+
 [Campaign aggregation](../../src/features/code-quality/domain/campaign.ts)
 requires matching source bytes, instrumentation and unit identities for overlaps.
 It retains the maximum observed count per unit and projects hits to binary LCOV.
@@ -130,6 +132,31 @@ A branch never evaluated stays distinct from zero hits in native records.
 Function totals without names cannot be merged across passes. Branch and
 function totals identify how many files supplied the metric. Inspect raw
 reports for details. Measured percentages do not describe unmeasured files.
+
+Inventory uses Git paths, policy language overrides, filename conventions and
+extensions. The deepest package boundary wins, including package manifests,
+Cargo, Go, Python and JVM build roots. Repository keys use the registry and
+repository ID in external storage and directory identity for an independent
+checkout. Owner authorization and checkout revision are checked separately.
+A different clone needs a fresh binding. Case, spelling and distinct paths
+remain significant even for equal contents.
+
+By default provider, version, platform and report dialect identify the
+instrumentation. Set e.g. `"instrumentation":{"lines":"app-v2"}` on each
+report origin only when the producer establishes the same line semantics.
+This opts just that dimension into comparison across formats or platforms.
+Units still require matching coordinates, source version, exclusions, line
+semantics and checksums. Keep separate scopes for shards and retries.
+Exact repeats do not add units. Imported artifacts cannot fill another
+scope by replay. Validated native JUnit executions can produce identical LCOV.
+
+Inspect `completeness` for missing artifacts, scope observations and missing
+measurements, `metrics` for dimensional subtotals and `conflicts` for affected
+origins. Provider and platform slices overlap and must not be summed.
+A branch conflict leaves compatible lines visible but blocks LCOV publication.
+Use `--details` for source identities, mapping decisions, rejected observations
+and excluded paths. Unresolved paths, stale digests and invalid reports fail
+before aggregation. Imported evidence is never reusable.
 
 ## Coverage reader contracts
 

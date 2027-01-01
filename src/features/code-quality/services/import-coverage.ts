@@ -1,6 +1,12 @@
-import { dirname, resolve, win32 } from "node:path";
+import { dirname, resolve } from "node:path";
 import type { Core } from "../../../app/devkit.ts";
-import { aggregateCoverage, type Campaign, type Measurement, type Origin } from "../domain/campaign.ts";
+import {
+	aggregateCoverage,
+	type Campaign,
+	type MappingDecision,
+	type Measurement,
+	type Origin,
+} from "../domain/campaign.ts";
 import { source } from "../domain/coverage.ts";
 import {
 	maxReportBytes,
@@ -10,32 +16,31 @@ import {
 	type Units,
 	validateLocations,
 } from "../domain/coverage-readers.ts";
-import { sourceInventory } from "../domain/inventory.ts";
+import { packageOf, sourceInventory } from "../domain/inventory.ts";
 import { object, parseJson } from "../domain/readers/model.ts";
+import { mapLines } from "../domain/source-map.ts";
+import { canonicalPath as local, type Prefix, pathResolver } from "../domain/source-path.ts";
 import { artifact, sha256 } from "./artifact.ts";
 import { patchCoverage } from "./patch.ts";
 import { assertOwner, projectContext } from "./project.ts";
-import { revision, sourcePaths } from "./scope.ts";
+import { repositoryIdentity, revision, sourcePaths } from "./scope.ts";
 
-type Mapping = { path: string; sha256: string; lineMap?: Record<string, number> };
+type Mapping = {
+	path: string;
+	sha256: string;
+	lineMap?: Record<string, number>;
+	generatedSha256?: string;
+	sourceMap?: { file: string; sha256: string; originals: Record<string, string> };
+};
 type Import = {
 	sourceRoot?: string;
+	prefixes?: Prefix[];
 	origin: Omit<Origin, "format"> & { format?: Origin["format"] | "auto" };
 	file: string;
 	languages: string[];
 	sources: Record<string, Mapping>;
 };
-type Manifest = Campaign & { schemaVersion: 1; reports: Import[] };
-function local(path: string) {
-	if (
-		typeof path !== "string" ||
-		/[:\\\0\r\n]/.test(path) ||
-		win32.isAbsolute(path) ||
-		path.split("/").some((p) => !p || p === ".." || p === "." || p.toLowerCase() === ".git")
-	)
-		throw new Error("Use a canonical repository path.");
-	return path;
-}
+type Manifest = Campaign & { schemaVersion: 1; reports: Import[]; packages?: Record<string, string[]> };
 function remap(file: Units, mapping: Mapping) {
 	const table = mapping.lineMap;
 	if (table === undefined) return file;
@@ -45,6 +50,7 @@ function remap(file: Units, mapping: Mapping) {
 		file.events?.length ||
 		file.excludedLines?.length ||
 		file.totals ||
+		file.functionTotals?.found ||
 		file.functions ||
 		file.branches ||
 		Object.keys(table).length !== file.lines.size
@@ -64,10 +70,11 @@ function remap(file: Units, mapping: Mapping) {
 }
 export async function importCoverage(core: Core, manifest?: string, base?: string) {
 	const project = await projectContext(core);
+	const repository = repositoryIdentity(core, project.root);
 	const { root, project: owner } = project;
 	const before = await revision(root);
 	if (!before?.head || before.hidden || before.submodules) throw new Error("Need an observable Git revision.");
-	if (!manifest) return { schemaVersion: 1, owner, repository: owner, revision: before.head, dirty: before.dirty };
+	if (!manifest) return { schemaVersion: 1, owner, repository, revision: before.head, dirty: before.dirty };
 	if (before.dirty) throw new Error("Import requires clean sources and ignored report files.");
 	async function read(path: string, limit: number) {
 		const file = resolve(root, local(path));
@@ -79,7 +86,7 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 	if (
 		input.schemaVersion !== 1 ||
 		input.owner !== owner ||
-		input.repository !== owner ||
+		(input.repository !== repository && input.repository !== owner) ||
 		input.revision !== before.head ||
 		!Array.isArray(input.expected) ||
 		input.expected.length > 64 ||
@@ -90,18 +97,52 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 		throw new Error("Invalid owner, revision or campaign selection.");
 	const campaign = {
 		campaign: input.campaign,
-		repository: input.repository,
+		repository,
 		owner,
 		revision: input.revision,
 		expected: input.expected,
 	};
 	const paths = await sourcePaths(root, new AbortController().signal);
 	const known = new Set(paths);
+	const { files: inventory, excluded, language, roots } = sourceInventory(paths, [], project.policy);
+	const cache = new Map<string, { code: string; digest: string }>();
+	const expansion = { segments: 250000 };
+	let expandedBytes = 256 * 1024 * 1024;
+	async function verified(path: string, expected: string, generated = false) {
+		if (!generated && !known.has(path)) throw new Error("Untracked source.");
+		let value = cache.get(path);
+		if (!value) {
+			if (source(root, path) !== path) throw new Error("Unresolved or aliased source.");
+			const code = await read(path, Math.min(sourceBytes, 16 * 1024 * 1024));
+			sourceBytes -= Buffer.byteLength(code);
+			value = { code, digest: sha256(code) };
+			cache.set(path, value);
+		}
+		if (value.digest !== expected) throw new Error("Source digest mismatch.");
+		return value.code;
+	}
 	const parts: Measurement[] = [];
 	let remaining = maxReportBytes;
 	let sourceBytes = 256 * 1024 * 1024;
 	const packages = new Map<string, Set<string>>();
-	for (const { origin, file, languages, sources, sourceRoot } of input.reports) {
+	// Keep expected language support even when a producer failed before reporting.
+	if (input.packages !== undefined) {
+		object(input.packages);
+		const declarations = Object.entries(input.packages);
+		if (declarations.length > 64) throw new Error("Too many package declarations.");
+		for (const [pkg, langs] of declarations) {
+			if (
+				!Array.isArray(langs) ||
+				!langs.length ||
+				!langs.every(key) ||
+				(await projectContext(core, pkg)).project !== owner
+			)
+				throw new Error("Invalid package support.");
+			packages.set(pkg, new Set(langs));
+			if (pkg !== ".") roots.add(pkg);
+		}
+	}
+	for (const { origin, file, languages, sources, sourceRoot, prefixes } of input.reports) {
 		if (
 			![origin.provider, origin.version, origin.platform].every(key) ||
 			!Array.isArray(languages) ||
@@ -115,9 +156,42 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 			(sourceRoot !== undefined && typeof sourceRoot !== "string")
 		)
 			throw new Error("Invalid package or source root.");
+		if (
+			origin.owner !== owner ||
+			origin.revision !== before.head ||
+			origin.campaign !== campaign.campaign ||
+			!campaign.expected.includes(origin.scope)
+		)
+			throw new Error("Wrong coverage campaign or scope.");
+		if (origin.repository !== input.repository) throw new Error("Mismatched campaign repository.");
+		const resolvePath = pathResolver(sourceRoot, prefixes);
 		const pkg = await projectContext(core, origin.packageRoot);
+		const qualified = (name: string) =>
+			origin.packageRoot === "." ? local(name) : origin.packageRoot + "/" + local(name);
+		if (origin.instrumentation !== undefined) {
+			const entries = Object.entries(object(origin.instrumentation));
+			if (
+				entries.some(
+					([metric, value]) =>
+						![
+							"lines",
+							"functions",
+							"branches",
+							"statements",
+							"regions",
+							"methods",
+							"blocks",
+							"segments",
+							"arcs",
+						].includes(metric) || !key(value),
+				)
+			)
+				throw new Error("Invalid instrumentation identity.");
+		}
 		if (pkg.project !== owner || !origin.packageRoot) throw new Error("Owner changed.");
 		const supported = packages.get(origin.packageRoot) ?? new Set<string>();
+		if (input.packages !== undefined && languages.some((lang) => !supported.has(lang)))
+			throw new Error("Report outside declared package support.");
 		for (const lang of languages) supported.add(lang);
 		packages.set(origin.packageRoot, supported);
 		const report = await read(file, remaining);
@@ -136,33 +210,74 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 			throw new Error("Conflicting coverage contract version.");
 		object(sources);
 		if (Object.keys(sources).length !== records.length) throw new Error("Expected one mapping per reported source.");
+		const mappedFiles = new Map<string, Measurement["files"][number]>();
+		const reported = new Set<string>();
 		for (const record of records) {
 			const map = Object.hasOwn(sources, record.path) ? sources[record.path] : undefined;
 			if (!map) throw new Error("Missing source mapping.");
-			const relativePath = local(map.path);
-			const path = origin.packageRoot === "." ? relativePath : origin.packageRoot + "/" + relativePath;
-			const identity = source(pkg.root, relativePath);
-			if (identity !== relativePath || !known.has(path)) throw new Error("Untracked or aliased source.");
-			const native = record.path.replaceAll("\\", "/");
-			if (native.split("/").includes("..")) throw new Error("Unsafe source path.");
-			const prefix = sourceRoot === undefined ? "" : sourceRoot.replaceAll("\\", "/").replace(/\/+$/, "") + "/";
-			if (prefix && (!win32.isAbsolute(prefix) || prefix.split("/").includes("..")))
-				throw new Error("Expected absolute source root.");
-			if (!map.lineMap && native !== prefix + relativePath) throw new Error("Require explicit source map.");
-			const code = await read(path, Math.min(sourceBytes, 16 * 1024 * 1024));
-			sourceBytes -= Buffer.byteLength(code);
-			if (sha256(code) !== map.sha256) throw new Error("Source digest mismatch.");
+			object(map);
+			const decision = resolvePath(record.path);
+			if (reported.has(decision.path)) throw new Error("Duplicate reported source alias.");
+			reported.add(decision.path);
+			const path = qualified(map.path);
+			if (!map.lineMap && decision.path !== map.path) throw new Error("Require explicit source map.");
+			const proof: MappingDecision = { reported: record.path, prefix: decision.prefix };
+			if (map.lineMap) {
+				const generated = qualified(decision.path);
+				if (path !== generated && (!map.generatedSha256 || language.has(generated)))
+					throw new Error("Require a verified generated file for lineMap.");
+				const digest = map.generatedSha256 ?? map.sha256;
+				validateLocations(record, await verified(generated, digest, true));
+				proof.generated = generated;
+				proof.digest = digest;
+			}
+			const sm = map.sourceMap;
+			if (sm !== undefined) {
+				if (map.lineMap || language.has(path)) throw new Error("Ambiguous generated source.");
+				const generated = await verified(path, map.sha256, true);
+				validateLocations(record, generated);
+				const text = await read(sm.file, Math.min(remaining, 4 * 1024 * 1024));
+				remaining -= Buffer.byteLength(text);
+				if (sha256(text) !== sm.sha256) throw new Error("Source map digest mismatch.");
+				const originals = new Map<string, string>();
+				object(sm.originals);
+				for (const [name, digest] of Object.entries(sm.originals)) {
+					if (!language.has(qualified(name))) throw new Error("Excluded original source.");
+					const code = await verified(qualified(name), digest);
+					expandedBytes -= code.length;
+					if (expandedBytes < 0) throw new Error("Source map input limit.");
+					originals.set(name, code);
+				}
+				for (const mapped of mapLines(record, map.path, generated, text, originals, expansion)) {
+					const target = qualified(mapped.path);
+					const content = sm.originals[mapped.path];
+					if (!content) throw new Error("Missing source digest.");
+					const prior = mappedFiles.get(target);
+					const mapping = { ...proof, generated: path, digest: map.sha256, mapDigest: sm.sha256 };
+					if (prior) {
+						prior.mappings?.push(mapping);
+						for (const [line, hit] of mapped.lines) prior.lines.set(line, Boolean(hit || prior.lines.get(line)));
+					} else mappedFiles.set(target, { ...mapped, path: target, content, mappings: [mapping] });
+				}
+				continue;
+			}
+			const code = await verified(path, map.sha256);
 			const mapped = remap(record, map);
 			validateLocations(mapped, code);
-			files.push({ ...mapped, path, content: map.sha256 });
+			files.push({
+				...mapped,
+				path,
+				content: map.sha256,
+				mappings: [{ ...proof, mapDigest: map.lineMap ? sha256(JSON.stringify(map.lineMap)) : undefined }],
+			});
 		}
+		for (const item of mappedFiles.values()) files.push(item);
 		const {
 			provider,
 			platform,
 			version,
 			revision,
 			owner: sourceOwner,
-			repository,
 			scope,
 			campaign: sourceCampaign,
 			packageRoot,
@@ -179,6 +294,7 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 				scope,
 				campaign: sourceCampaign,
 				format,
+				instrumentation: origin.instrumentation,
 				reportVersion,
 				modelVersion,
 				packageRoot,
@@ -187,24 +303,31 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 			files,
 		});
 	}
-	const { files, excluded, language } = sourceInventory(paths, [], project.policy);
-	const eligible = (path: string, pkg: string) => pkg === "." || path.startsWith(pkg + "/");
-	for (const file of files)
-		file.supported = [...packages].some(
-			([pkg, langs]) => eligible(file.path, pkg) && langs.has(language.get(file.path) ?? ""),
+	const packageEntries = [...packages];
+	for (const file of inventory) {
+		file.language = language.get(file.path);
+		file.packageRoot = packageOf(file.path, roots);
+		file.supported = packageEntries.some(
+			([pkg, langs]) => (pkg === "." || file.path.startsWith(pkg + "/")) && langs.has(file.language ?? ""),
 		);
+	}
 	for (const [i, part] of parts.entries()) {
 		const provider = input.reports[i];
 		for (const f of part.files)
 			if (!provider?.languages.includes(language.get(f.path) ?? ""))
 				throw new Error("Excluded or unsupported reported source.");
 	}
-	const result = aggregateCoverage(campaign, files, parts);
+	const result = aggregateCoverage(campaign, inventory, parts);
 	const patch = base ? await patchCoverage(root, base, before.head, result, new AbortController().signal) : undefined;
-	if (JSON.stringify(before) !== JSON.stringify(await revision(root)) || (await projectContext(core)).project !== owner)
+	const after = await projectContext(core);
+	if (
+		JSON.stringify(before) !== JSON.stringify(await revision(root)) ||
+		after.project !== owner ||
+		JSON.stringify(after.policy) !== JSON.stringify(project.policy)
+	)
 		throw new Error("Coverage checkout changed.");
 	return { ...result, excluded, patch, reusable: false };
 }
-function key(value: string) {
+function key(value: unknown) {
 	return typeof value === "string" && /^[a-z0-9][a-z0-9_+#.-]{0,127}$/i.test(value);
 }

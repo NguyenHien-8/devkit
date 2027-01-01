@@ -60,11 +60,14 @@ export async function runScannerTests(
 	ids?: string[],
 ) {
 	const cwd = "engines/groma/plugins";
+	const completedPasses = [];
+	let receipt: string | undefined;
 	for (const { files, args } of passes) {
 		const paths = files.map((file) => `./${relative(cwd, file).replaceAll("\\", "/")}`);
 		// Name-filtered worker and checkout cases keep their native invocation.
 		if (!directory || args.includes("-t")) {
 			run("test", ...args, ...paths);
+			completedPasses.push({ files, args, coverage: "uninstrumented" });
 			continue;
 		}
 		const { revision, digest } = await import("../../src/features/code-quality/services/scope.ts");
@@ -87,6 +90,8 @@ export async function runScannerTests(
 				`--coverage-dir=${out}`,
 			);
 			completed = true;
+			completedPasses.push({ files, args, coverage: "bun" });
+			receipt = join(out, "execution.json");
 		} finally {
 			const after = await revision(checkout);
 			const read = async (file: string) =>
@@ -118,4 +123,8 @@ export async function runScannerTests(
 		if (!(await Bun.file(junit).exists()) || !(await Bun.file(join(out, "lcov.info")).exists()))
 			throw new Error("Missing native scanner report.");
 	}
+	if (receipt)
+		await writeFile(receipt, JSON.stringify({ context: ids ? ciContext() : undefined, completedPasses }), {
+			flag: "wx",
+		});
 }

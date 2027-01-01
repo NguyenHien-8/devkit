@@ -12,8 +12,10 @@ import {
 	reportBudget,
 	validateLocations,
 } from "../../src/features/code-quality/domain/coverage-readers.ts";
-import { productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
+import { packageOf, productionFiles, sourceInventory } from "../../src/features/code-quality/domain/inventory.ts";
 import { evaluate, sourceKey, validateProfiles } from "../../src/features/code-quality/domain/policy.ts";
+import { mapLines } from "../../src/features/code-quality/domain/source-map.ts";
+import { pathResolver } from "../../src/features/code-quality/domain/source-path.ts";
 import { artifact, artifactChunks } from "../../src/features/code-quality/services/artifact.ts";
 import { createReportFolder } from "../../src/features/code-quality/services/collect.ts";
 
@@ -283,6 +285,142 @@ it("merges compatible units once and retains separate measurement counts", () =>
 		expect(result.lcov).toBeUndefined();
 	}
 });
+
+it("resolves exact producer roots and nested package inventory without suffix or Unicode folding", () => {
+	const resolve = pathResolver("c:\\build", [
+		{ from: "C:/build/pkg", to: "lib" },
+		{ from: "//server/share", to: "." },
+		{ from: "/mnt/workspace", to: "src" },
+	]);
+	expect(resolve("C:\\build/pkg\\entry.ts").path).toBe("lib/entry.ts");
+	expect(resolve("C:/build/pkg-two/entry.ts").path).toBe("pkg-two/entry.ts");
+	expect(resolve("\\\\server\\share\\a.ts").path).toBe("a.ts");
+	expect(resolve("/mnt/workspace/é.ts").path).not.toBe(resolve("/mnt/workspace/e\u0301.ts").path);
+	for (const path of [
+		"C:/build/../x",
+		"C:relative",
+		"/other/pkg/entry.ts",
+		"//server/share-old/a.ts",
+		"C:/build/.git/config",
+		"https://other/entry.ts",
+		"C:/build/x:stream",
+		"C:/BUILD/pkg/entry.ts",
+	])
+		expect(() => resolve(path)).toThrow();
+	expect(() => pathResolver("C:/build", [{ from: "c:/build/", to: "other" }])).toThrow();
+	const inv = sourceInventory(
+		[
+			"Makefile",
+			"pkg/package.json",
+			"pkg/n/Cargo.toml",
+			"pkg/n/source.rs",
+			"vendor/x.go",
+			"tests/a.py",
+			"generated/x.js",
+			"a.xyz",
+			"src/special",
+		],
+		["rust"],
+		{ languages: { "src/special": "rust" } },
+	);
+	expect(inv.language.get("Makefile")).toBe("make");
+	expect(inv.language.get("src/special")).toBe("rust");
+	expect(packageOf("pkg/n/source.rs", inv.roots)).toBe("pkg/n");
+	expect(packageOf("pkg/name/a", inv.roots)).toBe("pkg");
+	expect(inv.excluded.map((e) => e.classification)).toEqual(
+		expect.arrayContaining(["unknown", "vendor", "generated", "test"]),
+	);
+});
+
+it("unions equivalent cross-platform and cross-format units independently of order and exact replay", () => {
+	const a = part("one", "SF:x\nDA:1,0\nDA:2,1\nLF:2\nLH:1\nend_of_record\n");
+	const b = {
+		origin: {
+			...two.origin,
+			provider: "other",
+			format: "cobertura" as const,
+			platform: "mac-arm64",
+			packageRoot: "src",
+			instrumentation: { lines: "direct-v1" },
+		},
+		files: readCoverage(
+			"cobertura",
+			'<coverage lines-valid="2" lines-covered="1"><packages><package name="p"><classes><class filename="entry.js"><lines><line number="1" hits="2"/><line number="2" hits="0"/></lines></class></classes></package></packages></coverage>',
+		).map((f) => ({ ...f, path: "src/entry.js", content: "a".repeat(64) })),
+	};
+	const c = { ...a, origin: { ...a.origin, instrumentation: { lines: "direct-v1" } } };
+	const result = aggregateCoverage(campaign, inventory, [c, b]);
+	expect(result).toEqual(aggregateCoverage(campaign, [...inventory].reverse(), [b, c, b]));
+	expect(result).toMatchObject({
+		status: "complete",
+		totals: { lines: 2, covered: 2 },
+		metrics: { packages: { src: { lines: { found: 2, hit: 2 } } }, providers: { other: { lines: { hit: 1 } } } },
+	});
+	expect(aggregateCoverage(campaign, inventory, [a, b]).status).not.toBe("complete");
+	expect(aggregateCoverage(campaign, inventory, [a, a]).missing).toEqual(["two"]);
+	expect(() =>
+		aggregateCoverage(campaign, inventory, [
+			a,
+			{ ...b, files: b.files.map((f) => ({ ...f, content: "b".repeat(64) })) },
+		]),
+	).toThrow("Source changed");
+	const conflict = aggregateCoverage(campaign, inventory, [one, part("two", native.replace("20,1", "21,1"))]);
+	expect(conflict.status).toBe("partial");
+	expect(conflict.conflicts[0]).toMatchObject({ metric: "branches", scopes: ["one", "two"] });
+	expect(conflict.totals.lines).toBe(2);
+	expect(conflict.functions?.found).toBe(1);
+	expect(conflict.branches).toBeUndefined();
+	expect(conflict.lcov).toBeUndefined();
+});
+it("keeps a missing dimension separate from explicit zero or summary-only denominators", () => {
+	const a = part("one", "SF:x\nDA:1,1\nLF:1\nLH:1\nBRF:0\nBRH:0\nend_of_record\n");
+	const b = part("two", "SF:x\nLF:7\nLH:0\nend_of_record\n");
+	const c = part("two", "SF:x\nDA:1,0\nLF:1\nLH:0\nBRDA:1,0,1,1\nBRF:1\nBRH:1\nend_of_record\n");
+	for (const report of [b, c]) {
+		const r = aggregateCoverage(campaign, inventory, [a, report]);
+		expect(r.status).not.toBe("complete");
+		expect(r.lcov).toBeUndefined();
+		expect(r.completeness.execution).toBeTrue();
+	}
+	const mixed = aggregateCoverage(campaign, inventory, [a, { ...c, origin: { ...c.origin, provider: "other" } }]);
+	expect(mixed.metrics.providers.other?.lines?.found).toBe(1);
+});
+it("unions weighted native blocks and preserves per-pass counters without inventing lines", () => {
+	const passes = [one, two].map(({ origin }, i) => ({
+		origin: { ...origin, format: "go" as const },
+		files: readCoverage("go", "mode: count\nx:1.1,1.4 2 " + i + "\nx:2.1,2.5 1 " + (1 - i)).map((f) => ({
+			...f,
+			path: "src/entry.js",
+			content: "f".repeat(64),
+		})),
+	}));
+	const result = aggregateCoverage(campaign, inventory, passes);
+	expect(result.metrics.repository).toMatchObject({ statements: { found: 3, hit: 3 }, blocks: { found: 2, hit: 2 } });
+	expect(result.units[0]?.observations?.map((o) => o.totals?.statements?.hit)).toEqual([1, 2]);
+	expect(result.completeness.nativeUnmeasured).toBe(1);
+	expect(result.totals.lines).toBe(0);
+});
+it("rejects missing, stale, ambiguous or oversized v3 mappings and invalid coordinates", () => {
+	const file = { path: "bundle", lines: new Map([[1, 1]]) };
+	const originals = new Map([
+		["a.ts", "aa"],
+		["b.ts", "bb"],
+	]);
+	const run = (mappings: string, segments = 8) =>
+		mapLines(
+			file,
+			"bundle",
+			"xx",
+			JSON.stringify({ version: 3, file: "bundle", sources: [...originals.keys()], names: [], mappings }),
+			originals,
+			{ segments },
+		);
+	expect(run("AAAA,CAAC")[0]?.lines.get(1)).toBe(true);
+	for (const m of ["A", "AAAA,CCAA", "AAAA,AAAA", "CAAA", "!", "AAAG", "AACA", "AAAA;AAAA", "AAAA,C", ""])
+		expect(() => run(m)).toThrow();
+	expect(() => run("AAAA,CAAC", 1)).toThrow("limit");
+});
+
 it("gates missing sources, stale patches and incomplete measurement independently of measured lines", () => {
 	const rules = {
 		minCoverage: 50,

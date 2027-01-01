@@ -1,6 +1,6 @@
 import { Argument, type Command } from "commander";
 import { onTerminationSignals, watchStarterExited } from "../../../app/cli/cli-parent.ts";
-import { requireProjectRoot } from "../../../app/cli/project.ts";
+import { requireProjectOrSuperprojectRoot, requireProjectRoot } from "../../../app/cli/project.ts";
 import { Core } from "../../../app/devkit.ts";
 import { bindQuality, selectedQuality } from "../../planning/services/quality.ts";
 import { type Capability, capabilities } from "../domain/provider.ts";
@@ -17,6 +17,7 @@ import {
 } from "../services/application.ts";
 import { importCoverage } from "../services/import-coverage.ts";
 
+import { coverageRollup } from "../services/rollup.ts";
 export function registerQualityCommand(program: Command) {
 	program
 		.command("quality")
@@ -42,6 +43,7 @@ export function registerQualityCommand(program: Command) {
 		.option("--allow-execution", "trust this checkout to execute local tools, scripts and tests")
 		.option("--file <path>", "run Bun tests from one project file")
 		.option("--profile <name>", "execute the project quality:plan:<name> Bun test profile")
+		.option("--rollup", "read the same relative manifest in each authorized repository of this scope")
 		.option("--manifest <file>", "validate and combine a coverage campaign")
 		.option("--base-revision <sha>", "evaluate changed executable lines")
 		.option("--details", "include source measurements, gaps and excluded paths")
@@ -60,6 +62,23 @@ export function registerQualityCommand(program: Command) {
 				wanted: Capability[],
 				options,
 			) => {
+				if (options.rollup) {
+					if (
+						command !== "coverage" ||
+						wanted.length ||
+						!options.manifest ||
+						Object.keys(options).some((k) => !["manifest", "rollup", "details", "json"].includes(k))
+					)
+						throw new Error("Use quality coverage --rollup --manifest <file> [--json] [--details].");
+					const result = await coverageRollup(
+						await requireProjectOrSuperprojectRoot(),
+						options.manifest,
+						options.details,
+					);
+					console.log(JSON.stringify(result));
+					if (result.status !== "complete") process.exitCode = 1;
+					return;
+				}
 				const core = new Core(await requireProjectRoot());
 				if (command === "coverage") {
 					if (
@@ -70,7 +89,7 @@ export function registerQualityCommand(program: Command) {
 						throw new Error("Select a coverage manifest and reporting options only.");
 					const result = await importCoverage(core, options.manifest, options.baseRevision);
 					if (!("status" in result)) return console.log(JSON.stringify(result));
-					const { lcov, units, sources, excluded, ...summary } = result;
+					const { lcov, units, sources, excluded, identity, rejected, ...summary } = result;
 					if (options.lcov) {
 						if (summary.lineExport === "incomplete")
 							throw new Error("LCOV requires line identities for every measurement. Use --json --details.");
@@ -81,7 +100,9 @@ export function registerQualityCommand(program: Command) {
 					} else if (options.json)
 						console.log(
 							JSON.stringify(
-								options.details ? { ...summary, units, sources, excluded } : { ...summary, excluded: excluded.length },
+								options.details
+									? { ...summary, units, sources, excluded, identity, rejected }
+									: { ...summary, excluded: excluded.length },
 							),
 						);
 					else {
@@ -112,7 +133,10 @@ export function registerQualityCommand(program: Command) {
 								patch: summary.patch,
 							}),
 						);
-						if (options.details) console.log(JSON.stringify({ sources, excluded, incompatible: summary.incompatible }));
+						if (options.details)
+							console.log(
+								JSON.stringify({ sources, excluded, identity, rejected, incompatible: summary.incompatible }),
+							);
 					}
 					if (summary.status !== "complete") process.exitCode = 1;
 					return;

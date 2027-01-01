@@ -307,6 +307,10 @@ it("keeps separate LCOV per profile pass and merges identical line sets once", a
 		evidence: { verified: true, reusable: true },
 	});
 	expect(report.invocations.map((p: { name: string }) => p.name)).toEqual(["first", "second"]);
+	expect(report.inventory.campaign.status).toBe("complete");
+	expect(
+		new Set(report.inventory.campaign.provenance.map((o: { executionDigest: string }) => o.executionDigest)).size,
+	).toBe(2);
 	for (const pass of report.invocations) expect(pass.coverage.lcov).toContain("SF:math.ts");
 	expect(report.aggregate).toEqual([{ path: "math.ts", lines: 1, covered: 1 }]);
 	expect(report.inventory.totals).toMatchObject({ measured: 1, unmeasured: 1, lines: 1, covered: 1 });
@@ -455,6 +459,28 @@ it.skipIf(process.platform === "win32")(
 	},
 );
 
+it("requires positive exit confirmation after group or descendant EPERM", async () => {
+	for (const target of [-24, 25]) {
+		let attempts = 0;
+		const denied = Object.assign(new Error("permission denied"), { code: "EPERM" });
+		const probe = (pid: number) => {
+			if (pid === target && ++attempts === 1) throw denied;
+			return false;
+		};
+		await waitForGroupExit(24, performance.now() + 1000, [25], probe);
+		expect(attempts).toBe(2);
+		await expect(
+			waitForGroupExit(24, 0, [25], () => {
+				throw denied;
+			}),
+		).rejects.toThrow(/Timed out/);
+		await expect(
+			waitForGroupExit(24, 0, [25], () => {
+				throw new Error("unexpected");
+			}),
+		).rejects.toThrow("unexpected");
+	}
+});
 it("fences process cleanup until the observed child PID is reclaimed even after group lookup disappears", async () => {
 	const observed: number[] = [];
 	let pending = true;

@@ -6,6 +6,7 @@ import {
 	directory,
 	directoryIdentity,
 	externalWorkspace,
+	registry,
 	scanSource,
 	scopeWorkspace,
 	sourceBinding,
@@ -17,6 +18,12 @@ import { isWithin } from "../../../shared/path-within.ts";
 
 import { execute } from "./execute.ts";
 
+export function repositoryIdentity(core: Core, root: string) {
+	const binding = sourceBinding(core.fs.rootDir);
+	return createHash("sha256")
+		.update(JSON.stringify(binding ? [registry(binding.workspace).id, binding.id] : ["local", directoryIdentity(root)]))
+		.digest("hex");
+}
 export async function qualitySource(core: Core) {
 	const data = core.fs.rootDir;
 	await assertActiveDataRoot(data);

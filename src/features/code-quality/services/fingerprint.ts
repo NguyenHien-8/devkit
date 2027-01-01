@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { lstat, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { isWithin } from "../../../shared/path-within.ts";
+import { inventoryVersion } from "../domain/inventory.ts";
 import type { Invocation, ProfileSelection, Project, Provider, Selection, Tool } from "../domain/provider.ts";
 import { digest, sourcePaths } from "./scope.ts";
 
@@ -69,6 +70,12 @@ export async function fingerprint(
 		Boolean(request.coverage || request.capabilities?.includes("coverage")),
 	]);
 
+	let inventory = paths;
+	if (request.coverage || request.capabilities?.includes("coverage")) {
+		inventory ??= await sourcePaths(root, signal).catch(() => undefined);
+		if (!inventory) reasons.add("unverified-inventory");
+		record([inventoryVersion, inventory?.slice().sort()]);
+	}
 	const executable = await digest(bin, signal);
 	record(executable);
 	if (root !== project.source) reasons.add("package-context");
@@ -80,7 +87,7 @@ export async function fingerprint(
 			record,
 			limit: (reason) => reasons.add(reason),
 			signal,
-			paths: async () => paths ?? sourcePaths(root, signal),
+			paths: async () => inventory ?? sourcePaths(root, signal),
 		},
 		selection,
 		passes,

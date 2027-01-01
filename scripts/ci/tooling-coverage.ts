@@ -37,6 +37,9 @@ if (import.meta.main) {
 	const file = join(directory, "lcov.info");
 	const version = execFileSync("node", ["--version"], { encoding: "utf8" }).trim();
 	// Node owns discovery, exit status, and V8 conversion. Do not run the suites twice.
+	const env = { ...process.env };
+	// Do not mix the test runner's private V8 output with an inherited collection.
+	delete env.NODE_V8_COVERAGE;
 	const child = Bun.spawn(
 		[
 			"node",
@@ -49,7 +52,7 @@ if (import.meta.main) {
 			"--test",
 			selection.glob,
 		],
-		{ stdout: "inherit", stderr: "inherit" },
+		{ stdout: "inherit", stderr: "inherit", env },
 	);
 	const exitCode = await child.exited;
 	if (exitCode) process.exit(exitCode);

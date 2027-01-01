@@ -1,7 +1,28 @@
-import type { LineMap } from "./coverage.ts";
 import type { Policy } from "./provider.ts";
 
-export type Source = { path: string; module: string; supported: boolean };
+export type Source = { path: string; module: string; supported: boolean; language?: string; packageRoot?: string };
+export const inventoryVersion = 2;
+const filenames: Record<string, string> = {
+	Makefile: "make",
+	Dockerfile: "docker",
+	Rakefile: "ruby",
+	Jenkinsfile: "groovy",
+};
+const packageMarker =
+	/(?:^|\/)(?:package\.json|go\.mod|Cargo\.toml|pyproject\.toml|pom\.xml|build\.gradle(?:\.kts)?|[^/]+\.csproj)$/;
+export function packageOf(path: string, roots: ReadonlySet<string>) {
+	for (let index = path.lastIndexOf("/"); index > 0; index = path.lastIndexOf("/", index - 1)) {
+		const folder = path.slice(0, index);
+		if (roots.has(folder)) return folder;
+	}
+	return ".";
+}
+function exclusion(path: string) {
+	if (/(^|\/)(node_modules|vendor)\//.test(path)) return "vendor";
+	if (/(^|\/)(tests?|fixtures|__tests__)\/|[._](test|spec)\./.test(path)) return "test";
+	if (/(^|\/)(dist|coverage|generated|target|obj)\/|\.d\./.test(path)) return "generated";
+	return "excluded";
+}
 const extensions: Record<string, string> = {
 	js: "javascript",
 	mjs: "javascript",
@@ -63,12 +84,15 @@ export function classifySources(
 			return [];
 		}
 		const ext = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
+		const name = path.slice(path.lastIndexOf("/") + 1);
 		const language =
 			policy.languages && Object.hasOwn(policy.languages, path)
 				? policy.languages[path]
 				: Object.hasOwn(extensions, ext)
 					? extensions[ext]
-					: undefined;
+					: Object.hasOwn(filenames, name)
+						? filenames[name]
+						: undefined;
 		const module = modules.find(([base]) => path.startsWith(base + "/"))?.[1] ?? policy.modules?.["."] ?? "project";
 		return [{ path: file, module, language: language ?? "unknown" }];
 	});
@@ -86,7 +110,10 @@ export function productionFiles(
 type FileEvidence = Omit<Source, "supported"> &
 	({ status: "unmeasured" | "unsupported" } | { status: "measured" | "uncovered"; lines: number; covered: number });
 
-export function coverageInventory(files: Source[], records: LineMap) {
+export function coverageInventory(
+	files: Source[],
+	records: ReadonlyMap<string, ReadonlyMap<number, boolean | number>>,
+) {
 	const totals = { measured: 0, uncovered: 0, unmeasured: 0, unsupported: 0, lines: 0, covered: 0 };
 	const sources: FileEvidence[] = [];
 	const output: string[] = [];
@@ -173,5 +200,16 @@ export function sourceInventory(
 			files.push({ path: s.path, module: s.module, supported: languages.includes(s.language) });
 		}
 	}
-	return { files, excluded, language };
+	const roots = new Set(
+		paths.filter((p) => packageMarker.test(p) && p.includes("/")).map((p) => p.slice(0, p.lastIndexOf("/"))),
+	);
+	return {
+		files,
+		excluded: excluded.map((e) => ({
+			...e,
+			classification: e.reason === "unclassified extension" ? "unknown" : exclusion(e.path),
+		})),
+		language,
+		roots,
+	};
 }

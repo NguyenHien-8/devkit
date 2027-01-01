@@ -64,6 +64,12 @@ test("profile export binds actual Bun output to HEAD and withholds failed or sta
 	const summary = JSON.parse(readFileSync(join(external.path, "summary.json"), "utf8"));
 	assert.equal(summary.passes[0].excluded.length, 1);
 	assert.equal(summary.lcov, manifest.lcov);
+	mkdirSync(join(cwd, "vendor"));
+	write("vendor/only.ts", "export const x = 1;\n");
+	write("math.test.ts", 'import {test} from "bun:test"; import "./vendor/only";test("none",()=>{});');
+	const noSources = run("noSources");
+	assert.notEqual(noSources.result.status, 0);
+	assert.equal(existsSync(join(noSources.path, "lcov.info")), false);
 	write("math.test.ts", suite.replace("toBe(2)", "toBe(3)"));
 	const failure = run("failure");
 	assert.notEqual(failure.result.status, 0);
@@ -185,6 +191,9 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 	);
 	assert.equal(JSON.parse(readFileSync(join(dir, "out", "units.json"))).length, report.measured);
 	assert.equal(report.modelVersion, 1);
+	assert.equal(report.completeness.artifacts, true);
+	assert.equal(report.metrics.repository.lines.found, report.totals.lines);
+	assert.equal(report.identity.length, report.eligible + report.totals.unsupported);
 	for (const p of report.provenance) {
 		assert.equal(p.format, "lcov");
 		assert.equal(p.modelVersion, 1);
@@ -215,6 +224,7 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 		writeFileSync(path, original);
 	}
 	for (const [key, name, change] of [
+		["child", "scanners/execution.json", (s) => s.completedPasses.pop()],
 		["owner", "tooling/manifest.json", (s) => (s.before.repository = "other/repo")],
 		["package", "scanners/manifest.json", (s) => (s.packageRoot = ".")],
 		["execution", "full/summary.json", (s) => (s.passes[0].exitCode = 1)],
@@ -231,6 +241,22 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 		writeFileSync(file, original);
 	}
 	assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, "utf8"), /Invalid native coverage/);
+	const toolPath = join(dir, "tooling/lcov.info");
+	const metadata = join(dir, "tooling/manifest.json");
+	const saved = readFileSync(toolPath, "utf8");
+	const savedMeta = readFileSync(metadata, "utf8");
+	const traversal = "SF:tmp/../scripts/util.cjs\nDA:1,1\nLF:1\nLH:1\nend_of_record\n";
+	writeFileSync(toolPath, traversal);
+	writeFileSync(
+		metadata,
+		JSON.stringify({
+			...JSON.parse(savedMeta),
+			digest: require("node:crypto").createHash("sha256").update(traversal).digest("hex"),
+		}),
+	);
+	assert.throws(() => verify("traversal"), /traversal/);
+	writeFileSync(toolPath, saved);
+	writeFileSync(metadata, savedMeta);
 	// A matching digest cannot turn anonymous counters into native line evidence.
 	const counters = "SF:scripts/util.cjs\nLF:1\nLH:1\nend_of_record\n";
 	const meta = join(dir, "tooling/manifest.json");

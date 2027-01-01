@@ -1,8 +1,9 @@
 import { copyFile, mkdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import policy from "../../devkit/quality.json";
-import { compatibleLines, type LineMap, outsideCheckout } from "../../src/features/code-quality/domain/coverage.ts";
-import { coverageInventory, productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
+import { aggregateCoverage, type Measurement } from "../../src/features/code-quality/domain/campaign.ts";
+import { outsideCheckout } from "../../src/features/code-quality/domain/coverage.ts";
+import { productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
 import { test as bunTest } from "../../src/features/code-quality/providers/javascript.ts";
 import { sha256 as digest } from "../../src/features/code-quality/services/artifact.ts";
 import { collectResult } from "../../src/features/code-quality/services/collect.ts";
@@ -64,12 +65,21 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 	const inventory = productionFiles(await sourcePaths(root, signal), bunTest.languages, policy);
 	await mkdir(out);
 	const passes = [];
-	const lines: LineMap[] = [];
+	const parts: Measurement[] = [];
+	const repository = context?.repository ?? "local";
+	const campaign = {
+		owner: repository,
+		repository,
+		revision: before.head,
+		campaign: context?.run ?? profile,
+		expected: plan.map((p) => p.name),
+	};
+	const allowed = new Set(inventory.filter((f) => f.supported).map((f) => f.path));
 	let status = 0;
 	const copies = [];
 	for (const pass of plan) {
 		const folder = join(out, pass.name);
-		const { result, tested, lines: records } = await measure(root, pass, folder);
+		const { result, tested, measurements } = await measure(root, pass, folder);
 		const target = pass.args.find((arg) => arg.startsWith("--reporter-outfile="))?.slice("--reporter-outfile=".length);
 		if (target && result.raw.junit !== undefined) copies.push([join(folder, "junit.xml"), target] as const);
 		const after = await revision(root, signal);
@@ -99,10 +109,25 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 			);
 			status ||= result.raw.exitCode || 1;
 		}
-		lines.push(records);
+		if (result.coverage && result.raw.junit)
+			parts.push({
+				origin: {
+					...campaign,
+					scope: pass.name,
+					provider: "bun",
+					version: Bun.version,
+					platform: process.platform + "-" + process.arch,
+					format: "lcov",
+					packageRoot: ".",
+					digest: digest(result.coverage.lcov),
+					executionDigest: digest(result.raw.junit),
+				},
+				files: measurements.filter((f) => allowed.has(f.path)),
+			});
 	}
-	const compatible = status ? undefined : compatibleLines(lines);
-	const report = compatible && coverageInventory(inventory, compatible.merged);
+	const compatible = status ? undefined : aggregateCoverage(campaign, inventory, parts);
+	const report =
+		compatible?.status === "complete" && compatible.lineExport === "binary-lines-only" ? compatible : undefined;
 	if (!report?.lcov) {
 		console.error("No compatible verified line aggregate. Inspect the native reports.");
 		status ||= 1;
@@ -117,6 +142,8 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 		plan: digest(JSON.stringify(plan)),
 		passes,
 		incompatible: compatible?.incompatible,
+		conflicts: compatible?.conflicts,
+		missing: compatible?.missing,
 		sources: report?.sources,
 		totals: report?.totals,
 		lcov: report?.lcov && digest(report.lcov),

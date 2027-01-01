@@ -6,6 +6,7 @@ import { directoryIdentity, inside, sourceBinding } from "../../../../shared/ext
 import { assertActiveLocksHeld, withFileLock } from "../../../../shared/file-lock.ts";
 import { privateDirectory, readPrivateFile } from "../../../infrastructure/storage/private-files.ts";
 import { atomicFile } from "../../../infrastructure/storage/storage-transfer.ts";
+import { inventoryVersion } from "../domain/inventory.ts";
 import { type Observation, sourceKey } from "../domain/policy.ts";
 import type { Artifact, ProfileSelection, Project, Selection } from "../domain/provider.ts";
 import type { QualityResult } from "./run.ts";
@@ -80,12 +81,17 @@ export function compact(result: QualityResult, identity: string, request: Select
 			? {
 					schemaVersion: 1,
 					basis: hashQuality([
+						inventoryVersion,
+						inventory.campaign?.campaign.repository,
+						result.scope.packageRoot,
 						result.scope.files?.slice().sort(),
 						result.scope.selection?.digest,
 						result.execution.passes.map((p) => p.name),
 						inventory.sources.map((s) => [s.path, s.module, s.status === "unsupported"]),
 					]),
 					complete:
+						inventory.campaign?.status === "complete" &&
+						inventory.campaign.lineExport === "binary-lines-only" &&
 						!inventory.incompatible.length &&
 						inventory.measuredScopes.length === result.execution.passes.length &&
 						result.execution.passes.every((p) => p.status === "passed" && p.artifacts.some((a) => a.kind === "lcov")),

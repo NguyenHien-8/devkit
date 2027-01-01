@@ -66,7 +66,7 @@ it("binds imported Windows and POSIX reports to owner, Git and package content w
 	const raw = "SF:C:\\work\\x.py\nDA:1,0\nDA:2,3\nLH:1\nLF:2\nend_of_record\n";
 	const xml =
 		'<coverage lines-valid="1" lines-covered="0"><packages><package name="p"><classes><class filename="/repo/worker.rs"><lines><line number="1" hits="0"/></lines></class></classes></package></packages></coverage>';
-	const campaign = { ...current, campaign: "ci", expected: ["py", "rs"] };
+	const campaign = { ...current, campaign: "ci", expected: ["py", "rs"], packages: { a: ["python"], b: ["rust"] } };
 	const origin = { ...campaign, provider: "native", platform: "host", version: "1" };
 	const python = {
 		sourceRoot: "C:/work",
@@ -90,7 +90,12 @@ it("binds imported Windows and POSIX reports to owner, Git and package content w
 		await Bun.write(join(root, "coverage/manifest.json"), JSON.stringify({ ...campaign, reports }));
 		return importCoverage(core, "coverage/manifest.json", base.revision);
 	};
-	expect(await load([python])).toMatchObject({ status: "partial", missing: ["rs"] });
+	expect(await load([python])).toMatchObject({
+		status: "partial",
+		missing: ["rs"],
+		eligible: 2,
+		totals: { unmeasured: 1 },
+	});
 	expect(await load([python, rust])).toMatchObject({
 		status: "complete",
 		zeroHit: 1,
@@ -110,6 +115,177 @@ it("binds imported Windows and POSIX reports to owner, Git and package content w
 	}
 	await Bun.write(join(root, "a/x.py"), "edited\n");
 	await expect(load([python, rust])).rejects.toThrow();
+});
+
+it("resolves digested generated bundles into tracked originals once and rejects stale map bytes", async () => {
+	const { importCoverage } = await import("../../src/features/code-quality/services/import-coverage.ts");
+	const { sha256 } = await import("../../src/features/code-quality/services/artifact.ts");
+	await Bun.write(join(root, ".gitignore"), "coverage/\ndist/\n");
+	for (const name of ["a", "b", "pending"]) await Bun.write(join(root, name + ".ts"), "x\n");
+	await commitProfile({});
+	const campaign = { ...(await importCoverage(core)), campaign: "build", expected: ["main"] };
+	const raw =
+		"SF:/ci/app/a.js\nDA:1,0\nDA:2,1\nLF:2\nLH:1\nend_of_record\nSF:/ci/app/b.js\nDA:1,1\nLF:1\nLH:1\nend_of_record\n";
+	const sources: Record<string, unknown> = {};
+	for (const name of ["a", "b"]) {
+		const path = "dist/" + name + ".js";
+		const original = name === "a" ? ["a.ts", "b.ts"] : ["a.ts"];
+		const code = name === "a" ? "x\ny" : "x";
+		const map = JSON.stringify({
+			version: 3,
+			file: path,
+			names: [],
+			sources: original,
+			mappings: name === "a" ? "AAAA;ACAA" : "AAAA",
+		});
+		await Bun.write(join(root, path), code);
+		await Bun.write(join(root, path + ".map"), map);
+		sources["/ci/app/" + name + ".js"] = {
+			path,
+			sha256: sha256(code),
+			sourceMap: {
+				file: path + ".map",
+				sha256: sha256(map),
+				originals: Object.fromEntries(original.map((p) => [p, sha256("x\n")])),
+			},
+		};
+	}
+	const file = "coverage/report";
+	await Bun.write(join(root, file), raw);
+	const load = () => importCoverage(core, "coverage/index.json");
+	const report = {
+		sources,
+		prefixes: [{ from: "/ci/app", to: "dist" }],
+		languages: ["typescript"],
+		file,
+		origin: {
+			...campaign,
+			scope: "main",
+			digest: sha256(raw),
+			provider: "bun",
+			platform: "linux",
+			version: "1",
+			packageRoot: ".",
+		},
+	};
+	await Bun.write(join(root, "coverage/index.json"), JSON.stringify({ ...campaign, reports: [report] }));
+	const result = await load();
+	expect(result).toMatchObject({
+		status: "complete",
+		totals: { lines: 2, covered: 2, unmeasured: 1 },
+		reusable: false,
+	});
+	if (!("units" in result)) throw new Error("Expected units");
+	expect(result.units[0]?.mappings).toHaveLength(2);
+	await Bun.write(join(root, "dist/a.js.map"), "{}");
+	await expect(load()).rejects.toThrow("digest");
+	await Bun.write(join(root, "dist/a.js"), "wrong");
+	await expect(load()).rejects.toThrow("digest");
+});
+it("validates the generated file and coordinates of explicit line mappings", async () => {
+	const { importCoverage } = await import("../../src/features/code-quality/services/import-coverage.ts");
+	const { sha256 } = await import("../../src/features/code-quality/services/artifact.ts");
+	await Bun.write(join(root, ".gitignore"), "coverage/\ndist/\n");
+	await Bun.write(join(root, "a.ts"), "x\n");
+	await commitProfile({});
+	const campaign = { ...(await importCoverage(core)), campaign: "run", expected: ["unit"] };
+	const generate = async (n: number) => {
+		const raw = "SF:dist/code.js\nDA:" + n + ",1\nLF:1\nLH:1\nend_of_record\n";
+		await Bun.write(join(root, "coverage/info"), raw);
+		const report = {
+			origin: {
+				...campaign,
+				platform: "linux",
+				scope: "unit",
+				packageRoot: ".",
+				version: "1",
+				provider: "bun",
+				digest: sha256(raw),
+			},
+			file: "coverage/info",
+			languages: ["typescript"],
+			sources: {
+				"dist/code.js": { path: "a.ts", sha256: sha256("x\n"), generatedSha256: sha256("xx"), lineMap: { [n]: 1 } },
+			},
+		};
+		await Bun.write(join(root, "coverage/m.json"), JSON.stringify({ ...campaign, reports: [report] }));
+		return importCoverage(core, "coverage/m.json");
+	};
+	await expect(generate(1)).rejects.toThrow();
+	await Bun.write(join(root, "dist/code.js"), "xx");
+	await expect(generate(900)).rejects.toThrow("location");
+	expect(await generate(1)).toMatchObject({ status: "complete", totals: { lines: 1, covered: 1 } });
+});
+it("binds native package coverage to repository-relative paths without changing local summaries", async () => {
+	await Bun.write(join(root, "pkg/src.ts"), "export const a=42;\n");
+	await Bun.write(
+		join(root, "pkg/case.test.ts"),
+		'import {test,expect} from "bun:test";import {a} from "./src";test("answer",()=>expect(a).toBe(42));',
+	);
+	await commitProfile({});
+	const result = await runQuality(
+		core,
+		{ allowExecution: true, packageRoot: "pkg", capabilities: ["test", "coverage"], file: "case.test.ts" },
+		new AbortController().signal,
+	);
+	expect(result.status).toBe("passed");
+	expect(result.inventory?.sources[0]?.path).toBe("src.ts");
+	expect(result.inventory?.campaign?.identity[0]).toMatchObject({ path: "pkg/src.ts", packageRoot: "pkg" });
+});
+it("partitions identical paths by active repository and confines nested project rollups", async () => {
+	const { coverageRollup } = await import("../../src/features/code-quality/services/rollup.ts");
+	const { importCoverage } = await import("../../src/features/code-quality/services/import-coverage.ts");
+	const { sha256 } = await import("../../src/features/code-quality/services/artifact.ts");
+	const { createExternal, createGroup } = await import("../../src/features/workspaces/services/external.ts");
+	const { scopes } = await import("../../src/features/workspaces/services/scopes.ts");
+	const workspace = join(root, "store");
+	const choices = ["first", "second"].map((id) => ({ id, source: join(root, id) }));
+	for (const { source } of choices) {
+		await Bun.write(join(source, "same.ts"), "x\n");
+		await Bun.write(join(source, ".gitignore"), "coverage/\n");
+		await $`git init -q`.cwd(source).quiet();
+		await $`git add .`.cwd(source).quiet();
+		await $`git -c commit.gpgsign=false commit -qm init`.cwd(source).quiet();
+	}
+	await createExternal(workspace, "Workspace", choices);
+	const id = await createGroup(workspace, "project", "First", ["first"]);
+	const entries = await scopes(workspace);
+	const file = "coverage/manifest.json";
+	for (const { id, source } of choices) {
+		const entry = entries.find((s) => s.id === id);
+		if (!entry) throw new Error("Missing repository");
+		const c = { ...(await importCoverage(new Core(entry.path))), campaign: "run", expected: ["unit"] };
+		const raw = "SF:same.ts\nDA:1,1\nLF:1\nLH:1\nend_of_record\n";
+		await Bun.write(join(source, "coverage/input"), raw);
+		await Bun.write(
+			join(source, file),
+			JSON.stringify({
+				...c,
+				reports: [
+					{
+						origin: {
+							...c,
+							scope: "unit",
+							platform: "windows",
+							provider: "test",
+							packageRoot: ".",
+							version: "1",
+							digest: sha256(raw),
+						},
+						languages: ["typescript"],
+						file: "coverage/input",
+						sources: { "same.ts": { path: "same.ts", sha256: sha256("x\n") } },
+					},
+				],
+			}),
+		);
+	}
+	const project = entries.find((s) => s.id === id);
+	if (!project) throw new Error("Missing project");
+	expect((await coverageRollup(workspace, file)).totals.lines).toBe(2);
+	expect((await coverageRollup(project.path, file)).totals.lines).toBe(1);
+	await Bun.write(join(root, "second", file), await Bun.file(join(root, "first", file)).text());
+	await expect(coverageRollup(workspace, file)).rejects.toThrow("owner");
 });
 
 const gitWhitespace: Provider = {

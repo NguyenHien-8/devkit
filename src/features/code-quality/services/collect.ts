@@ -87,6 +87,7 @@ export async function collectResult(
 			problem(name, "read", "io-error", error);
 		}
 	}
+	const measurements: (Units & { content: string })[] = [];
 	let tested: string[] | undefined;
 	let lcov: string | undefined;
 	let evidence: ReturnType<typeof coverageReport> | undefined;
@@ -129,8 +130,11 @@ export async function collectResult(
 					evidence = coverageReport(lcov, root, lines, (file, path) => locations.set(path, file));
 					checkingSources = true;
 					await validateOwners(root, new Set([...lines.keys()].map((file) => dirname(resolve(root, file)))));
-					for (const [path, file] of locations)
-						validateLocations(file, await artifact(path, 16 * 1024 * 1024, undefined, signal));
+					for (const [path, file] of locations) {
+						const code = await artifact(path, 16 * 1024 * 1024, undefined, signal);
+						validateLocations(file, code);
+						measurements.push({ ...file, path: relative(root, path).replaceAll("\\", "/"), content: sha256(code) });
+					}
 				} catch (error) {
 					evidence = undefined;
 					lines.clear();
@@ -163,6 +167,7 @@ export async function collectResult(
 	}
 	return {
 		lines,
+		measurements,
 		tested,
 		result: {
 			artifacts,

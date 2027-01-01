@@ -3,6 +3,8 @@ import { relative, resolve, sep, win32 } from "node:path";
 import { isWithin } from "../../../shared/path-within.ts";
 import { readCoverage, type Units, validateLocations } from "./coverage-readers.ts";
 
+import { pathResolver } from "./source-path.ts";
+
 type Lines = Map<number, boolean>;
 export type LineMap = Map<string, Lines>;
 
@@ -16,8 +18,13 @@ export function outsideCheckout(root: string, path: string) {
 
 export function source(root: string, path: string) {
 	if (!path.trim() || path.includes("\0")) throw new Error("Invalid LCOV path.");
-	const target = resolve(root, path.replaceAll("\\", "/"));
-	if (!isWithin(root, target) || (sep === "/" && win32.isAbsolute(path) && !path.startsWith("/"))) return;
+	if (/^[a-z]:($|[^\\/])/i.test(path)) throw new Error("Drive-relative coverage path.");
+	if (outsideCheckout(root, path)) return;
+	if (sep === "/" && win32.isAbsolute(path) && !path.startsWith("/")) throw new Error("Foreign native coverage path.");
+	const normalized = pathResolver(root)(resolve(root, path.replaceAll("\\", "/")));
+	if (path.replaceAll("\\", "/").split("/").includes("..")) throw new Error("Unsafe coverage traversal.");
+	const target = resolve(root, normalized.path);
+	if (!isWithin(root, target)) return;
 	try {
 		const physical = realpathSync.native(target);
 		if (!isWithin(root, physical) || relative(target, physical) || !statSync(physical).isFile()) return;

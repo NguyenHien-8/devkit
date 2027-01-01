@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import type { Core } from "../../../app/devkit.ts";
+import { aggregateCoverage } from "../domain/campaign.ts";
 import { compatibleLines, lineSummary, outsideCheckout } from "../domain/coverage.ts";
-import { coverageInventory, sourceInventory } from "../domain/inventory.ts";
+import { coverageInventory, packageOf, sourceInventory } from "../domain/inventory.ts";
 import {
 	type Evidence,
 	type ExecutionPlan,
@@ -16,7 +17,7 @@ import { invoke } from "./collect.ts";
 import { defaultOutputBytes, execute, type OutputBudget } from "./execute.ts";
 import { fingerprint } from "./fingerprint.ts";
 import { projectContext } from "./project.ts";
-import { revision, sourcePaths } from "./scope.ts";
+import { repositoryIdentity, revision, sourcePaths } from "./scope.ts";
 import { builtins, selectPlan, Unavailable } from "./selection.ts";
 
 export async function runQuality(
@@ -94,10 +95,51 @@ async function checkProject(
 		if (!issue && excluded.some((path) => !outsideCheckout(root, path))) issue = "unresolved-source";
 		const lines = coverage && !issue ? compatibleLines(runs.map((r) => r.lines)) : undefined;
 		if (lines?.incompatible.length) issue = "incompatible-coverage";
+		let campaign: ReturnType<typeof aggregateCoverage> | undefined;
+		if (lines && sources && before?.head && version && resolved && runs.length) {
+			const contextId = {
+				owner: project,
+				repository: repositoryIdentity(core, source),
+				revision: before.head,
+				campaign: "local",
+				expected: runs.map((r) => r.result.name),
+			};
+			const selected = request.packageRoot ?? ".";
+			const qualify = (path: string) => (selected === "." ? path : selected + "/" + path);
+			const allowed = new Set(sources.files.filter((f) => f.supported).map((f) => f.path));
+			const packageRoots = new Set([...sources.roots].map(qualify));
+			const paths = sources.files.map((f) => ({
+				...f,
+				path: qualify(f.path),
+				language: sources?.language.get(f.path),
+				packageRoot: sources && packageOf(qualify(f.path), packageRoots),
+			}));
+			const parts = runs.map((r) => ({
+				origin: {
+					...contextId,
+					provider: resolved?.provider.id ?? "unknown",
+					version: version ?? "unknown",
+					platform: process.platform + "-" + process.arch,
+					packageRoot: request.packageRoot ?? ".",
+					scope: r.result.name,
+					executionDigest: r.result.artifacts.find((a) => a.kind === "junit")?.digest,
+					format: "lcov" as const,
+					digest: r.result.artifacts.find((a) => a.kind === "lcov")?.digest ?? "",
+				},
+				files: r.measurements.filter((f) => allowed.has(f.path)).map((f) => ({ ...f, path: qualify(f.path) })),
+			}));
+			try {
+				campaign = aggregateCoverage(contextId, paths, parts);
+				if (campaign.status !== "complete" || campaign.lineExport === "incomplete") issue = "incomplete-coverage";
+			} catch {
+				issue = "invalid-coverage-provenance";
+			}
+		}
 		const inventory =
 			lines && sources
 				? {
 						...coverageInventory(sources.files, lines.merged),
+						campaign,
 						measuredScopes: runs
 							.filter((run) => sources?.files.some((s) => s.supported && run.lines.get(s.path)?.size))
 							.map((run) => run.result.name),

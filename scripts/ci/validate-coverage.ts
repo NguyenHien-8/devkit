@@ -17,7 +17,7 @@ import {
 	readers,
 	validateLocations,
 } from "../../src/features/code-quality/domain/coverage-readers.ts";
-import { coverageInventory, sourceInventory } from "../../src/features/code-quality/domain/inventory.ts";
+import { coverageInventory, packageOf, sourceInventory } from "../../src/features/code-quality/domain/inventory.ts";
 import { successfulJUnit, validateJUnit } from "../../src/features/code-quality/domain/junit.ts";
 import { test } from "../../src/features/code-quality/providers/javascript.ts";
 import { artifact, sha256 } from "../../src/features/code-quality/services/artifact.ts";
@@ -74,7 +74,7 @@ export async function verifyProfile(
 		deepStrictEqual(native.excluded, record.excluded);
 		ok(native.excluded.every((p) => outsideCheckout(root, p)));
 		maps.push(lines);
-		reports.push({ scope: pass.name, raw });
+		reports.push({ scope: pass.name, raw, executionDigest: sha256(junit) });
 	}
 	const { merged, incompatible } = compatibleLines(maps);
 	const report = coverageInventory(inventory, merged);
@@ -102,11 +102,15 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 		"--reporter=junit",
 		"--reporter-outfile=test-results.xml",
 	]);
-	const { files, excluded } = sourceInventory(
+	const { files, excluded, language, roots } = sourceInventory(
 		await sourcePaths(root, new AbortController().signal),
 		test.languages,
 		policy,
 	);
+	for (const f of files) {
+		f.language = language.get(f.path);
+		f.packageRoot = packageOf(f.path, roots);
+	}
 	const supported = new Map(files.filter((s) => s.supported).map((s) => [s.path, s.module]));
 	const { summary, reports } = await verifyProfile(root, join(input, "full"), plan, files, context);
 	const ids = selectedScanners(process.env.SCANNER_BASE);
@@ -125,6 +129,7 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 		packageRoot = ".",
 		provider = "bun",
 		version = Bun.version,
+		executionDigest?: string,
 	) {
 		const origin = {
 			...campaign,
@@ -136,12 +141,27 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 			modelVersion,
 			packageRoot,
 			platform: context.platform,
+			executionDigest,
 			digest: typeof raw === "string" ? sha256(raw) : raw.digest,
 		};
 		const units = [];
 		const native = typeof raw === "string" ? readCoverage("lcov", raw) : streamLcov(raw.path, raw.digest);
 		for await (const file of native) {
-			const path = source(root, resolve(root, packageRoot, file.path.replaceAll("\\", "/")));
+			const packageDir = resolve(root, packageRoot);
+			if (scope === "scanners" && outsideCheckout(packageDir, file.path)) {
+				omitted[scope] = (omitted[scope] ?? 0) + 1;
+				continue;
+			}
+			const local = source(packageDir, file.path);
+			const path = local && packageRoot !== "." ? packageRoot + "/" + local : local;
+			if (
+				scope === "scanners" &&
+				path &&
+				(!path.startsWith(packageRoot + "/") || /(^|\/)(dist|node_modules|target|tmp)\//.test(path))
+			) {
+				omitted[scope] = (omitted[scope] ?? 0) + 1;
+				continue;
+			}
 			const module = path && supported.get(path);
 			// Assign V8 sole ownership of tooling and avoid reattributing parent
 			// libraries loaded through the scanner package. Never guess dist mappings.
@@ -169,7 +189,7 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 		}
 		parts.push({ origin, files: units });
 	}
-	for (const r of reports) await add(r.scope, r.raw);
+	for (const r of reports) await add(r.scope, r.raw, ".", "bun", Bun.version, r.executionDigest);
 	const tools = join(input, "tooling");
 	const node = JSON.parse(await artifact(join(tools, "manifest.json")));
 	deepStrictEqual(node.before, context);
@@ -183,6 +203,15 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 		const scanners = join(input, "scanners");
 		const m = JSON.parse(await artifact(join(scanners, "manifest.json")));
 		const selection = scannerTestPlan(ids, "linux-x64", true);
+		const receipt = JSON.parse(await artifact(join(scanners, "execution.json")));
+		deepStrictEqual(receipt, {
+			context,
+			completedPasses: selection.map(({ files, args }) => ({
+				files,
+				args,
+				coverage: args.includes("-t") ? "uninstrumented" : "bun",
+			})),
+		});
 		equal(m.schemaVersion, 1);
 		equal(m.verified, false);
 		deepStrictEqual(m.context, context);
@@ -231,7 +260,20 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 	const { lcov, units, ...compact } = result;
 	await mkdir(out);
 	const scannerSelection = ids.length === pin.scanners.length ? "full" : ids.length ? "affected" : "skipped";
-	const manifest = { ...summary, ...compact, excluded, omitted, lcov: sha256(lcov), scannerSelection, ids };
+	const limitations = [
+		"Native workers and compiled children have no verified unit report.",
+		"Name-filtered scanner passes record execution only.",
+	];
+	const manifest = {
+		...summary,
+		...compact,
+		excluded,
+		omitted,
+		limitations,
+		lcov: sha256(lcov),
+		scannerSelection,
+		ids,
+	};
 	for (const [file, content] of [
 		["lcov.info", lcov],
 		["units.json", JSON.stringify(units)],
@@ -246,6 +288,7 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 		"",
 		"Complete campaign for `" + context.revision + "`. Scanner qualification **" + scannerSelection + "**.",
 		covered + "/" + lines + " reported lines covered (" + ((100 * covered) / lines).toFixed(2) + "%).",
+		...limitations,
 		"Files with hits " +
 			measured +
 			", zero hits " +

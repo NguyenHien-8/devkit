@@ -33,7 +33,14 @@ function present(pid: number) {
 	}
 }
 export async function waitForGroupExit(pid: number, until: number, members: readonly number[] = [], probe = present) {
-	while (probe(-pid) || members.some(probe)) {
+	// Darwin can deny signal zero during teardown. Only ESRCH proves absence.
+	// Retry observation within the original drain deadline, never signal a saved PID.
+	while (true) {
+		try {
+			if (!probe(-pid) && !members.some(probe)) return;
+		} catch (error) {
+			if (!(error instanceof Error && "code" in error && error.code === "EPERM")) throw error;
+		}
 		if (performance.now() >= until) throw new Error("Timed out waiting for the quality process group to exit.");
 		await Bun.sleep(5);
 	}
