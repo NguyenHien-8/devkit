@@ -256,7 +256,7 @@ export async function continuity(
 	signal = new AbortController().signal,
 ) {
 	const c = await context(core, o.agent, o.store);
-	return c.guarded(() => perform(c, action, taskId, o, signal));
+	return dispatch(c, action, taskId, o, signal);
 }
 
 // Keep the original physical owner and storage pins across commands, even before a first save.
@@ -273,8 +273,27 @@ export async function openContinuitySession(core: Core, task: string, scope: Opt
 		signal.throwIfAborted();
 		if ((await c.current(task)).task.createdDate !== created) throw new Error("Task identity changed.");
 		if (action === "run" && !allowExecution) throw new Error("Start the session with --allow-execution.");
-		return c.guarded(() => perform(c, action, task, { ...args, agent, store, related }, signal, c));
+		return dispatch(c, action, task, { ...args, agent, store, related }, signal, c);
 	};
+}
+
+const readActions = ["resume", "bootstrap", "status", "verify", "discover", "storage"];
+async function dispatch(
+	c: Context,
+	action: Action,
+	taskId: string | undefined,
+	o: Options,
+	signal: AbortSignal,
+	session?: Context,
+) {
+	// A read must still report a live operation while the writer owns the scope.
+	if (readActions.includes(action)) {
+		await c.check();
+		const result = await perform(c, action, taskId, o, signal, session);
+		await c.check();
+		return result;
+	}
+	return c.guarded((control) => perform(c, action, taskId, o, control, session), signal);
 }
 
 async function perform(
@@ -308,7 +327,7 @@ async function perform(
 		if (observed.size) observations.set(session, { folder, id, names: observed });
 		else observations.delete(session);
 	}
-	const read = ["resume", "bootstrap", "status", "verify"].includes(action);
+	const read = readActions.includes(action);
 	if (!read && snapshot?.id !== o.expected)
 		throw new Error("Read status and supply the latest --expected checkpoint ID.");
 	if (!read && action !== "export" && previous?.closed) throw new Error("Checkpoint closed.");

@@ -40,6 +40,8 @@
 
 ### Fixed
 
+- Reject incomplete storage recovery journals and nested path conflicts before moving records. Invalidate stale Browser, MCP and continuity sessions. Preserve archived checkpoint history during migration, reject stale previews and stop managed checks on owner lock loss.
+
 - Windows record saves and title changes now handle temporary sharing conflicts on both the record and its staging file, including a System reader blocking replacement of the last hard link on NTFS. DevKit rechecks the checkout, revision and file identities before each retry and preserves existing readers on the old version.
 
 - [Task Continuity](../guides/TASK-CONTINUITY.md) cancels checks on lock loss, recovers interrupted snapshots and tracks the actual files selected by test profiles. Reconcile obsolete pins and optional checks explicitly. A [live CLI session](../guides/TASK-CONTINUITY.md#keep-a-verification-session-open) now verifies that it ran each nonportable check before review or closure. Passing `--same-session` alone cannot authorize reuse.

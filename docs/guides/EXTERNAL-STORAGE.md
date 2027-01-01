@@ -77,9 +77,11 @@ identities, including detached data. Changed inputs require a fresh preview.
 A link, collision or unknown owner requires inspection. Never merge folders by
 hand. If publication stops with `.devkit-layout.pending`, run
 `devkit workspace recover-layout /data/store` from outside the workspace.
-Recovery checks the journal and content hashes, then rolls back an unpublished
-layout or finishes a committed one. On conflict retain the journal and both
-copies for inspection. Reopen clients to resolve current paths and grants.
+Recovery checks the entire move sequence against the registry, detached bindings,
+physical directories, rollback parents and content hashes before moving files.
+It rolls back an unpublished layout or finishes a committed one. On conflict retain the journal and both
+copies for inspection. Reopen Browser, MCP and continuity sessions after an
+upgrade. A detached Repository requires a new mount even after restoration.
 
 [Import private checkpoints](TASK-CONTINUITY.md#storage-and-recovery) separately
 for each authorized owner and agent family before creating new checkpoints.

@@ -359,6 +359,7 @@ export class FileSystem extends RecordLocks {
 	async resolveProjectFile(path: string): Promise<{ filePath: string; size: number }> {
 		if (!path || path.includes("\0")) throw new ProjectFileError("invalid", "The file path is empty or not valid.");
 		try {
+			this.owner?.check();
 			// realpath must follow a directory link before applying a subsequent "..".
 			const source = scanSource(this.projectRoot);
 			const candidate = isAbsolute(path) ? path : `${source}${sep}${path}`;
@@ -371,6 +372,7 @@ export class FileSystem extends RecordLocks {
 			const stats = await stat(filePath);
 			if (stats.isDirectory()) throw new ProjectFileError("unsupported", `${path} is a folder, not a file.`);
 			if (!stats.isFile()) throw new ProjectFileError("unsupported", `${path} is not a regular file.`);
+			this.owner?.check();
 			return { filePath, size: stats.size };
 		} catch (error) {
 			const code = (error as NodeJS.ErrnoException).code;
@@ -391,6 +393,7 @@ export class FileSystem extends RecordLocks {
 				`${path} is ${formatMegabytes(size)}. The viewer shows files up to ${formatMegabytes(PROJECT_FILE_TEXT_LIMIT)}.`,
 			);
 		const bytes = await readFile(filePath);
+		this.owner?.check();
 		if (bytes.subarray(0, 8000).includes(0))
 			throw new ProjectFileError("unsupported", `${path} is a binary file, so the viewer does not show it.`);
 		return new TextDecoder().decode(bytes);

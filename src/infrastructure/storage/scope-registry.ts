@@ -21,7 +21,13 @@ export function scopeIdentity(root: string) {
 	];
 }
 export { type Group, type Registry, registry } from "../../../shared/external-storage.ts";
-export function withScopeLocks<T>(root: string, keys: string[], action: () => Promise<T>, signal?: AbortSignal) {
+export function withScopeLocks<T>(
+	root: string,
+	keys: string[],
+	action: () => Promise<T>,
+	signal?: AbortSignal,
+	onCompromised?: (error: Error) => void,
+) {
 	if (keys.some((id) => id !== "." && !/^[a-z][a-z0-9-]*$/.test(id))) throw new Error("Invalid scope key.");
 	return withOrderedLocks(
 		[...new Set(keys)].sort(),
@@ -31,7 +37,7 @@ export function withScopeLocks<T>(root: string, keys: string[], action: () => Pr
 				assertActiveLocksHeld();
 				return next();
 			}
-			return withFileLock(file, { retries: 100, signal }, next);
+			return withFileLock(file, { retries: 100, signal, onCompromised }, next);
 		},
 		action,
 	);
@@ -43,13 +49,12 @@ export function pinOwner(path: string, central = false) {
 	const root = central ? path : (binding?.workspace ?? scopeWorkspace(path));
 	const id = central ? "." : (binding?.id ?? basename(path));
 	if (!root || id.startsWith(".pending-")) return;
-	function snapshot(workspace: string) {
-		const data = registry(workspace);
+	const snapshot = (data: ReturnType<typeof registry>) => {
 		const group = data.groups.find((g) => g.id === id);
 		const parent = data.groups.find((g) => g.members.includes(id));
 		const ancestor = parent && data.groups.find((g) => g.members.includes(parent.id));
 		return JSON.stringify([
-			directoryIdentity(workspace),
+			directoryIdentity(root),
 			data.id,
 			directoryIdentity(path),
 			sourceBinding(path),
@@ -59,23 +64,25 @@ export function pinOwner(path: string, central = false) {
 			ancestor?.id,
 			ancestor?.generation,
 		]);
-	}
-	const stamp = snapshot(root);
+	};
+	const initial = registry(root);
+	const stamp = snapshot(initial);
 	return {
 		root,
 		id,
 		stamp,
 		check() {
-			if (snapshot(root) !== stamp) throw new Error("Scope changed. Reopen this project.");
+			const data = registry(root);
+			if (data.version !== initial.version || snapshot(data) !== stamp)
+				throw new Error("Scope changed. Reopen this project.");
 			if (binding) {
 				const config = resolveDevKitDirectory(root).configPath;
 				if (
 					!config ||
-					!parseConfig(root, config, decodeUtf8(readFileSync(config))).projects?.includes(ownerRelative(root, id))
+					!parseConfig(root, config, decodeUtf8(readFileSync(config))).projects?.includes(ownerRelative(root, id, data))
 				)
 					throw new Error("Detached repository.");
-			} else if (!central && !registry(root).groups.some((g) => g.id === id))
-				throw new Error("Unknown workspace scope.");
+			} else if (!central && !data.groups.some((g) => g.id === id)) throw new Error("Unknown workspace scope.");
 		},
 	};
 }

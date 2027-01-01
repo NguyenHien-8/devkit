@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import { assertActiveLocksHeld } from "../../../../shared/file-lock.ts";
 import type { Core } from "../../../app/devkit.ts";
 import { exists } from "../../../infrastructure/storage/storage-transfer.ts";
-import { isValidTaskId } from "../../tasks/domain/task-id.ts";
+import { taskRevision } from "../../tasks/domain/task-fields.ts";
+import { isValidTaskId, taskIdsEqual } from "../../tasks/domain/task-id.ts";
 import { hash, label, type State, validate } from "../domain/checkpoint.ts";
 import { context } from "./context.ts";
 import { checkpointStore, privateDirectory, readCheckpointFile } from "./store.ts";
@@ -17,6 +18,7 @@ export async function migrateCheckpoints(core: Core, agent: string, store?: stri
 	const old = checkpointStore(store, c.roots, legacy, agent);
 	const target = c.disk.folder;
 	return c.guarded(async () => {
+		privateDirectory(dirname(target), false);
 		if (exists(target)) throw new Error("Checkpoint destination already exists.");
 		function collect() {
 			if (!privateDirectory(dirname(old.folder), false) || !privateDirectory(old.folder, false))
@@ -56,11 +58,27 @@ export async function migrateCheckpoints(core: Core, agent: string, store?: stri
 		if (!tasks.size) throw new Error("Empty checkpoint selection.");
 		for (const state of snapshots.values())
 			if (state.parent && snapshots.get(state.parent)?.task !== state.task) throw new Error("Broken checkpoint chain.");
-		for (const task of tasks.values()) {
-			const head = old.load(task);
-			if (!head || head.state.created !== (await c.current(task)).task.createdDate)
-				throw new Error("Legacy Task identity mismatch.");
+		// A closed or archived Task still owns its history. Only migration may
+		// include off-board records. Resume continues to require an active Task.
+		async function inputs() {
+			const { activeTasks, archivedTasks } = await core.fs.readWorkingCopyTaskLists();
+			const records = [...activeTasks, ...archivedTasks];
+			const versions: [string, boolean, string][] = [];
+			for (const task of tasks.values()) {
+				const matches = records.filter((record) => taskIdsEqual(record.id, task));
+				const record = matches[0];
+				const head = old.load(task);
+				if (matches.length !== 1 || record?.id !== task || !head) throw new Error("Legacy Task identity mismatch.");
+				for (const state of snapshots.values())
+					if (state.task === task && state.created !== record.createdDate)
+						throw new Error("Legacy Task creation mismatch.");
+				const previous = old.load(task, true);
+				if ((previous?.id ?? null) !== head.state.parent) throw new Error("Invalid previous checkpoint pointer.");
+				versions.push([task, activeTasks.includes(record), taskRevision(record)]);
+			}
+			return versions;
 		}
+		const versions = await inputs();
 		for (const [name, raw] of files) {
 			if (name.endsWith(".json")) continue;
 			if (name.endsWith(".binding")) {
@@ -78,7 +96,7 @@ export async function migrateCheckpoints(core: Core, agent: string, store?: stri
 			output.set(join(state.task, id + ".json"), JSON.stringify(next));
 			output.set(join(state.task, ptr), id);
 		}
-		const revision = hash([c.owner, c.basis, [...files]]);
+		const revision = hash([c.owner, c.basis, versions, [...files]]);
 		if (apply) {
 			if (expected !== revision) throw new Error("Preview and supply the matching --expected digest.");
 			const base = dirname(target);
@@ -89,8 +107,10 @@ export async function migrateCheckpoints(core: Core, agent: string, store?: stri
 			for (const [file, raw] of output) await writeFile(join(stage, file), raw, { flag: "wx", mode: 0o600 });
 			for (const [file, raw] of output)
 				if (readCheckpointFile(join(stage, file)) !== raw) throw new Error("Checkpoint copy failed.");
+			const current = await inputs();
 			await c.check();
-			if (exists(target) || revision !== hash([c.owner, c.basis, [...collect()]]))
+			privateDirectory(base, false);
+			if (exists(target) || revision !== hash([c.owner, c.basis, current, [...collect()]]))
 				throw new Error("Checkpoint source or destination changed.");
 			assertActiveLocksHeld();
 			await rename(stage, target);

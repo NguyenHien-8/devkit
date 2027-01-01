@@ -43,7 +43,7 @@ export async function scopes(workspace: string, confined = false): Promise<Scope
 	}
 	const projects = await resolveSubprojectTree(root, confined);
 	const data = external ? registry(root) : undefined;
-	const workspaceId = data?.id;
+	const workspaceId = data ? [data.id, data.version] : undefined;
 	const all: WorkspaceProject[] = [
 		{ id: ".", name: config.projectName, path: root, isSuperproject: external || projects.length > 0 },
 		...projects,

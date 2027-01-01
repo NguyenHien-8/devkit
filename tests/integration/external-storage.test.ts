@@ -4,7 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createWebSiteRouter, listProjects, runArchitecture } from "@devkit/architecture";
 import { EMPTY_WORK_SOURCE } from "@devkit/work-source";
-import { directory, ownerPath, registry, scanSource, workspaceMarker } from "../../shared/external-storage.ts";
+import {
+	directory,
+	directoryIdentity,
+	layoutJournal,
+	ownerPath,
+	registry,
+	scanSource,
+	workspaceMarker,
+} from "../../shared/external-storage.ts";
 import { DevKitServer } from "../../src/app/api/index.ts";
 import { Core } from "../../src/app/devkit.ts";
 import { architectureRegistry } from "../../src/features/architecture/services/architecture-work.ts";
@@ -20,8 +28,8 @@ import {
 import { configureWorkspace, managementOptions } from "../../src/features/workspaces/services/setup.ts";
 import { selectWorkspaceProject } from "../../src/features/workspaces/services/workspace.ts";
 import { loadWorkspaceOverviewViewModel } from "../../src/features/workspaces/tui/superproject-overview-model.ts";
-import { migrateLayout } from "../../src/infrastructure/storage/layout.ts";
-import { copyVerified } from "../../src/infrastructure/storage/storage-transfer.ts";
+import { migrateLayout, recoverLayout } from "../../src/infrastructure/storage/layout.ts";
+import { copyVerified, inventory } from "../../src/infrastructure/storage/storage-transfer.ts";
 import { readWorkspaceProjects } from "../../src/infrastructure/storage/workspace.ts";
 import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
@@ -651,6 +659,11 @@ it("migrates flat group records and nested maps with the original IDs even in a 
 		(await readFile(config, "utf8")).replace("./" + org + "/" + project + "/repo-web", "./projects/web"),
 	);
 	expect((await selectWorkspaceProject(ws, "web")).path).toBe(join(ws, "projects", "web"));
+	const collision = join(ws, "scopes", project, "repo-web");
+	await mkdir(collision);
+	await expect(migrateLayout(ws)).rejects.toThrow("exists");
+	expect(registry(ws).version).toBe(1);
+	await rm(collision, { recursive: true });
 	const preview = await migrateLayout(ws);
 	expect(preview.owners.sort()).toEqual([org, project, "web"].sort());
 	const results = await Promise.allSettled([
@@ -662,4 +675,73 @@ it("migrates flat group records and nested maps with the original IDs even in a 
 	expect(await readFile(join(web, "groma", "project.md"))).toEqual(raw);
 	expect((await new Core(parent).loadTaskById(shared.task.id))?.title).toBe("Shared");
 	expect(registry(ws).groups).toEqual(before.groups);
+	// A rollback must preflight every old parent before reversing even the last step.
+	const flat = { id: before.id, version: 1, groups: before.groups };
+	const updated = await readFile(config, "utf8");
+	const steps = [];
+	const after = registry(ws);
+	for (const [id, child] of [
+		[org, project],
+		[project, "repo-web"],
+		["web", ""],
+	] as const) {
+		const path = ownerPath(ws, id);
+		steps.push({
+			id,
+			identity: directoryIdentity(path),
+			digest: await inventory(path, (await readdir(path)).filter((n) => n !== child).sort()),
+		});
+	}
+	const journal = {
+		version: 1,
+		root: directoryIdentity(ws),
+		before: flat,
+		after,
+		config: updated.replace("./" + org + "/" + project + "/repo-web", "./projects/web"),
+		updated,
+		steps,
+	};
+	await writeFile(file, JSON.stringify(flat));
+	await writeFile(join(ws, layoutJournal), JSON.stringify(journal));
+	await rename(join(ws, "scopes"), join(ws, "renamed"));
+	await expect(recoverLayout(ws)).rejects.toThrow();
+	expect(await readFile(join(web, "groma", "project.md"))).toEqual(raw);
+	await rename(join(ws, "renamed"), join(ws, "scopes"));
+	expect(await recoverLayout(ws)).toBe("rolled back");
+	expect((await selectWorkspaceProject(ws, "web")).path).toBe(join(ws, "projects", "web"));
+});
+
+it("refuses stale checkout reads after detachment and restoration", async () => {
+	await createExternal(root, "Desk", [{ source: a, id: "web" }]);
+	const data = ownerPath(root, "web");
+	const old = new Core(data, { enableWatchers: false });
+	await writeFile(join(a, "source.md"), "private");
+	expect(await old.fs.readProjectFileText("source.md")).toBe("private");
+	await changeRegistration(root, "web", "detach");
+	await expect(old.fs.readProjectFileText("source.md")).rejects.toThrow();
+	await changeRegistration(root, "web", "restore");
+	await expect(old.fs.readProjectFileText("source.md")).rejects.toThrow();
+	expect(await new Core(data).fs.readProjectFileText("source.md")).toBe("private");
+});
+
+it("revokes an already open standalone Browser when its repository is detached", async () => {
+	await createExternal(root, "Team", [{ source: a, id: "web" }]);
+	const path = ownerPath(root, "web");
+	await new Core(path, { enableWatchers: false }).createTaskFromInput({ title: "Private" }, false);
+	const server = new DevKitServer(path);
+	await server.start(0, false);
+	try {
+		const url = "http://127.0.0.1:" + server.getPort() + "/api/tasks";
+		const initial = await fetch(url);
+		expect(initial.status).toBe(200);
+		expect(await initial.text()).toContain("Private");
+		await changeRegistration(root, "web", "detach");
+		const denied = await fetch(url);
+		expect(denied.status).toBe(409);
+		expect(await denied.text()).not.toContain("Private");
+		await changeRegistration(root, "web", "restore");
+		expect((await fetch(url)).status).toBe(409);
+	} finally {
+		await server.stop();
+	}
 });

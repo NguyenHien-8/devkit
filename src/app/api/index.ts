@@ -218,7 +218,7 @@ export class DevKitServer {
 	private readonly access: SetupAccess;
 	private session = crypto.randomUUID();
 	private managed = false;
-	private readonly bindings = new WeakMap<BrowserProject, string>();
+	private readonly bindings = new WeakMap<BrowserProject, () => boolean>();
 
 	private workspace?: { root: string; file: string; projects: WorkspaceProject[] };
 	private gromaPlugin: GromaPluginHost;
@@ -239,12 +239,21 @@ export class DevKitServer {
 	};
 
 	private binding(path: string) {
-		return pinOwner(path, externalWorkspace(path))?.stamp ?? directoryIdentity(path);
+		const owner = pinOwner(path, externalWorkspace(path));
+		if (owner) {
+			owner.check();
+			return () => {
+				owner.check();
+				return true;
+			};
+		}
+		const id = directoryIdentity(path);
+		return () => directoryIdentity(path) === id && !pinOwner(path, externalWorkspace(path));
 	}
 	private current(project: BrowserProject | undefined) {
 		if (!project) return false;
 		try {
-			return this.bindings.get(project) === this.binding(project.core.fs.rootDir);
+			return this.bindings.get(project)?.() ?? false;
 		} catch {
 			return false;
 		}
@@ -547,7 +556,9 @@ export class DevKitServer {
 				(!this.current(project) || (project.id ? this.projects.get(project.id) : this.standaloneProject) !== project)
 			)
 				return this.stale();
-			return await handler(req);
+			const result = await handler(req);
+			if (!writing && project && !this.current(project)) return this.stale();
+			return result;
 		} finally {
 			if (writing) this.activeWrites--;
 		}

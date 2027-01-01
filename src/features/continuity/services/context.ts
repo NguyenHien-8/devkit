@@ -37,12 +37,28 @@ export async function context(core: Core, agent: string, store?: string) {
 	const managed = workspace?.version === 2 ? data : undefined;
 	const stable = ownerPin && workspace?.id ? hash(["workspace", workspace.id, ownerPin.id]) : undefined;
 	const owner = managed && stable ? stable : basis;
-	async function guarded<T>(fn: () => Promise<T>) {
-		if (!ownerPin) return fn();
-		return withScopeLocks(ownerPin.root, [ownerPin.id], async () => {
-			await check();
-			return fn();
-		});
+	async function guarded<T>(fn: (signal: AbortSignal) => Promise<T>, signal = new AbortController().signal) {
+		if (!ownerPin) return fn(signal);
+		// Like the execution lock, an owner lock may reject before the child has
+		// exited. Cancel first and keep the operation alive until it has drained.
+		const lost = new AbortController();
+		let pending: Promise<T> | undefined;
+		try {
+			return await withScopeLocks(
+				ownerPin.root,
+				[ownerPin.id],
+				async () => {
+					await check();
+					lost.signal.throwIfAborted();
+					pending = fn(AbortSignal.any([signal, lost.signal]));
+					return pending;
+				},
+				undefined,
+				(error) => lost.abort(error),
+			);
+		} finally {
+			if (lost.signal.aborted) await pending?.catch(() => undefined);
+		}
 	}
 	async function check() {
 		await assertActiveDataRoot(data);

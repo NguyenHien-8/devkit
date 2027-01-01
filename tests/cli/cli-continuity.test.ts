@@ -10,6 +10,7 @@ import {
 	workspaceMarker,
 } from "../../shared/external-storage.ts";
 import { Core } from "../../src/app/devkit.ts";
+import { openTools } from "../../src/app/mcp/tools.ts";
 import { context } from "../../src/features/continuity/services/context.ts";
 import { continuity, type Options, openContinuitySession } from "../../src/features/continuity/services/continuity.ts";
 import { migrateCheckpoints } from "../../src/features/continuity/services/migrate.ts";
@@ -602,7 +603,7 @@ it("does not seal a checkpoint when cancellation arrives during lock acquisition
 	expect((await snapshot()).id).toBe(id);
 });
 
-it("recovers interrupted flat layout publication and explicitly migrates bound immutable checkpoints", async () => {
+async function flatFixture() {
 	const ws = join(base, "vault");
 	const source = join(base, "checkout");
 	await $`git init -q ${source}`.quiet();
@@ -620,6 +621,10 @@ it("recovers interrupted flat layout publication and explicitly migrates bound i
 	await writeFile(config, original);
 	await rename(join(old, "devkit"), join(old, ".devkit"));
 	const c = new Core(old, { enableWatchers: false });
+	return { ws, path, old, before, marker, config, original, c };
+}
+it("recovers interrupted flat layout publication and explicitly migrates bound immutable checkpoints", async () => {
+	const { ws, path, old, before, marker, config, original, c } = await flatFixture();
 	const t = (await c.createTaskFromInput({ title: "Retain" }, false)).task.id;
 	const saved = (await continuity(c, "save", t, { ...options(), ...initial })) as { id: string };
 	await continuity(c, "bind", t, { ...options(), session: "test", expected: saved.id });
@@ -634,6 +639,7 @@ it("recovers interrupted flat layout publication and explicitly migrates bound i
 	await rm(path, { recursive: true });
 	const fresh = await migrateLayout(ws);
 	await migrateLayout(ws, true, fresh.revision);
+	const after = registry(ws);
 	const updated = await readFile(config, "utf8");
 	const step = {
 		id: "left",
@@ -709,4 +715,162 @@ it("moves detached descendants and rejects stale sessions until explicit owner r
 	const parent = join(ws, org, project);
 	await writeFile(join(parent, "devkit.config.yml"), "devkit_directory: repo-left/devkit\n");
 	expect(() => new Core(parent)).toThrow();
+});
+
+it("rejects incomplete journal steps without orphaning already moved records", async () => {
+	const { ws, config, original, before, marker, path } = await flatFixture();
+	const p = await migrateLayout(ws);
+	await migrateLayout(ws, true, p.revision);
+	const after = registry(ws);
+	const updated = await readFile(config, "utf8");
+	await writeFile(marker, JSON.stringify(before));
+	const journal = join(ws, layoutJournal);
+	await writeFile(
+		journal,
+		JSON.stringify({ version: 1, root: directoryIdentity(ws), before, after, config: original, updated, steps: [] }),
+	);
+	await expect(recoverLayout(ws)).rejects.toThrow("journal");
+	expect(await readFile(config, "utf8")).toBe(updated);
+	expect(() => registry(ws)).toThrow("pending");
+	expect(await readdir(path)).toContain(".devkit");
+});
+
+it("invalidates a live workspace session after moving to owner-local continuity", async () => {
+	const { ws } = await flatFixture();
+	const central = new Core(ws, { enableWatchers: false });
+	const grant = await openTools(ws, ".", ["."]);
+	const id = (await central.createTaskFromInput({ title: "Central" }, false)).task.id;
+	const session = await openContinuitySession(central, id, options());
+	const first = (await session("save", initial, new AbortController().signal)) as { id: string };
+	const preview = await migrateLayout(ws);
+	await migrateLayout(ws, true, preview.revision);
+	expect(await grant.call("scopes", {}, new AbortController().signal)).toMatchObject({ scopes: [] });
+	const active = new Core(ws, { enableWatchers: false });
+	const migration = await migrateCheckpoints(active, "codex", store);
+	await migrateCheckpoints(active, "codex", store, true, migration.revision);
+	await expect(session("save", { ...initial, expected: first.id }, new AbortController().signal)).rejects.toThrow(
+		"Scope changed",
+	);
+	expect(await continuity(active, "resume", id, options())).toMatchObject({ ready: false, drift: ["owner"] });
+});
+
+it("imports archived checkpoint history alongside active siblings without reactivating retired Tasks", async () => {
+	const { ws, c, path } = await flatFixture();
+	const archived = (await c.createTaskFromInput({ title: "Archived" }, false)).task.id;
+	const first = (await continuity(c, "save", archived, { ...options(), ...initial })) as { id: string };
+	expect(await c.archiveTask(archived, false)).toBe(true);
+	const active = (await c.createTaskFromInput({ title: "Active" }, false)).task.id;
+	await continuity(c, "save", active, { ...options(), ...initial });
+	const p = await migrateLayout(ws);
+	await migrateLayout(ws, true, p.revision);
+	const moved = new Core(path, { enableWatchers: false });
+	const m = await migrateCheckpoints(moved, "codex", store);
+	expect(m.tasks).toBe(2);
+	await migrateCheckpoints(moved, "codex", store, true, m.revision);
+	const { disk } = await context(moved, "codex");
+	expect(disk.load(archived)?.state.parent).toBe(first.id);
+	await expect(continuity(moved, "resume", archived, options())).rejects.toThrow("active Task");
+	expect(await continuity(moved, "bootstrap", undefined, options())).toMatchObject({ task: active });
+});
+
+it("cancels external managed verification before reporting loss of the owner lock", async () => {
+	const ws = join(base, "vault");
+	await $`git init -q ${root}`.quiet();
+	await createExternal(ws, "Test", [{ id: "left", source: root }]);
+	const owner = new Core(ownerPath(ws, "left"), { enableWatchers: false });
+	const id = (await owner.createTaskFromInput({ title: "Run" }, false)).task.id;
+	await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { build: "bun work.ts" } }));
+	await writeFile(join(root, "work.ts"), 'await Bun.write("child.pid",String(process.pid));await Bun.sleep(30000);');
+	const saved = (await continuity(owner, "save", id, { ...options(), ...initial })) as { id: string };
+	const control = new AbortController();
+	const op = continuity(
+		owner,
+		"run",
+		id,
+		{ ...options(), expected: saved.id, check: "build", allowExecution: true },
+		control.signal,
+	).then(
+		() => "unexpected success",
+		(err) => err.code,
+	);
+	try {
+		const file = Bun.file(join(root, "child.pid"));
+		const start = Date.now();
+		while (!(await file.exists()) && Date.now() - start < 4000) await Bun.sleep(20);
+		const pid = Number(await file.text());
+		if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error("Invalid live child PID");
+		expect(await continuity(owner, "status", id, options())).toMatchObject({ operation: "running", ready: false });
+		await rm(join(ws, ".scope-left.lock"), { recursive: true });
+		expect(await op).toBe("ECOMPROMISED");
+		expect(() => process.kill(pid, 0)).toThrow();
+		expect(await continuity(owner, "resume", id, options())).toMatchObject({ operation: "interrupted", ready: false });
+	} finally {
+		control.abort();
+		await op;
+	}
+});
+
+it("keeps a detached repository reserved when both the journal step and owner key are missing", async () => {
+	const { ws, path, marker, config, original, before, old } = await flatFixture();
+	const source = join(base, "other");
+	await $`git init -q ${source}`.quiet();
+	const separate = join(base, "other-store");
+	await createExternal(separate, "Other", [{ id: "right", source }]);
+	await rename(ownerPath(separate, "right"), join(ws, "projects", "right"));
+	const p = await migrateLayout(ws);
+	await migrateLayout(ws, true, p.revision);
+	const after = registry(ws);
+	after.repositories = ["left"];
+	if (after.legacyPins) delete after.legacyPins.right;
+	const step = {
+		id: "left",
+		identity: directoryIdentity(path),
+		digest: await inventory(path, (await readdir(path)).sort()),
+	};
+	const updated = await readFile(config, "utf8");
+	await writeFile(marker, JSON.stringify(before));
+	await writeFile(
+		join(ws, layoutJournal),
+		JSON.stringify({
+			version: 1,
+			root: directoryIdentity(ws),
+			before,
+			after,
+			config: original,
+			updated,
+			steps: [step],
+		}),
+	);
+	await expect(recoverLayout(ws)).rejects.toThrow("journal");
+	expect(() => registry(ws)).toThrow("pending");
+	expect(await readFile(config, "utf8")).toBe(updated);
+	await expect(readdir(old)).rejects.toThrow();
+	expect(await readdir(join(ws, "repo-right"))).toContain(".devkit-source.json");
+});
+
+it("rejects a checkpoint migration preview after a Task changes and verifies the previous pointer", async () => {
+	const { ws, c, path } = await flatFixture();
+	const id = (await c.createTaskFromInput({ title: "Active" }, false)).task.id;
+	const first = (await continuity(c, "save", id, { ...options(), ...initial })) as { id: string };
+	const middle = (await continuity(c, "save", id, {
+		...options(),
+		...initial,
+		expected: first.id,
+		next: "Review",
+	})) as { id: string };
+	await continuity(c, "save", id, { ...options(), ...initial, expected: middle.id, next: "Verify" });
+	const disk = (await context(c, "codex", store)).disk;
+	const prior = join(disk.folder, disk.taskKey(id) + ".previous");
+	const p = await migrateLayout(ws);
+	await migrateLayout(ws, true, p.revision);
+	const moved = new Core(path, { enableWatchers: false });
+	const m = await migrateCheckpoints(moved, "codex", store);
+	await moved.updateTaskFromInput(id, { title: "Revised" }, false);
+	await expect(migrateCheckpoints(moved, "codex", store, true, m.revision)).rejects.toThrow("expected");
+	await writeFile(prior, first.id);
+	await expect(migrateCheckpoints(moved, "codex", store)).rejects.toThrow("previous");
+	await writeFile(prior, middle.id);
+	const fresh = await migrateCheckpoints(moved, "codex", store);
+	await migrateCheckpoints(moved, "codex", store, true, fresh.revision);
+	expect((await context(moved, "codex")).disk.load(id, true)?.state.parent).toBe(middle.id);
 });
