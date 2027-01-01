@@ -33,7 +33,8 @@ is blocked, record the unresolved action and retain the last valid snapshot.
 
 Preserve the last good state. Check partial effects before retrying a write. Never discard another
 writer's changes. On active tasks use [Task Notes](../../../CONTRIBUTING.md#development-workflow)
-for recurring failures or handoff. Append the command and failure signature, relevant revision and
+for recurring failures or handoff. [Check for earlier findings](verification.md#dogfooding-and-continuous-improvement)
+when a symptom recurs. Append the command and failure signature, relevant revision and
 environment, attempted fixes and results, remaining hypotheses and next discriminating check.
 Redact secrets. For read-only investigation report this evidence without mutating records.
 

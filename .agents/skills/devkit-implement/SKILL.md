@@ -10,6 +10,7 @@ description: Use for authorized DevKit behavior changes spanning a domain operat
 1. Locate the closest supported flow and coverage. Identify the intended difference and an adjacent invariant.
 2. Change the owning operation first. Propagate necessary changes to adapters, UI, shipped guidance and packaging.
 3. Check the accepted example and adjacent behavior through the affected entry point. Reassess [impact](../../../docs/development/rules/verification.md#choose-evidence-by-impact) against the final diff.
+4. Use the [dogfooding rule](../../../docs/development/rules/verification.md#dogfooding-and-continuous-improvement) to assess the observed workflow before completing the Task.
 
 **Boundary** — Pause affected work if a new public contract or data transition falls outside authorization.
 

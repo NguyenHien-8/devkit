@@ -101,8 +101,34 @@ If a required review or tool is unavailable, record BLOCKED, label any alternati
 separately and escalate before delivery. A substitute cannot satisfy a required gate.
 
 Block on unmet criteria, binding rules, documented contracts or demonstrated failures.
-Separate optional improvements. Apply in-scope corrections and limit follow-up to findings,
-affected checks and regressions from the fixes.
+Separate optional improvements from blockers.
+
+## Dogfooding and continuous improvement
+
+Use [DevKit Tasks](../../../CONTRIBUTING.md#development-workflow) as the development record.
+Prefer the product when it answers a real question. Use the Architecture Map to trace
+ownership, [Code Quality](../standards.md#code-quality) for supported checks and
+[Task Continuity](scope.md#task-continuity) for work at risk of interruption.
+Skip irrelevant tools. Keep independent gates and [reuse limits](#builds-and-reuse) intact.
+
+At completion, assess observed defects, friction, repeated failures, redundant runs,
+missing capabilities and unnecessary context. With no actionable finding,
+check the item and finish normally. No extra note, report, Task, change or check is needed.
+
+For an actionable finding, add only new evidence or conclusions to the current Task Notes.
+Classify it as **DevKit Development** (our workflow), **DevKit Product** (behavior in
+managed projects) or **Both**. Give the observation or evidence reference, impact,
+confirmed root cause and recommended action. If the cause is unknown, say so and name
+the next discriminating check. Redact private inputs.
+
+- Fix verified in-scope defects as soon as they are confirmed. Record the result and verify
+  the affected behavior. Defer out-of-scope improvements in the same notes for maintainer
+  consideration. A blocker still stops delivery. A suggestion grants no authority to
+  expand scope or create follow-up Tasks.
+- When a symptom recurs, search prior Tasks by its distinctive failure or friction.
+  Compare triggers and affected boundaries before linking matching Task IDs. Reuse
+  decisions and still-valid evidence. Prefer a correction at the shared cause over
+  another workaround. Apply the same scope boundary and [recovery rule](scope.md#failure-recovery).
 
 ## Completion
 
@@ -111,6 +137,7 @@ and limitations on the Task. Report PASS or FAIL for executed checks, NOT_RUN fo
 checks and BLOCKED for missing prerequisites. Never count invalidated evidence as a pass
 or rewrite historical evidence.
 
-Stop verification when applicable criteria, Definition of Done, required checks and reviews
-are satisfied and no blocking finding remains. Proceed with [authorized delivery](../../../CONTRIBUTING.md#git-workflow).
+Once acceptance criteria, Definition of Done, required checks and reviews are satisfied
+and no blocking finding remains, finish the Task. Stop further checks and speculative
+improvements. Proceed with [authorized delivery](../../../CONTRIBUTING.md#git-workflow).
 If blocked, follow [failure recovery](scope.md#failure-recovery).

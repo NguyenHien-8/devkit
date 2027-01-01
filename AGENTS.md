@@ -21,6 +21,7 @@ These instructions govern this repository only.
 
 | Question | Read |
 | --- | --- |
+| When should I use DevKit itself and record improvements? | [Dogfooding and continuous improvement](docs/development/rules/verification.md#dogfooding-and-continuous-improvement) |
 | How do I recover or hand off a Task? | [Task continuity](docs/development/rules/scope.md#task-continuity) |
 | What is authorized, uncertain or blocked? | [Scope and recovery](docs/development/rules/scope.md) |
 | Where should behavior live? | [Ownership](docs/development/rules/ownership.md) |
