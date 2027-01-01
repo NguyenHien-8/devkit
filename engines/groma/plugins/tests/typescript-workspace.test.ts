@@ -13,6 +13,7 @@ import typescript from '../../plugins/scanners/typescript/src/index.ts'
 import { scanTypeScriptSource } from '../../plugins/scanners/typescript/src/scan.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { requireValue } from '../../src/shared/require-value.ts'
+import { removeOnceUnlocked } from './package-cleanup.ts'
 
 /** A monorepo as a fresh checkout has it: no node_modules and no build output. */
 async function monorepo(files: Record<string, string>): Promise<string> {
@@ -237,8 +238,34 @@ test('packaged TypeScript scanner bundles standard library declarations and scan
     expect(observation?.files.map(file => file.file)).toEqual(['src/a.ts'])
     expect(breadcrumbs).toEqual(['tsconfig.json'])
   } finally {
-    await rm(packaged, { recursive: true, force: true })
+    await removeOnceUnlocked(packaged)
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test.skipIf(process.platform !== 'win32')('package cleanup waits for Windows to release a scanner worker', async () => {
+  const { dlopen } = await import('bun:ffi')
+  const kernel = dlopen('kernel32.dll', {
+    CreateFileW: { args: ['ptr', 'u32', 'u32', 'ptr', 'u32', 'u32', 'ptr'], returns: 'u64' },
+    CloseHandle: { args: ['u64'], returns: 'i32' },
+  })
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'groma-locked-worker-'))
+  try {
+    const worker = path.join(folder, 'tsc.exe')
+    await writeFile(worker, 'fixture')
+    // Share reads and writes but deny deletion until the reader closes its handle.
+    const handle = kernel.symbols.CreateFileW(Buffer.from(`${worker}\0`, 'utf16le'), 0x80000000, 3, null, 3, 0, null)
+    if (handle === 0xffffffffffffffffn) throw new Error('Cannot lock the scanner fixture')
+    const release = Bun.sleep(150).then(() => kernel.symbols.CloseHandle(handle))
+    try {
+      await removeOnceUnlocked(folder)
+      expect(existsSync(folder)).toBe(false)
+    } finally {
+      await release
+    }
+  } finally {
+    kernel.close()
+    await rm(folder, { recursive: true, force: true })
   }
 })
 

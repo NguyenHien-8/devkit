@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { ScanObservation } from '@groma/scanner'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { requireValue } from '../../src/shared/require-value.ts'
+import { removeOnceUnlocked } from './package-cleanup.ts'
 import { examples, prepareFiles } from './scanner-examples.ts'
 
 const packages = process.env.GROMA_TEST_PACKAGES
@@ -151,7 +152,7 @@ for (const [id, fixture] of Object.entries(examples)) {
         expect(new Set(observation.files.map(file => file.file)).size).toBe(observation.files.length)
         expect(await snapshot(root)).toEqual(before)
       } finally {
-        await rm(temporary, { recursive: true, force: true })
+        await removeOnceUnlocked(temporary)
       }
     },
     60000,

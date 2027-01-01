@@ -1,9 +1,10 @@
 import { ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, realpathSync } from "node:fs";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { removeOnceUnlocked } from "../../engines/groma/plugins/tests/package-cleanup.ts";
 import { examples, prepareFiles } from "../../engines/groma/plugins/tests/scanner-examples.ts";
 import { loadAnnotatedArchitecture } from "../../engines/groma/src/app/core.ts";
 import { previewRepository } from "../../engines/groma/src/features/scanning/scanner.ts";
@@ -101,7 +102,7 @@ async function smoke(binary: string, id: string) {
 			`${id} did not record code ownership`,
 		);
 	} finally {
-		await rm(root, { recursive: true, force: true, maxRetries: 5 });
+		await removeOnceUnlocked(root);
 	}
 }
 
