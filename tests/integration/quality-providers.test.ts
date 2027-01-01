@@ -47,6 +47,71 @@ afterEach(async () => {
 });
 let privateFolder: string | undefined;
 
+it("binds imported Windows and POSIX reports to owner, Git and package content with explicit patch accounting", async () => {
+	const { importCoverage } = await import("../../src/features/code-quality/services/import-coverage.ts");
+	const { sha256 } = await import("../../src/features/code-quality/services/artifact.ts");
+	await Bun.write(join(root, ".gitignore"), "coverage/\n");
+	await Bun.write(join(root, "a/x.py"), "a\n");
+	await Bun.write(join(root, "b/worker.rs"), "fn main(){}\n");
+	await Bun.write(join(root, "obsolete.py"), "old\n");
+	await commitProfile({ modules: { a: "python", b: "rust" } });
+	const base = await importCoverage(core);
+	if (!("revision" in base)) throw new Error("Expected checkout identity");
+	await Bun.write(join(root, "a/x.py"), "a\nb\n");
+	await $`git rm obsolete.py`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm change`.cwd(root).quiet();
+	const current = await importCoverage(core);
+	if (!("revision" in current)) throw new Error("Expected candidate");
+	const raw = "SF:C:\\work\\x.py\nDA:1,0\nDA:2,3\nLH:1\nLF:2\nend_of_record\n";
+	const xml =
+		'<coverage lines-valid="1" lines-covered="0"><packages><package name="p"><classes><class filename="/repo/worker.rs"><lines><line number="1" hits="0"/></lines></class></classes></package></packages></coverage>';
+	const campaign = { ...current, campaign: "ci", expected: ["py", "rs"] };
+	const origin = { ...campaign, provider: "native", platform: "host", version: "1" };
+	const python = {
+		sourceRoot: "C:/work",
+		origin: { ...origin, format: "lcov", scope: "py", packageRoot: "a", digest: sha256(raw) },
+		file: "coverage/python.info",
+		languages: ["python"],
+		sources: { "C:\\work\\x.py": { path: "x.py", sha256: sha256(await Bun.file(join(root, "a/x.py")).text()) } },
+	};
+	const rust = {
+		sourceRoot: "/repo",
+		origin: { ...origin, format: "cobertura", scope: "rs", packageRoot: "b", digest: sha256(xml) },
+		file: "coverage/rust.xml",
+		languages: ["rust"],
+		sources: {
+			"/repo/worker.rs": { path: "worker.rs", sha256: sha256(await Bun.file(join(root, "b/worker.rs")).text()) },
+		},
+	};
+	await Bun.write(join(root, python.file), raw);
+	await Bun.write(join(root, rust.file), xml);
+	const load = async (reports: unknown[]) => {
+		await Bun.write(join(root, "coverage/manifest.json"), JSON.stringify({ ...campaign, reports }));
+		return importCoverage(core, "coverage/manifest.json", base.revision);
+	};
+	expect(await load([python])).toMatchObject({ status: "partial", missing: ["rs"] });
+	expect(await load([python, rust])).toMatchObject({
+		status: "complete",
+		zeroHit: 1,
+		totals: { lines: 3, covered: 1 },
+		patch: { lines: 1, covered: 1, unresolved: 0, removed: 1 },
+		reusable: false,
+	});
+	for (const change of [
+		{ sourceRoot: "C:/other" },
+		{ file: "../escape" },
+		{ file: "coverage/rust.xml" },
+		{ origin: { ...python.origin, revision: base.revision } },
+		{ origin: { ...python.origin, owner: "other" } },
+		{ sources: { "C:\\work\\x.py": { path: "../a/x.py", sha256: sha256("a\nb\n") } } },
+	]) {
+		await expect(load([{ ...python, ...change }, rust])).rejects.toThrow();
+	}
+	await Bun.write(join(root, "a/x.py"), "edited\n");
+	await expect(load([python, rust])).rejects.toThrow();
+});
+
 const gitWhitespace: Provider = {
 	id: "git-whitespace",
 	tool: "git",
@@ -258,6 +323,53 @@ async function commitProfile(config: unknown) {
 	await $`git add .`.cwd(root).quiet();
 	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
 }
+
+it("compares new commits without relaxing execution reuse or accepting added unmeasured sources", async () => {
+	const bundle = process.env.DEVKIT_TEST_CLI_BUNDLE;
+	try {
+		delete process.env.DEVKIT_TEST_CLI_BUNDLE;
+		const config = {
+			profiles: {
+				measured: {
+					policy: "compare",
+					checks: [{ id: "unit", capabilities: ["test", "coverage"], file: "x.test.ts" }],
+				},
+			},
+			policies: { compare: { noCoverageRegression: true, minPatchCoverage: 100 } },
+		};
+		await Bun.write(
+			join(root, "x.test.ts"),
+			'import {test,expect} from "bun:test";import {v} from "./app";test("positive",()=>expect(v).toBeGreaterThan(0));',
+		);
+		await Bun.write(join(root, "app.ts"), "export const v=1;\n");
+		await commitProfile(config);
+		const run = (baseline?: string) => runProfile(core, "measured", { allowExecution: true, baseline });
+		const initial = await run();
+		expect(initial.verdict).toBe("blocked");
+		const ref = initial.checks[0]?.reference;
+		if (!ref) throw new Error("Missing measured reference.");
+		await Bun.write(join(root, "app.ts"), "export const v=2;\n");
+		await $`git -c commit.gpgsign=false commit -qam candidate`.cwd(root).quiet();
+		const next = await run(ref);
+		expect(next).toMatchObject({
+			verdict: "passed",
+			executed: 1,
+			reused: 0,
+			checks: [{ comparison: { comparable: true }, coverage: { patch: { covered: 1, lines: 1 } } }],
+		});
+		await Bun.write(join(root, "extra.ts"), "export const unmeasured=true;\n");
+		await $`git add .`.cwd(root).quiet();
+		await $`git -c commit.gpgsign=false commit -qm extra`.cwd(root).quiet();
+		expect(await run(ref)).toMatchObject({
+			verdict: "blocked",
+			executed: 1,
+			checks: [{ comparison: { comparable: false }, coverage: { patch: { added: 1, unresolved: 1 } } }],
+		});
+	} finally {
+		if (bundle !== undefined) process.env.DEVKIT_TEST_CLI_BUNDLE = bundle;
+	}
+});
+
 const lintStep = { id: "python", capabilities: ["lint"] as const };
 it("preserves independent package order, isolates optional tool failure and rejects invalid profiles", async () => {
 	const providers = registry([

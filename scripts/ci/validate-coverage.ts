@@ -1,0 +1,220 @@
+import { deepStrictEqual, equal, ok } from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import policy from "../../devkit/quality.json";
+import { aggregateCoverage, type Measurement } from "../../src/features/code-quality/domain/campaign.ts";
+import {
+	compatibleLines,
+	coverageReport,
+	type LineMap,
+	outsideCheckout,
+	source,
+} from "../../src/features/code-quality/domain/coverage.ts";
+import { readCoverage, validateLocations } from "../../src/features/code-quality/domain/coverage-readers.ts";
+import { coverageInventory, sourceInventory } from "../../src/features/code-quality/domain/inventory.ts";
+import { successfulJUnit, validateJUnit } from "../../src/features/code-quality/domain/junit.ts";
+import { test } from "../../src/features/code-quality/providers/javascript.ts";
+import { artifact, sha256 } from "../../src/features/code-quality/services/artifact.ts";
+import { streamLcov } from "../../src/features/code-quality/services/lcov-stream.ts";
+import { sourcePaths } from "../../src/features/code-quality/services/scope.ts";
+import { selectedScanners } from "../architecture/qualify-scanners.ts";
+import { scannerTestPlan } from "../architecture/scanner-tests.ts";
+import pin from "../architecture/upstream.json";
+import { ciContext } from "./coverage-context.ts";
+import { type TestPass, testPlan } from "./run-ci-tests.ts";
+import { toolingSelection, validateToolingEvents } from "./tooling-coverage.ts";
+
+async function checked(path: string, hash: string) {
+	const report = await artifact(path);
+	equal(sha256(report), hash, "Native artifact digest mismatch");
+	return report;
+}
+export async function verifyProfile(
+	root: string,
+	directory: string,
+	plan: TestPass[],
+	inventory: ReturnType<typeof sourceInventory>["files"],
+	context: ReturnType<typeof ciContext>,
+) {
+	const summary = JSON.parse(await artifact(join(directory, "summary.json")));
+	equal(summary.schemaVersion, 1);
+	equal(summary.profile, "full");
+	equal(summary.plan, sha256(JSON.stringify(plan)));
+	equal(summary.bun, Bun.version);
+	deepStrictEqual(summary.context, context);
+	deepStrictEqual(summary.finalContext, context);
+	equal(summary.revision.head, context.revision);
+	equal(summary.revision.dirty, false);
+	equal(summary.passes.length, plan.length);
+	const maps: LineMap[] = [];
+	const reports = [];
+	for (const [index, pass] of plan.entries()) {
+		const record = summary.passes[index];
+		equal(record.name, pass.name);
+		equal(record.status, "passed");
+		equal(record.exitCode, 0);
+		equal(record.changed, false);
+		ok(!record.errors && record.summary.passed > 0 && record.summary.failed === 0);
+		const folder = join(directory, pass.name);
+		const junit = await checked(join(folder, "junit.xml"), record.junit);
+		const files = validateJUnit(junit, root, [...pass.files], record.summary, pass.files.length, context.revision);
+		deepStrictEqual(files.sort(), record.files);
+		const raw = await checked(join(folder, "lcov.info"), record.lcov);
+		const lines: LineMap = new Map();
+		const native = coverageReport(raw, root, lines);
+		deepStrictEqual(native.excluded, record.excluded);
+		ok(native.excluded.every((p) => outsideCheckout(root, p)));
+		maps.push(lines);
+		reports.push({ scope: pass.name, raw });
+	}
+	const { merged, incompatible } = compatibleLines(maps);
+	const report = coverageInventory(inventory, merged);
+	deepStrictEqual(incompatible, summary.incompatible);
+	deepStrictEqual(report.sources, summary.sources);
+	deepStrictEqual(report.totals, summary.totals);
+	ok(report.lcov);
+	equal(await checked(join(directory, "lcov.info"), summary.lcov), report.lcov);
+	return { reports, summary };
+}
+
+export async function validateCampaign(input: string, out: string) {
+	const root = await realpath(".");
+	const context = ciContext();
+	const plan = await testPlan("full", [
+		"--parallel=2",
+		"--isolate",
+		"--timeout=10000",
+		"--max-concurrency=2",
+		"--reporter=junit",
+		"--reporter-outfile=test-results.xml",
+	]);
+	const { files, excluded } = sourceInventory(
+		await sourcePaths(root, new AbortController().signal),
+		test.languages,
+		policy,
+	);
+	const supported = new Map(files.filter((s) => s.supported).map((s) => [s.path, s.module]));
+	const { summary, reports } = await verifyProfile(root, join(input, "full"), plan, files, context);
+	const ids = selectedScanners(process.env.SCANNER_BASE);
+	const campaign = {
+		owner: context.repository,
+		repository: context.repository,
+		revision: context.revision,
+		campaign: context.run,
+		expected: [...plan.map((p) => p.name), "tooling", ...(ids.length ? ["scanners"] : [])],
+	};
+	const parts: Measurement[] = [];
+	const omitted: Record<string, number> = {};
+	async function add(
+		scope: string,
+		raw: string | { path: string; digest: string },
+		packageRoot = ".",
+		provider = "bun",
+		version = Bun.version,
+	) {
+		const origin = {
+			...campaign,
+			scope,
+			provider,
+			version,
+			format: "lcov" as const,
+			packageRoot,
+			platform: context.platform,
+			digest: typeof raw === "string" ? sha256(raw) : raw.digest,
+		};
+		const units = [];
+		const native = typeof raw === "string" ? readCoverage("lcov", raw) : streamLcov(raw.path, raw.digest);
+		for await (const file of native) {
+			const path = source(root, resolve(root, packageRoot, file.path.replaceAll("\\", "/")));
+			const module = path && supported.get(path);
+			// Assign V8 sole ownership of tooling and avoid reattributing parent
+			// libraries loaded through the scanner package. Never guess dist mappings.
+			if (
+				!path ||
+				!module ||
+				(scope === "tooling"
+					? module !== "tooling"
+					: scope === "scanners"
+						? module !== "scanners"
+						: module === "tooling")
+			) {
+				if (
+					!path &&
+					!outsideCheckout(root, resolve(root, packageRoot, file.path)) &&
+					!/(^|[\\/])(dist|node_modules|target|tmp)([\\/]|$)/.test(file.path)
+				)
+					throw new Error("Unresolved coverage identity.");
+				omitted[scope] = (omitted[scope] ?? 0) + 1;
+				continue;
+			}
+			const code = await artifact(join(root, path), 16 * 1024 * 1024);
+			validateLocations(file, code);
+			units.push({ ...file, path, content: sha256(code) });
+		}
+		parts.push({ origin, files: units });
+	}
+	for (const r of reports) await add(r.scope, r.raw);
+	const tools = join(input, "tooling");
+	const node = JSON.parse(await artifact(join(tools, "manifest.json")));
+	deepStrictEqual(node.before, context);
+	deepStrictEqual(node.after, context);
+	deepStrictEqual(node.selection, toolingSelection());
+	equal(node.exitCode, 0);
+	validateToolingEvents(await checked(join(tools, "suites.jsonl"), node.events), node.selection.files);
+	equal(node.version, execFileSync("node", ["--version"], { encoding: "utf8" }).trim());
+	await add("tooling", await checked(join(tools, "lcov.info"), node.digest), ".", "node-v8", node.version);
+	if (ids.length) {
+		const scanners = join(input, "scanners");
+		const m = JSON.parse(await artifact(join(scanners, "manifest.json")));
+		const selection = scannerTestPlan(ids, "linux-x64", true);
+		deepStrictEqual(m.context, context);
+		deepStrictEqual(m.finalContext, context);
+		deepStrictEqual(m.ids, ids);
+		deepStrictEqual(m.selection, selection);
+		equal(m.completeSelection, ids.length === pin.scanners.length);
+		deepStrictEqual(m.files, selection[0]?.files);
+		deepStrictEqual(m.args, selection[0]?.args);
+		equal(m.bun, Bun.version);
+		equal(m.completed, true);
+		equal(m.revision.head, context.revision);
+		equal(m.after.head, context.revision);
+		equal(m.revision.changes, m.after.changes);
+		equal(m.cwd, "engines/groma/plugins");
+		equal(m.packageRoot, m.cwd);
+		equal(m.sourceMapping, "checkout-relative");
+		successfulJUnit(
+			await checked(join(scanners, "junit.xml"), m.junit),
+			join(root, m.cwd),
+			m.files.map((f: string) => resolve(root, f)),
+			context.revision,
+		);
+		await add("scanners", { path: join(scanners, "lcov.info"), digest: m.lcov }, m.cwd);
+	}
+	const result = aggregateCoverage(campaign, files, parts);
+	ok(result.status === "complete" && result.lcov, "Unverified or incompatible production coverage.");
+	deepStrictEqual(ciContext(), context);
+	const { lcov, units, ...compact } = result;
+	await mkdir(out);
+	await writeFile(join(out, "lcov.info"), lcov, { flag: "wx" });
+	await writeFile(
+		join(out, "summary.json"),
+		JSON.stringify({
+			...summary,
+			...compact,
+			excluded,
+			omitted,
+			lcov: sha256(lcov),
+			scannerSelection: ids.length === pin.scanners.length ? "full" : ids.length ? "affected" : "skipped",
+			ids,
+		}),
+		{ flag: "wx" },
+	);
+	await writeFile(join(out, "units.json"), JSON.stringify(units), { flag: "wx" });
+	console.log(JSON.stringify({ campaign, modules: result.modules, omitted }));
+}
+if (import.meta.main) {
+	const [input, out] = process.argv.slice(2);
+	if (!input || !out) throw new Error("Expected input and output directories.");
+	await validateCampaign(input, out);
+}

@@ -111,12 +111,14 @@ it("shares one portable quality execution with a linked specification and fresh 
 		expected,
 	);
 	expect(run.json()).toMatchObject({ outcome: "passed" });
-	const fresh = (await child("continuity", "resume", task, ...checkpoint)).json();
-	expect(fresh).toMatchObject({ ready: true, verified: true, unchecked: { ac: [1] }, quality: { verdict: "passed" } });
-	const [statusResult, linkedResult] = await Promise.all([
+	// Independent readers should agree on the same published receipt, including when opened concurrently.
+	const [resumeResult, statusResult, linkedResult] = await Promise.all([
+		child("continuity", "resume", task, ...checkpoint),
 		child("quality", "status", "--task", task),
 		child("specification", "view", spec.id),
 	]);
+	const fresh = resumeResult.json();
+	expect(fresh).toMatchObject({ ready: true, verified: true, unchecked: { ac: [1] }, quality: { verdict: "passed" } });
 	const status = statusResult.json();
 	expect(status).toMatchObject({
 		executed: 0,
@@ -186,9 +188,10 @@ it("assesses an appended local review against the original inputs without granti
 });
 it("keeps reviewed specification claims current in external storage until Task requirements change", async () => {
 	const ws = join(base, "records");
+	await writeFile(join(root, "flag.ts"), "export const flag=true;\n");
 	await writeFile(
 		join(root, "a.test.ts"),
-		'import {test,expect} from "bun:test";test("ok",()=>expect(true).toBe(true));',
+		'import {test,expect} from "bun:test";import {flag} from "./flag";test("ok",()=>expect(flag).toBe(true));',
 	);
 	await $`git init -q`.cwd(root).quiet();
 	await $`git add .`.cwd(root).quiet();
@@ -208,7 +211,12 @@ it("keeps reviewed specification claims current in external storage until Task r
 	).task.id;
 	await writeFile(
 		join(owner.fs.devkitDir, "quality.json"),
-		JSON.stringify({ profiles: { gate: { checks: [{ id: "unit", capabilities: ["test"], file: "a.test.ts" }] } } }),
+		JSON.stringify({
+			policies: { measured: { requiredSources: ["flag.ts"], completeReports: true } },
+			profiles: {
+				gate: { policy: "measured", checks: [{ id: "unit", capabilities: ["test", "coverage"], file: "a.test.ts" }] },
+			},
+		}),
 	);
 	const bundle = process.env.DEVKIT_TEST_CLI_BUNDLE;
 	try {

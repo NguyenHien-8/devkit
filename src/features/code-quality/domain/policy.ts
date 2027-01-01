@@ -1,9 +1,33 @@
+import { createHash } from "node:crypto";
 import { type Capability, capabilities, type Selection } from "./provider.ts";
 
-export const metrics = ["maxWarnings", "maxSkipped", "maxTodo", "minCoverage", "noCoverageRegression"] as const;
+export const coverageMetrics = [
+	"minCoverage",
+	"noCoverageRegression",
+	"minMeasurement",
+	"maxUnmeasured",
+	"requiredSources",
+	"requiredScopes",
+	"moduleCoverage",
+	"minPatchCoverage",
+	"completeReports",
+] as const;
+export const metrics = ["maxWarnings", "maxSkipped", "maxTodo", ...coverageMetrics] as const;
 export type Metric = (typeof metrics)[number];
-export type Rules = Partial<Record<Exclude<Metric, "noCoverageRegression">, number>> & {
+export type Rules = Partial<
+	Record<
+		Exclude<
+			Metric,
+			"noCoverageRegression" | "completeReports" | "requiredSources" | "requiredScopes" | "moduleCoverage"
+		>,
+		number
+	>
+> & {
 	noCoverageRegression?: boolean;
+	completeReports?: boolean;
+	requiredSources?: string[];
+	requiredScopes?: string[];
+	moduleCoverage?: Record<string, number>;
 	informational?: Metric[];
 };
 export type Step = Pick<Selection, "provider" | "file" | "profile" | "coverage" | "packageRoot"> & {
@@ -49,13 +73,25 @@ export function validateProfiles(config: Profiles) {
 			object(policy, [...metrics, "informational"]);
 			for (const [field, value] of Object.entries(policy)) {
 				if (field === "informational") list<Metric>(value, (m) => metrics.includes(m) && policy[m] !== undefined);
-				else if (field === "noCoverageRegression") {
+				else if (field === "requiredSources" || field === "requiredScopes")
+					list<string>(
+						value,
+						(v) => typeof v === "string" && !!v && !/[\\:\0\r\n]/.test(v) && !v.split("/").includes(".."),
+					);
+				else if (field === "moduleCoverage") {
+					object(value);
+					if (
+						!Object.keys(value).length ||
+						Object.values(value).some((n) => typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 100)
+					)
+						throw new Error("Invalid module threshold.");
+				} else if (field === "noCoverageRegression" || field === "completeReports") {
 					if (typeof value !== "boolean") throw new Error("Expected a boolean regression rule.");
 				} else if (
 					typeof value !== "number" ||
 					!Number.isFinite(value) ||
 					value < 0 ||
-					(field === "minCoverage" ? value > 100 : !Number.isSafeInteger(value))
+					(field.startsWith("min") ? value > 100 : !Number.isSafeInteger(value))
 				)
 					throw new Error("Invalid quality threshold " + field);
 			}
@@ -118,13 +154,39 @@ export function validateProfiles(config: Profiles) {
 	}
 }
 
+export function sourceKey(path: string) {
+	return createHash("sha256").update(path).digest("base64url");
+}
 export type Observation = {
+	coverageRevision?: string;
+	incomparable?: boolean;
 	status: string;
 	verified: boolean;
 	reference?: string;
 	summary: Record<string, number>;
 	lines?: number;
 	covered?: number;
+	coverage?: {
+		schemaVersion: 1;
+		basis: string;
+		complete: boolean;
+		eligible: number;
+		unmeasured: number;
+		unsupported: number;
+		zeroHit: number;
+		scopes: string[];
+		sources: string[];
+		modules: ReturnType<typeof import("./inventory.ts").moduleTotals>;
+		patch?: {
+			base: string;
+			candidate: string;
+			added: number;
+			removed: number;
+			unresolved: number;
+			lines: number;
+			covered: number;
+		};
+	};
 	reason?: string;
 };
 export function evaluate(step: Step, observation: Observation, rules: Rules, baseline?: Observation) {
@@ -194,8 +256,48 @@ export function evaluate(step: Step, observation: Observation, rules: Rules, bas
 		const percent = (o?: Observation) =>
 			o?.lines && o.covered !== undefined ? (100 * o.covered) / o.lines : undefined;
 		threshold("minCoverage", percent(observation), rules.minCoverage, true);
+		const report = observation.coverage;
+		threshold(
+			"minMeasurement",
+			report?.eligible ? (100 * (report.eligible - report.unmeasured)) / report.eligible : undefined,
+			rules.minMeasurement,
+			true,
+		);
+		threshold("maxUnmeasured", report?.unmeasured, rules.maxUnmeasured);
+		const patch = report?.patch;
+		threshold(
+			"minPatchCoverage",
+			patch?.lines && !patch.unresolved && patch.base === baseline?.coverageRevision
+				? (100 * patch.covered) / patch.lines
+				: undefined,
+			rules.minPatchCoverage,
+			true,
+		);
+		const requireValue = (metric: Metric, id: string, found: boolean) =>
+			condition(
+				metric + " " + id,
+				found ? "present" : null,
+				"present",
+				found,
+				required && !rules.informational?.includes(metric),
+			);
+		if (rules.completeReports) requireValue("completeReports", "all", !!report?.complete);
+		for (const id of rules.requiredSources ?? [])
+			requireValue("requiredSources", id, !!report?.sources.includes(sourceKey(id)));
+		for (const id of rules.requiredScopes ?? []) requireValue("requiredScopes", id, !!report?.scopes.includes(id));
+		for (const [name, min] of Object.entries(rules.moduleCoverage ?? {})) {
+			const m = report?.modules[name];
+			const pct = m?.lines ? (100 * m.covered) / m.lines : null;
+			condition(
+				"moduleCoverage " + name,
+				pct,
+				">= " + min,
+				pct !== null && pct >= min,
+				required && !rules.informational?.includes("moduleCoverage"),
+			);
+		}
 		if (rules.noCoverageRegression) {
-			const previous = percent(baseline);
+			const previous = baseline?.incomparable ? undefined : percent(baseline);
 			if (previous === undefined)
 				condition(
 					"noCoverageRegression",

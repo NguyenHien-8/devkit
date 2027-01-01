@@ -51,15 +51,17 @@ export function affected(files: string[] | undefined, platform = `${process.plat
 	return supported.filter((id) => selected.has(id));
 }
 
-function plan() {
-	const base = process.env.SCANNER_BASE;
+export function selectedScanners(base: string | undefined) {
 	const files =
 		base && /^[a-f0-9]{40}$/.test(base) && !/^0+$/.test(base)
 			? execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", base, "HEAD"], { encoding: "utf8" }).split(
 					"\0",
 				)
 			: undefined;
-	const ids = affected(files);
+	return affected(files);
+}
+function plan() {
+	const ids = selectedScanners(process.env.SCANNER_BASE);
 	console.log("Scanner qualification:", ids.join(", ") || "no affected packages");
 	ok(process.env.GITHUB_OUTPUT);
 	appendFileSync(process.env.GITHUB_OUTPUT, `ids=${ids.join(" ")}\nlist=${JSON.stringify(ids)}\n`);
@@ -130,6 +132,7 @@ async function qualify(binary: string, ids: string[]) {
 		passes,
 		run,
 		paired && host === "linux-x64" ? process.env.DEVKIT_SCANNER_COVERAGE_DIR : undefined,
+		ids,
 	);
 	for (const id of ids) await smoke(path.resolve(binary), id);
 }

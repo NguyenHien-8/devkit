@@ -35,6 +35,7 @@ provider can safely run concurrently across disjoint roots. [Policies](../../src
 evaluate observations independently of execution. Use the [application service](../../src/features/code-quality/services/application.ts)
 for profile status and the [Task binding](../../src/features/planning/services/quality.ts)
 to validate requirements. Consumers must not infer freshness from a receipt ID.
+Extend [format readers](../../src/features/code-quality/domain/coverage-readers.ts) independently of native invocation. Keep identity and counter merging in [campaign aggregation](../../src/features/code-quality/domain/campaign.ts).
 Reuse [report collection](../../src/features/code-quality/services/collect.ts) for
 JUnit and LCOV. Never supply project-defined command strings to the registry.
 See the [execution and evidence contract](../guides/CLI-INSTRUCTIONS.md#code-quality).

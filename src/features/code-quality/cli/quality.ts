@@ -15,6 +15,7 @@ import {
 	runProfile,
 	runQuality,
 } from "../services/application.ts";
+import { importCoverage } from "../services/import-coverage.ts";
 
 export function registerQualityCommand(program: Command) {
 	program
@@ -22,6 +23,7 @@ export function registerQualityCommand(program: Command) {
 		.description("inspect or run local quality checks and evaluate revision-scoped evidence")
 		.addArgument(
 			new Argument("<check>").choices([
+				"coverage",
 				"biome",
 				"types",
 				"test",
@@ -40,6 +42,10 @@ export function registerQualityCommand(program: Command) {
 		.option("--allow-execution", "trust this checkout to execute local tools, scripts and tests")
 		.option("--file <path>", "run Bun tests from one project file")
 		.option("--profile <name>", "execute the project quality:plan:<name> Bun test profile")
+		.option("--manifest <file>", "validate and combine a coverage campaign")
+		.option("--base-revision <sha>", "evaluate changed executable lines")
+		.option("--details", "include source measurements, gaps and excluded paths")
+		.option("--lcov", "write validated aggregate to stdout")
 		.option("--coverage", "include LCOV in the test result")
 		.option("--timeout-ms <ms>", "total check deadline in milliseconds")
 		.option("--max-output-bytes <bytes>", "combined capture limit for output and reports")
@@ -50,11 +56,65 @@ export function registerQualityCommand(program: Command) {
 		.option("--json", "print structured evidence with raw diagnostics")
 		.action(
 			async (
-				command: Check | "inspect" | "run" | "plan" | "profiles" | "status" | "evaluate" | "evidence",
+				command: "coverage" | Check | "inspect" | "run" | "plan" | "profiles" | "status" | "evaluate" | "evidence",
 				wanted: Capability[],
 				options,
 			) => {
 				const core = new Core(await requireProjectRoot());
+				if (command === "coverage") {
+					if (
+						wanted.length ||
+						Object.keys(options).some((k) => !["manifest", "baseRevision", "details", "lcov", "json"].includes(k)) ||
+						(!options.manifest && (options.lcov || options.baseRevision || options.details))
+					)
+						throw new Error("Select a coverage manifest and reporting options only.");
+					const result = await importCoverage(core, options.manifest, options.baseRevision);
+					if (!("status" in result)) return console.log(JSON.stringify(result));
+					const { lcov, units, sources, excluded, ...summary } = result;
+					if (options.lcov) {
+						if (!lcov || summary.status !== "complete" || options.json || options.details)
+							throw new Error("LCOV requires a complete compatible campaign.");
+						process.stdout.write(lcov);
+					} else if (options.json)
+						console.log(
+							JSON.stringify(
+								options.details ? { ...summary, units, sources, excluded } : { ...summary, excluded: excluded.length },
+							),
+						);
+					else {
+						const t = summary.totals;
+						console.log(summary.campaign.campaign, summary.status, summary.campaign.revision);
+						console.log(
+							t.covered + "/" + t.lines,
+							"measured lines covered,",
+							summary.measured + "/" + summary.eligible,
+							"eligible files measured,",
+							summary.zeroHit,
+							"zero-hit,",
+							t.unmeasured,
+							"unmeasured,",
+							t.unsupported,
+							"unsupported,",
+							excluded.length,
+							"excluded,",
+							summary.incompatible.length,
+							"incompatible",
+						);
+						console.log(
+							JSON.stringify({
+								modules: summary.modules,
+								missing: summary.missing,
+								providers: summary.provenance.map((p) => [p.scope, p.provider, p.version, p.platform]),
+								patch: summary.patch,
+							}),
+						);
+						if (options.details) console.log(JSON.stringify({ sources, excluded, incompatible: summary.incompatible }));
+					}
+					if (summary.status !== "complete") process.exitCode = 1;
+					return;
+				}
+				if (options.manifest || options.baseRevision || options.details || options.lcov)
+					throw new Error("Use quality coverage for report options.");
 				if (command !== "run" && command !== "plan" && wanted.length)
 					throw new Error("Use quality plan or quality run to select capabilities.");
 				if (

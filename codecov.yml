@@ -13,3 +13,14 @@ comment:
   layout: "diff, files"
   behavior: default
   require_changes: true
+
+component_management:
+  individual_components:
+    - component_id: core
+      paths: ["src/**", "shared/**"]
+    - component_id: architecture
+      paths: ["engines/groma/src/**", "engines/groma/packages/**"]
+    - component_id: scanners
+      paths: ["engines/groma/plugins/**"]
+    - component_id: tooling
+      paths: ["scripts/**", "tools/**", "completions/**"]

@@ -1,17 +1,16 @@
-import { createHash } from "node:crypto";
 import { copyFile, mkdir, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import policy from "../../devkit/quality.json";
 import { compatibleLines, type LineMap, outsideCheckout } from "../../src/features/code-quality/domain/coverage.ts";
 import { coverageInventory, productionFiles } from "../../src/features/code-quality/domain/inventory.ts";
 import { test as bunTest } from "../../src/features/code-quality/providers/javascript.ts";
+import { sha256 as digest } from "../../src/features/code-quality/services/artifact.ts";
 import { collectResult } from "../../src/features/code-quality/services/collect.ts";
 import { revision, sourcePaths } from "../../src/features/code-quality/services/scope.ts";
 import { isWithin } from "../../src/shared/path-within.ts";
+import { ciContext } from "./coverage-context.ts";
 import type { TestPass } from "./run-ci-tests.ts";
 import { testCommand } from "./test-suites.ts";
-
-const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
 // Run each existing CI pass once. Preserve the terminal stream even when
 // validation fails, and keep each native artifact apart from the derived one.
@@ -62,6 +61,7 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 	)
 		throw new Error("Invalid coverage plan.");
 	const signal = new AbortController().signal;
+	const context = process.env.GITHUB_SHA && profile === "full" ? ciContext() : undefined;
 	const before = await revision(root, signal);
 	if (!before?.head || before.submodules)
 		throw new Error("Coverage requires a versioned source checkout without submodules.");
@@ -82,6 +82,7 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 		passes.push({
 			name: pass.name,
 			files: tested?.sort(),
+			junit: result.raw.junit && digest(result.raw.junit),
 			status: result.status,
 			summary: result.summary,
 			exitCode: result.raw.exitCode,
@@ -103,6 +104,9 @@ export async function runCoveredTests(profile: string, plan: TestPass[], directo
 		status ||= 1;
 	}
 	const summary = {
+		schemaVersion: 1,
+		context,
+		finalContext: context && ciContext(),
 		profile,
 		revision: before,
 		bun: Bun.version,

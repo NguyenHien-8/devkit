@@ -255,7 +255,9 @@ it("evaluates a profile against the same private LCOV after policy changes, neve
 						],
 					},
 				},
-				policies: { review: { minCoverage: n } },
+				policies: {
+					review: { minCoverage: n, completeReports: true, requiredSources: ["math.ts"], minMeasurement: 1 },
+				},
 			}),
 		);
 	await Bun.write(

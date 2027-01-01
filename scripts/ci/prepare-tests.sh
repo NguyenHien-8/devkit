@@ -19,7 +19,7 @@ esac
 
 verify_nix() {
 	npm install --global --strict-ssl=true --cafile="$SSL_CERT_FILE" npm@12.2.3
-	bun run test:tooling
+	bun scripts/ci/tooling-coverage.ts "$RUNNER_TEMP/tooling-coverage"
 	bun run update-nix:ci
 	git diff --exit-code -- bun.nix
 }

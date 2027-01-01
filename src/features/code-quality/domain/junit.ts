@@ -3,13 +3,7 @@ import { SaxesParser } from "saxes";
 import { isWithin } from "../../../shared/path-within.ts";
 
 // Bun nests describe blocks and includes TODO in the skipped count at every level.
-export function validateJUnit(
-	xml: string,
-	root: string,
-	selection: string[],
-	summary: Record<string, number>,
-	fileCount: number,
-) {
+function inspectJUnit(xml: string, root: string, selection: string[]) {
 	const invalid = () => {
 		throw new Error("Incomplete or inconsistent Bun JUnit report.");
 	};
@@ -90,14 +84,42 @@ export function validateJUnit(
 		}
 	});
 	parser.write(xml).close();
+	if (expected.size && expected.size !== seen.size) invalid();
+	return {
+		files: [...seen],
+		commit: metadata.get("commit"),
+		summary: {
+			passed: totals.tests - totals.failures - totals.skipped,
+			failed: totals.failures,
+			todo,
+			skipped: totals.skipped - todo,
+		},
+	};
+}
+export function validateJUnit(
+	xml: string,
+	root: string,
+	selection: string[],
+	summary: Record<string, number>,
+	fileCount: number,
+	expectedCommit?: string,
+) {
+	const report = inspectJUnit(xml, root, selection);
 	if (
-		seen.size !== fileCount ||
-		(expected.size && expected.size !== seen.size) ||
-		totals.tests - totals.failures - totals.skipped !== summary.passed ||
-		totals.failures !== summary.failed ||
-		todo !== summary.todo ||
-		totals.skipped - todo !== summary.skipped
+		(expectedCommit && report.commit && report.commit !== expectedCommit) ||
+		report.files.length !== fileCount ||
+		Object.entries(report.summary).some(([k, v]) => v !== summary[k])
 	)
-		invalid();
-	return [...seen];
+		throw new Error("Incomplete or inconsistent Bun JUnit report.");
+	return report.files;
+}
+export function successfulJUnit(xml: string, root: string, selection: string[], expectedCommit?: string) {
+	const report = inspectJUnit(xml, root, selection);
+	if (
+		(expectedCommit && report.commit && report.commit !== expectedCommit) ||
+		!report.summary.passed ||
+		report.summary.failed
+	)
+		throw new Error("No successful test execution.");
+	return report;
 }

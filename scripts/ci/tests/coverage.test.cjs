@@ -74,3 +74,116 @@ test("profile export binds actual Bun output to HEAD and withholds failed or sta
 	assert.notEqual(stale.result.status, 0);
 	assert.equal(existsSync(join(stale.path, "lcov.info")), false);
 });
+
+// One isolated campaign exercises discovery, native production and passive
+// validation without depending on a hosted service or rerunning real suites.
+test("rebuilds a revision-bound campaign and rejects tampered reports and stale selections", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "devkit-campaign-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const cwd = join(dir, "project");
+	mkdirSync(cwd);
+	const env = { ...process.env, GITHUB_REPOSITORY: "fixture/test", GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "1" };
+	delete env.NODE_TEST_CONTEXT;
+	const run = (cmd, ...args) => execFileSync(cmd, args, { cwd, env, encoding: "utf8", stdio: "pipe" });
+	const git = (...args) => run("git", ...args).trim();
+	const commit = () => {
+		git("add", ".");
+		git(
+			"-c",
+			"user.name=Test",
+			"-c",
+			"user.email=test@example.org",
+			"-c",
+			"commit.gpgsign=false",
+			"commit",
+			"-qm",
+			"fixture",
+		);
+		return git("rev-parse", "HEAD");
+	};
+	const write = (file, text) => {
+		mkdirSync(resolve(cwd, file, ".."), { recursive: true });
+		writeFileSync(resolve(cwd, file), text);
+	};
+	git("init", "-q");
+	write(".gitignore", "test-results*.xml\n");
+	const plugins = "engines/groma/plugins";
+	// Keep production sources outside the fixture's tests directories.
+	for (const [name, file] of Object.entries({
+		arch: "engines/groma/tests/arch",
+		upgrade: plugins + "/tests/scanner-upgrades",
+		core: "tests/math",
+		dom: "tests/web/react-dom-preload",
+		scanner: plugins + "/tests/r-scanner",
+	})) {
+		const target =
+			name === "scanner"
+				? plugins + "/scanners/r/code.ts"
+				: name === "arch"
+					? "engines/groma/src/model.ts"
+					: "src/" + name + ".ts";
+		const from = require("node:path")
+			.relative(resolve(cwd, file, ".."), resolve(cwd, target))
+			.replaceAll("\\", "/");
+		write(
+			file + ".test.ts",
+			'import {test,expect} from "bun:test";import {v} from "' + from + '";test("value",()=>expect(v).toBe(1));',
+		);
+		write(target, "export const v=1;\n");
+	}
+	write("scripts/ci/tooling-reporter.mjs", readFileSync(resolve(__dirname, "../tooling-reporter.mjs")));
+	write("scripts/util.cjs", "module.exports=1;\n");
+	write(
+		"scripts/tests/native.test.cjs",
+		'require("node:test").test("value",()=>require("node:assert/strict").equal(require("../util.cjs"),1));',
+	);
+	env.SCANNER_BASE = commit();
+	write(plugins + "/scanners/r/code.ts", "export const v=1; // update\n");
+	env.GITHUB_SHA = commit();
+	const script = (name) => resolve(__dirname, "..", name + ".ts").replaceAll("\\", "/");
+	run(
+		"bun",
+		script("run-ci-tests"),
+		"--profile=full",
+		"--parallel=2",
+		"--isolate",
+		"--timeout=10000",
+		"--max-concurrency=2",
+		"--reporter=junit",
+		"--reporter-outfile=test-results.xml",
+		"--coverage-dir=" + join(dir, "full"),
+	);
+	run("bun", script("tooling-coverage"), join(dir, "tooling"));
+	run(
+		"bun",
+		"-e",
+		`import {runScannerTests,scannerTestPlan} from ${JSON.stringify(script("../architecture/scanner-tests"))};
+ import {execFileSync} from "node:child_process";
+ await runScannerTests(scannerTestPlan(["r"],"linux-x64",true),(...args)=>execFileSync(process.execPath,args,{cwd:"engines/groma/plugins",stdio:"inherit"}),${JSON.stringify(join(dir, "scanners"))},["r"]);`,
+	);
+	const verify = (id) => run("bun", script("validate-coverage"), dir, join(dir, id));
+	verify("out");
+	const report = JSON.parse(readFileSync(join(dir, "out", "summary.json")));
+	assert.equal(report.status, "complete");
+	assert.equal(report.scannerSelection, "affected");
+	for (const name of ["core", "architecture", "scanners", "tooling"])
+		assert.ok(report.modules[name].measured > 0, name);
+	for (const [index, file] of [
+		"full/core/lcov.info",
+		"scanners/junit.xml",
+		"tooling/suites.jsonl",
+		"full/summary.json",
+	].entries()) {
+		const path = join(dir, file);
+		const original = readFileSync(path, "utf8");
+		if (index === 3) {
+			const summary = JSON.parse(original);
+			summary.totals.lines++;
+			writeFileSync(path, JSON.stringify(summary));
+		} else writeFileSync(path, original + " ");
+		assert.throws(() => verify("bad" + index));
+		writeFileSync(path, original);
+	}
+	env.GITHUB_RUN_ATTEMPT = "2";
+	assert.throws(() => verify("stale"));
+});

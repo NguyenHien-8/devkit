@@ -14,6 +14,12 @@
 		"development": {
 			"maxTodo": 0,
 			"informational": ["maxTodo"]
+		},
+		"measured": {
+			"maxTodo": 0,
+			"informational": ["maxTodo"],
+			"completeReports": true,
+			"requiredScopes": ["architecture", "core", "dom"]
 		}
 	},
 	"profiles": {
@@ -64,6 +70,16 @@
 				}
 			],
 			"policy": "development"
+		},
+		"full-coverage": {
+			"checks": [
+				{
+					"id": "regression",
+					"capabilities": ["test", "coverage"],
+					"profile": "full"
+				}
+			],
+			"policy": "measured"
 		}
 	}
 }

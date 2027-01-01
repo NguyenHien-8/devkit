@@ -1,6 +1,8 @@
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { artifact, sha256 } from "../../src/features/code-quality/services/artifact.ts";
 import { isWithin } from "../../src/shared/path-within.ts";
+import { ciContext } from "../ci/coverage-context.ts";
 import { bunSuites, requireSuites, upgradeSuite } from "../ci/test-suites.ts";
 import pin from "./upstream.json";
 
@@ -56,6 +58,7 @@ export async function runScannerTests(
 	passes: ReturnType<typeof scannerTestPlan>,
 	run: (...args: string[]) => void,
 	directory?: string,
+	ids?: string[],
 ) {
 	const cwd = "engines/groma/plugins";
 	for (const { files, args } of passes) {
@@ -65,12 +68,13 @@ export async function runScannerTests(
 			run("test", ...args, ...paths);
 			continue;
 		}
-		const { revision } = await import("../../src/features/code-quality/services/scope.ts");
+		const { revision, digest } = await import("../../src/features/code-quality/services/scope.ts");
 		const checkout = await realpath(process.cwd());
 		const out = resolve(directory);
 		const parent = await realpath(dirname(out));
 		if (parent === checkout || isWithin(checkout, parent))
 			throw new Error("Scanner reports must be outside the checkout.");
+		const context = ids ? ciContext() : undefined;
 		const before = await revision(checkout);
 		if (!before?.head) throw new Error("Expected a versioned scanner checkout.");
 		await mkdir(out);
@@ -89,7 +93,30 @@ export async function runScannerTests(
 			completed = true;
 		} finally {
 			const after = await revision(checkout);
-			const manifest = { verified: false, revision: before, after, bun: Bun.version, cwd, files, args, completed };
+			const read = async (file: string) =>
+				artifact(file)
+					.then(sha256)
+					.catch(() => undefined);
+			const manifest = {
+				schemaVersion: 1,
+				context,
+				finalContext: ids ? ciContext() : undefined,
+				ids,
+				selection: passes,
+				completeSelection: ids?.length === pin.scanners.length,
+				packageRoot: cwd,
+				sourceMapping: "checkout-relative",
+				junit: await read(junit),
+				lcov: await digest(join(out, "lcov.info")).catch(() => undefined),
+				verified: false,
+				revision: before,
+				after,
+				bun: Bun.version,
+				cwd,
+				files,
+				args,
+				completed,
+			};
 			await writeFile(join(out, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, { flag: "wx" });
 		}
 		if (!(await Bun.file(junit).exists()) || !(await Bun.file(join(out, "lcov.info")).exists()))

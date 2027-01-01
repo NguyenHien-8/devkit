@@ -6,7 +6,7 @@ import { directoryIdentity, inside, sourceBinding } from "../../../../shared/ext
 import { assertActiveLocksHeld, withFileLock } from "../../../../shared/file-lock.ts";
 import { privateDirectory, readPrivateFile } from "../../../infrastructure/storage/private-files.ts";
 import { atomicFile } from "../../../infrastructure/storage/storage-transfer.ts";
-import type { Observation } from "../domain/policy.ts";
+import { type Observation, sourceKey } from "../domain/policy.ts";
 import type { Artifact, ProfileSelection, Project, Selection } from "../domain/provider.ts";
 import type { QualityResult } from "./run.ts";
 import { qualitySource, type revision } from "./scope.ts";
@@ -75,6 +75,29 @@ export function compact(result: QualityResult, identity: string, request: Select
 		findings: findingCounts(result),
 		lines: inventory?.totals.lines,
 		covered: inventory?.totals.covered,
+		coverageRevision: inventory ? (result.revision?.head ?? undefined) : undefined,
+		coverage: inventory
+			? {
+					schemaVersion: 1,
+					basis: hashQuality([
+						result.scope.files?.slice().sort(),
+						result.scope.selection?.digest,
+						result.execution.passes.map((p) => p.name),
+						inventory.sources.map((s) => [s.path, s.module, s.status === "unsupported"]),
+					]),
+					complete:
+						!inventory.incompatible.length &&
+						inventory.measuredScopes.length === result.execution.passes.length &&
+						result.execution.passes.every((p) => p.status === "passed" && p.artifacts.some((a) => a.kind === "lcov")),
+					eligible: inventory.sources.length - inventory.totals.unsupported,
+					unmeasured: inventory.totals.unmeasured,
+					unsupported: inventory.totals.unsupported,
+					zeroHit: inventory.totals.uncovered,
+					modules: inventory.modules,
+					scopes: inventory.measuredScopes,
+					sources: inventory.sources.filter((s) => "lines" in s).map((s) => sourceKey(s.path)),
+				}
+			: undefined,
 		lineSet:
 			inventory?.lcov && hashQuality(inventory.lcov.replace(/^(DA:\d+),\d+$/gm, "$1").replace(/^LH:\d+$/gm, "LH:")),
 		durationMs: result.durationMs,

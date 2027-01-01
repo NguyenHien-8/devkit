@@ -226,6 +226,67 @@ Task Notes or Specification evidence. Keep the full report privately outside
 the checkout. The reference identifies the observation. It grants no permission,
 proves no later freshness and never accepts a requirement automatically.
 
+### Import a coverage campaign
+
+Run `devkit quality coverage --json` in the selected Git owner to obtain the
+schema version, owner, repository and full revision. Keep reports and the
+manifest in an ignored directory in that clean checkout. The import is
+read-only. It never runs project tools or supplies a local Task approval.
+
+```sh
+devkit quality coverage --manifest coverage/campaign.json
+devkit quality coverage --manifest coverage/campaign.json --details --json
+devkit quality coverage --manifest coverage/campaign.json --base-revision <full-sha> --json
+devkit quality coverage --manifest coverage/campaign.json --lcov
+```
+
+Replace placeholders in this single-package example. Name every expected
+invocation upfront. For additional passes append a distinct report and scope.
+Each report repeats the campaign identity and binds its raw UTF-8 bytes and
+original source bytes using lowercase SHA-256.
+
+```json
+{
+  "schemaVersion": 1, "owner": "<owner>", "repository": "<repository>",
+  "revision": "<sha>", "campaign": "sample", "expected": ["unit"],
+  "reports": [{
+    "origin": {
+      "owner": "<owner>", "repository": "<repository>", "revision": "<sha>",
+      "campaign": "sample", "scope": "unit", "provider": "native",
+      "platform": "linux-x64", "version": "1.0", "format": "lcov",
+      "packageRoot": "packages/api", "digest": "<report-sha256>"
+    },
+    "file": "coverage/native.info", "languages": ["python"],
+    "sources": {"app.py": {"path": "app.py", "sha256": "<source-sha256>"}}
+  }]
+}
+```
+
+Paths in `sources` use exact native names as keys and slash-separated
+package-relative targets. For absolute keys declare an absolute `sourceRoot`
+on that report. Use `packageRoot: "."` at repository level. An authoritative
+generated-to-original mapping may supply a complete one-to-one `lineMap`
+on the source entry, for example `{"8": 2}` for a single generated line 8.
+Only line-only mappings are supported. Resolve source maps with the producer,
+never by filename guessing. Native reports and any source maps remain private.
+Verify the producer and mapping authority separately. Hashes detect byte changes
+but do not authenticate whoever prepared a manifest.
+
+[Readers](../../src/features/code-quality/domain/coverage-readers.ts) accept
+Bun and Node LCOV with DA/LF/LH, optional checksums, FN/FNDA and BRDA totals,
+and `cobertura` XML with class-level lines and root line counts. Branch-bearing
+XML, ambiguous roots, unsupported dialects and incomplete identities are rejected.
+The manifest limit is 4 MiB with up to 64 scopes, 64 MiB of reports in total,
+50,000 sources and two million units per report, and 16 MiB per source.
+
+The versioned summary distinguishes files with hits, zero hits, unsupported
+sources and missing measurements. `--details` adds original counters, exclusions
+and gaps. An absent scope or incompatible identity keeps results partial.
+No measured production lines is invalid. Both exit nonzero, as do malformed
+inputs. Only complete campaigns export LCOV to stdout. Completeness concerns
+the declared reports, not every file in the repository. Changed-line results
+identify added and removed paths and flag unresolved changed sources.
+
 ### Quality profiles and gates
 
 A quality profile groups checks across providers. A native test profile selects
@@ -284,9 +345,23 @@ A required check needs available tools, valid evidence, no errors and, for tests
 at least one pass with no failures. Use `maxWarnings`, `maxSkipped`, `maxTodo`
 and `minCoverage` (0–100 percent of **measured** production lines). Coverage
 requires measured lines. Unmeasured files cannot establish repository-wide coverage.
+`minMeasurement` checks the percentage of eligible files with executable
+records, including zero-hit files. `maxUnmeasured` bounds eligible gaps.
+Use `completeReports: true` to require measured production lines in every pass,
+`requiredScopes` for pass names, `requiredSources` for package-relative measured
+paths and `moduleCoverage` for a map of module names to measured line thresholds.
+These conditions apply per coverage check. Optional checks cannot supply a
+mandatory metric. The project author chooses thresholds and may list metrics
+in `informational`.
+
 Use `noCoverageRegression: true` with `--baseline quality:v1:<digest>` for a
-distinct portable reference with matching execution inputs, selection, tool,
-platform and measured line set. A missing comparison blocks that rule.
+distinct portable reference. Across clean commits the selection, inventory,
+tool, instrumentation inputs, platform and executable identities must still
+agree. Differences make regression unresolved. For `minPatchCoverage` select
+the baseline at collection time. The check needs actual changed executable
+lines, a resolvable Git diff and measurements for changed production sources.
+Unavailable comparisons block mandatory conditions. A comparison never grants
+execution reuse for a different revision.
 Only explicitly informational metrics or optional checks can fail without blocking.
 Project settings cannot waive independent CI, review or release requirements.
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Core } from "../../../app/devkit.ts";
 import { compatibleLines, lineSummary, outsideCheckout } from "../domain/coverage.ts";
-import { coverageInventory, productionFiles } from "../domain/inventory.ts";
+import { coverageInventory, sourceInventory } from "../domain/inventory.ts";
 import {
 	type Evidence,
 	type ExecutionPlan,
@@ -70,7 +70,7 @@ async function checkProject(
 	let probe: Output | undefined;
 	let plan: Output | undefined;
 	let selection: Invocation[] | undefined;
-	let sources: ReturnType<typeof productionFiles> | undefined;
+	let sources: ReturnType<typeof sourceInventory> | undefined;
 	const runs: Awaited<ReturnType<typeof invoke>>[] = [];
 	const finish = (outcome: Status, detail?: string) => {
 		const status: Status = deadline.aborted || budget.exceeded ? "error" : signal.aborted ? "cancelled" : outcome;
@@ -92,7 +92,16 @@ async function checkProject(
 		const lines = coverage && !issue ? compatibleLines(runs.map((r) => r.lines)) : undefined;
 		if (lines?.incompatible.length) issue = "incompatible-coverage";
 		const inventory =
-			lines && sources ? { ...coverageInventory(sources, lines.merged), incompatible: lines.incompatible } : undefined;
+			lines && sources
+				? {
+						...coverageInventory(sources.files, lines.merged),
+						measuredScopes: runs
+							.filter((run) => sources?.files.some((s) => s.supported && run.lines.get(s.path)?.size))
+							.map((run) => run.result.name),
+						excluded: sources.excluded,
+						incompatible: lines.incompatible,
+					}
+				: undefined;
 		// A project-only inventory cannot certify the whole invocation.
 		if (!issue && excluded.length) issue = "unresolved-source";
 		const aggregate = profile && !issue && lines ? lineSummary(lines.merged) : undefined;
@@ -177,7 +186,7 @@ async function checkProject(
 		resolved = execution;
 		const { provider, tool } = execution;
 		const paths = coverage && before?.head ? await sourcePaths(root, signal) : undefined;
-		if (paths) sources = productionFiles(paths, provider.languages, context.policy, request.packageRoot);
+		if (paths) sources = sourceInventory(paths, provider.languages, context.policy, request.packageRoot);
 		const observe = (passes?: Invocation[], inventory?: string[]) =>
 			fingerprint(context, provider, tool, request, passes, signal, inventory);
 		observed = await observe(undefined, paths);

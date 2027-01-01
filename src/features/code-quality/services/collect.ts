@@ -1,41 +1,16 @@
 import { createHash } from "node:crypto";
-import { lstat, mkdtemp, open, realpath, rm } from "node:fs/promises";
+import { lstat, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { coverageReport, type LineMap } from "../domain/coverage.ts";
+import { type Units, validateLocations } from "../domain/coverage-readers.ts";
 import { validateJUnit } from "../domain/junit.ts";
 import type { Artifact, ExecutionPlan, Invocation, Provider } from "../domain/provider.ts";
 import { type Diagnostics, normalize, type Output } from "../domain/reports.ts";
+import { artifact } from "./artifact.ts";
 import { execute, type OutputBudget } from "./execute.ts";
 import { assertOwner } from "./project.ts";
 import { validateArgs } from "./selection.ts";
-
-async function readReport(path: string, budget: OutputBudget) {
-	const info = await lstat(path).catch(() => undefined);
-	if (!info?.isFile() || info.nlink !== 1) return;
-	if (info.size > budget.remaining) {
-		budget.exceeded = true;
-		return;
-	}
-	const file = await open(path, "r");
-	try {
-		const current = await file.stat();
-		if (!current.isFile() || current.nlink !== 1 || current.ino !== info.ino || current.dev !== info.dev) return;
-		const bytes = Buffer.alloc(info.size);
-		let offset = 0;
-		while (offset < bytes.length) {
-			const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset);
-			if (!bytesRead) return;
-			offset += bytesRead;
-		}
-		if ((await file.stat()).size !== offset) return;
-		budget.remaining -= offset;
-		return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-	} finally {
-		await file.close();
-	}
-}
-
 // Keep each stage independent: a bad artifact cannot erase native output or terminal totals.
 export async function collectResult(
 	provider: Provider,
@@ -60,8 +35,7 @@ export async function collectResult(
 			return;
 		}
 		try {
-			const text = await readReport(join(folder, name), budget);
-			if (text !== undefined) return text;
+			return await artifact(join(folder, name), budget.remaining, budget);
 		} catch {
 			// Keep I/O and decoding failures local to this artifact.
 		}
@@ -93,7 +67,11 @@ export async function collectResult(
 			lcov = await read("lcov.info");
 			if (lcov !== undefined) {
 				try {
-					evidence = coverageReport(lcov, root, lines);
+					const locations = new Map<string, Units>();
+					evidence = coverageReport(lcov, root, lines, (file, path) => locations.set(path, file));
+					for (const folder of new Set([...lines.keys()].map((file) => dirname(resolve(root, file)))))
+						await assertOwner(root, folder);
+					for (const [path, file] of locations) validateLocations(file, await artifact(path, 16 * 1024 * 1024));
 				} catch {
 					errors.push("Invalid LCOV report.");
 				}

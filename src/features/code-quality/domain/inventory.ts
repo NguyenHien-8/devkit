@@ -1,7 +1,7 @@
 import type { LineMap } from "./coverage.ts";
 import type { Policy } from "./provider.ts";
 
-type Source = { path: string; module: string; supported: boolean };
+export type Source = { path: string; module: string; supported: boolean };
 const extensions: Record<string, string> = {
 	js: "javascript",
 	mjs: "javascript",
@@ -36,6 +36,7 @@ export function classifySources(
 	paths: string[],
 	policy: Pick<Policy, "modules" | "languages" | "include" | "exclude"> = {},
 	packageRoot = ".",
+	excluded?: { path: string; reason: string }[],
 ) {
 	const modules = Object.entries(policy.modules ?? {}).sort(([a], [b]) => b.length - a.length);
 	const include = policy.include?.map((glob) => new Bun.Glob(glob));
@@ -49,7 +50,18 @@ export function classifySources(
 		const path = packageRoot === "." ? file : packageRoot + "/" + file;
 		if (/[\0\r\n\\]/.test(path) || path.startsWith("/") || path.split("/").some((p) => !p || p === ".." || p === "."))
 			throw new Error("Invalid source identity.");
-		if ((include && !include.some((g) => g.match(path))) || exclude?.some((g) => g.match(path))) return [];
+		const match = exclude.find((g) => g.match(path));
+		if ((include && !include.some((g) => g.match(path))) || match) {
+			excluded?.push({
+				path: file,
+				reason: match
+					? "exclude " +
+						(policy.exclude?.[exclude.indexOf(match)] ??
+							["generated, vendor, tests or fixtures", "test or declaration file"][exclude.indexOf(match)])
+					: "outside include",
+			});
+			return [];
+		}
 		const ext = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
 		const language =
 			policy.languages && Object.hasOwn(policy.languages, path)
@@ -68,9 +80,7 @@ export function productionFiles(
 	policy: Pick<Policy, "modules" | "languages" | "include" | "exclude"> = {},
 	packageRoot = ".",
 ): Source[] {
-	return classifySources(paths, policy, packageRoot)
-		.filter((s) => s.language !== "unknown" || policy.include)
-		.map(({ path, module, language }) => ({ path, module, supported: languages.includes(language) }));
+	return sourceInventory(paths, languages, policy, packageRoot).files;
 }
 
 type FileEvidence = Omit<Source, "supported"> &
@@ -102,5 +112,66 @@ export function coverageInventory(files: Source[], records: LineMap) {
 		totals.covered += covered;
 		sources.push({ path, module, status, lines: lines.size, covered });
 	}
-	return { sources, totals, lcov: output.length ? `${output.join("\n")}\n` : undefined };
+	return {
+		sources,
+		totals,
+		modules: moduleTotals(sources),
+		lcov: output.length ? `${output.join("\n")}\n` : undefined,
+	};
+}
+
+export function moduleTotals(sources: FileEvidence[]) {
+	const modules = new Map<
+		string,
+		{
+			lines: number;
+			covered: number;
+			eligible: number;
+			measured: number;
+			zeroHit: number;
+			unmeasured: number;
+			unsupported: number;
+		}
+	>();
+	for (const s of sources) {
+		const m = modules.get(s.module) ?? {
+			lines: 0,
+			covered: 0,
+			eligible: 0,
+			measured: 0,
+			zeroHit: 0,
+			unmeasured: 0,
+			unsupported: 0,
+		};
+		if (s.status === "unsupported") m.unsupported++;
+		else {
+			m.eligible++;
+			if ("lines" in s) {
+				m.measured++;
+				m.lines += s.lines;
+				m.covered += s.covered;
+				if (!s.covered) m.zeroHit++;
+			} else m.unmeasured++;
+		}
+		modules.set(s.module, m);
+	}
+	return Object.fromEntries(modules);
+}
+export function sourceInventory(
+	paths: string[],
+	languages: readonly string[],
+	policy: Parameters<typeof classifySources>[1] = {},
+	packageRoot = ".",
+) {
+	const excluded: { path: string; reason: string }[] = [];
+	const files: Source[] = [];
+	const language = new Map<string, string>();
+	for (const s of classifySources(paths, policy, packageRoot, excluded)) {
+		if (s.language === "unknown" && !policy.include) excluded.push({ path: s.path, reason: "unclassified extension" });
+		else {
+			language.set(s.path, s.language);
+			files.push({ path: s.path, module: s.module, supported: languages.includes(s.language) });
+		}
+	}
+	return { files, excluded, language };
 }

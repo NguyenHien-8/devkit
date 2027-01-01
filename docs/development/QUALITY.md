@@ -101,23 +101,52 @@ lines, branch estimates or function counts. See `incompatible` for files whose
 line sets differed and each pass's `excluded` for external fixture modules.
 Use native LCOV for original counts. Do not combine separate runs.
 
-Linux x64 scanner CI retains native JUnit and LCOV from the unfiltered package
-pass when selected. Its manifest records the plugin working directory, command
-inputs, completion and before/after revisions. Plugin paths can refer to
-temporary builds or parent packages. These reports remain unverified and
-separate from the root aggregate. Filtered native cases and release jobs keep
-their original reporting. CI artifacts do not grant CLI evidence reuse.
+## Multi-source collection
+
+The opt-in `full-coverage` quality profile collects the same three native
+passes with coverage. Existing profiles retain their costs. Use the
+[CLI campaign format](../guides/CLI-INSTRUCTIONS.md#import-a-coverage-campaign)
+to inspect other package reports offline.
+
+Linux x64 scanner qualification records selected packages, the full pass
+plan, working directory, checked revisions and native JUnit and LCOV digests.
+The scanner manifest starts unverified. The validator checks the actual suites,
+streams LCOV records and attributes only tracked plugin sources under the
+package root. Temporary bundles and shared parent modules cannot supply scanner
+hits. Qualification can be full, affected or skipped. Name-filtered checks,
+native workers, standalone subprocesses and compiled executables keep independent
+test evidence. Windows and macOS platform results stay separate.
+
+[Tooling collection](../../scripts/ci/tooling-coverage.ts) runs Node's native
+test glob once with V8 coverage, console output, per-file completion events and
+LCOV. The validator matches the actual files and outcomes with discovery.
+V8 owns tooling in the published aggregate. Core and Architecture use Bun.
+Bun can also measure scanner code directly in the root suites.
+
+[Campaign aggregation](../../src/features/code-quality/domain/campaign.ts)
+requires matching source bytes, instrumentation and unit identities for overlaps.
+It retains the maximum observed count per unit and projects hits to binary LCOV.
+A branch never evaluated stays distinct from zero hits in native records.
+Function totals without names cannot be merged across passes. Branch and
+function totals identify how many files supplied the metric. Inspect raw
+reports for details. Measured percentages do not describe unmeasured files.
 
 ## Codecov on GitHub Actions
 
-After the test matrix succeeds, pushes to `main` and same-repository pull
-requests publish one [Codecov report](https://app.codecov.io/gh/NguyenHien-8/devkit).
-The [CI workflow](../../.github/workflows/ci.yml) downloads the current run's
-`coverage-full-<sha>` artifact. It checks the clean test revision (the merge
-commit for pull requests), all three passes and the aggregate SHA-256 before
-uploading only the root `lcov.info`. It never reruns tests for Codecov.
-The Actions summary lists unmeasured and unsupported files outside the percentage.
-Raw scanner and individual pass reports stay in Actions.
+The [CI workflow](../../.github/workflows/ci.yml) waits for the test and
+build matrices. The read-only [validator](../../scripts/ci/validate-coverage.ts)
+reconstructs the current run's full profile from native reports, verifies
+the tested Git SHA, selection, digests and inventory, then includes the
+tooling and selected scanner measurements. It retains `coverage-verified-<sha>`
+with the combined summary, normalized units and one authoritative line report.
+An empty required scope, stale artifact or incompatible production overlap blocks
+publication. A selected subset does not imply full scanner qualification.
+
+Eligible pushes and same-repository pull requests send only that verified
+`lcov.info` to [Codecov](https://app.codecov.io/gh/NguyenHien-8/devkit).
+[Components](../../codecov.yml) group paths without duplicate uploads.
+Hosted patch denominators and path filters may differ from the local executable
+line intersection. Compare the same tested revision. No tests run for upload.
 
 Enable the repository in the Codecov GitHub App for status checks and PR comments.
 Only the upload job requests GitHub OIDC. No repository upload secret is needed.

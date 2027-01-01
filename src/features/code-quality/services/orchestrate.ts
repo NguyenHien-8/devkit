@@ -14,6 +14,7 @@ import {
 	referenceOf,
 } from "./evidence-store.ts";
 import { fingerprint } from "./fingerprint.ts";
+import { patchCoverage } from "./patch.ts";
 import { independent, type Job, qualityPlan } from "./plan.ts";
 import { projectContext } from "./project.ts";
 import { rediscover } from "./rediscover.ts";
@@ -116,6 +117,7 @@ export async function inspectStored(core: Core, ref: string) {
 		project: record.project,
 		revision: record.revision,
 		summary: record.summary,
+		coverage: record.coverage && { ...record.coverage, sources: undefined },
 		inputs: record.inputs,
 		limitations: record.limitations,
 		current: !reason,
@@ -129,15 +131,37 @@ function baseline(store: Store, ref: string | undefined, record?: RecordData) {
 		const base = store.read(ref);
 		if (
 			base.identity === record.identity &&
-			base.inputs === record.inputs &&
+			base.provider === record.provider &&
 			base.version === record.version &&
 			base.executable === record.executable &&
 			base.platform === record.platform &&
-			base.lineSet === record.lineSet &&
+			base.lineSet &&
 			base.selection?.digest === record.selection?.digest &&
 			base.portable
-		)
-			return base;
+		) {
+			const exact =
+				hashQuality(base.revision) === hashQuality(record.revision) &&
+				base.inputs === record.inputs &&
+				base.lineSet === record.lineSet;
+			const cross =
+				base.coverageRevision &&
+				record.coverageRevision &&
+				base.coverageRevision !== record.coverageRevision &&
+				!record.revision?.dirty &&
+				!base.revision?.dirty &&
+				base.coverage?.complete &&
+				record.coverage?.complete;
+			if (exact || cross)
+				return {
+					...base,
+					incomparable:
+						!exact &&
+						(base.inputs !== record.inputs ||
+							!base.coverage?.basis ||
+							base.lineSet !== record.lineSet ||
+							base.coverage.basis !== record.coverage?.basis),
+				};
+		}
 	} catch {
 		return;
 	}
@@ -304,6 +328,24 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 				durationMs: result.durationMs,
 			};
 		const body = compact(result, job.identity, job.request);
+		const base = baseline(store, comparison, body);
+		if (
+			body.coverage &&
+			result.inventory &&
+			base?.coverageRevision &&
+			body.coverageRevision &&
+			!body.revision?.dirty &&
+			!base.revision?.dirty
+		) {
+			const target = await projectContext(core, body.request.packageRoot);
+			body.coverage.patch = await patchCoverage(
+				target.root,
+				base.coverageRevision,
+				body.coverageRevision,
+				result.inventory,
+				signal,
+			).catch(() => undefined);
+		}
 		records.set(job.identity, body);
 		return outcome(body, false);
 	}
@@ -319,6 +361,8 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 			findings: body.findings,
 			lines: body.lines,
 			covered: body.covered,
+			coverage: body.coverage,
+			coverageRevision: body.coverageRevision,
 			limitations: body.limitations,
 			portable: body.portable && !body.selection,
 			durationMs: body.durationMs,
@@ -392,7 +436,19 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 		)
 			result = failure(job, "stale", budget.exceeded ? "Profile output limit exceeded." : "Project or inputs changed.");
 		const base = baseline(store, comparison, record);
-		checks.push({ ...result, gates: job.steps.map((s) => evaluate(s, result, plan.rules, base)) });
+		checks.push({
+			...result,
+			coverage: result.coverage && { ...result.coverage, sources: undefined },
+			comparison:
+				comparison && result.coverage
+					? {
+							base: base?.coverageRevision,
+							candidate: record?.coverageRevision,
+							comparable: !!base && !base.incomparable,
+						}
+					: undefined,
+			gates: job.steps.map((s) => evaluate(s, result, plan.rules, base)),
+		});
 	}
 	signal.throwIfAborted();
 	if (run) await task?.validate?.();
