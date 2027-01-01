@@ -78,7 +78,8 @@ Complete the authoritative Task through normal Task commands. Reconcile its fina
 Run `devkit continuity storage --agent codex` to locate the selected owner's private folder.
 [Version 2 external workspaces](EXTERNAL-STORAGE.md#upgrade-a-flat-workspace) use
 `continuity/agent-<family>-<suffix>/<Task-ID>/` under the owner. The Task directory
-contains `current`, `previous` and immutable digest-named snapshots. Session
+contains `current` and immutable digest-named snapshots. Older and imported
+checkpoints can also have a separate `previous` file. Session
 bindings stay in the owner's agent folder. A store override cannot redirect these writes.
 
 After upgrading, select the original owner and preview
@@ -93,6 +94,20 @@ checking for an existing destination. Retain private staging folders for inspect
 After migration, reparenting or source rebinding, resume read-only, check grants
 and reconcile owner drift with an explicit save before relying on new evidence.
 
+If an older writer stopped after updating `previous`, both pointers can name
+the same snapshot. Resume and migration keep that published snapshot and
+resolve its predecessor from verified history. The first snapshot has no
+predecessor. An unpublished successor stays in the history and never becomes
+current by timestamp. Migration rejects missing parents, unrelated pointers
+and invalid snapshots. Close other writers before retrying. Expired empty
+Task locks can stay in place during migration.
+
 Standalone projects and flat workspaces use `~/.devkit-continuity`. Optionally supply the same absolute `--store` on each command. Choose a local private directory outside Git and project data with an existing parent. Restrict Windows ACLs to the authorized OS user. On Unix the store must be user-owned and private. Account switching assumes authorized access to this same local workspace and store.
 
-Snapshots are immutable versioned JSON addressed by SHA-256 under an owner, worktree and family namespace. The existing native locks serialize publication and the current pointer changes atomically. A corrupt current file fails closed. Use `resume TASK-1 --agent codex --recover-previous` to inspect the previous valid snapshot. Reconcile intervening work before an explicit `save --recover-previous --expected <previous-id>` with the same Task and agent. If that snapshot shows a running check, inspect the real process and partial effects before also passing `--confirm-stopped`. Recovery refuses an active run. Use `status` to inspect a live check without waiting for the writer. Loss of the owner or execution lock cancels managed work and waits for subprocess cleanup. Reconcile any unfinished operation before rerunning it. Local storage is trusted, unencrypted and retained until explicitly cleaned up by its owner.
+Snapshots are immutable versioned JSON addressed by SHA-256 under an owner,
+worktree and family namespace. Each save verifies the new snapshot under lock,
+then replaces `current` atomically with a manifest containing both snapshot IDs
+and a checksum. The first save over a legacy pair upgrades it in place. Leave
+any old `previous` file unchanged. Reads and migration previews do not rewrite it.
+
+If the current snapshot is damaged, use `resume TASK-1 --agent codex --recover-previous` to inspect the previous valid snapshot. A broken manifest or ambiguous history can prevent recovery. Preserve the store and inspect a trusted backup before proceeding. Reconcile intervening work before an explicit `save --recover-previous --expected <previous-id>` with the same Task and agent. If that snapshot shows a running check, inspect the real process and partial effects before also passing `--confirm-stopped`. Recovery refuses an active run. Use `status` to inspect a live check without waiting for the writer. Loss of the owner or execution lock cancels managed work and waits for subprocess cleanup. Reconcile any unfinished operation before rerunning it. Local storage is trusted, unencrypted and retained until explicitly cleaned up by its owner.

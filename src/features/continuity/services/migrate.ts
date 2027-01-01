@@ -1,15 +1,23 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { assertActiveLocksHeld } from "../../../../shared/file-lock.ts";
+import { assertActiveLocksHeld, DEFAULT_FILE_LOCK_STALE_MS } from "../../../../shared/file-lock.ts";
 import type { Core } from "../../../app/devkit.ts";
 import { exists } from "../../../infrastructure/storage/storage-transfer.ts";
 import { taskRevision } from "../../tasks/domain/task-fields.ts";
 import { isValidTaskId, taskIdsEqual } from "../../tasks/domain/task-id.ts";
-import { hash, label, type State, validate } from "../domain/checkpoint.ts";
+import { hash, label, type State } from "../domain/checkpoint.ts";
 import { context } from "./context.ts";
-import { checkpointStore, privateDirectory, readCheckpointFile } from "./store.ts";
+import {
+	checkpointPointers,
+	checkpointStore,
+	decodeSnapshot,
+	privateDirectory,
+	readCheckpointFile,
+	scopedSuccessor,
+	verifiedPrevious,
+} from "./store.ts";
 
 export async function migrateCheckpoints(core: Core, agent: string, store?: string, apply = false, expected?: string) {
 	const c = await context(core, label(agent));
@@ -21,18 +29,28 @@ export async function migrateCheckpoints(core: Core, agent: string, store?: stri
 		privateDirectory(dirname(target), false);
 		if (exists(target)) throw new Error("Checkpoint destination already exists.");
 		function collect() {
-			if (!privateDirectory(dirname(old.folder), false) || !privateDirectory(old.folder, false))
-				throw new Error("No verified legacy checkpoint directory.");
+			if (!old.available()) throw new Error("No verified legacy checkpoint directory.");
 			const names = readdirSync(old.folder).sort();
-			return new Map(
-				names.map((name) => {
-					if (!/^[a-f0-9]{64}\.(json|binding|current|previous)$/.test(name))
-						throw new Error("Unexpected checkpoint entry or operation in progress.");
-					const body = readCheckpointFile(join(old.folder, name));
-					if (!body) throw new Error("Invalid checkpoint file.");
-					return [name, body] as const;
-				}),
-			);
+			const files = new Map<string, string>();
+			for (const name of names) {
+				const path = join(old.folder, name);
+				// An abrupt exit can leave an empty lease behind. Never remove it
+				// or accept an active, linked, nonempty or unrelated directory.
+				if (
+					/^[a-f0-9]{64}\.(?:lock|run\.lock(?:\.guard)?)$/.test(name) &&
+					names.includes(name.slice(0, 64) + ".current")
+				) {
+					const stat = lstatSync(path);
+					if (stat.isDirectory() && stat.mtimeMs < Date.now() - DEFAULT_FILE_LOCK_STALE_MS && !readdirSync(path).length)
+						continue;
+				}
+				if (!/^[a-f0-9]{64}\.(json|binding|current|previous)$/.test(name))
+					throw new Error("Unexpected checkpoint entry or operation in progress.");
+				const body = readCheckpointFile(path);
+				if (!body) throw new Error("Invalid checkpoint file.");
+				files.set(name, body);
+			}
+			return files;
 		}
 		const files = collect();
 		const snapshots = new Map<string, State>();
@@ -40,18 +58,11 @@ export async function migrateCheckpoints(core: Core, agent: string, store?: stri
 		const output = new Map<string, string>();
 		for (const [name, raw] of files) {
 			if (!name.endsWith(".json")) continue;
-			const state: State = JSON.parse(raw);
-			validate(state);
-			if (
-				state.owner !== legacy ||
-				state.agent !== agent ||
-				hash(state) + ".json" !== name ||
-				JSON.stringify(state) !== raw ||
-				state.task !== state.task.trim() ||
-				!isValidTaskId(state.task)
-			)
+			const id = name.slice(0, 64);
+			const state = decodeSnapshot(raw, id, agent);
+			if (state.owner !== legacy || state.task !== state.task.trim() || !isValidTaskId(state.task))
 				throw new Error("Checkpoint identity or digest mismatch.");
-			snapshots.set(hash(state), state);
+			snapshots.set(id, state);
 			tasks.set(old.taskKey(state.task), state.task);
 			output.set(join(state.task, name), raw);
 		}
@@ -67,13 +78,10 @@ export async function migrateCheckpoints(core: Core, agent: string, store?: stri
 			for (const task of tasks.values()) {
 				const matches = records.filter((record) => taskIdsEqual(record.id, task));
 				const record = matches[0];
-				const head = old.load(task);
-				if (matches.length !== 1 || record?.id !== task || !head) throw new Error("Legacy Task identity mismatch.");
+				if (matches.length !== 1 || record?.id !== task) throw new Error("Legacy Task identity mismatch.");
 				for (const state of snapshots.values())
 					if (state.task === task && state.created !== record.createdDate)
 						throw new Error("Legacy Task creation mismatch.");
-				const previous = old.load(task, true);
-				if ((previous?.id ?? null) !== head.state.parent) throw new Error("Invalid previous checkpoint pointer.");
 				versions.push([task, activeTasks.includes(record), taskRevision(record)]);
 			}
 			return versions;
@@ -86,15 +94,34 @@ export async function migrateCheckpoints(core: Core, agent: string, store?: stri
 				output.set(name, raw);
 				continue;
 			}
-			const [key, ptr] = name.split(".");
-			const state = snapshots.get(raw);
-			if (!key || !ptr || !state || state.task !== tasks.get(key)) throw new Error("Invalid checkpoint pointer.");
-			// Append a scoped successor. Preserve every historical snapshot byte for byte.
-			const next: State = { ...state, parent: raw, owner: c.owner, review: undefined, mount: undefined };
-			validate(next);
-			const id = hash(next);
-			output.set(join(state.task, id + ".json"), JSON.stringify(next));
-			output.set(join(state.task, ptr), id);
+			if (!tasks.has(name.slice(0, 64))) throw new Error("Invalid checkpoint pointer.");
+		}
+		// Resolve exactly the bytes covered by the preview, never a second live reading.
+		for (const [key, task] of tasks) {
+			const snapshot = (id: string) => {
+				const state = snapshots.get(id);
+				if (!state || state.task !== task) throw new Error("Invalid checkpoint pointer.");
+				return state;
+			};
+			const raw = files.get(key + ".current");
+			if (!raw) throw new Error("Missing current checkpoint pointer.");
+			const backup = files.get(key + ".previous");
+			if (backup !== undefined) snapshot(backup);
+			const pair = checkpointPointers(raw, backup);
+			const current = pair.current;
+			const previous = verifiedPrevious(pair, snapshot(current).parent);
+			// The stage is published by one directory rename. Each scoped successor
+			// keeps the original digest as its parent, including the prior snapshot.
+			for (const [ptr, original] of [
+				["current", current],
+				["previous", previous],
+			] as const) {
+				if (original === null) continue;
+				const next = scopedSuccessor(snapshot(original), c.owner);
+				const id = hash(next);
+				output.set(join(task, id + ".json"), JSON.stringify(next));
+				output.set(join(task, ptr), id);
+			}
 		}
 		const revision = hash([c.owner, c.basis, versions, [...files]]);
 		if (apply) {

@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { assertOutsideGit, directory, directoryIdentity, inside } from "../../../../shared/external-storage.ts";
@@ -31,6 +31,54 @@ export function readCheckpointFile(path: string) {
 	if (!stat) return;
 	if (!stat.isFile() || stat.nlink !== 1 || stat.size > 128 * 1024) throw new Error("Unsafe checkpoint file.");
 	return decodeUtf8(readFileSync(path));
+}
+
+function manifest(current: string, previous: string | null, legacyPrevious?: string) {
+	// An upgraded store retains the old backup file. Pin its identity so that
+	// migration can distinguish it from a substituted or unexpected pointer.
+	const pair = { version: 1, current, previous, legacyPrevious };
+	return JSON.stringify({ ...pair, checksum: hash(pair) });
+}
+
+export function scopedSuccessor(state: State, owner: string): State {
+	const next = { ...state, parent: hash(state), owner, review: undefined, mount: undefined };
+	validate(next);
+	return next;
+}
+
+export function decodeSnapshot(content: string, id: string, agent: string): State {
+	const state: State = JSON.parse(content);
+	validate(state);
+	if (content !== JSON.stringify(state) || hash(state) !== id || state.agent !== agent)
+		throw new Error("Checkpoint identity or digest mismatch.");
+	return state;
+}
+
+type Pointers = { current: string; previous: string | null; legacy: boolean };
+
+export function checkpointPointers(raw: string, backup: string | undefined): Pointers {
+	if (backup !== undefined && !digestPattern.test(backup)) throw new Error("Invalid previous checkpoint pointer.");
+	if (!digestPattern.test(raw)) {
+		const { current, previous } = JSON.parse(raw);
+		if (
+			typeof current !== "string" ||
+			!digestPattern.test(current) ||
+			(previous !== null && (typeof previous !== "string" || !digestPattern.test(previous))) ||
+			previous === current ||
+			raw !== manifest(current, previous, backup)
+		)
+			throw new Error("Invalid checkpoint manifest or previous pointer.");
+		return { current, previous, legacy: false };
+	}
+	return { current: raw, previous: backup ?? null, legacy: true };
+}
+
+// Only a duplicate legacy pair identifies the old write gap. Keep the published
+// head and derive its predecessor, never a newer uncommitted child.
+export function verifiedPrevious(pair: Pointers, parent: string | null) {
+	if (pair.legacy && pair.previous === pair.current) return parent;
+	if (pair.previous !== parent) throw new Error("Invalid previous checkpoint pointer.");
+	return parent;
 }
 
 export function checkpointStore(
@@ -68,29 +116,82 @@ export function checkpointStore(
 		if (directoryIdentity(dirname(base)) !== parentPin) throw new Error("Storage parent changed.");
 		return privateDirectory(base, create) && privateDirectory(folder, create);
 	}
+	function snapshot(task: string, id: string, expectedOwner: string | null = owner) {
+		if (typeof id !== "string" || !digestPattern.test(id)) throw new Error();
+		const content = readCheckpointFile(join(taskFolder(task), id + ".json"));
+		if (!content) throw new Error();
+		const state = decodeSnapshot(content, id, agent);
+		if (state.task !== task || (expectedOwner !== null && state.owner !== expectedOwner)) throw new Error();
+		return state;
+	}
+	function predecessor(task: string, head: State) {
+		if (!managed || head.mount !== undefined || !head.parent) return head.parent;
+		// Migration wraps each original independently. Only an exact scoped copy
+		// can bridge to the old history, and callers may only load scoped IDs.
+		const original = snapshot(task, head.parent, null);
+		if (original.owner === owner) return head.parent;
+		if (hash(scopedSuccessor(original, owner)) !== hash(head)) throw new Error();
+		if (!original.parent) return null;
+		const prior = snapshot(task, original.parent, original.owner);
+		if (prior.created !== head.created) throw new Error();
+		return hash(scopedSuccessor(prior, owner));
+	}
+	// Consult history only when the commit record itself is absent or damaged.
+	// A leftover backup from before an upgrade must never rewind several saves.
+	function history(task: string, created: string) {
+		const parents = new Map<string, string | null>();
+		const location = taskFolder(task);
+		for (const name of readdirSync(location)) {
+			if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
+			const id = name.slice(0, 64);
+			const body = readCheckpointFile(join(location, name));
+			if (!body) throw new Error("Missing checkpoint history.");
+			const state = decodeSnapshot(body, id, agent);
+			if (state.task !== task) continue;
+			if (state.owner !== owner || state.created !== created) throw new Error("Checkpoint history identity changed.");
+			parents.set(id, state.parent);
+		}
+		return parents;
+	}
+	function legacyBackup(task: string, id: string) {
+		const state = snapshot(task, id);
+		const parents = history(task, state.created);
+		// Every snapshot except one must be on the backup's own ancestry.
+		// The sole remainder must be its direct child. Never infer a new head.
+		let cursor: string | null = id;
+		while (cursor !== null) {
+			const parent = parents.get(cursor);
+			if (parent === undefined) throw new Error();
+			parents.delete(cursor);
+			cursor = parent;
+		}
+		if (parents.size !== 1 || parents.values().next().value !== id) throw new Error();
+		return { id, state };
+	}
 	function load(task: string, previous = false) {
 		if (!ensure()) return;
-		const path = pointer(task, previous);
 		try {
-			const id = readCheckpointFile(path);
-			if (id === undefined) {
-				if (!previous && info(pointer(task, true))) throw new Error();
-				return;
+			const raw = readCheckpointFile(pointer(task));
+			const backup = readCheckpointFile(pointer(task, true));
+			if (raw === undefined && backup === undefined) return;
+			if (raw === undefined || (!digestPattern.test(raw) && !raw.trimStart().startsWith("{"))) {
+				if (!previous || !backup) throw new Error();
+				return legacyBackup(task, backup);
 			}
-			if (!digestPattern.test(id)) throw new Error();
-			const content = readCheckpointFile(join(taskFolder(task), id + ".json"));
-			if (!content) throw new Error();
-			const state: State = JSON.parse(content);
-			if (
-				content !== JSON.stringify(state) ||
-				hash(state) !== id ||
-				state.task !== task ||
-				state.owner !== owner ||
-				state.agent !== agent
-			)
-				throw new Error();
-			validate(state);
-			return { id, state };
+			const pair = checkpointPointers(raw, backup);
+			let head: State | undefined;
+			try {
+				head = snapshot(task, pair.current);
+			} catch (error) {
+				// Explicit recovery can read a verified backup when the head body is damaged.
+				if (!previous) throw error;
+			}
+			const prior = head ? verifiedPrevious(pair, pair.legacy ? predecessor(task, head) : head.parent) : pair.previous;
+			if (!previous && head) return { id: pair.current, state: head };
+			if (prior === null) return;
+			const state = snapshot(task, prior);
+			if (head && head.created !== state.created) throw new Error();
+			return { id: prior, state };
 		} catch {
 			throw new Error("Checkpoint integrity failure. Inspect the previous snapshot with resume --recover-previous.");
 		}
@@ -125,20 +226,18 @@ export function checkpointStore(
 			}
 			const last = load(state.task, recover);
 			if (last?.id !== expected) throw new Error("Checkpoint changed. Resume and supply --expected.");
+			if (!last && [...history(state.task, state.created).values()].some((parent) => parent !== null))
+				throw new Error("Checkpoint integrity failure. Missing current pointer.");
 			const id = hash(state);
 			const path = join(location, id + ".json");
 			const body = JSON.stringify(state);
 			if (Buffer.byteLength(body) > 128 * 1024) throw new Error("Checkpoint too large.");
-			// Commit the immutable snapshot and pointers as one publication once admitted.
+			const pointers = manifest(id, state.parent, readCheckpointFile(pointer(state.task, true)));
+			// The immutable body is unreachable until this single manifest replacement.
 			signal?.throwIfAborted();
-			await atomicFile(path, body, "create");
+			if (readCheckpointFile(path) === undefined) await atomicFile(path, body, "create");
 			if (readCheckpointFile(path) !== body) throw new Error("Snapshot integrity failure.");
-			if (last && !recover) {
-				const backup = pointer(state.task, true);
-				readCheckpointFile(backup);
-				await atomicFile(backup, last.id);
-			}
-			await atomicFile(current, id);
+			await atomicFile(current, pointers);
 			return id;
 		});
 	}
@@ -161,5 +260,5 @@ export function checkpointStore(
 			}),
 		);
 	}
-	return { load, publish, bind, bound, taskKey, folder };
+	return { load, publish, bind, bound, taskKey, folder, available: () => ensure() };
 }

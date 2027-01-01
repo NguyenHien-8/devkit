@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { cp, link, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, link, mkdir, readdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../../shared/external-storage.ts";
 import { Core } from "../../src/app/devkit.ts";
 import { openTools } from "../../src/app/mcp/tools.ts";
+import { hash } from "../../src/features/continuity/domain/checkpoint.ts";
 import { context } from "../../src/features/continuity/services/context.ts";
 import { continuity, type Options, openContinuitySession } from "../../src/features/continuity/services/continuity.ts";
 import { migrateCheckpoints } from "../../src/features/continuity/services/migrate.ts";
@@ -100,6 +101,107 @@ it("serializes competing writers and recovers an immutable previous checkpoint o
 	expect(await call("resume")).toMatchObject({ id: recovered, progress: { next: "Review damaged publication" } });
 	await expect(save({ expected: first })).rejects.toThrow("expected");
 });
+it("commits both checkpoint IDs together and ignores an unpublished successor", async () => {
+	const first = await save();
+	const second = await save({ expected: first, next: "Second" });
+	const { disk } = await snapshot();
+	const current = join(disk.folder, disk.taskKey(task) + ".current");
+	const published = await readFile(current);
+	expect(JSON.parse(published.toString())).toMatchObject({ version: 1, current: second, previous: first });
+	const third = await save({ expected: second, next: "Unpublished" });
+	expect(disk.load(task, true)?.id).toBe(second);
+	// Recreate the disk at the boundary after the immutable write but before the commit.
+	await writeFile(current, published);
+	expect(disk.load(task)?.id).toBe(second);
+	expect(disk.load(task, true)?.id).toBe(first);
+	await expect(save({ expected: third })).rejects.toThrow("expected");
+	const next = await save({ expected: second, next: "Resumed" });
+	expect(disk.load(task)?.id).toBe(next);
+	expect(disk.load(task, true)?.id).toBe(second);
+});
+
+it("resolves an interrupted legacy pair read-only and upgrades on the next save", async () => {
+	const first = await save();
+	const second = await save({ expected: first });
+	const { disk } = await snapshot();
+	const prefix = join(disk.folder, disk.taskKey(task));
+	await writeFile(prefix + ".current", second);
+	await writeFile(prefix + ".previous", second);
+	expect(await call("resume", { recoverPrevious: true })).toMatchObject({ id: first, ready: false });
+	expect(await readFile(prefix + ".previous", "utf8")).toBe(second);
+	const third = await save({ expected: second });
+	expect(disk.load(task)?.id).toBe(third);
+	expect(disk.load(task, true)?.id).toBe(second);
+	await writeFile(prefix + ".current", first);
+	await writeFile(prefix + ".previous", first);
+	expect(disk.load(task, true)).toBeUndefined();
+});
+
+it("refuses damaged manifests and a previous ID inconsistent with a readable head", async () => {
+	const first = await save();
+	const second = await save({ expected: first });
+	const third = await save({ expected: second });
+	const { disk } = await snapshot();
+	const current = join(disk.folder, disk.taskKey(task) + ".current");
+	const pair = { version: 1, current: third, previous: first };
+	for (const checksum of ["0".repeat(64), hash(pair)]) {
+		await writeFile(current, JSON.stringify({ ...pair, checksum }));
+		await expect(call("resume")).rejects.toThrow("integrity");
+		await expect(call("resume", { recoverPrevious: true })).rejects.toThrow("integrity");
+		await expect(save({ expected: first, recoverPrevious: true })).rejects.toThrow("integrity");
+	}
+});
+
+it("does not treat a retired backup as current recovery evidence after losing a manifest", async () => {
+	const first = await save();
+	const second = await save({ expected: first });
+	const { disk } = await snapshot();
+	const prefix = join(disk.folder, disk.taskKey(task));
+	await writeFile(prefix + ".current", "damaged");
+	await writeFile(prefix + ".previous", first);
+	expect(disk.load(task, true)?.id).toBe(first);
+	await writeFile(prefix + ".current", second);
+	const third = await save({ expected: second });
+	await save({ expected: third });
+	await rm(prefix + ".current");
+	await expect(call("resume", { recoverPrevious: true })).rejects.toThrow("integrity");
+	await expect(save({ expected: first, recoverPrevious: true })).rejects.toThrow("integrity");
+	await rm(prefix + ".previous");
+	await expect(save()).rejects.toThrow("integrity");
+});
+
+it("rejects damaged or disconnected history before trusting a lone legacy backup", async () => {
+	const first = await save();
+	const second = await save({ expected: first });
+	const { disk, state } = await snapshot();
+	const third = await save({ expected: second });
+	const prefix = join(disk.folder, disk.taskKey(task));
+	await writeFile(prefix + ".previous", first);
+	await rm(prefix + ".current");
+	const tail = join(disk.folder, third + ".json");
+	await writeFile(tail, "{}");
+	expect(() => disk.load(task, true)).toThrow("integrity");
+	await rm(tail);
+	const other = { ...state, parent: null, progress: { ...state.progress, next: "Independent root" } };
+	await writeFile(join(disk.folder, hash(other) + ".json"), JSON.stringify(other));
+	expect(() => disk.load(task, true)).toThrow("integrity");
+});
+
+it("retries an identical interrupted snapshot without overwriting different bytes", async () => {
+	const parent = await save();
+	const { disk, state } = await snapshot();
+	const next = { ...state, parent };
+	const id = hash(next);
+	const file = join(disk.folder, id + ".json");
+	await writeFile(file, "damaged");
+	await expect(disk.publish(next, parent)).rejects.toThrow("integrity");
+	expect(await readFile(file, "utf8")).toBe("damaged");
+	expect(disk.load(task)?.id).toBe(parent);
+	await writeFile(file, JSON.stringify(next));
+	expect(await disk.publish(next, parent)).toBe(id);
+	expect(disk.load(task, true)?.id).toBe(parent);
+});
+
 it("rejects traversal, linked storage, hardlinked snapshots, credentials and cross-family reads", async () => {
 	await expect(save({ store: join(root, "checkpoints") })).rejects.toThrow();
 	await expect(save({ agent: "../a" })).rejects.toThrow();
@@ -848,6 +950,122 @@ it("keeps a detached repository reserved when both the journal step and owner ke
 	expect(await readdir(join(ws, "repo-right"))).toContain(".devkit-source.json");
 });
 
+it("keeps source identity pinned during import and rejects nonempty stale locks", async () => {
+	const { ws, c, path } = await flatFixture();
+	const id = (await c.createTaskFromInput({ title: "Pinned" }, false)).task.id;
+	const parent = join(base, "parent");
+	await mkdir(parent);
+	const location = join(parent, "private");
+	const { disk } = await context(c, "codex", location);
+	await continuity(c, "save", id, { ...initial, agent: "codex", store: location });
+	const p = await migrateLayout(ws);
+	await migrateLayout(ws, true, p.revision);
+	const moved = new Core(path, { enableWatchers: false });
+	const target = (await context(moved, "codex")).disk.folder;
+	const preview = await migrateCheckpoints(moved, "codex", location);
+	const lock = join(disk.folder, disk.taskKey(id) + ".lock");
+	await mkdir(lock);
+	await writeFile(join(lock, "foreign"), "keep");
+	await utimes(lock, new Date(0), new Date(0));
+	await expect(migrateCheckpoints(moved, "codex", location)).rejects.toThrow("progress");
+	await rename(lock, join(base, "foreign-lock"));
+	const lists = moved.fs.readWorkingCopyTaskLists.bind(moved.fs);
+	let swapped = false;
+	moved.fs.readWorkingCopyTaskLists = async () => {
+		if (!swapped) {
+			swapped = true;
+			const original = join(base, "original");
+			await rename(parent, original);
+			await cp(original, parent, { recursive: true, preserveTimestamps: true });
+		}
+		return lists();
+	};
+	await expect(migrateCheckpoints(moved, "codex", location, true, preview.revision)).rejects.toThrow("parent changed");
+	await expect(readdir(target)).rejects.toThrow();
+});
+
+it("rejects migration of a manifest with a substituted previous ID or a missing parent", async () => {
+	const { ws, c, path } = await flatFixture();
+	const id = (await c.createTaskFromInput({ title: "History" }, false)).task.id;
+	const { disk } = await context(c, "codex", store);
+	const first = (await continuity(c, "save", id, { ...options(), ...initial })) as { id: string };
+	const second = (await continuity(c, "save", id, { ...options(), ...initial, expected: first.id })) as { id: string };
+	const third = (await continuity(c, "save", id, { ...options(), ...initial, expected: second.id })) as { id: string };
+	const current = join(disk.folder, disk.taskKey(id) + ".current");
+	const bytes = await readFile(current);
+	const p = await migrateLayout(ws);
+	await migrateLayout(ws, true, p.revision);
+	const moved = new Core(path, { enableWatchers: false });
+	const pair = { version: 1, current: third.id, previous: first.id };
+	await writeFile(current, JSON.stringify({ ...pair, checksum: hash(pair) }));
+	await expect(migrateCheckpoints(moved, "codex", store)).rejects.toThrow("previous");
+	await writeFile(current, bytes);
+	const preview = await migrateCheckpoints(moved, "codex", store);
+	const parent = join(disk.folder, second.id + ".json");
+	await rename(parent, join(base, "removed"));
+	await expect(migrateCheckpoints(moved, "codex", store, true, preview.revision)).rejects.toThrow("chain");
+	await rename(join(base, "removed"), parent);
+	await migrateCheckpoints(moved, "codex", store, true, preview.revision);
+	const target = (await context(moved, "codex")).disk;
+	const head = target.load(id);
+	expect(head?.state.parent).toBe(third.id);
+	expect(target.load(id, true)?.state.parent).toBe(second.id);
+	await continuity(moved, "save", id, { agent: "codex", expected: head?.id, acceptDrift: true });
+	expect(target.load(id, true)?.id).toBe(head?.id);
+});
+
+it("migrates only the committed legacy pair after an interrupted save, including a root", async () => {
+	const { ws, c, path } = await flatFixture();
+	const { disk } = await context(c, "codex", store);
+	const ids = [];
+	for (const title of ["First", "Later"]) {
+		const id = (await c.createTaskFromInput({ title }, false)).task.id;
+		const saveLegacy = async (expected?: string) =>
+			(await continuity(c, "save", id, { ...options(), ...initial, expected })) as { id: string };
+		const first = await saveLegacy();
+		const head: { id: string } = ids.length ? await saveLegacy(first.id) : first;
+		const orphan = await saveLegacy(head.id);
+		const prefix = join(disk.folder, disk.taskKey(id));
+		await writeFile(prefix + ".current", head.id);
+		await writeFile(prefix + ".previous", head.id);
+		ids.push({ id, first, head, orphan, prefix });
+	}
+	const p = await migrateLayout(ws);
+	await migrateLayout(ws, true, p.revision);
+	const moved = new Core(path, { enableWatchers: false });
+	const later = ids[1];
+	if (!later) throw new Error("Missing fixture");
+	const lock = later.prefix + ".lock";
+	await mkdir(lock);
+	await expect(migrateCheckpoints(moved, "codex", store)).rejects.toThrow("progress");
+	await utimes(lock, new Date(0), new Date(0));
+	const preview = await migrateCheckpoints(moved, "codex", store);
+	const parent = join(disk.folder, later.first.id + ".json");
+	const bytes = await readFile(parent);
+	await writeFile(parent, "{}");
+	await expect(migrateCheckpoints(moved, "codex", store, true, preview.revision)).rejects.toThrow();
+	await writeFile(parent, bytes);
+	await writeFile(later.prefix + ".previous", later.first.id);
+	await expect(migrateCheckpoints(moved, "codex", store, true, preview.revision)).rejects.toThrow("expected");
+	await writeFile(later.prefix + ".previous", later.head.id);
+	await migrateCheckpoints(moved, "codex", store, true, preview.revision);
+	const target = (await context(moved, "codex")).disk;
+	for (const { id, first, head, orphan, prefix } of ids) {
+		expect(target.load(id)?.state.parent).toBe(head.id);
+		expect(target.load(id, true)?.state.parent).toBe(first === head ? undefined : first.id);
+		expect(await readFile(prefix + ".previous", "utf8")).toBe(head.id);
+		expect(await readFile(join(target.folder, id, orphan.id + ".json"))).toEqual(
+			await readFile(join(disk.folder, orphan.id + ".json")),
+		);
+		const scoped = target.load(id);
+		if (!scoped) throw new Error("Missing scoped checkpoint");
+		await writeFile(join(target.folder, id, "previous"), scoped.id);
+		expect(target.load(id)?.id).toBe(scoped.id);
+		expect(target.load(id, true)?.state.parent).toBe(first === head ? undefined : first.id);
+	}
+	expect(await readdir(lock)).toEqual([]);
+});
+
 it("rejects a checkpoint migration preview after a Task changes and verifies the previous pointer", async () => {
 	const { ws, c, path } = await flatFixture();
 	const id = (await c.createTaskFromInput({ title: "Active" }, false)).task.id;
@@ -861,6 +1079,12 @@ it("rejects a checkpoint migration preview after a Task changes and verifies the
 	await continuity(c, "save", id, { ...options(), ...initial, expected: middle.id, next: "Verify" });
 	const disk = (await context(c, "codex", store)).disk;
 	const prior = join(disk.folder, disk.taskKey(id) + ".previous");
+	const current = join(disk.folder, disk.taskKey(id) + ".current");
+	const head = disk.load(id);
+	if (!head) throw new Error("Missing checkpoint");
+	// Exercise the original two-file layout, including a valid but unrelated ancestor.
+	await writeFile(current, head.id);
+	await writeFile(prior, middle.id);
 	const p = await migrateLayout(ws);
 	await migrateLayout(ws, true, p.revision);
 	const moved = new Core(path, { enableWatchers: false });

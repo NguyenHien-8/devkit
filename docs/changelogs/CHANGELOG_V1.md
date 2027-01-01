@@ -40,6 +40,8 @@
 
 ### Fixed
 
+- [Task Continuity](../guides/TASK-CONTINUITY.md#storage-and-recovery) publishes the current and previous checkpoint IDs atomically. Resume and migration recover interrupted legacy saves from verified history while preserving the original snapshots.
+
 - Windows Code Quality checks now collect results from commands that finish before DevKit can assign them to a job. A live process that cannot be supervised still fails the check.
 
 - Reject incomplete storage recovery journals and nested path conflicts before moving records. Invalidate stale Browser, MCP and continuity sessions. Preserve archived checkpoint history during migration, reject stale previews and stop managed checks on owner lock loss.
