@@ -1,8 +1,13 @@
 DevKit v1.1.0 — AGPL-3.0
-Corresponding source, build scripts and changes: https://github.com/NguyenHien-8/devkit/tree/5e15b52b71d5ae77ffda8082e26c35e888c45ca8
-Download: https://github.com/NguyenHien-8/devkit/archive/5e15b52b71d5ae77ffda8082e26c35e888c45ca8.tar.gz
-Build and relinking instructions: https://github.com/NguyenHien-8/devkit/blob/5e15b52b71d5ae77ffda8082e26c35e888c45ca8/.github/license/README.md
-Changes and dated history: https://github.com/NguyenHien-8/devkit/commits/5e15b52b71d5ae77ffda8082e26c35e888c45ca8
+Corresponding source, build scripts and changes: https://github.com/NguyenHien-8/devkit/tree/3b67ed239bc450ba7d944e1e1267c05a59e96fc0
+Download: https://github.com/NguyenHien-8/devkit/archive/3b67ed239bc450ba7d944e1e1267c05a59e96fc0.tar.gz
+Build and relinking instructions: https://github.com/NguyenHien-8/devkit/blob/3b67ed239bc450ba7d944e1e1267c05a59e96fc0/.github/license/README.md
+Changes and dated history: https://github.com/NguyenHien-8/devkit/commits/3b67ed239bc450ba7d944e1e1267c05a59e96fc0
+Standalone DevKit uses Bun with JavaScriptCore (GNU Library GPL 2) and TinyCC (GNU Lesser GPL 2.1).
+Their terms cover these libraries and their use. See runtimes/WebKit.txt and runtimes/Native.txt below.
+You may modify the work for your own use and reverse engineer it to debug such modifications.
+Obtain DEVKIT-RELINK.tar.gz alongside the executable, or use the matching Nix relink output.
+The Nix program runs on a separate Bun package. Static sites do not include that runtime.
 This distribution includes modified software. Third-party terms remain in force.
 No warranty. See the terms below.
 
@@ -95,18 +100,48 @@ contributions and do not replace the rights or conditions below.
 
 ## Corresponding source and relinking
 
-Use the exact DevKit commit and download URL in DEVKIT-NOTICES.txt. This includes
-build scripts, patches, scanner sources, locked dependencies' coordinates and
-[build instructions](../../docs/development/DEVELOPMENT.md). Obtain dependency
-sources for those exact revisions including modified code. For the runtime use
-[Bun source](https://github.com/oven-sh/bun/tree/bun-v1.5.0) and the WebKit
-revision above. Follow Bun's build prerequisites and the JavaScriptCore steps
-in runtimes/Bun.md. Make library changes **after** synchronizing WebKit, then
-rebuild Bun. In the DevKit source run `bun install --frozen-lockfile --linker=isolated`.
-Set `DEVKIT_BUILD_EXECUTABLE_PATH` to the rebuilt Bun executable and
-`DEVKIT_BUILD_TARGET` to the matching target (for example `bun-windows-x64`).
-Run `bun scripts/build/build.ts` to create a local unsigned executable.
-For Nix use the pinned flake and substitute the rebuilt runtime in the overlay.
+Standalone executables include JavaScriptCore (GNU Library GPL v2, §6)
+and TinyCC (GNU Lesser GPL v2.1, §6) through Bun. Their use is governed by
+those terms. You may modify the work for your own use and reverse engineer it
+to debug your modifications. See the original terms in runtimes/WebKit.txt
+and runtimes/Native.txt, including individual file exceptions in the sources.
+The Nix JavaScript bundle uses a separate Bun runtime. Neither library is
+part of the static HTML exports.
+
+For each binary release keep **DEVKIT-RELINK.tar.gz**, **DEVKIT-NOTICES.txt**,
+SHA256SUMS and DevKit's matching source download available together. This
+uses the source option and equivalent download access (v2 §6(a,c) and
+v2.1 §6(a,d)). No written offer or signing credentials are required to use
+these downloads. Check the archive against SHA256SUMS and the
+[reviewed source pins](runtimes/relink.json). The archive contains Bun's
+source and build scripts, TinyCC, and the pinned WebKit fork's complete
+Source, Tools, WebKitLibraries, Configurations and top-level files. Browser
+test collections and websites are excluded. For a Nix installation obtain
+the same materials with `nix build github:NguyenHien-8/devkit/<commit>#relink`
+using the full commit in share/doc/devkit/DEVKIT-NOTICES.txt. The archive
+is in result/. This separate output avoids installing sources to run DevKit.
+
+1. Unpack the archive into a fresh directory outside a Git worktree. Use a
+   case-sensitive filesystem with symlink support. Consult bun/CONTRIBUTING.md
+   and bun/docs/project/building-windows.mdx for platform prerequisites
+   including LLVM 23.1.1, the pinned Rust toolchain and a bootstrap Bun.
+   Allow network access to restore the other dependencies pinned by Bun.
+2. Modify WebKit or tinycc in place. In the extracted bun directory use
+   `bun scripts/build.ts --profile=release-local --build-dir=build/release-local --local-deps=WebKit=../WebKit,tinycc=../tinycc`.
+   This selects both local trees instead of fetching a precompiled JavaScriptCore
+   or resetting TinyCC. Do not run sync-webkit-source over your edits. Verify
+   the rebuilt binary under build/release-local with `--version`.
+3. Download the exact DevKit source indicated in DEVKIT-NOTICES.txt, including
+   its patches and lockfiles. Follow the [build guide](../../docs/development/DEVELOPMENT.md)
+   and run `bun install --frozen-lockfile --linker=isolated`. Set
+   `DEVKIT_BUILD_EXECUTABLE_PATH` to the absolute path of your rebuilt Bun
+   and `DEVKIT_BUILD_TARGET` to its matching target (such as `bun-linux-x64`).
+   Run `bun scripts/build/build.ts` and test the local executable with
+   `--version`. For an installed Nix bundle, set `DEVKIT_BUNDLE_ASSET_DIR`
+   to the installation's lib/devkit directory and run its cli.js with the
+   rebuilt Bun. The official release identity check is separate from local
+   rebuilding. Local macOS builds may require ad hoc signing.
+
 Keep the same source access available to network users of modified versions.
 
 ## Before distribution
@@ -117,16 +152,21 @@ installation information. Supply the corresponding source, required objects
 and build materials alongside downloads where upstream references alone do
 not suffice. Withhold publication if any obligation remains unresolved.
 
-In particular, verify the Bun-linked library notices and JavaScriptCore and TinyCC
-relinking materials against each shipped binary. The linked library list alone
-does not establish compliance. Check the exact JDK, Swift and .NET runtime
+Confirm the actual runtime matches these sources on every target. Test local
+rebuilding before signing off on redistribution. Do not claim independent legal
+clearance from automated checks. Check the exact JDK, Swift and .NET runtime
 images for each target. The C# snapshot covers win-x64 10.0.13 and SDK 10.0.402.
 Do not infer a separate grant for bun-plugin-tailwind from Tailwind's license.
 Preserve both spellings in the remark-github-blockquote-alert credits.
 Platform packages outside the six executable targets and developer tools
 require a separate review if redistributed.
 
-1. Compare changes to lockfiles, runtime pins, scanner builds and assets with
+1. On runtime changes, review the source pins and verify the upstream Bun build
+   scripts select these exact revisions. Use `nix build .#relink -L`. A digest
+   change fails the build and prints the candidate hash. Inspect the inputs and
+   reproduce that digest in an isolated checkout before committing the new pin. Run
+   `node scripts/release/distribution.cjs verify-relink result <full-commit>`.
+   Compare changes to lockfiles, runtime pins, scanner builds and assets with
    their actual sources. Update this archive without rewriting upstream terms.
    Run `node scripts/release/distribution.cjs inventory` and review the diff
    against [SHA256SUMS](SHA256SUMS) before replacing that file with the reviewed
@@ -11817,6 +11857,26 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+----- .github/license/runtimes/relink.json -----
+
+{
+	"bun": {
+		"version": "1.5.0",
+		"rev": "9749a871ac9f4fec0bc51eea60116890314e5e37",
+		"hash": "sha256-zoJujs/W/pNxLy4JBQo2HizlzYLpEyXyiS5rIB5bMZk="
+	},
+	"webkit": {
+		"rev": "98ba5155977261a0fdb17431816ab17b7fff031b",
+		"hash": "sha256-6gKLC+gkzuOz+DT5NWgwdLWFiNfTUUv0i7Wv+JO2TRY="
+	},
+	"tinycc": {
+		"rev": "05f0fafaa3be31e31d7b4b5c17dc60f62c991171",
+		"hash": "sha256-UHUGgDEpI6Wf3TauQfcJHY415RkJ0OCyWwsz6pU0vAg="
+	},
+	"sha256": "d9ad2047254dee0d4d908dbccdc4d4da6270f085e11dd982384d3ec82886faa1"
+}
 
 
 ----- .github/license/scanners/ada/THIRD-PARTY-NOTICES.txt -----
