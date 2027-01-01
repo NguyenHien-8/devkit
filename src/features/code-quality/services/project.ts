@@ -5,6 +5,7 @@ import { directory } from "../../../../shared/external-storage.ts";
 import type { Core } from "../../../app/devkit.ts";
 import { resolveDevKitDirectory } from "../../../infrastructure/storage/devkit-directory.ts";
 import { isWithin } from "../../../shared/path-within.ts";
+import { validateProfiles } from "../domain/policy.ts";
 import { capabilities, type Policy, type Project } from "../domain/provider.ts";
 import { qualitySource } from "./scope.ts";
 
@@ -23,6 +24,7 @@ export function readPolicy(value: unknown): Policy {
 	};
 	if (!value || typeof value !== "object" || Array.isArray(value)) return invalid();
 	for (const [key, items] of Object.entries(value)) {
+		if (key === "profiles" || key === "policies") continue;
 		if (key === "include" || key === "exclude") {
 			if (
 				!Array.isArray(items) ||
@@ -48,6 +50,7 @@ export function readPolicy(value: unknown): Policy {
 				return invalid();
 		}
 	}
+	validateProfiles(value);
 	return value;
 }
 export async function projectContext(core: Core, packageRoot = "."): Promise<Project> {

@@ -8,13 +8,20 @@ import {
 	coverageInventory,
 	productionFiles,
 } from "../../src/features/code-quality/domain/inventory.ts";
+import { evaluate } from "../../src/features/code-quality/domain/policy.ts";
 import type { Provider } from "../../src/features/code-quality/domain/provider.ts";
 import {
+	hashQuality,
 	inspectEvidence,
 	inspectQuality,
 	planQuality,
+	profileStatus,
+	qualityPlan,
+	runProfile,
 	runQuality,
 } from "../../src/features/code-quality/services/application.ts";
+import { evidenceStore } from "../../src/features/code-quality/services/evidence-store.ts";
+import { independent } from "../../src/features/code-quality/services/plan.ts";
 import { projectContext } from "../../src/features/code-quality/services/project.ts";
 import { builtins, registry, selectPlan } from "../../src/features/code-quality/services/selection.ts";
 import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
@@ -30,7 +37,15 @@ beforeEach(async () => {
 	);
 	core = new Core(root);
 });
-afterEach(async () => safeCleanup(root));
+afterEach(async () => {
+	try {
+		if (privateFolder) await safeCleanup(privateFolder);
+	} finally {
+		privateFolder = undefined;
+		await safeCleanup(root);
+	}
+});
+let privateFolder: string | undefined;
 
 const gitWhitespace: Provider = {
 	id: "git-whitespace",
@@ -234,4 +249,135 @@ it("applies owner-relative inventory policy while retaining package-relative lin
 		"x",
 	);
 	expect(sources).toEqual([{ path: "src/app", module: "pkg", supported: true }]);
+});
+
+async function commitProfile(config: unknown) {
+	await Bun.write(join(root, "devkit/quality.json"), JSON.stringify(config));
+	privateFolder = evidenceStore(await projectContext(core)).folder;
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+}
+const lintStep = { id: "python", capabilities: ["lint"] as const };
+it("preserves independent package order, isolates optional tool failure and rejects invalid profiles", async () => {
+	const providers = registry([
+		{ ...gitWhitespace, independentPackages: true },
+		{ ...gitWhitespace, id: "uninstalled", discover: async () => undefined },
+	]);
+	for (const name of ["first", "second"]) await Bun.write(join(root, name, "app.py"), "print(1)\n");
+	const checks = [
+		{ ...lintStep, provider: "git-whitespace", packageRoot: "first" },
+		{ ...lintStep, id: "other", provider: "git-whitespace", packageRoot: "second" },
+		{ ...lintStep, id: "optional", provider: "uninstalled", required: false },
+		{ ...lintStep, id: "dependent", provider: "git-whitespace", after: ["optional"], required: false },
+	];
+	await commitProfile({ profiles: { packages: { concurrency: 2, checks } } });
+	const plan = await qualityPlan(core, "packages", providers);
+	expect(plan.jobs.map((j) => j.steps[0]?.id)).toEqual(["python", "other", "optional", "dependent"]);
+	expect(plan.jobs[1] && independent(plan.jobs[1], plan.jobs.slice(0, 1))).toBe(true);
+	await expect(runProfile(core, "packages", { providers })).rejects.toThrow("allow-execution");
+	const report = await runProfile(core, "packages", { providers, allowExecution: true });
+	expect(report.checks.map((c) => c.status)).toEqual(["passed", "passed", "unavailable", "blocked"]);
+	expect(report.verdict).toBe("passed");
+	expect((await profileStatus(core, "packages", { providers })).verdict).toBe("blocked");
+	const aborted = AbortSignal.abort();
+	await expect(runProfile(core, "packages", { providers, allowExecution: true, signal: aborted })).rejects.toThrow();
+	for (const step of [
+		{ after: ["python"] },
+		{ packageRoot: "../other" },
+		{ command: "git push" },
+		{ capabilities: ["format"] },
+		{ provider: "foreign" },
+		{ profile: "x", file: "file.ts" },
+	]) {
+		await Bun.write(
+			join(root, "devkit/quality.json"),
+			JSON.stringify({ profiles: { bad: { checks: [{ ...lintStep, ...step }] } } }),
+		);
+		await expect(qualityPlan(core, "bad", providers)).rejects.toThrow();
+	}
+});
+it("validates concurrent receipts and rejects corrupted records and mismatched task or owner identities", async () => {
+	const providers = registry([gitWhitespace]);
+	await Bun.write(join(root, "app.py"), "print(2)\n");
+	await commitProfile({ profiles: { one: { checks: [{ ...lintStep, criteria: [1] }] } } });
+	const store = evidenceStore(await projectContext(core));
+	const task = { id: "T-1", basis: hashQuality("a"), criteria: [1] };
+	const o = { providers, allowExecution: true, task };
+	await expect(runProfile(core, "one", { ...o, task: { ...task, criteria: [] } })).rejects.toThrow("criterion");
+	const reports = await Promise.all([runProfile(core, "one", o), runProfile(core, "one", o)]);
+	for (const report of reports) expect(report.verdict).toBe("passed");
+	const status = await profileStatus(core, "one", o);
+	expect(status.reused).toBe(1);
+	const ref = status.checks[0]?.reference;
+	if (!ref) throw Error("Missing reference");
+	const body = store.read(ref);
+	expect(body.passes).toHaveLength(1);
+	expect(JSON.stringify(body)).not.toContain(root);
+	expect((await profileStatus(core, "one", { ...o, task: { ...task, basis: hashQuality("changed") } })).verdict).toBe(
+		"blocked",
+	);
+	const other = join(root, "separate");
+	await Bun.write(join(other, "devkit/config.yml"), await Bun.file(join(root, "devkit/config.yml")).text());
+
+	const foreign = evidenceStore(await projectContext(new Core(other)));
+	expect(() => foreign.read(ref)).toThrow("Missing");
+	await safeCleanup(other);
+	await Bun.write(join(store.folder, ref.slice(11) + ".json"), JSON.stringify({ ...body, version: "other" }));
+	expect(() => store.read(ref)).toThrow("integrity");
+	expect((await profileStatus(core, "one", o)).verdict).toBe("blocked");
+});
+it("never uses optional coverage to satisfy a mandatory threshold", async () => {
+	const path = join(root, "devkit/quality.json");
+	const checks = [
+		{ id: "tests", capabilities: ["test"] },
+		{ id: "optional", capabilities: ["coverage"], required: false },
+	];
+	await Bun.write(path, JSON.stringify({ profiles: { a: { checks } } }));
+	expect((await qualityPlan(core, "a")).jobs).toHaveLength(2);
+	await Bun.write(
+		path,
+		JSON.stringify({ profiles: { a: { checks, policy: "required" } }, policies: { required: { minCoverage: 50 } } }),
+	);
+	await expect(qualityPlan(core, "a")).rejects.toThrow("required");
+});
+it("rechecks Biome inputs after a policy file changes inside a live session", async () => {
+	const tool = builtins.find((p) => p.id === "biome");
+	if (!tool) throw Error("Missing built-in Biome provider.");
+	const bin = join(import.meta.dir, "../../node_modules/.bin", process.platform === "win32" ? "biome.exe" : "biome");
+	const providers = registry([
+		{
+			...tool,
+			async discover() {
+				return { bin, args: ["lint", "--reporter=json", "devkit/quality.json"], produces: ["lint"] };
+			},
+		},
+	]);
+	const policy = { profiles: { gate: { checks: [{ id: "style", capabilities: ["lint"] }] } } };
+	await commitProfile(policy);
+	const options = { session: {}, providers, allowExecution: true };
+	const first = await runProfile(core, "gate", options);
+	expect(first.verdict).toBe("passed");
+	expect((await profileStatus(core, "gate", options)).reused).toBe(1);
+	await Bun.write(join(root, "devkit/quality.json"), JSON.stringify(policy, null, 2));
+	expect((await profileStatus(core, "gate", options)).verdict).toBe("blocked");
+});
+it("evaluates measured policy conditions separately from tool success", () => {
+	const step = { id: "test", capabilities: ["test"] as ["test"], coverage: true };
+	const observed = {
+		verified: true,
+		reference: "example",
+		status: "passed",
+		summary: { passed: 2, failed: 0, skipped: 1 },
+		lines: 10,
+		covered: 7,
+	};
+	const rules = { noCoverageRegression: true, minCoverage: 70, maxSkipped: 0 };
+	expect(evaluate(step, observed, rules).passed).toBe(false);
+	const info = { ...rules, informational: ["maxSkipped"] as ["maxSkipped"] };
+	expect(evaluate(step, observed, info, { ...observed, covered: 9 }).passed).toBe(false);
+	expect(evaluate(step, observed, info, observed).passed).toBe(true);
+	expect(evaluate(step, { ...observed, lines: 0 }, {}).passed).toBe(false);
+	expect(evaluate(step, { ...observed, verified: false }, {}).passed).toBe(false);
+	expect(evaluate(step, { ...observed, summary: { passed: 0, failed: 0 } }, {}).passed).toBe(false);
 });

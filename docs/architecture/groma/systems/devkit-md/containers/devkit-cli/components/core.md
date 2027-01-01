@@ -59,7 +59,7 @@ description: Shared domain API every surface uses to read and change DevKit data
 
 The CLI, terminal and web server each use a Core for the project. It validates changes to tasks, drafts, docs, decisions and milestones, refuses a save when the file changed after it was read, keeps the content store current and opens the developer's editor for raw edits. It can also commit through Git and run the configured status change callback. Each feature owns its domain types and rules. Project storage binds the filesystem, Git, record IDs and readers to the same project. Switching projects replaces that binding after disposing the search and cache subscriptions.
 
-Code Quality uses this project binding to select one authorized source root. Its application service in src/features/code-quality/services/application.ts serves the CLI and Task Continuity. Providers describe native tools and parse results. Shared execution owns authorization, limits, report validation and revision-scoped evidence.
+Code Quality uses this project binding to select one authorized source root. Its application service in src/features/code-quality/services/application.ts serves the CLI and Task Continuity. Providers describe native tools and parse results. Shared execution owns authorization, limits, report validation and revision-scoped evidence. The planner in src/features/code-quality/services/plan.ts groups compatible checks. The policy evaluator uses private owner evidence to report remaining gates to Tasks, Specification reviews and Continuity.
 
 ## Relationships
 

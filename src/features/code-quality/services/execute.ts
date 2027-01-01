@@ -5,21 +5,39 @@ export const defaultOutputBytes = 64 * 1024 * 1024;
 export type OutputBudget = { remaining: number; exceeded?: boolean };
 const drainMs = 1000;
 
-// Bun reaps the group leader. Its descendants may still be exiting or waiting
-// for their new parent to reap them, even after every pipe has closed.
-async function waitForGroupExit(pid: number, until: number) {
-	while (true) {
-		try {
-			process.kill(-pid, 0);
-		} catch (error) {
-			if (error instanceof Error && "code" in error && error.code === "ESRCH") return;
-			throw error;
-		}
+// Darwin's process-group lookup and individual PID reclamation are separate
+// observations. Snapshot only the owned group on cancellation, before SIGKILL.
+// Never signal a PID from the snapshot (it could have been recycled).
+function darwinMembers(group: number) {
+	const ps = Bun.spawnSync(["/bin/ps", "-axo", "pid=,pgid="], {
+		env: { LC_ALL: "C" },
+		stdin: "ignore",
+		timeout: drainMs,
+	});
+	if (ps.exitCode !== 0) throw new Error("Cannot observe the cancelled process group.");
+	const pids: number[] = [];
+	for (const row of ps.stdout.toString().trim().split("\n")) {
+		const [pid, pgid] = row.trim().split(/\s+/).map(Number);
+		if (pgid === group && pid && pid > 1 && pid !== group) pids.push(pid);
+	}
+	return pids;
+}
+
+function present(pid: number) {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		if (error instanceof Error && "code" in error && error.code === "ESRCH") return false;
+		throw error;
+	}
+}
+export async function waitForGroupExit(pid: number, until: number, members: readonly number[] = [], probe = present) {
+	while (probe(-pid) || members.some(probe)) {
 		if (performance.now() >= until) throw new Error("Timed out waiting for the quality process group to exit.");
 		await Bun.sleep(5);
 	}
 }
-
 export async function execute(
 	cwd: string,
 	command: string[],
@@ -58,6 +76,8 @@ export async function execute(
 		const stdout = child.stdout.getReader();
 		const stderr = child.stderr.getReader();
 		let incomplete = false;
+		let members: number[] = [];
+		let snapshotFailed = false;
 		let drainUntil = 0;
 		let deadline: ReturnType<typeof setTimeout> | undefined;
 		function closeStreams() {
@@ -65,6 +85,13 @@ export async function execute(
 			for (const reader of [stdout, stderr]) void reader.cancel().catch(() => undefined);
 		}
 		function abort() {
+			if (process.platform === "darwin" && !incomplete) {
+				try {
+					members = darwinMembers(child.pid);
+				} catch {
+					snapshotFailed = true;
+				}
+			}
 			stop();
 			closeStreams();
 		}
@@ -96,7 +123,9 @@ export async function execute(
 				drainUntil = performance.now() + drainMs;
 				deadline = setTimeout(closeStreams, drainMs);
 			});
+			if (signal.aborted) abort();
 			const [exitCode, out, err] = await Promise.all([exit, read(stdout), read(stderr)]);
+			if (snapshotFailed) throw new Error("Cannot verify process cleanup.");
 			return {
 				exitCode,
 				stdout: out,
@@ -111,7 +140,7 @@ export async function execute(
 				await child.exited;
 			}
 			clearTimeout(deadline);
-			if (!job) await waitForGroupExit(child.pid, drainUntil);
+			if (!job) await waitForGroupExit(child.pid, drainUntil || performance.now() + drainMs, members);
 		}
 	} finally {
 		job?.close();

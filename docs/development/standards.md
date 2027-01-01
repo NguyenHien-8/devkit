@@ -29,6 +29,12 @@ and exercise [isolated fixtures](../../tests/integration/quality-providers.test.
 Declare requirements, capabilities and languages, fixed arguments, any co-produced
 capabilities, version checks, inputs, limitations and native parsing. Discovery is
 passive. Keep authority, supervision and evidence validation in the shared services.
+[Profile planning](../../src/features/code-quality/services/plan.ts) combines
+compatible invocations. Declare independent package execution only when the
+provider can safely run concurrently across disjoint roots. [Policies](../../src/features/code-quality/domain/policy.ts)
+evaluate observations independently of execution. Use the [application service](../../src/features/code-quality/services/application.ts)
+for profile status and the [Task binding](../../src/features/planning/services/quality.ts)
+to validate requirements. Consumers must not infer freshness from a receipt ID.
 Reuse [report collection](../../src/features/code-quality/services/collect.ts) for
 JUnit and LCOV. Never supply project-defined command strings to the registry.
 See the [execution and evidence contract](../guides/CLI-INSTRUCTIONS.md#code-quality).

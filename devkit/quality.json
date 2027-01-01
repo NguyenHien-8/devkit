@@ -9,5 +9,61 @@
 	},
 	"languages": {
 		"completions/_devkit": "shell"
+	},
+	"policies": {
+		"development": {
+			"maxTodo": 0,
+			"informational": ["maxTodo"]
+		}
+	},
+	"profiles": {
+		"focused": {
+			"checks": [
+				{
+					"id": "style",
+					"capabilities": ["lint", "format-check"]
+				},
+				{
+					"id": "types",
+					"capabilities": ["type-check"]
+				},
+				{
+					"id": "reports",
+					"capabilities": ["test", "coverage"],
+					"file": "tests/unit/quality-reports.test.ts"
+				}
+			],
+			"policy": "development"
+		},
+		"full": {
+			"checks": [
+				{
+					"id": "regression",
+					"capabilities": ["test"],
+					"profile": "full"
+				}
+			],
+			"policy": "development"
+		},
+		"platform": {
+			"checks": [
+				{
+					"id": "regression",
+					"capabilities": ["test"],
+					"profile": "platform"
+				}
+			],
+			"policy": "development"
+		},
+		"affected": {
+			"checks": [
+				{
+					"id": "conservative-full",
+					"capabilities": ["test"],
+					"profile": "full"
+				}
+			],
+			"policy": "development"
+		}
 	}
 }

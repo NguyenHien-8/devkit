@@ -2,14 +2,38 @@ import { Argument, type Command } from "commander";
 import { onTerminationSignals, watchStarterExited } from "../../../app/cli/cli-parent.ts";
 import { requireProjectRoot } from "../../../app/cli/project.ts";
 import { Core } from "../../../app/devkit.ts";
+import { bindQuality, selectedQuality } from "../../planning/services/quality.ts";
 import { type Capability, capabilities } from "../domain/provider.ts";
-import { type Check, inspectQuality, planQuality, runQuality } from "../services/application.ts";
+import {
+	type Check,
+	configuredProfiles,
+	inspectQuality,
+	inspectStored,
+	planQuality,
+	profileStatus,
+	qualityPlan,
+	runProfile,
+	runQuality,
+} from "../services/application.ts";
 
 export function registerQualityCommand(program: Command) {
 	program
 		.command("quality")
-		.description("run one local project check and report revision-scoped evidence")
-		.addArgument(new Argument("<check>").choices(["biome", "types", "test", "inspect", "plan", "run"]))
+		.description("inspect or run local quality checks and evaluate revision-scoped evidence")
+		.addArgument(
+			new Argument("<check>").choices([
+				"biome",
+				"types",
+				"test",
+				"inspect",
+				"plan",
+				"run",
+				"profiles",
+				"evaluate",
+				"status",
+				"evidence",
+			]),
+		)
 		.addArgument(new Argument("[capabilities...]", "for plan/run").choices([...capabilities]))
 		.option("--provider <id>", "choose a built-in provider")
 		.option("--package-root <path>", "select a source package inside this repository")
@@ -19,66 +43,88 @@ export function registerQualityCommand(program: Command) {
 		.option("--coverage", "include LCOV in the test result")
 		.option("--timeout-ms <ms>", "total check deadline in milliseconds")
 		.option("--max-output-bytes <bytes>", "combined capture limit for output and reports")
+		.option("--quality-profile <name>", "select a configured multi-provider profile")
+		.option("--task <id>", "use the Task quality-profile reference in this owner")
+		.option("--reference <ref>", "inspect a stored quality:v1 reference")
+		.option("--baseline <ref>", "compare coverage with a compatible reference")
 		.option("--json", "print structured evidence with raw diagnostics")
-		.action(async (command: Check | "inspect" | "run" | "plan", wanted: Capability[], options) => {
-			const core = new Core(await requireProjectRoot());
-			if (command !== "run" && command !== "plan" && wanted.length)
-				throw new Error("Use quality plan or quality run to select capabilities.");
-			const packageRoot = options.packageRoot;
-			if (command === "inspect") {
-				const info = await inspectQuality(core, packageRoot);
-				if (options.json) console.log(JSON.stringify(info));
-				else
-					for (const p of info.providers)
+		.action(
+			async (
+				command: Check | "inspect" | "run" | "plan" | "profiles" | "status" | "evaluate" | "evidence",
+				wanted: Capability[],
+				options,
+			) => {
+				const core = new Core(await requireProjectRoot());
+				if (command !== "run" && command !== "plan" && wanted.length)
+					throw new Error("Use quality plan or quality run to select capabilities.");
+				if (
+					options.qualityProfile !== undefined ||
+					options.task !== undefined ||
+					options.reference !== undefined ||
+					options.baseline !== undefined ||
+					command === "profiles" ||
+					command === "status" ||
+					command === "evaluate" ||
+					command === "evidence"
+				) {
+					if (
+						wanted.length ||
+						["packageRoot", "provider", "file", "profile", "coverage"].some((key) => options[key] !== undefined)
+					)
+						throw new Error("Profile checks cannot be overridden.");
+					if (options.task !== undefined && !options.task.trim()) throw new Error("Expected a Task ID.");
+					return profiles(core, command, options);
+				}
+				const packageRoot = options.packageRoot;
+				if (command === "inspect") {
+					const info = await inspectQuality(core, packageRoot);
+					if (options.json) console.log(JSON.stringify(info));
+					else
+						for (const p of info.providers)
+							console.log(
+								p.id,
+								p.available ? "detected" : "unavailable",
+								p.capabilities.join(", "),
+								p.error ?? p.requirements,
+							);
+					return;
+				}
+				const request = {
+					check: command === "plan" || command === "run" ? undefined : command,
+					capabilities: wanted,
+					provider: options.provider,
+					packageRoot,
+					profile: options.profile,
+					file: options.file,
+					coverage: options.coverage || wanted.includes("coverage"),
+				};
+				if (command === "plan") {
+					const plan = await planQuality(core, request);
+					if (options.json) console.log(JSON.stringify(plan));
+					else
 						console.log(
-							p.id,
-							p.available ? "detected" : "unavailable",
-							p.capabilities.join(", "),
-							p.error ?? p.requirements,
+							plan.provider,
+							plan.capabilities.join(", "),
+							plan.packageRoot,
+							plan.args,
+							plan.discoveryPending ? "Profile resolved only at execution." : "",
+							"Run with --allow-execution.",
 						);
-				return;
-			}
-			const request = {
-				check: command === "plan" || command === "run" ? undefined : command,
-				capabilities: wanted,
-				provider: options.provider,
-				packageRoot,
-				profile: options.profile,
-				file: options.file,
-				coverage: options.coverage || wanted.includes("coverage"),
-			};
-			if (command === "plan") {
-				const plan = await planQuality(core, request);
-				if (options.json) console.log(JSON.stringify(plan));
-				else
-					console.log(
-						plan.provider,
-						plan.capabilities.join(", "),
-						plan.packageRoot,
-						plan.args,
-						plan.discoveryPending ? "Profile resolved only at execution." : "",
-						"Run with --allow-execution.",
-					);
-				return;
-			}
-			if (request.coverage && options.profile !== undefined && !options.json)
-				throw new Error("Use --json for separate profile coverage reports.");
-			const controller = new AbortController();
-			const timer = setInterval(() => {
-				if (watchStarterExited()) controller.abort();
-			}, 500);
-			timer.unref();
-			const dispose = onTerminationSignals(() => controller.abort());
-			try {
-				const result = await runQuality(
-					core,
-					{
-						...request,
-						timeoutMs: options.timeoutMs === undefined ? undefined : Number(options.timeoutMs),
-						maxOutputBytes: options.maxOutputBytes === undefined ? undefined : Number(options.maxOutputBytes),
-						allowExecution: options.allowExecution === true,
-					},
-					controller.signal,
+					return;
+				}
+				if (request.coverage && options.profile !== undefined && !options.json)
+					throw new Error("Use --json for separate profile coverage reports.");
+				const result = await supervised((signal) =>
+					runQuality(
+						core,
+						{
+							...request,
+							timeoutMs: options.timeoutMs === undefined ? undefined : Number(options.timeoutMs),
+							maxOutputBytes: options.maxOutputBytes === undefined ? undefined : Number(options.maxOutputBytes),
+							allowExecution: options.allowExecution === true,
+						},
+						signal,
+					),
 				);
 				if (options.json) console.log(JSON.stringify(result));
 				else if (command === "run" && !request.coverage) {
@@ -101,9 +147,94 @@ export function registerQualityCommand(program: Command) {
 					} else if (result.raw?.stdout) process.stdout.write(result.raw.stdout);
 				}
 				process.exitCode = result.status === "passed" ? 0 : result.status === "cancelled" ? 130 : 1;
-			} finally {
-				clearInterval(timer);
-				dispose();
-			}
-		});
+			},
+		);
+}
+
+async function supervised<T>(run: (signal: AbortSignal) => Promise<T>) {
+	const controller = new AbortController();
+	const timer = setInterval(() => {
+		if (watchStarterExited()) controller.abort();
+	}, 500);
+	timer.unref();
+	const dispose = onTerminationSignals(() => controller.abort());
+	try {
+		return await run(controller.signal);
+	} finally {
+		clearInterval(timer);
+		dispose();
+	}
+}
+
+type ProfileOptions = {
+	qualityProfile?: string;
+	task?: string;
+	reference?: string;
+	baseline?: string;
+	allowExecution?: boolean;
+	timeoutMs?: string;
+	maxOutputBytes?: string;
+	json?: boolean;
+};
+async function profiles(core: Core, command: string, options: ProfileOptions) {
+	const print = (value: unknown) => console.log(JSON.stringify(value, null, options.json ? undefined : 2));
+	if (command === "profiles") {
+		if (options.task || options.reference || options.qualityProfile || options.baseline)
+			throw new Error("Use profiles without a selection.");
+		return print(await configuredProfiles(core));
+	}
+	if (command === "evidence") {
+		if (!options.reference || options.task || options.qualityProfile || options.baseline)
+			throw new Error("Select one --reference for evidence inspection.");
+		const result = await inspectStored(core, options.reference);
+		print(result);
+		if (!result.current) process.exitCode = 1;
+		return;
+	}
+	if (options.reference || !["plan", "run", "evaluate", "status"].includes(command))
+		throw new Error("Use plan, run, evaluate or status with --quality-profile or --task.");
+	const task = options.task ? await core.fs.loadTask(options.task) : undefined;
+	if (options.task && task?.id !== options.task) throw new Error("Task not found in the selected owner.");
+	const name = task ? selectedQuality(task) : options.qualityProfile;
+	if (!name || (options.qualityProfile && name !== options.qualityProfile))
+		throw new Error("Select a matching --quality-profile or add a quality-profile:<name> Task reference.");
+	const binding = task ? await bindQuality(core, task) : undefined;
+	if (command === "plan") return print(await qualityPlan(core, name));
+	const result = await supervised((signal) =>
+		(command === "run" ? runProfile : profileStatus)(core, name, {
+			signal,
+			task: binding,
+			baseline: options.baseline,
+			allowExecution: options.allowExecution,
+			timeoutMs: options.timeoutMs === undefined ? undefined : Number(options.timeoutMs),
+			maxOutputBytes: options.maxOutputBytes === undefined ? undefined : Number(options.maxOutputBytes),
+		}),
+	);
+	if (options.json) print(result);
+	else {
+		console.log(result.profile, result.verdict, result.executed, "executed", result.reused, "reused");
+		for (const check of result.checks) {
+			console.log(
+				check.provider ?? "unavailable",
+				check.status,
+				check.reused ? "reused" : "",
+				check.reason ?? "",
+				check.reference ?? "",
+				check.limitations?.join(", ") ?? "",
+			);
+			for (const gate of check.gates)
+				for (const condition of gate.conditions)
+					if (!condition.passed)
+						console.log(
+							gate.id,
+							condition.blocking ? "blocking" : "info",
+							condition.name,
+							condition.observed,
+							"expected",
+							condition.required,
+						);
+		}
+		console.log(result.next);
+	}
+	if (result.verdict !== "passed") process.exitCode = 1;
 }

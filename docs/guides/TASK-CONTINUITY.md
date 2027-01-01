@@ -58,6 +58,12 @@ devkit continuity run TASK-1 --agent codex --expected <new-id> --check build --a
 devkit continuity verify TASK-1 --agent codex --json
 ```
 
+For a Task with a [quality profile](CLI-INSTRUCTIONS.md#quality-profiles-and-gates),
+use `--check quality` on the managed run. Resume shows the gate, current references
+and remaining checks. Reconcile drift before authorizing another run. A matching
+portable receipt can satisfy a check without running the tool again. The original
+checkpoint and owner locks still apply.
+
 Replace angle-bracket placeholders. Use `--require` on save to add mandatory labels. Choose a distinct stable name for each selection. Built-in names are reserved for their corresponding check. `biome`, `types` and `test` use [Code Quality](CLI-INSTRUCTIONS.md#code-quality). For tests choose a file, a repository profile with `--profile`, or the default discovery. `build` invokes only the declared Bun build script and records process evidence. Trust the project and its installed tools before enabling execution. Scripts can write files or start subprocesses. The default execution deadline is 600000 ms. Override with `--timeout-ms`.
 
 The runner saves immediately before execution and after settlement. A missing completion indicates possible interruption. Check processes and partial outputs first. Only after the process stops, use `save --expected <id> --confirm-stopped`, reconcile drift if necessary and address the interrupted check. Manual commands outside this runner are not intercepted. Record their evidence on the Task.

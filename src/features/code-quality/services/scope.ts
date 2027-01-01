@@ -54,7 +54,7 @@ export async function sourcePaths(root: string, signal: AbortSignal) {
 	return entries.map((entry) => entry.slice(2)).filter((path) => !removed.has(path));
 }
 
-// Used only to compare the rest of a checkout after updating the authoritative Task.
+// Compare the rest of a checkout after updating a Task or its evaluation policy.
 // Full revision and reuse eligibility always come from the unfiltered check.
 export async function revisionOutsideTask(root: string, taskFile: string, signal = new AbortController().signal) {
 	if (!isWithin(root, taskFile)) return revision(root, signal);

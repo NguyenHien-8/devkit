@@ -3,6 +3,19 @@
 Run the two frozen installs in [Local Development](DEVELOPMENT.md#local-development)
 before using the full gates. Work from the checkout root.
 
+## DevKit quality profiles
+
+Inspect the [owner configuration](../../devkit/quality.json) with
+`bun src/app/cli.ts quality profiles --json`. Preview with
+`bun src/app/cli.ts quality plan --quality-profile focused --json`.
+The focused selection combines Biome, the project type script and a measured
+report-parser test. Use it when those three checks are applicable. For smaller
+changes select just the affected checks. The `full` and `platform` selections
+delegate to the existing native plans. The Architecture Map does not establish a
+complete source-to-test mapping, so `affected` explicitly falls back to `full`.
+Do not claim a narrowed test set from that fallback. See [gate evaluation and
+private evidence](../guides/CLI-INSTRUCTIONS.md#quality-profiles-and-gates).
+
 ## Source ownership
 
 | Command | Effective scope |

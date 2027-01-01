@@ -125,7 +125,7 @@ export async function mutatePlan(
 			const snapshot = await planningSnapshot(core);
 			const spec = select(snapshot.specs, row.id, kind);
 			const detail = snapshot.details.get(spec);
-			if (!detail || detail.issues.length)
+			if (!detail || detail.issues.length || detail.tasks.some((task) => task.quality?.historical))
 				throw new Error("Resolve incomplete requirements, references and work before verification.");
 			expectRevision("Evidence basis", detail.basis, change.basis);
 			const evidence = textField(change.evidence, "evidence");
@@ -187,8 +187,8 @@ export async function milestonePlan(
 	});
 }
 
-export async function inspectPlan(core: Core, kind: PlanKind, id: string) {
-	const snapshot = await planningSnapshot(core);
+export async function inspectPlan(core: Core, kind: PlanKind, id: string, includeQuality = true) {
+	const snapshot = await planningSnapshot(core, includeQuality);
 	const detail =
 		kind === "roadmap"
 			? snapshot.roadmap(select(snapshot.roadmaps, id, kind))

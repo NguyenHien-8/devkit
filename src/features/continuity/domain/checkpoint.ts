@@ -31,7 +31,7 @@ export type Progress = {
 };
 export type Measurement = {
 	name: string;
-	check: Check | "build";
+	check: Check | "build" | "quality";
 	file?: string;
 	profile?: string;
 	artifact?: string;
@@ -145,7 +145,7 @@ export function validate(state: State) {
 	for (const check of state.checks) {
 		label(check.name);
 		if (
-			!["biome", "test", "types", "build"].includes(check.check) ||
+			!["biome", "test", "types", "build", "quality"].includes(check.check) ||
 			![
 				"passed",
 				"failed",

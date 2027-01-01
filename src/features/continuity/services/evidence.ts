@@ -4,12 +4,6 @@ import { join, relative } from "node:path";
 import { externalWorkspace, scanSource, scopeWorkspace, sourceBinding } from "../../../../shared/external-storage.ts";
 import type { Core } from "../../../app/devkit.ts";
 import {
-	AcceptanceCriteriaManager,
-	DefinitionOfDoneManager,
-	updateStructuredSections,
-} from "../../../infrastructure/markdown/structured-sections.ts";
-import { taskWithDetails } from "../../../infrastructure/markdown/task-body.ts";
-import {
 	checkoutRevision,
 	ignoredDigest,
 	ignoredInventory,
@@ -17,9 +11,12 @@ import {
 	qualitySource,
 	revisionOutsideTask,
 	runManaged,
+	runProfile,
 	runQuality,
 } from "../../code-quality/services/application.ts";
+import { bindQuality, qualitySummary, selectedQuality } from "../../planning/services/quality.ts";
 import { taskRevision } from "../../tasks/domain/task-fields.ts";
+import { taskRequirements } from "../../tasks/services/verification.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
 import { scopes } from "../../workspaces/services/scopes.ts";
 import { brief, hash, label, type Measurement, referencePath, type State } from "../domain/checkpoint.ts";
@@ -67,32 +64,9 @@ export async function references(core: Core, paths: string[]) {
 	return result;
 }
 
-// Remove only progress fields from the comparison. A changed requirement,
-// owner, plan or checklist text still invalidates a previous measurement.
 function taskBasis(task: Task) {
-	const details = taskWithDetails(task);
-	const ac = details.acceptanceCriteriaItems?.map((item) => ({ ...item, checked: false }));
-	const dod = details.definitionOfDoneItems?.map((item) => ({ ...item, checked: false }));
-	// Preserve freeform Markdown, including requirements outside managed sections.
-	let rawContent = updateStructuredSections(details.rawContent ?? "", {
-		description: details.description,
-		implementationPlan: details.implementationPlan,
-	});
-	if (ac?.length) rawContent = AcceptanceCriteriaManager.updateContent(rawContent, ac);
-	if (dod?.length) rawContent = DefinitionOfDoneManager.updateContent(rawContent, dod);
-	const scope = taskRevision({
-		...details,
-		rawContent,
-		status: "",
-		implementationNotes: undefined,
-		finalSummary: undefined,
-		fieldUpdatedAt: undefined,
-		acceptanceCriteriaItems: ac,
-		definitionOfDoneItems: dod,
-	});
-	return { task: hash(taskRevision(task)), scope: hash([task.filePath, scope]) };
+	return { task: hash(taskRevision(task)), scope: hash(taskRequirements(task)) };
 }
-
 async function sourceBasis(root: string, task: Task, git: State["git"], signal?: AbortSignal) {
 	if (!git?.dirty || !task.filePath) return hash(git);
 	const rest = await revisionOutsideTask(root, task.filePath, signal);
@@ -139,10 +113,11 @@ export async function reconcileBuildOutput(
 }
 
 async function matches(core: Core, m: Measurement, git: State["git"], signal?: AbortSignal) {
+	if (m.check === "quality") return false;
 	if (!m.inputs || !m.project || !m.limitations || Boolean(m.profile) !== Boolean(m.selection)) return false;
 	if (m.check === "test" && !m.profile && !m.files?.length) return false;
 	if (m.file) await references(core, [m.file]);
-	const after = await inspectEvidence(core, m, signal);
+	const after = await inspectEvidence(core, { ...m, check: m.check }, signal);
 	if (after.project !== m.project || after.fingerprint !== m.inputs) return false;
 	if (m.files?.length && hash(await references(core, m.files)) !== m.fileDigest) return false;
 	if (m.artifact && (await references(core, [m.artifact]))[0]?.digest !== m.artifactDigest) return false;
@@ -162,6 +137,8 @@ export async function measure(
 	task: Task,
 	git: State["git"],
 	previousProfile?: Measurement,
+	session?: object,
+	pins?: string,
 ): Promise<Measurement> {
 	const started = Date.now();
 	const abort = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
@@ -169,11 +146,31 @@ export async function measure(
 		abort.throwIfAborted();
 		const { root } = await qualitySource(core);
 		const basis = { ...taskBasis(task), git: hash(git), source: await sourceBasis(root, task, git, abort) };
+		if (m.check === "quality") {
+			const profile = selectedQuality(task);
+			if (!profile) throw new Error("Select a Task quality profile.");
+			const report = await runProfile(core, profile, {
+				task: { ...(await bindQuality(core, task)), pins },
+				allowExecution: true,
+				signal: abort,
+				session,
+			});
+			const summary = qualitySummary(report);
+			return {
+				...m,
+				basis,
+				inputs: summary.evaluation,
+				portable: summary.portable,
+				verified: report.verdict === "passed",
+				status: report.verdict === "passed" ? "passed" : "failed",
+				durationMs: Date.now() - started,
+			};
+		}
 		let measured: Measurement;
 		if (previousProfile) {
 			// Read-only resume never executes a project script. A new live session may
 			// explicitly revalidate the exact portable selection under the run lock.
-			const observed = await runManaged(core, previousProfile, abort, { allowExecution: true });
+			const observed = await runManaged(core, { ...previousProfile, check: "test" }, abort, { allowExecution: true });
 			if (
 				!observed ||
 				observed.limitations.length ||
@@ -183,7 +180,7 @@ export async function measure(
 				return { ...m, status: "stale" };
 			measured = { ...previousProfile };
 		} else if (m.check === "build") {
-			const before = await runManaged(core, m, abort, { allowExecution: true });
+			const before = await runManaged(core, { ...m, check: m.check }, abort, { allowExecution: true });
 			if (!before) return { ...m, status: "failed", durationMs: Date.now() - started };
 
 			const artifactDigest = m.artifact ? (await references(core, [m.artifact]))[0]?.digest : undefined;
@@ -248,6 +245,7 @@ export async function assess(
 	task: Task,
 	related?: string[],
 	signal?: AbortSignal,
+	quality?: { evaluation?: string; verdict: string; portable: boolean },
 ) {
 	const drift: string[] = [];
 	if (hash(state.git) !== hash(git)) drift.push("git");
@@ -284,6 +282,7 @@ export async function assess(
 		const exact = item.basis?.git === checkout && item.basis.task === currentTask.task;
 		if (
 			item.status === "passed" &&
+			item.check !== "quality" &&
 			item.basis &&
 			item.basis.scope === currentTask.scope &&
 			drift.every((reason) => reason === "git")
@@ -296,6 +295,12 @@ export async function assess(
 				current = false;
 			}
 		}
+		if (item.check === "quality")
+			current =
+				!!quality?.evaluation &&
+				quality.verdict === "passed" &&
+				item.inputs === quality.evaluation &&
+				drift.every((reason) => reason === "git");
 		const status =
 			item.status === "running"
 				? "unfinished"
@@ -305,7 +310,7 @@ export async function assess(
 						? "stale"
 						: !item.verified && item.check !== "build"
 							? "unverified"
-							: !exact ||
+							: (item.check === "quality" ? !quality?.portable : !exact) ||
 									!git?.head ||
 									git.dirty ||
 									!item.portable ||

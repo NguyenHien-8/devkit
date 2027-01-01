@@ -18,6 +18,7 @@ function local(root: string, name: string) {
 const javascript = ["javascript", "typescript"];
 export const biome: Provider = {
 	id: "biome",
+	independentPackages: true,
 	tool: "biome",
 	capabilities: ["lint", "format-check"],
 	languages: [...javascript, "json", "css"],
@@ -81,6 +82,7 @@ export const types: Provider = {
 };
 export const test: Provider = {
 	id: "test",
+	separatePolicy: true,
 	tool: "bun",
 	capabilities: ["test", "coverage"],
 	languages: javascript,

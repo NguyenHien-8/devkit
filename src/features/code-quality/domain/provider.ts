@@ -35,7 +35,7 @@ export type ProfileSelection = {
 	executables: { path: string; bundle: boolean }[];
 };
 export type Project = { core: Core; root: string; source: string; project: string; policy: Policy };
-export type Policy = {
+export type Policy = import("./policy.ts").Profiles & {
 	providers?: Partial<Record<Capability, string>>;
 	modules?: Record<string, string>;
 	languages?: Record<string, string>;
@@ -56,6 +56,9 @@ export type Provider = {
 	capabilities: readonly Capability[];
 	languages: readonly string[];
 	requirements: string;
+	independentPackages?: boolean;
+	// Opt in only where the quality policy is separate from native inputs.
+	separatePolicy?: boolean;
 	discover: (project: Project, request: Selection) => Promise<Tool | undefined>;
 	versionArgs?: string[];
 	version: (output: Output) => string;

@@ -151,7 +151,9 @@ function actionOptions(cmd: Command, action: (typeof actions)[number]) {
 	if (action === "close") cmd.option("--confirm-acceptance", "confirm Task acceptance");
 	if (action === "run")
 		cmd
-			.addOption(new Option("--check <kind>").choices(["biome", "types", "test", "build"]).makeOptionMandatory())
+			.addOption(
+				new Option("--check <kind>").choices(["biome", "types", "test", "build", "quality"]).makeOptionMandatory(),
+			)
 			.option("--allow-execution", "trust the selected project check")
 			.option("--timeout-ms <ms>", "execution deadline", Number)
 			.option("--name <key>", "stable check label")

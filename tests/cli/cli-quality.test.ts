@@ -6,7 +6,7 @@ import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
 import { test as bunTest } from "../../src/features/code-quality/providers/javascript.ts";
 import { collectResult } from "../../src/features/code-quality/services/collect.ts";
-import { execute } from "../../src/features/code-quality/services/execute.ts";
+import { execute, waitForGroupExit } from "../../src/features/code-quality/services/execute.ts";
 import { fingerprint } from "../../src/features/code-quality/services/fingerprint.ts";
 import { projectContext } from "../../src/features/code-quality/services/project.ts";
 import { runQuality } from "../../src/features/code-quality/services/run.ts";
@@ -240,6 +240,61 @@ it("keeps separate LCOV per profile pass and merges identical line sets once", a
 	expect(await Bun.file(join(root, "coverage/lcov.info")).exists()).toBe(false);
 });
 
+it("evaluates a profile against the same private LCOV after policy changes, never after source drift", async () => {
+	const profile = join(root, "devkit/quality.json");
+	const config = (n: number) =>
+		Bun.write(
+			profile,
+			JSON.stringify({
+				profiles: {
+					quick: {
+						policy: "review",
+						checks: [
+							{ id: "test", file: testFile, capabilities: ["test"] },
+							{ id: "lines", file: testFile, capabilities: ["coverage"] },
+						],
+					},
+				},
+				policies: { review: { minCoverage: n } },
+			}),
+		);
+	await Bun.write(
+		join(root, "math.ts"),
+		"export function add(n:number){return n+1}\nexport function other(){\n return 0;\n}\n",
+	);
+	await config(100);
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const invoke = (...args: string[]) =>
+		cli("quality", ...args, "--json").env({
+			...process.env,
+			DEVKIT_TEST_CLI_BUNDLE: undefined,
+			HOME: base,
+			USERPROFILE: base,
+		});
+	const named = ["--quality-profile", "quick"];
+	expect((await invoke("plan", ...named)).json().jobs).toHaveLength(1);
+	expect((await invoke("run", ...named)).exitCode).not.toBe(0);
+	const first = await invoke("run", ...named, "--allow-execution");
+	expect(first.json()).toMatchObject({
+		executed: 1,
+		verdict: "blocked",
+		remaining: ["lines"],
+		checks: [{ status: "passed", verified: true, summary: { passed: 1 } }],
+	});
+	const ref = first.json().checks[0].reference;
+	expect((await invoke("evidence", "--reference", ref)).json()).toMatchObject({ current: true, reusable: true });
+	await config(1);
+	const second = await invoke("evaluate", ...named);
+	expect(second.json()).toMatchObject({ executed: 0, reused: 1, verdict: "passed", checks: [{ reference: ref }] });
+	expect(first.json().evaluation).not.toBe(second.json().evaluation);
+	await Bun.write(join(root, "math.ts"), "export const add=()=>0;");
+	const stale = await invoke("status", ...named);
+	expect(stale.json()).toMatchObject({ verdict: "blocked", reused: 0, executed: 0 });
+	expect(stale.exitCode).toBe(1);
+});
+
 it("rejects a planner that would execute a foreign test and preserves the raw plan", async () => {
 	await Bun.write(join(root, "package.json"), JSON.stringify({ scripts: { "quality:plan:escape": "bun plan.ts" } }));
 	await Bun.write(join(base, "foreign.test.ts"), 'await Bun.write("unauthorized","bad");');
@@ -323,6 +378,20 @@ it.skipIf(process.platform === "win32")(
 	},
 );
 
+it("fences process cleanup until the observed child PID is reclaimed even after group lookup disappears", async () => {
+	const observed: number[] = [];
+	let pending = true;
+	const probe = (pid: number) => {
+		observed.push(pid);
+		if (pid < 0) return false;
+		const exists = pending;
+		pending = false;
+		return exists;
+	};
+	await waitForGroupExit(24, performance.now() + 1000, [25], probe);
+	expect(observed).toEqual([-24, 25, -24, 25]);
+	await expect(waitForGroupExit(24, 0, [25], (pid) => pid > 0)).rejects.toThrow("Timed out");
+});
 it("reaps inherited writers even when the leader exits before cancellation", async () => {
 	await Bun.write(
 		join(root, "writer.ts"),

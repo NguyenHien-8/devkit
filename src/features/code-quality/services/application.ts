@@ -5,6 +5,7 @@ import { bunTool, test } from "../providers/javascript.ts";
 import { execute } from "./execute.ts";
 import { fingerprint } from "./fingerprint.ts";
 import { projectContext } from "./project.ts";
+import { rediscover } from "./rediscover.ts";
 import { builtins, discover, selectPlan, validateTool } from "./selection.ts";
 
 export type { ProfileSelection, Selection } from "../domain/provider.ts";
@@ -135,15 +136,17 @@ export async function runManaged(
 	const before = await observeRecorded(plan, record, signal);
 	const current = await projectContext(core);
 	if (current.project !== before.project || current.root !== project.root) throw new Error("Managed project changed.");
-	const output = await execute(project.root, [tool.bin, ...tool.args], signal);
-	if (output.exitCode || output.incomplete) return;
-	if (record.check === "build") return before;
-	if (!provider.profile) throw new Error("Profile unavailable.");
-	const passes = await provider.profile.parse(project, output.stdout);
-	const after = await projectContext(core);
-	if (after.project !== project.project) return;
-	return {
-		...(await fingerprint(after, provider, tool, { profile: record.profile }, passes, signal)),
-		project: after.project,
-	};
+	if (record.check === "build") {
+		const output = await execute(project.root, [tool.bin, ...tool.args], signal);
+		return output.exitCode || output.incomplete ? undefined : before;
+	}
+	return rediscover(project, provider, tool, { profile: record.profile }, signal);
+}
+
+export { hashQuality } from "./evidence-store.ts";
+export { inspectStored, type ProfileReport, profileStatus, runProfile, type TaskBinding } from "./orchestrate.ts";
+export { qualityPlan } from "./plan.ts";
+export async function configuredProfiles(core: Core) {
+	const { policy, project } = await projectContext(core);
+	return { schemaVersion: qualityVersion, project, profiles: policy.profiles ?? {}, policies: policy.policies ?? {} };
 }

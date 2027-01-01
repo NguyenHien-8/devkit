@@ -32,7 +32,11 @@ const extensions: Record<string, string> = {
 	ps1: "powershell",
 };
 
-export function classifySources(paths: string[], policy: Policy = {}, packageRoot = ".") {
+export function classifySources(
+	paths: string[],
+	policy: Pick<Policy, "modules" | "languages" | "include" | "exclude"> = {},
+	packageRoot = ".",
+) {
 	const modules = Object.entries(policy.modules ?? {}).sort(([a], [b]) => b.length - a.length);
 	const include = policy.include?.map((glob) => new Bun.Glob(glob));
 	const exclude = (
@@ -61,7 +65,7 @@ export function classifySources(paths: string[], policy: Policy = {}, packageRoo
 export function productionFiles(
 	paths: string[],
 	languages: readonly string[],
-	policy: Policy = {},
+	policy: Pick<Policy, "modules" | "languages" | "include" | "exclude"> = {},
 	packageRoot = ".",
 ): Source[] {
 	return classifySources(paths, policy, packageRoot)

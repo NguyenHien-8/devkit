@@ -24,6 +24,7 @@ export async function runQuality(
 	request: QualityRequest,
 	cancel: AbortSignal,
 	providers: readonly Provider[] = builtins,
+	sharedBudget?: OutputBudget,
 ) {
 	const timeout = request.timeoutMs ?? 3600000;
 	const remaining = request.maxOutputBytes ?? defaultOutputBytes;
@@ -38,9 +39,7 @@ export async function runQuality(
 			request,
 			AbortSignal.any([cancel, deadline.signal]),
 			deadline.signal,
-			{
-				remaining,
-			},
+			sharedBudget ?? { remaining },
 			providers,
 		);
 	} finally {

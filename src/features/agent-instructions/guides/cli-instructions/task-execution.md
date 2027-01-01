@@ -25,7 +25,7 @@ Follow this order before writing code for non-trivial work:
 Work in short verified loops:
 
 1. Implement a focused slice and run relevant checks/tests.
-   - Use `devkit quality inspect --json` and `devkit quality plan test --json` to inspect a selected repository without running its tools. Only use `--allow-execution` on trusted code with permission. Cite the verified evidence reference and scope separately from acceptance.
+   - Use `devkit quality inspect --json` and `devkit quality plan test --json` to inspect a selected repository without running its tools. Only use `--allow-execution` on trusted code with permission. If the Task selects a quality profile, inspect `devkit quality status --task <id> --json` and run only missing authorized checks with `devkit continuity run <id> --agent <agent> --expected <snapshot> --check quality --allow-execution` or `devkit quality run --task <id> --allow-execution`. Cite verified evidence and scope separately from acceptance.
 2. Record meaningful progress, file links, and collaboration comments:
    - `devkit task edit {{TASK_ID:123}} --append-notes "Implemented parser and added unit tests."` (execution progress)
    - Record each changed file with `devkit task edit {{TASK_ID:123}} --add-modified-file src/parser.ts`; paths recorded earlier stay in place. `--modified-file` replaces the complete list. DevKit Architecture links these project-relative paths to their saved owners.

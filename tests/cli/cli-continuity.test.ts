@@ -15,7 +15,7 @@ import { hash } from "../../src/features/continuity/domain/checkpoint.ts";
 import { context } from "../../src/features/continuity/services/context.ts";
 import { continuity, type Options, openContinuitySession } from "../../src/features/continuity/services/continuity.ts";
 import { migrateCheckpoints } from "../../src/features/continuity/services/migrate.ts";
-import { mutatePlan } from "../../src/features/planning/services/planning.ts";
+import { inspectPlan, mutatePlan } from "../../src/features/planning/services/planning.ts";
 import { changeRegistration, createExternal, createGroup } from "../../src/features/workspaces/services/external.ts";
 import { migrateLayout, recoverLayout } from "../../src/infrastructure/storage/layout.ts";
 import { inventory } from "../../src/infrastructure/storage/storage-transfer.ts";
@@ -55,6 +55,190 @@ beforeEach(async () => {
 	).task.id;
 });
 afterEach(() => safeCleanup(base));
+
+it("shares one portable quality execution with a linked specification and fresh Continuity process", async () => {
+	const spec = await mutatePlan(core, "specification", "create", undefined, {
+		title: "Math",
+		requirements: "Return one",
+		acceptance: "one",
+	});
+	task = (
+		await core.createTaskFromInput(
+			{
+				title: "Compute",
+				specification: spec.id,
+				references: ["quality-profile:gate"],
+				acceptanceCriteria: [{ text: "Returns one" }],
+			},
+			false,
+		)
+	).task.id;
+	await writeFile(
+		join(root, "devkit/quality.json"),
+		JSON.stringify({
+			profiles: {
+				gate: {
+					checks: [
+						{ id: "unit", capabilities: ["test"], criteria: [1], file: "one.test.ts" },
+						{ id: "optional", required: false, capabilities: ["type-check"] },
+					],
+				},
+			},
+		}),
+	);
+	await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { "check:types": "bun --version" } }));
+	await writeFile(join(root, "one.test.ts"), 'import {test,expect} from "bun:test";test("one",()=>expect(1).toBe(1));');
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const expected = await save();
+	expect(await call("resume")).toMatchObject({ unresolved: ["quality"], ready: false });
+	const child = (...args: string[]) =>
+		$`bun ${getTestCliPath()} ${args} --json`
+			.cwd(root)
+			.env({ ...process.env, DEVKIT_TEST_CLI_BUNDLE: undefined, HOME: base, USERPROFILE: base })
+			.quiet();
+	const checkpoint = ["--agent", "codex", "--store", store];
+	const run = await child(
+		"continuity",
+		"run",
+		task,
+		...checkpoint,
+		"--check",
+		"quality",
+		"--allow-execution",
+		"--expected",
+		expected,
+	);
+	expect(run.json()).toMatchObject({ outcome: "passed" });
+	const fresh = (await child("continuity", "resume", task, ...checkpoint)).json();
+	expect(fresh).toMatchObject({ ready: true, verified: true, unchecked: { ac: [1] }, quality: { verdict: "passed" } });
+	const [statusResult, linkedResult] = await Promise.all([
+		child("quality", "status", "--task", task),
+		child("specification", "view", spec.id),
+	]);
+	const status = statusResult.json();
+	expect(status).toMatchObject({
+		executed: 0,
+		reused: 1,
+		checks: [
+			{ reference: fresh.quality.references[0], gates: [{ criteria: [1] }] },
+			{ status: "stale", reason: "review-required" },
+		],
+	});
+	const linked = linkedResult.json();
+	expect(linked).toMatchObject({
+		evidence: "missing",
+		tasks: [{ id: task, quality: { references: fresh.quality.references } }],
+	});
+	await mutatePlan(core, "specification", "edit", spec.id, { revision: spec.revision, requirements: "Two" });
+	const changed = (await child("continuity", "resume", task, ...checkpoint)).json();
+	expect(changed).toMatchObject({ ready: false, quality: { verdict: "blocked" } });
+});
+
+it("assesses an appended local review against the original inputs without granting new execution reuse", async () => {
+	const spec = await mutatePlan(core, "specification", "create", undefined, {
+		title: "Local",
+		acceptance: "Check",
+		requirements: "Initial",
+	});
+	const id = (
+		await core.createTaskFromInput(
+			{ title: "Finish", specification: spec.id, status: "Done", references: ["quality-profile:gate"] },
+			false,
+		)
+	).task.id;
+	await writeFile(
+		join(root, "devkit/quality.json"),
+		JSON.stringify({ profiles: { gate: { checks: [{ id: "unit", capabilities: ["test"], file: "a.test.ts" }] } } }),
+	);
+	await writeFile(
+		join(root, "a.test.ts"),
+		'import {test,expect} from "bun:test";test("ok",()=>expect(true).toBe(true));',
+	);
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const invoke = (...args: string[]) =>
+		$`bun ${getTestCliPath()} ${args} --json`
+			.cwd(root)
+			.env({ ...process.env, DEVKIT_TEST_CLI_BUNDLE: undefined, HOME: base, USERPROFILE: base })
+			.quiet();
+	expect((await invoke("quality", "run", "--task", id, "--allow-execution")).json().verdict).toBe("passed");
+	const view = async () => (await invoke("specification", "view", spec.id)).json();
+	const before = await view();
+	await invoke(
+		"specification",
+		"verify",
+		spec.id,
+		"--revision",
+		spec.revision,
+		"--basis",
+		before.basis,
+		"--evidence",
+		"Reviewed",
+	);
+	const [reviewed, current] = await Promise.all([view(), invoke("quality", "status", "--task", id).nothrow()]);
+	expect(reviewed).toMatchObject({ evidence: "verified", tasks: [{ quality: { historical: true } }] });
+	expect(current.json().verdict).toBe("blocked");
+	await writeFile(join(root, "a.test.ts"), "throw Error();");
+	expect((await view()).evidence).toBe("stale");
+});
+it("keeps reviewed specification claims current in external storage until Task requirements change", async () => {
+	const ws = join(base, "records");
+	await writeFile(
+		join(root, "a.test.ts"),
+		'import {test,expect} from "bun:test";test("ok",()=>expect(true).toBe(true));',
+	);
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	await createExternal(ws, "External", [{ id: "a", source: root }]);
+	const owner = new Core(ownerPath(ws, "a"), { enableWatchers: false });
+	const spec = await mutatePlan(owner, "specification", "create", undefined, {
+		title: "Agreement",
+		acceptance: "Check one",
+		requirements: "One",
+	});
+	const id = (
+		await owner.createTaskFromInput(
+			{ title: "Check", status: "Done", specification: spec.id, references: ["quality-profile:gate"] },
+			false,
+		)
+	).task.id;
+	await writeFile(
+		join(owner.fs.devkitDir, "quality.json"),
+		JSON.stringify({ profiles: { gate: { checks: [{ id: "unit", capabilities: ["test"], file: "a.test.ts" }] } } }),
+	);
+	const bundle = process.env.DEVKIT_TEST_CLI_BUNDLE;
+	try {
+		delete process.env.DEVKIT_TEST_CLI_BUNDLE;
+		const first = (await continuity(owner, "save", id, { ...options(), ...initial })) as { id: string };
+		expect(
+			await continuity(owner, "run", id, { ...options(), expected: first.id, allowExecution: true, check: "quality" }),
+		).toMatchObject({ outcome: "passed" });
+		const pending = await inspectPlan(owner, "specification", spec.id);
+		if (!("basis" in pending)) throw Error("Missing reviewed basis");
+		expect(pending.issues).toEqual([]);
+		await mutatePlan(owner, "specification", "verify", spec.id, {
+			basis: pending.basis,
+			revision: spec.revision,
+			evidence: "Reviewed unit result",
+		});
+		expect(await continuity(owner, "resume", id, options())).toMatchObject({
+			planning: { evidence: "verified" },
+			quality: { verdict: "passed" },
+			drift: ["planning"],
+		});
+		await owner.updateTaskFromInput(id, { title: "Different requirement" }, false);
+		expect(await inspectPlan(owner, "specification", spec.id)).toMatchObject({
+			evidence: "stale",
+			tasks: [{ quality: { verdict: "blocked" } }],
+		});
+	} finally {
+		if (bundle !== undefined) process.env.DEVKIT_TEST_CLI_BUNDLE = bundle;
+	}
+});
 
 it("discovers missing checkpoints and starts once without copying Task content", async () => {
 	await core.updateTaskFromInput(task, { status: "In Progress" }, false);

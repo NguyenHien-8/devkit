@@ -9,6 +9,7 @@ import { canonicalTaskId } from "../../tasks/domain/task-id.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
 import { dependencyImpact } from "../domain/impact.ts";
 import { fields, type PlanRecord, pin } from "../domain/records.ts";
+import { taskQuality } from "./quality.ts";
 import { readPlans } from "./storage.ts";
 
 // MCP must keep its admission slot until every read has settled on failure.
@@ -56,7 +57,7 @@ export async function supportingRecords(core: Core, needed: boolean) {
 		}));
 }
 
-export async function planningSnapshot(core: Core) {
+export async function planningSnapshot(core: Core, includeQuality = true) {
 	const fs = core.fs;
 	const [roadmaps, specs, active, archived, lists, config, drafts, linksArchived] = await readTogether([
 		readPlans(fs, "roadmap"),
@@ -125,11 +126,19 @@ export async function planningSnapshot(core: Core) {
 		}
 		return detail;
 	}
+	const gates = new Map<Task, NonNullable<Awaited<ReturnType<typeof taskQuality>>>>();
+	if (includeQuality)
+		for (const task of all) {
+			if (!task.specification) continue;
+			const quality = await taskQuality(core, task, specs);
+			if (quality) gates.set(task, quality);
+		}
 	const impact = dependencyImpact(byTask, taskBasis, (t) => {
 		const detail = parse(t);
 		const spec = specByPin.get(t.specification ?? "");
 		const m = byPin(spec?.parent)[0];
 		return (
+			gates.get(t)?.verdict !== "blocked" &&
 			isTerminalStatus(t.status, graph.statuses) &&
 			!detail.acceptanceCriteriaItems?.some((a) => !a.checked) &&
 			!detail.definitionOfDoneItems?.some((a) => !a.checked) &&
@@ -156,6 +165,7 @@ export async function planningSnapshot(core: Core) {
 			status: t.status,
 			title: t.title,
 			revision: taskRevision(t),
+			...(gates.has(t) && { quality: gates.get(t) }),
 			specification: t.specification,
 			milestone: t.milestone,
 			archived: graph.isArchivedRecord(t.id),
@@ -218,6 +228,7 @@ export async function planningSnapshot(core: Core) {
 				t.documentation,
 				t.decisions,
 				t.modifiedFiles,
+				...(gates.has(task) ? [gates.get(task)?.evaluation] : []),
 				t.acceptanceCriteriaItems,
 				t.definitionOfDoneItems,
 				t.finalSummary,
@@ -260,6 +271,7 @@ export async function planningSnapshot(core: Core) {
 		if (unreadable.length) issues.push("Unreadable task records");
 		if (!s.requirements || !s.acceptance) issues.push("Define requirements and acceptance");
 		if (!tasks.length) issues.push("No assigned tasks");
+		if (tasks.some((t) => t.quality?.verdict === "blocked")) issues.push("Unresolved Task quality gates");
 		const progress = totals(tasks);
 		if (progress.blocked || progress.remaining || progress.completed !== progress.total)
 			issues.push("Incomplete, blocked or ambiguous work");
@@ -282,6 +294,8 @@ export async function planningSnapshot(core: Core) {
 			]),
 		);
 		const latest = s.claims.at(-1);
+		if (tasks.some((t) => t.quality?.historical) && latest?.basis !== basis)
+			issues.push("Review current Task evidence.");
 		const evidence = !latest ? "missing" : latest.basis === basis && !issues.length ? "verified" : "stale";
 		return {
 			record: s,

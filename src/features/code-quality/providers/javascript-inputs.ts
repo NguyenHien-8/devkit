@@ -53,7 +53,18 @@ export function javascriptInputs(check: "biome" | "types" | "test"): Provider["i
 			}
 		}
 		if (check === "test") {
-			if (file) paths.push(file);
+			if (file) {
+				paths.push(file);
+				// A test may import the owner configuration as fixture data. Keep that
+				// input even when only a policy threshold or its formatting changes.
+				const policy = join(core.fs.devkitDir, "quality.json");
+				if (
+					existsSync(policy) &&
+					isWithin(root, policy) &&
+					(await core.fs.readProjectFileText(resolve(root, file))).includes("quality.json")
+				)
+					paths.push(relative(root, policy));
+			}
 			for (const pass of selection?.passes ?? []) paths.push(...pass.files.map((path) => "./" + path));
 		}
 		for (const path of paths) await include(path);

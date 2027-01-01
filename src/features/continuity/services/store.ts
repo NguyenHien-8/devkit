@@ -1,38 +1,20 @@
-import { lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { assertOutsideGit, directory, directoryIdentity, inside } from "../../../../shared/external-storage.ts";
 import { assertActiveLocksHeld, withFileLock } from "../../../../shared/file-lock.ts";
+import {
+	privateDirectory,
+	readPrivateFile as readCheckpointFile,
+} from "../../../infrastructure/storage/private-files.ts";
 import { atomicFile } from "../../../infrastructure/storage/storage-transfer.ts";
-import { decodeUtf8 } from "../../../infrastructure/storage/utf8.ts";
+
+export { privateDirectory, readCheckpointFile };
+
 import { isValidTaskId } from "../../tasks/domain/task-id.ts";
 import { digestPattern, hash, label, type State, validate } from "../domain/checkpoint.ts";
 
 const info = (path: string) => lstatSync(path, { throwIfNoEntry: false });
-export function privateDirectory(path: string, create: boolean) {
-	if (!info(path)) {
-		if (!create) return false;
-		try {
-			mkdirSync(path, { mode: 0o700 });
-		} catch (error) {
-			if (!info(path)) throw error;
-		}
-	}
-	directory(path);
-	assertOutsideGit(path);
-	const stat = lstatSync(path);
-	if (process.platform !== "win32" && ((stat.mode & 0o077) !== 0 || stat.uid !== process.getuid?.()))
-		throw new Error("Use a private continuity directory owned by this user.");
-	return true;
-}
-
-export function readCheckpointFile(path: string) {
-	const stat = info(path);
-	if (!stat) return;
-	if (!stat.isFile() || stat.nlink !== 1 || stat.size > 128 * 1024) throw new Error("Unsafe checkpoint file.");
-	return decodeUtf8(readFileSync(path));
-}
-
 function manifest(current: string, previous: string | null, legacyPrevious?: string) {
 	// An upgraded store retains the old backup file. Pin its identity so that
 	// migration can distinguish it from a substituted or unexpected pointer.

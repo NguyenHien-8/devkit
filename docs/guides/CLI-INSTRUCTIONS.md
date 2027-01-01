@@ -183,7 +183,7 @@ devkit quality test --allow-execution --profile platform --json
   and removes it afterwards. Without JSON, successful coverage output goes to stdout.
   Redirect it outside the checkout if you want a file.
 
-Select one provider per invocation. `run` prints a short diagnostic summary by
+For single checks select one provider per invocation. `run` prints a short diagnostic summary by
 default. Existing named commands keep their native output. `test coverage` and
 `lint format-check` each use one native pass per selection. `format` would
 modify files and is unsupported. Choose `--package-root` explicitly for each
@@ -225,6 +225,96 @@ verified `evidence.reference` with revision, scope, result and limitations in
 Task Notes or Specification evidence. Keep the full report privately outside
 the checkout. The reference identifies the observation. It grants no permission,
 proves no later freshness and never accepts a requirement automatically.
+
+### Quality profiles and gates
+
+A quality profile groups checks across providers. A native test profile selects
+Bun passes inside one check. Both are optional. Add profiles and policies to the
+owner's existing `quality.json` alongside provider defaults and source rules.
+
+```json
+{
+  "profiles": {
+    "parser": {
+      "checks": [
+        { "id": "style", "capabilities": ["lint", "format-check"], "provider": "biome" },
+        { "id": "unit", "capabilities": ["test", "coverage"], "file": "tests/parser.test.ts", "criteria": [1] },
+        { "id": "types", "capabilities": ["type-check"], "after": ["unit"], "required": false }
+      ],
+      "policy": "review",
+      "concurrency": 1
+    }
+  },
+  "policies": {
+    "review": { "maxSkipped": 0, "informational": ["maxSkipped"] }
+  }
+}
+```
+
+```sh
+devkit quality profiles --json
+devkit quality plan --quality-profile parser --json
+devkit quality run --quality-profile parser --allow-execution --json
+devkit quality evaluate --quality-profile parser --json
+devkit quality evidence --reference quality:v1:<digest> --json
+devkit task edit TASK-1 --add-ref quality-profile:parser
+devkit quality status --task TASK-1 --json
+devkit quality run --task TASK-1 --allow-execution --json
+```
+
+Replace placeholders and use the exact owner's Task ID. A Task opts in with
+one profile reference. A project run without `--task` has a separate receipt.
+Plans are passive. A check's `profile` defers native discovery until execution.
+Use one `file` or `profile` per test selection, relative to its `packageRoot`
+(default `.`). Explicit providers override project mappings. A profile cannot
+supply executable code. CLI selection overrides are rejected.
+
+Checks run in declared order. Each `after` names earlier checks. The planner
+combines equivalent native work, including compatible coverage requests.
+Optional coverage stays separate if its failure could invalidate a required test.
+Only disjoint package roots with independent providers can share a batch
+(`concurrency` 1–4, default 1). Native test pass order and isolation are unchanged.
+A profile accepts `timeoutMs` and `maxOutputBytes` for the combined checks.
+CLI limits can only reduce these budgets. A profile expands to at most 32 jobs.
+
+Read schema 1 `checks` for execution status, metrics, limitations and references.
+Inspect `gates[].conditions` for observed and required values. Profile evaluation
+exits zero for `verdict: passed`. Resolve `remaining` before acceptance.
+A required check needs available tools, valid evidence, no errors and, for tests,
+at least one pass with no failures. Use `maxWarnings`, `maxSkipped`, `maxTodo`
+and `minCoverage` (0–100 percent of **measured** production lines). Coverage
+requires measured lines. Unmeasured files cannot establish repository-wide coverage.
+Use `noCoverageRegression: true` with `--baseline quality:v1:<digest>` for a
+distinct portable reference with matching execution inputs, selection, tool,
+platform and measured line set. A missing comparison blocks that rule.
+Only explicitly informational metrics or optional checks can fail without blocking.
+Project settings cannot waive independent CI, review or release requirements.
+
+Profile execution publishes compact, content-addressed observations and an atomic
+receipt under the external owner's `continuity/` or the user's private
+`~/.devkit-continuity/` directory. The owner store refuses overflow at 4096
+entries or 128 KiB per file. Preserve referenced records when archiving.
+The profile reference resolves the stored observation. `nativeReference` links to
+the original single-check report. Older report identifiers alone cannot reconstruct
+missing observations. Keep raw reports and sensitive details private.
+
+`evaluate` and `status` inspect existing evidence without running project code.
+A threshold can change the verdict without replaying unaffected measurements.
+A tool that checks the changed configuration itself needs fresh evidence.
+A different HEAD, owner, requirements, selection, relevant inputs, executable or
+environment invalidates the corresponding result. Native plans require authorized
+rediscovery. Nonportable observations require live review and never transfer to a
+new session. Use [managed checks](TASK-CONTINUITY.md#manage-verification) when
+working from a checkpoint. Extra pinned inputs and related repositories isolate
+the receipt from ordinary Task runs.
+
+`criteria` lists positive acceptance item indices. A gate never checks a box,
+approves a Specification or closes a Task. The Specification view reports required
+gates and keeps reviewed claims separate. A local claim appended to an otherwise
+unchanged verified revision can be assessed against its original inputs
+(`historical: true`). It cannot certify the edited checkout or authorize a new
+claim. Keep project records in External Storage when verification must stay
+independent of record writes.
 
 ### Test profiles and evidence
 

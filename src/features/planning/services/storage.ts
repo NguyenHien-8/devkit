@@ -90,6 +90,14 @@ export async function readPlans(fs: FileSystem, kind: PlanKind) {
 	}
 	return rows;
 }
+// Keep header position changes made by patchFrontmatter out of claim comparison.
+export async function claimInputs(fs: FileSystem, spec: PlanRecord) {
+	const file = join(fs.devkitDir, "specifications", spec.id + ".md");
+	requirePhysicalFile(file);
+	const now = decodeUtf8(await readFile(file));
+	if (getRevision(now) !== spec.revision) throw new Error("Specification changed during assessment.");
+	return { file, content: patchFrontmatter(now, { claims: undefined }) };
+}
 export function allocatePlan(kind: PlanKind, rows: PlanRecord[], title: string): PlanRecord {
 	const next = 1 + rows.reduce((max, row) => Math.max(max, Number(row.id.split("-")[1])), 0);
 	return {

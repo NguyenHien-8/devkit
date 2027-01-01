@@ -3,6 +3,7 @@ import { assertActiveLocksHeld, isFileLockHeld, ownsFileLock, withFileLock } fro
 import type { Core } from "../../../app/devkit.ts";
 import { planningId } from "../../planning/domain/records.ts";
 import { inspectPlan } from "../../planning/services/planning.ts";
+import { selectedQuality, taskQuality } from "../../planning/services/quality.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
 import {
 	brief,
@@ -110,11 +111,11 @@ async function exclusive<T>(c: Context, id: string, fn: (lost: AbortSignal) => P
 
 // Checkpoints retain a digest only. Resolve current links locally, without copying
 // user-authored requirements or supporting documents into portable handoffs.
-async function currentPlanning(c: Context, task: Task) {
+async function currentPlanning(c: Context, task: Task, includeQuality = false) {
 	if (!task.specification) return;
 	const specification = planningId(task.specification);
 	try {
-		const detail = await inspectPlan(c.core, "specification", task.specification);
+		const detail = await inspectPlan(c.core, "specification", task.specification, includeQuality);
 		if ("basis" in detail) {
 			const row = detail.tasks.find((t) => t.id === task.id);
 			if (row && !row.ambiguous)
@@ -138,11 +139,17 @@ async function currentPlanning(c: Context, task: Task) {
 	}
 	return { specification, unavailable: true };
 }
+function qualityPins(state: State) {
+	return state.references.length || state.related?.length ? hash([state.references, state.related]) : undefined;
+}
 async function inspect(c: Context, state: State, related?: string[], signal?: AbortSignal) {
 	const live = await c.current(state.task);
 	if (live.task.createdDate !== state.created) throw new Error("Task identity changed.");
 	const git = await gitState(c.source, signal);
-	const { drift, results } = await assess(c.core, state, git, live.task, related, signal);
+	const quality = state.checks.some((item) => item.check === "quality" && item.status === "running")
+		? undefined
+		: await taskQuality(c.core, live.task, undefined, c, signal, qualityPins(state));
+	const { drift, results } = await assess(c.core, state, git, live.task, related, signal, quality);
 	if (state.mount !== c.basis) {
 		drift.push("owner");
 		for (const item of results)
@@ -154,6 +161,7 @@ async function inspect(c: Context, state: State, related?: string[], signal?: Ab
 	const unresolved = state.required.filter(
 		(key) => !results.some((item) => item.name === key && ["review-required", "reusable"].includes(item.status)),
 	);
+	if (quality?.verdict === "blocked" && !unresolved.includes("quality")) unresolved.push("quality");
 	const unfinished = results.some((item) => item.status === "unfinished");
 	const lock = runLock(c, state.task);
 	const running =
@@ -163,7 +171,7 @@ async function inspect(c: Context, state: State, related?: string[], signal?: Ab
 		!unresolved.length &&
 		results.every((item) => ["reusable", "review-required"].includes(item.status));
 	await c.check();
-	return { git, drift, results, unresolved, unfinished, running, ready, live, planning };
+	return { git, drift, results, unresolved, unfinished, running, ready, live, planning, quality };
 }
 
 async function save(c: Context, id: string, old: State | undefined, o: Options, signal?: AbortSignal) {
@@ -238,8 +246,10 @@ async function run(
 	results: Awaited<ReturnType<typeof assess>>["results"],
 ) {
 	const check = o.check;
-	if (!o.allowExecution || !check || !["test", "biome", "types", "build"].includes(check) || !c.source)
+	if (!o.allowExecution || !check || !["test", "biome", "types", "build", "quality"].includes(check) || !c.source)
 		throw new Error("Select a trusted repository check and pass --allow-execution.");
+	if (check === "quality" && !selectedQuality(live.task))
+		throw new Error("Add a quality-profile:<name> reference to this Task.");
 	const timeout = o.timeoutMs ?? 600000;
 	if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 86400000) throw new Error("Invalid timeout.");
 	if ((check !== "test" && (o.profile || o.file)) || (o.profile && o.file))
@@ -294,6 +304,8 @@ async function run(
 			live.task,
 			state.git,
 			o.revalidateProfile ? existing : undefined,
+			c,
+			qualityPins(state),
 		);
 		assertActiveLocksHeld();
 		const after = await inspect(c, begin, o.related, lost);
@@ -467,7 +479,7 @@ async function perform(
 		throw new Error(
 			"No checkpoint in this scope. Check project, agent and continuity storage. Inspect Task notes and working changes before continuity start.",
 		);
-	const { live, git, drift, results, unresolved, unfinished, running, ready, planning } = await inspect(
+	const { live, git, drift, results, unresolved, unfinished, running, ready, planning, quality } = await inspect(
 		c,
 		previous,
 		o.related,
@@ -509,7 +521,11 @@ async function perform(
 			pinned: previous.references.map((item) => item.path),
 			related: previous.related?.map(({ key, head }) => ({ key, head })),
 			unchecked: { ac: live.ac, dod: live.dod },
-			...(planning && { planning }),
+			// The stable checkpoint digest excludes volatile gate results. Display the current reviewed claim.
+			...(planning && {
+				planning: quality || planning.evidence !== "missing" ? await currentPlanning(c, live.task, true) : planning,
+			}),
+			...(quality && { quality }),
 			git,
 			savedGit: previous.git,
 			drift,
