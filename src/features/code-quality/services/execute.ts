@@ -3,6 +3,23 @@ import { windowsJob } from "./windows-job.ts";
 
 export const defaultOutputBytes = 64 * 1024 * 1024;
 export type OutputBudget = { remaining: number; exceeded?: boolean };
+const drainMs = 1000;
+
+// Bun reaps the group leader. Its descendants may still be exiting or waiting
+// for their new parent to reap them, even after every pipe has closed.
+async function waitForGroupExit(pid: number, until: number) {
+	while (true) {
+		try {
+			process.kill(-pid, 0);
+		} catch (error) {
+			if (error instanceof Error && "code" in error && error.code === "ESRCH") return;
+			throw error;
+		}
+		if (performance.now() >= until) throw new Error("Timed out waiting for the quality process group to exit.");
+		await Bun.sleep(5);
+	}
+}
+
 export async function execute(
 	cwd: string,
 	command: string[],
@@ -41,6 +58,7 @@ export async function execute(
 		const stdout = child.stdout.getReader();
 		const stderr = child.stderr.getReader();
 		let incomplete = false;
+		let drainUntil = 0;
 		let deadline: ReturnType<typeof setTimeout> | undefined;
 		function closeStreams() {
 			incomplete = true;
@@ -75,7 +93,8 @@ export async function execute(
 			// writer which detached from that group but inherited a pipe.
 			const exit = child.exited.finally(() => {
 				stop();
-				deadline = setTimeout(closeStreams, 1000);
+				drainUntil = performance.now() + drainMs;
+				deadline = setTimeout(closeStreams, drainMs);
 			});
 			const [exitCode, out, err] = await Promise.all([exit, read(stdout), read(stderr)]);
 			return {
@@ -92,6 +111,7 @@ export async function execute(
 				await child.exited;
 			}
 			clearTimeout(deadline);
+			if (!job) await waitForGroupExit(child.pid, drainUntil);
 		}
 	} finally {
 		job?.close();

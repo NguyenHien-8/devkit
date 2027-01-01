@@ -252,6 +252,33 @@ it("invalidates a scanner project when an ignored inherited config changes", asy
 	});
 });
 
+it.skipIf(process.platform === "win32")(
+	"drains the process group on output overflow even without inherited pipes",
+	async () => {
+		await Bun.write(
+			join(root, "leader.ts"),
+			`const worker = Bun.spawn([process.execPath, "-e", "await Bun.sleep(30000)"], {
+				stdout: "ignore", stderr: "ignore",
+			});
+			console.log(process.pid);
+			console.log("x".repeat(128));
+			await worker.exited;`,
+		);
+		const result = await execute(
+			root,
+			[process.execPath, "leader.ts"],
+			new AbortController().signal,
+			{},
+			{ remaining: 64 },
+		);
+		expect(result.limitExceeded).toBe(true);
+		expect(result.incomplete).toBe(true);
+		const group = Number(result.stdout.split("\n")[0]);
+		if (!Number.isSafeInteger(group) || group <= 1) throw new Error("Invalid process group");
+		expect(() => process.kill(-group, 0)).toThrow(/ESRCH/);
+	},
+);
+
 it("reaps inherited writers even when the leader exits before cancellation", async () => {
 	await Bun.write(
 		join(root, "writer.ts"),
