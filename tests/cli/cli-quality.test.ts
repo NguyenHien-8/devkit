@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it } from "bun:test";
+import { dlopen } from "bun:ffi";
+import { afterEach, beforeEach, expect, it, spyOn } from "bun:test";
 import { mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
@@ -354,6 +355,32 @@ it("bounds combined output and aborts stalled project scripts", async () => {
 	expect(timeout.exitCode).toBe(1);
 });
 
+it.skipIf(process.platform !== "win32")("collects a Windows probe that exits before job assignment", async () => {
+	const command = [process.execPath, "--version"];
+	const child = Bun.spawn(command, { cwd: root, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+	// Wait for the kernel to report exit without letting Bun process the exit notification.
+	const api = dlopen("kernel32.dll", {
+		OpenProcess: { args: ["u32", "bool", "u32"], returns: "u64" },
+		WaitForSingleObject: { args: ["u64", "u32"], returns: "u32" },
+		CloseHandle: { args: ["u64"], returns: "bool" },
+	});
+	const handle = api.symbols.OpenProcess(0x100000, false, child.pid);
+	try {
+		expect(api.symbols.WaitForSingleObject(handle, 2000)).toBe(0);
+	} finally {
+		if (handle) api.symbols.CloseHandle(handle);
+		api.close();
+	}
+	const spawn = spyOn(Bun, "spawn").mockReturnValueOnce(child);
+	try {
+		const result = await execute(root, command, new AbortController().signal);
+		expect(result.exitCode).toBe(0);
+		expect(result.stdout.trim()).toBe(Bun.version);
+	} finally {
+		spawn.mockRestore();
+	}
+});
+
 it.skipIf(process.platform !== "win32")("closing the last Windows job handle terminates a live worker", async () => {
 	const job = windowsJob();
 	const worker = Bun.spawn([process.execPath, "-e", "await Bun.sleep(30000)"], {
@@ -363,7 +390,7 @@ it.skipIf(process.platform !== "win32")("closing the last Windows job handle ter
 	});
 	try {
 		try {
-			expect(job.attach(worker.pid)).toBeTruthy();
+			expect(job.attach(worker.pid)).toBe("attached");
 		} finally {
 			job.close();
 		}

@@ -40,6 +40,8 @@
 
 ### Fixed
 
+- Windows Code Quality checks now collect results from commands that finish before DevKit can assign them to a job. A live process that cannot be supervised still fails the check.
+
 - Reject incomplete storage recovery journals and nested path conflicts before moving records. Invalidate stale Browser, MCP and continuity sessions. Preserve archived checkpoint history during migration, reject stale previews and stop managed checks on owner lock loss.
 
 - Windows record saves and title changes now handle temporary sharing conflicts on both the record and its staging file, including a System reader blocking replacement of the last hard link on NTFS. DevKit rechecks the checkout, revision and file identities before each retry and preserves existing readers on the old version.

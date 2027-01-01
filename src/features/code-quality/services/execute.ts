@@ -25,10 +25,11 @@ export async function execute(
 	const job = process.platform === "win32" ? windowsJob() : undefined;
 	try {
 		const child = Bun.spawn(command, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe", detached: !job });
-		const attached = job?.attach(child.pid);
+		const attachment = job?.attach(child.pid);
 		const stop = () => {
 			if (job) {
-				if (!attached || !job.stop()) child.kill("SIGKILL");
+				if (attachment === "attached" && job.stop()) return;
+				if (attachment !== "exited" && child.exitCode === null) child.kill("SIGKILL");
 			} else {
 				try {
 					process.kill(-child.pid, "SIGKILL");
@@ -68,7 +69,8 @@ export async function execute(
 		}
 		signal.addEventListener("abort", abort, { once: true });
 		try {
-			if (attached === false && child.exitCode === null) throw new Error("Cannot supervise the Windows process tree.");
+			if (attachment === "failed" && child.exitCode === null)
+				throw new Error("Cannot supervise the Windows process tree.");
 			// Release ordinary descendants immediately, then bound the drain for a
 			// writer which detached from that group but inherited a pipe.
 			const exit = child.exited.finally(() => {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ownerPath } from "../../shared/external-storage.ts";
 import { DevKitServer } from "../../src/app/api/index.ts";
 import { Core } from "../../src/app/devkit.ts";
 import type { Decision } from "../../src/features/decisions/types/decisions.ts";
@@ -491,7 +492,7 @@ it("retains group records with zero available repositories after disconnect and 
 	expect(Bun.spawnSync(["git", "init", "-q"], { cwd: source }).exitCode).toBe(0);
 	await createExternal(root, "Team", [{ id: "a", source }]);
 	const project = await createGroup(root, "project", "Service", ["a"]);
-	await new Core(join(root, "scopes", project)).createTaskFromInput({ title: "Shared" }, false);
+	await new Core(ownerPath(root, project)).createTaskFromInput({ title: "Shared" }, false);
 	expect((await loadWorkspaceStatistics(root)).scope.projectCount).toBe(1);
 	await rename(source, join(base, "moved"));
 	const offline = await loadWorkspaceStatistics(root);

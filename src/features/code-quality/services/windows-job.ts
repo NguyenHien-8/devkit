@@ -8,6 +8,7 @@ export function windowsJob() {
 		SetInformationJobObject: { args: ["u64", "u32", "ptr", "u32"], returns: "bool" },
 		OpenProcess: { args: ["u32", "bool", "u32"], returns: "u64" },
 		AssignProcessToJobObject: { args: ["u64", "u64"], returns: "bool" },
+		WaitForSingleObject: { args: ["u64", "u32"], returns: "u32" },
 		TerminateJobObject: { args: ["u64", "u32"], returns: "bool" },
 		CloseHandle: { args: ["u64"], returns: "bool" },
 	});
@@ -26,11 +27,14 @@ export function windowsJob() {
 		throw new Error("Cannot enforce Windows job cleanup.");
 	}
 	return {
-		attach(pid: number) {
-			const handle = win.OpenProcess(0x101, false, pid); // PROCESS_SET_QUOTA | PROCESS_TERMINATE
-			if (!handle) return false;
+		attach(pid: number): "attached" | "exited" | "failed" {
+			const handle = win.OpenProcess(0x100101, false, pid); // SYNCHRONIZE | PROCESS_SET_QUOTA | PROCESS_TERMINATE
+			if (!handle) return "failed";
 			try {
-				return win.AssignProcessToJobObject(job, handle);
+				if (win.AssignProcessToJobObject(job, handle)) return "attached";
+				// A fast probe may exit before Bun publishes its exitCode. Only WAIT_OBJECT_0
+				// on the same process handle confirms termination without a PID lookup or delay.
+				return win.WaitForSingleObject(handle, 0) === 0 ? "exited" : "failed";
 			} finally {
 				win.CloseHandle(handle);
 			}
