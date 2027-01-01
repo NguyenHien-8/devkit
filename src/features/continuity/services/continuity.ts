@@ -1,6 +1,9 @@
 import { join } from "node:path";
 import { assertActiveLocksHeld, isFileLockHeld, ownsFileLock, withFileLock } from "../../../../shared/file-lock.ts";
 import type { Core } from "../../../app/devkit.ts";
+import { planningId } from "../../planning/domain/records.ts";
+import { inspectPlan } from "../../planning/services/planning.ts";
+import type { Task } from "../../tasks/types/tasks.ts";
 import {
 	brief,
 	hash,
@@ -105,6 +108,36 @@ async function exclusive<T>(c: Context, id: string, fn: (lost: AbortSignal) => P
 	return hold(lock + ".guard", () => hold(lock, () => fn(lost.signal)));
 }
 
+// Checkpoints retain a digest only. Resolve current links locally, without copying
+// user-authored requirements or supporting documents into portable handoffs.
+async function currentPlanning(c: Context, task: Task) {
+	if (!task.specification) return;
+	const specification = planningId(task.specification);
+	try {
+		const detail = await inspectPlan(c.core, "specification", task.specification);
+		if ("basis" in detail) {
+			const row = detail.tasks.find((t) => t.id === task.id);
+			if (row && !row.ambiguous)
+				return {
+					specification,
+					revision: detail.record.revision,
+					basis: detail.basis,
+					milestone: task.milestone,
+					roadmap: detail.roadmap && planningId(detail.roadmap),
+					evidence: detail.evidence,
+					issues: detail.issues,
+					dependencies: row.dependencies,
+					verificationBlockers: row.verificationBlockers,
+					references: detail.record.references,
+					links: { specification: detail.reference, milestone: detail.record.parent, roadmap: detail.roadmap },
+					archived: detail.record.archived,
+				};
+		}
+	} catch {
+		/* A broken link must not hide the existing recovery information. */
+	}
+	return { specification, unavailable: true };
+}
 async function inspect(c: Context, state: State, related?: string[], signal?: AbortSignal) {
 	const live = await c.current(state.task);
 	if (live.task.createdDate !== state.created) throw new Error("Task identity changed.");
@@ -116,6 +149,8 @@ async function inspect(c: Context, state: State, related?: string[], signal?: Ab
 			if (item.status === "reusable" || item.status === "review-required") item.status = "stale";
 	}
 	if (live.revision !== state.revision) drift.push("task");
+	const planning = await currentPlanning(c, live.task);
+	if (planning?.unavailable || (planning ? hash(planning) : undefined) !== state.planningDigest) drift.push("planning");
 	const unresolved = state.required.filter(
 		(key) => !results.some((item) => item.name === key && ["review-required", "reusable"].includes(item.status)),
 	);
@@ -128,7 +163,7 @@ async function inspect(c: Context, state: State, related?: string[], signal?: Ab
 		!unresolved.length &&
 		results.every((item) => ["reusable", "review-required"].includes(item.status));
 	await c.check();
-	return { git, drift, results, unresolved, unfinished, running, ready, live };
+	return { git, drift, results, unresolved, unfinished, running, ready, live, planning };
 }
 
 async function save(c: Context, id: string, old: State | undefined, o: Options, signal?: AbortSignal) {
@@ -171,6 +206,7 @@ async function save(c: Context, id: string, old: State | undefined, o: Options, 
 					return { ...item, status: "stale", verified: false, portable: false };
 				return status === "review-required" ? { ...item, portable: false } : item;
 			}) ?? [];
+	const planning = observation ? observation.planning : await currentPlanning(c, live.task);
 	const state: State = {
 		version: 1,
 		owner: c.owner,
@@ -178,6 +214,7 @@ async function save(c: Context, id: string, old: State | undefined, o: Options, 
 		agent: c.agent,
 		task: id,
 		created: live.task.createdDate,
+		planningDigest: planning ? hash(planning) : undefined,
 		revision: live.revision,
 		at: new Date().toISOString(),
 		parent: o.expected ?? null,
@@ -430,7 +467,7 @@ async function perform(
 		throw new Error(
 			"No checkpoint in this scope. Check project, agent and continuity storage. Inspect Task notes and working changes before continuity start.",
 		);
-	const { live, git, drift, results, unresolved, unfinished, running, ready } = await inspect(
+	const { live, git, drift, results, unresolved, unfinished, running, ready, planning } = await inspect(
 		c,
 		previous,
 		o.related,
@@ -472,6 +509,7 @@ async function perform(
 			pinned: previous.references.map((item) => item.path),
 			related: previous.related?.map(({ key, head }) => ({ key, head })),
 			unchecked: { ac: live.ac, dod: live.dod },
+			...(planning && { planning }),
 			git,
 			savedGit: previous.git,
 			drift,

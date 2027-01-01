@@ -67,8 +67,9 @@ owner's flat Markdown store. Keep the parent pin on the child. Resolve pins and 
 the expected revision under the shared Task graph lock before publication. Preserve
 existing milestone creation keys, unknown Markdown and historical claims.
 [Progress](../../src/features/planning/services/progress.ts) derives reverse links,
-readiness and the assessment basis from the local snapshot. Extend that basis for new
-acceptance inputs. Keep record revision conflicts independent from evidence relevance.
+readiness and the assessment basis from the local snapshot. [Dependency impact](../../src/features/planning/domain/impact.ts) shares prerequisite
+assessments only within that snapshot. Keep direct readiness independent from
+review blockers. Extend the basis for new acceptance inputs. Keep record revision conflicts independent from evidence relevance.
 
 ## Continuity evidence
 

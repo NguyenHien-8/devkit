@@ -50,6 +50,8 @@
 
 ### Fixed
 
+- Reassess verified requirements when an indirect prerequisite changes or reopens. Task Continuity now reports linked planning changes and the current owner-local references on resume.
+
 - [Task Continuity](../guides/TASK-CONTINUITY.md#storage-and-recovery) publishes the current and previous checkpoint IDs atomically. Resume and migration recover interrupted legacy saves from verified history while preserving the original snapshots.
 
 - Windows Code Quality checks now collect results from commands that finish before DevKit can assign them to a job. A live process that cannot be supervised still fails the check.

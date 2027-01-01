@@ -15,6 +15,7 @@ import { hash } from "../../src/features/continuity/domain/checkpoint.ts";
 import { context } from "../../src/features/continuity/services/context.ts";
 import { continuity, type Options, openContinuitySession } from "../../src/features/continuity/services/continuity.ts";
 import { migrateCheckpoints } from "../../src/features/continuity/services/migrate.ts";
+import { mutatePlan } from "../../src/features/planning/services/planning.ts";
 import { changeRegistration, createExternal, createGroup } from "../../src/features/workspaces/services/external.ts";
 import { migrateLayout, recoverLayout } from "../../src/infrastructure/storage/layout.ts";
 import { inventory } from "../../src/infrastructure/storage/storage-transfer.ts";
@@ -123,6 +124,45 @@ it("keeps sealed history visible when a Task reopens and prevents accidental cla
 	await expect(continuity(core, "bootstrap", undefined, scope)).rejects.toThrow("reopened");
 });
 
+it("recovers linked planning across processes and signals requirement drift without copying private prose", async () => {
+	const road = await mutatePlan(core, "roadmap", "create", undefined, { title: "Private goal", goal: "Offline" });
+	const m = await core.createMilestone("Outcome", undefined, undefined, undefined, { roadmap: road.id });
+	const decision = await core.createDecisionFromInput({ title: "Offline mode", status: "accepted" });
+	const spec = await mutatePlan(core, "specification", "create", undefined, {
+		title: "Secret scope",
+		references: [decision.id],
+		acceptance: "Observable behavior",
+		parent: m.id,
+		requirements: "Sensitive details",
+	});
+	await core.updateTaskFromInput(task, { specification: spec.id }, false);
+	const id = await save();
+	const fresh = await cli("resume", task);
+	expect(fresh.json()).toMatchObject({
+		id,
+		planning: { specification: spec.id, milestone: m.id, roadmap: road.id, revision: spec.revision },
+		drift: [],
+	});
+	expect(fresh.stdout.toString()).not.toContain("Sensitive details");
+	const context = fresh.json().planning;
+	expect(context.references).toEqual(spec.references);
+	expect(fresh.json().unchecked.ac).toEqual([1]);
+	const view = async (kind: string, ref: string) =>
+		(await $`bun ${getTestCliPath()} ${kind} view ${ref} --json`.cwd(root).quiet()).json();
+	expect((await view("roadmap", context.links.roadmap)).record.goal).toBe("Offline");
+	expect((await view("specification", context.links.specification)).record.acceptance).toBe("Observable behavior");
+	expect((await view("decision", decision.id)).decision.title).toBe("Offline mode");
+	const edited = await mutatePlan(core, "specification", "edit", spec.id, {
+		revision: spec.revision,
+		requirements: "Human update",
+	});
+	const changed = (await cli("resume", task)).json();
+	expect(changed.drift).toContain("planning");
+	expect(changed.planning.revision).toBe(edited.revision);
+	expect(changed.ready).toBe(false);
+	await save({ expected: id, acceptDrift: true });
+	expect((await cli("resume", task)).json().drift).toEqual([]);
+});
 it("hands off through CLI bootstrap across processes without copying records or writing on resume", async () => {
 	const result = await cli(
 		"save",

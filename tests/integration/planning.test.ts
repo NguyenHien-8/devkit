@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { link, mkdir, mkdtemp, readFile, realpath, unlink, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Core } from "../../src/app/devkit.ts";
@@ -11,7 +11,7 @@ import { inspectPlan, listPlans, milestonePlan, mutatePlan } from "../../src/fea
 import { planningSnapshot } from "../../src/features/planning/services/progress.ts";
 import { taskRevision } from "../../src/features/tasks/domain/task-fields.ts";
 import { normalizeTaskUpdatePayload } from "../../src/features/tasks/domain/task-lifecycle.ts";
-import { createExternal, createGroup } from "../../src/features/workspaces/services/external.ts";
+import { changeRegistration, createExternal, createGroup } from "../../src/features/workspaces/services/external.ts";
 import { resolveScope, scopes } from "../../src/features/workspaces/services/scopes.ts";
 import { requirePhysicalFile } from "../../src/infrastructure/storage/physical-records.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
@@ -121,6 +121,130 @@ it("preserves opaque Markdown on rename, rejects lost parents, duplicate creatio
 	).rejects.toThrow();
 	await expect(mutatePlan(core, "specification", "edit", spec.id, { title: "Stale" })).rejects.toThrow("revision");
 	expect(await readFile(path)).toEqual(before);
+});
+it("uses custom terminal status and protects a human reassignment in a standalone store", async () => {
+	const config = await core.fs.loadConfig();
+	if (!config) throw Error();
+	await core.fs.saveConfig({
+		...config,
+		prefixes: { task: "lab" },
+		statuses: ["Inbox", "Building", "Released"],
+		defaultStatus: "Inbox",
+	});
+	const local = new Core(base, { enableWatchers: false });
+	const spec = await mutatePlan(local, "specification", "create", undefined, definition);
+	const { task } = await local.createTaskFromInput({ title: "Scoped", specification: spec.id, assignee: ["@agent"] });
+	expect(task.id).toBe("LAB-1");
+	const edit = ["task", "edit", task.id, "-a", "@reviewer"];
+	const refused = Bun.spawnSync([process.execPath, getTestCliPath(), ...edit], { cwd: base });
+	expect(refused.exitCode).not.toBe(0);
+	const token = /--take-over ([a-f0-9]{12})/.exec(refused.stderr.toString() + refused.stdout.toString())?.[1];
+	if (!token) throw Error("Missing confirmation");
+	cli(...edit, "--take-over", token, "--revision", taskRevision(task), "--plain");
+	await expect(
+		local.updateTaskFromInput(task.id, { expectedRevision: taskRevision(task), title: "Stale" }),
+	).rejects.toThrow("changed");
+	const current = await local.fs.loadTask(task.id);
+	expect(current?.assignee).toEqual(["@reviewer"]);
+	await local.updateTaskFromInput(task.id, { status: "Released" });
+	expect(await inspectPlan(local, "specification", spec.id)).toMatchObject({
+		progress: { completed: 1 },
+		evidence: "missing",
+	});
+});
+it("traces transitive evidence across specifications without changing direct readiness", async () => {
+	const { spec } = await hierarchy();
+	const upstream = await mutatePlan(core, "specification", "create", undefined, { ...definition, title: "Foundation" });
+	const done = async (title: string, specification: string, dep?: string) =>
+		(await core.createTaskFromInput({ title, status: "Done", specification, dependencies: dep ? [dep] : [] })).task;
+	const c = await done("C", upstream.id);
+	const b = await done("B", upstream.id, c.id);
+	const a = await done("A", spec.id, b.id);
+	const detail = async () => {
+		const view = await inspectPlan(core, "specification", spec.id);
+		if (!("basis" in view)) throw Error();
+		return view;
+	};
+	const first = await detail();
+	await mutatePlan(core, "specification", "verify", spec.id, {
+		basis: first.basis,
+		revision: spec.revision,
+		evidence: "Reviewed",
+	});
+	await core.createTaskFromInput({ title: "Unrelated" });
+	expect((await detail()).evidence).toBe("verified");
+	await core.updateTaskFromInput(c.id, { description: "Changed result" });
+	const changed = await detail();
+	expect(changed.evidence).toBe("stale");
+	await mutatePlan(core, "specification", "verify", spec.id, {
+		basis: changed.basis,
+		revision: changed.record.revision,
+		evidence: "Reviewed again",
+	});
+	await core.updateTaskFromInput(c.id, { status: "To Do" });
+	const reopened = await detail();
+	expect(reopened).toMatchObject({
+		evidence: "stale",
+		progress: { completed: 1, blocked: 1 },
+		tasks: [{ id: a.id, status: "Done", isBlocked: false, verificationBlockers: [c.id] }],
+	});
+	expect(reopened.record.claims).toHaveLength(2);
+	expect(await inspectPlan(core, "specification", upstream.id)).toMatchObject({ affectedTasks: [a.id] });
+	await expect(
+		mutatePlan(core, "specification", "verify", spec.id, {
+			basis: reopened.basis,
+			revision: reopened.record.revision,
+			evidence: "Wrong",
+		}),
+	).rejects.toThrow("Resolve");
+	await core.updateTaskFromInput(c.id, { status: "Done" });
+	expect((await detail()).evidence).toBe("stale");
+});
+it("rejects missing, ambiguous and cyclic prerequisite chains after manual changes", async () => {
+	const { spec } = await hierarchy();
+	const { task: c } = await core.createTaskFromInput({ title: "C", status: "Done" });
+	const { task: b } = await core.createTaskFromInput({ title: "B", status: "Done", dependencies: [c.id] });
+	await core.createTaskFromInput({ title: "A", status: "Done", dependencies: [b.id], specification: spec.id });
+	const file = (await core.fs.loadTask(c.id))?.filePath;
+	if (!file) throw Error();
+	const raw = await readFile(file, "utf8");
+	expect(raw).toContain("dependencies: []");
+	const verify = async () => expect((await inspectPlan(core, "specification", spec.id)).progress.blocked).toBe(1);
+	for (const id of ["TASK-999", b.id]) {
+		await writeFile(file, raw.replace("dependencies: []", `dependencies: [${id}]`));
+		await verify();
+	}
+	await writeFile(file, raw);
+	const alias = join(core.fs.tasksDir, "task-1 - Duplicate.md");
+	await writeFile(alias, raw);
+	await verify();
+	await unlink(alias);
+	await core.archiveTask(c.id, false);
+	expect((await inspectPlan(core, "specification", spec.id)).progress.blocked).toBe(0);
+});
+it("reassesses human edits to supporting decisions and parent outcomes while keeping prior claims", async () => {
+	const { spec, m } = await hierarchy();
+	const decision = await core.createDecisionFromInput({ title: "Policy", status: "accepted", context: "Initial" });
+	await mutatePlan(core, "specification", "edit", spec.id, { revision: spec.revision, addReferences: [decision.id] });
+	await core.createTaskFromInput({ title: "Implement", status: "Done", specification: spec.id });
+	const review = async (evidence: string) => {
+		const view = await inspectPlan(core, "specification", spec.id);
+		if (!("basis" in view)) throw Error();
+		await mutatePlan(core, "specification", "verify", spec.id, {
+			revision: view.record.revision,
+			basis: view.basis,
+			evidence,
+		});
+	};
+	await review("Initial");
+	await core.updateDecisionFromInput(decision.id, { context: "Updated" });
+	expect(await inspectPlan(core, "specification", spec.id)).toMatchObject({ evidence: "stale" });
+	await review("Reassessed");
+	await milestonePlan(core, m.id, { revision: m.revision, outcome: "New outcome" });
+	expect(await inspectPlan(core, "specification", spec.id)).toMatchObject({
+		evidence: "stale",
+		record: { claims: [{ evidence: "Initial" }, { evidence: "Reassessed" }] },
+	});
 });
 it("checks reopened blockers on completed work and retains claims after label edits", async () => {
 	const { spec } = await hierarchy();
@@ -345,6 +469,46 @@ it("refuses unreadable milestone inputs instead of certifying a partial hierarch
 	await writeFile(file, Buffer.from([0xff, 0x00]));
 	await expect(inspectPlan(core, "roadmap", road.id)).rejects.toThrow();
 	expect(await core.fs.listMilestones()).toEqual(expect.arrayContaining([expect.objectContaining({ id: "m-0" })]));
+});
+it("retains pinned plans across relocation and detach without granting access through an old session", async () => {
+	const root = join(base, "vault");
+	const src = join(base, "first");
+	const other = join(base, "second");
+	const moved = join(base, "moved");
+	for (const dir of [src, other]) {
+		await mkdir(dir);
+		expect(Bun.spawnSync(["git", "init", "-q"], { cwd: dir }).exitCode).toBe(0);
+	}
+	await createExternal(root, "Office", [
+		{ source: src, id: "a" },
+		{ source: other, id: "b" },
+	]);
+	const project = await createGroup(root, "project", "First", ["a"]);
+	const second = await createGroup(root, "project", "Second", ["b"]);
+	const org = await createGroup(root, "organization", "Office", [project, second]);
+	const items = await scopes(root);
+	const signal = new AbortController().signal;
+	const old = await openTools(root, "a", []);
+	for (const owner of ["a", "b"]) {
+		const local = new Core(resolveScope(items, owner).path, { enableWatchers: false });
+		const spec = await mutatePlan(local, "specification", "create", undefined, { ...definition, title: owner });
+		await local.createTaskFromInput({ title: owner, specification: spec.id });
+	}
+	const args = { scope: "a", type: "specification", id: "spec-1" };
+	const detail = await old.call("get_record", args, signal);
+	await rename(src, moved);
+	await changeRegistration(root, "a", "relocate", moved);
+	await expect(old.call("get_record", args, signal)).rejects.toThrow();
+	await changeRegistration(root, "a", "detach");
+	const limited = await openTools(root, org, []);
+	await expect(limited.call("get_record", args, signal)).rejects.toThrow();
+	await changeRegistration(root, "a", "restore");
+	await expect(limited.call("get_record", args, signal)).rejects.toThrow();
+	const fresh = await openTools(root, org, []);
+	expect(await fresh.call("get_record", args, signal)).toEqual(detail);
+	expect(await fresh.call("get_record", { ...args, scope: "b" }, signal)).toMatchObject({
+		result: [{ owner: "b", tasks: [{ title: "b" }] }],
+	});
 });
 it("requires exact external MCP grants and scope revisions across independent owners", async () => {
 	const root = join(base, "vault");

@@ -36,7 +36,7 @@ groma:
       symbol: registerMilestoneCommands
   color: red
   icon: flag
-description: Owner-local milestone outcomes link Roadmaps to Specifications. Task membership, dependencies and reviewed evidence inform planning summaries. Workspace links retain their own scope.
+description: Owner-local Roadmaps, Milestones and Specifications connect Task execution to reviewed requirements. Dependency changes propagate through planning evidence and linked Task recovery. Workspace links retain their own scope.
 ---
 
 The CLI, terminal and web server use the same operations to add, rename, archive, restore, remove and delete milestones. These operations can update, clear or reassign links from tasks. The grouping helpers resolve names, IDs and aliases for milestone lanes and filters.

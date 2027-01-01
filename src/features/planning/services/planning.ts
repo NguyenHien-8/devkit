@@ -194,7 +194,11 @@ export async function inspectPlan(core: Core, kind: PlanKind, id: string) {
 			? snapshot.roadmap(select(snapshot.roadmaps, id, kind))
 			: snapshot.details.get(select(snapshot.specs, id, kind));
 	if (!detail) throw new Error("Missing planning record.");
-	return { ...detail, diagnostics: snapshot.diagnostics };
+	return {
+		...detail,
+		...("basis" in detail && { affectedTasks: snapshot.affectedTasks(detail.record) }),
+		diagnostics: snapshot.diagnostics,
+	};
 }
 
 export async function listPlans(

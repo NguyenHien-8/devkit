@@ -7,6 +7,7 @@ import { createReadinessGraph, dependencyBlockers, getTaskReadiness } from "../.
 import { taskRevision } from "../../tasks/domain/task-fields.ts";
 import { canonicalTaskId } from "../../tasks/domain/task-id.ts";
 import type { Task } from "../../tasks/types/tasks.ts";
+import { dependencyImpact } from "../domain/impact.ts";
 import { fields, type PlanRecord, pin } from "../domain/records.ts";
 import { readPlans } from "./storage.ts";
 
@@ -115,17 +116,37 @@ export async function planningSnapshot(core: Core) {
 	for (const s of specs)
 		if (s.parent && byPin(s.parent).length !== 1) diagnostics.push(`${s.id} has a stale milestone`);
 	if (unreadable.length) diagnostics.push("Unreadable tasks. Inspect with doctor before verification.");
-	const revisions = new Map<Task, string>();
-	function revision(t: Task) {
-		let value = revisions.get(t);
-		if (!value) {
-			value = taskRevision(t);
-			revisions.set(t, value);
+	const parsed = new Map<Task, Task>();
+	function parse(t: Task) {
+		let detail = parsed.get(t);
+		if (!detail) {
+			detail = taskWithDetails(t);
+			parsed.set(t, detail);
 		}
-		return value;
+		return detail;
 	}
-	function work(t: Task) {
-		const task = taskWithDetails(t);
+	const impact = dependencyImpact(byTask, taskBasis, (t) => {
+		const detail = parse(t);
+		const spec = specByPin.get(t.specification ?? "");
+		const m = byPin(spec?.parent)[0];
+		return (
+			isTerminalStatus(t.status, graph.statuses) &&
+			!detail.acceptanceCriteriaItems?.some((a) => !a.checked) &&
+			!detail.definitionOfDoneItems?.some((a) => !a.checked) &&
+			(!t.specification || !!spec) &&
+			(!spec?.parent ||
+				(!!m && m.id === t.milestone && byId(m.id).length === 1 && (!m.roadmap || roadmapByPin.has(m.roadmap)))) &&
+			!spec?.references.some((ref) => {
+				const records = byReference(ref);
+				const linked = records[0];
+				return (
+					records.length !== 1 || !linked?.revision || !["accepted", "document"].includes(linked.status.toLowerCase())
+				);
+			})
+		);
+	});
+	function describe(t: Task) {
+		const task = parse(t);
 		const readiness = getTaskReadiness(t, graph);
 		const remaining = (task.acceptanceCriteriaItems ?? []).filter((a) => !a.checked).length;
 		const dod = (task.definitionOfDoneItems ?? []).filter((a) => !a.checked).length;
@@ -134,11 +155,12 @@ export async function planningSnapshot(core: Core) {
 			id: t.id,
 			status: t.status,
 			title: t.title,
-			revision: revision(t),
+			revision: taskRevision(t),
 			specification: t.specification,
 			milestone: t.milestone,
 			archived: graph.isArchivedRecord(t.id),
 			dependencies: t.dependencies,
+			verificationBlockers: [...new Set(t.dependencies.flatMap((id) => impact(id).blockers))].sort(),
 			dependents: downstream(canonicalTaskId(t.id))
 				.map((x) => x.id)
 				.sort(),
@@ -153,13 +175,22 @@ export async function planningSnapshot(core: Core) {
 			hasNotes: Boolean(task.implementationNotes || task.finalSummary),
 		};
 	}
-	type Work = ReturnType<typeof work>;
+	type Work = ReturnType<typeof describe>;
+	const summaries = new Map<Task, Work>();
+	function work(task: Task) {
+		let summary = summaries.get(task);
+		if (!summary) {
+			summary = describe(task);
+			summaries.set(task, summary);
+		}
+		return summary;
+	}
 	function totals(rows: Work[]) {
 		return {
 			total: rows.length,
 			completed: rows.filter((t) => t.completed).length,
 			ready: rows.filter((t) => t.isReady && !t.archived).length,
-			blocked: rows.filter((t) => t.isBlocked || t.ambiguous).length,
+			blocked: rows.filter((t) => t.isBlocked || t.ambiguous || t.verificationBlockers.length).length,
 			remaining: rows.reduce((n, t) => n + t.remaining + t.dod, 0),
 		};
 	}
@@ -171,7 +202,7 @@ export async function planningSnapshot(core: Core) {
 	function taskBasis(task: Task) {
 		let basis = taskInputs.get(task);
 		if (basis) return basis;
-		const t = taskWithDetails(task);
+		const t = parse(task);
 		const s = specByPin.get(t.specification ?? "");
 		basis = getRevision(
 			JSON.stringify([
@@ -200,6 +231,15 @@ export async function planningSnapshot(core: Core) {
 				],
 			]),
 		);
+		// Closing reopened work cannot reinstate a claim made before that review.
+		const reopened = t.workflowHistory?.filter(
+			(entry) =>
+				entry.from &&
+				entry.status &&
+				isTerminalStatus(entry.from, graph.statuses) &&
+				!isTerminalStatus(entry.status, graph.statuses),
+		);
+		if (reopened?.length) basis = getRevision(JSON.stringify([basis, reopened]));
 		taskInputs.set(task, basis);
 		return basis;
 	}
@@ -226,7 +266,7 @@ export async function planningSnapshot(core: Core) {
 		const inputs = tasks.map((t) => [
 			t.id,
 			byTask(canonicalTaskId(t.id)).map(taskBasis),
-			t.dependencies.map((id) => byTask(canonicalTaskId(id)).map(taskBasis)),
+			t.dependencies.map((id) => [impact(id).basis]),
 		]);
 		const basis = getRevision(
 			JSON.stringify([
@@ -257,6 +297,20 @@ export async function planningSnapshot(core: Core) {
 			requirementsVerified: evidence === "verified",
 			remainingAcceptance: evidence === "verified" ? 0 : (s.acceptance?.split(/\r?\n/).filter(Boolean).length ?? 0),
 		};
+	}
+	function affectedTasks(spec: PlanRecord) {
+		const own = new Set(bySpec(pin(spec)).map((t) => canonicalTaskId(t.id)));
+		const seen = new Set(own);
+		const affected: string[] = [];
+		for (const id of seen)
+			for (const next of downstream(id)) {
+				const key = canonicalTaskId(next.id);
+				if (!seen.has(key)) {
+					seen.add(key);
+					affected.push(next.id);
+				}
+			}
+		return affected.sort();
 	}
 	const details = new Map(specs.map((s) => [s, specification(s)]));
 	function group(children: PlanRecord[], members: Milestone[]) {
@@ -312,6 +366,7 @@ export async function planningSnapshot(core: Core) {
 		specs,
 		milestones,
 		details,
+		affectedTasks,
 		roadmap(row: PlanRecord) {
 			const members = byRoadmap(pin(row));
 			return {

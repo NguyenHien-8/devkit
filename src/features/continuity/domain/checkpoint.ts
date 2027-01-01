@@ -63,6 +63,7 @@ export type State = {
 	parent: string | null;
 	at: string;
 	revision: string;
+	planningDigest?: string;
 	git: {
 		head: string | null;
 		branch: string | null;
@@ -100,6 +101,8 @@ export function validate(state: State) {
 		!state.task ||
 		!state.created ||
 		!state.revision ||
+		(state.planningDigest !== undefined &&
+			(typeof state.planningDigest !== "string" || !digestPattern.test(state.planningDigest))) ||
 		(state.parent !== null && !digestPattern.test(state.parent)) ||
 		!Number.isFinite(Date.parse(state.at)) ||
 		typeof state.closed !== "boolean"

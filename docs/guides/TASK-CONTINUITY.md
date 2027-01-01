@@ -4,6 +4,16 @@ Use `devkit continuity` for work that may outlive a session. The current Markdow
 
 ## Save and resume
 
+For a linked Task, `resume --json` and `bootstrap --json` show `planning` with
+the current assessment, dependency blockers, supporting references and pinned
+links. Open `specification view <planning.links.specification> --json` and
+`roadmap view <planning.links.roadmap> --json` when present, in the same owner.
+Read the Task for the criteria named by `unchecked`. Checkpoints retain a digest
+of planning context. A changed requirement or an older linked checkpoint without
+that digest raises `planning` drift. Reconcile before saving. If links are
+unavailable, inspect the record and restore access or correct the link first.
+Acceptance and check reuse remain separate decisions.
+
 Start before editing or launching long commands. In the default store, append `--checkpoint codex` to `task create` or a single `task edit` with an explicit active status, for example `devkit task edit TASK-1 -s "In Progress" --checkpoint codex`. The Task is persisted first. If publication fails or stops, inspect the Task and store before retrying. Avoid repeating a create.
 
 For existing work use `devkit continuity start TASK-1 --agent codex --next "Inspect parser fixtures"`. This also accepts a custom store for standalone projects. Repeating start returns the existing ID and progress unchanged. Resume before proceeding. A sealed checkpoint stays sealed. Alternatively a first `save` can capture the full plan as below.

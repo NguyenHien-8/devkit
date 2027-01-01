@@ -133,6 +133,15 @@ the affected assessment. Review again before appending fresh evidence. Previous 
 and Task statuses are preserved. Code Quality and Continuity still govern whether test
 results can be reused. Planning records are local and excluded from static publication.
 
+A Task's readiness still follows its direct dependencies. For a Specification,
+`affectedTasks` lists downstream work outside its membership. Review evidence
+also follows indirect prerequisites, including their linked requirements.
+`verificationBlockers` identifies one blocking example per direct branch.
+Check those Tasks for the next action. The blocked count includes review blockers
+even when a Task is already complete or directly ready. Reclosing a prerequisite
+after a recorded reopening requires a fresh assessment. Use
+[Task Continuity](TASK-CONTINUITY.md#save-and-resume) to resume linked work.
+
 ## Task continuity
 
 Use [Task Continuity](TASK-CONTINUITY.md) to checkpoint progress, inspect changes and resume from the last safe action across sessions. Start with `devkit continuity --help`.
