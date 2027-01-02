@@ -51,6 +51,9 @@
 	min-height: 32px;
 	max-width: 100%;
 }
+.dq header > button {
+	padding: 0;
+}
 .dq button:disabled {
 	opacity: 0.55;
 	cursor: default;
@@ -404,6 +407,7 @@
 }
 .dq-trend .dq-tools {
 	margin: 0;
+	padding-inline-end: 12px;
 	justify-content: space-between;
 	align-items: center;
 }
