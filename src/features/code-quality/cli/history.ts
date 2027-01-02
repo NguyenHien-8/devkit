@@ -1,8 +1,16 @@
 import { requireProjectOrSuperprojectRoot } from "../../../app/cli/project.ts";
 import { Core } from "../../../app/devkit.ts";
-import { coverageStore } from "../services/application.ts";
+import { analyzeHistory, coverageStore } from "../services/application.ts";
 
 type Options = {
+	metric?: string;
+	groupBy?: string;
+	path?: string;
+	ownership?: boolean;
+	details?: boolean;
+	baseline?: string;
+	baseRevision?: string;
+	mergeBase?: boolean;
 	history: string;
 	snapshot?: string;
 	campaign?: string;
@@ -27,6 +35,11 @@ function number(value?: string) {
 	return Number(value);
 }
 export const historyKeys = [
+	"metric",
+	"groupBy",
+	"path",
+	"mergeBase",
+	"ownership",
 	"history",
 	"snapshot",
 	"campaign",
@@ -42,12 +55,73 @@ export const historyKeys = [
 ];
 export async function history(options: Options, signal: AbortSignal) {
 	const { history: action, snapshot: id, scope, json } = options;
-	const store = await coverageStore(new Core(await requireProjectOrSuperprojectRoot()), signal);
+	const core = new Core(await requireProjectOrSuperprojectRoot());
 	const print = (result: unknown) => console.log(JSON.stringify(result, null, json ? undefined : 2));
 	function only(...keys: string[]) {
 		if (Object.keys(options).some((k) => !["history", "json", ...keys].includes(k)))
 			throw new Error("Unexpected coverage history option.");
 	}
+	if (["analyze", "compare", "patch", "trend", "gaps"].includes(action)) {
+		only(
+			"metric",
+			"groupBy",
+			"path",
+			"mergeBase",
+			"ownership",
+			"snapshot",
+			"baseline",
+			"baseRevision",
+			"reference",
+			"limit",
+			"offset",
+			"details",
+			"campaign",
+			"repository",
+			"revision",
+			"provider",
+			"profile",
+			"scope",
+		);
+		const result = await analyzeHistory(
+			core,
+			{ ...options, limit: number(options.limit), offset: number(options.offset) },
+			signal,
+		);
+		if (json) return print(result);
+		console.log(action, result.metric, result.candidate.revision, result.candidate.snapshot);
+		console.log(result.selection, result.reason ?? "", result.lineage ?? "");
+		if (result.baseline) console.log("Baseline", result.baseline.revision, result.baseline.snapshot);
+		console.log(result.summary.hit + "/" + result.summary.found, "covered", result.summary.counts);
+		if (result.patch)
+			console.log(
+				"Patch",
+				result.patch.status,
+				result.patch.hit + "/" + result.patch.found,
+				"unresolved",
+				result.patch.unresolved,
+			);
+		for (const row of result.groups)
+			console.log(
+				JSON.stringify(row.name),
+				row.state,
+				row.candidate.hit + "/" + row.candidate.found,
+				"lost",
+				row.lost,
+				"recovered",
+				row.recovered,
+				"removed",
+				row.removed,
+			);
+		for (const point of result.trend)
+			console.log(point.revision, point.lineage, point.state, point.hit + "/" + point.found);
+		if (action === "gaps" || options.details)
+			for (const f of result.findings)
+				console.log(f.kind, JSON.stringify(f.path), f.line ?? "", f.reason ?? "", f.recommendation);
+		if (options.ownership) print(result.context);
+		if (options.details) print(result.details);
+		return;
+	}
+	const store = await coverageStore(core, signal);
 	switch (action) {
 		case "list": {
 			only("campaign", "repository", "revision", "scope", "provider", "profile", "reference", "limit", "offset");

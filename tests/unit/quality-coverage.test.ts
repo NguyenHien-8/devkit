@@ -2,7 +2,10 @@ import { expect, it } from "bun:test";
 import { link, mkdtemp, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type FileMetric, levels, summary } from "../../src/features/code-quality/domain/analytics.ts";
 import { aggregateCoverage, type Campaign, type Origin } from "../../src/features/code-quality/domain/campaign.ts";
+import { compareFiles } from "../../src/features/code-quality/domain/comparison.ts";
+import { originalLine, removed } from "../../src/features/code-quality/domain/correspondence.ts";
 import { coverageReport } from "../../src/features/code-quality/domain/coverage.ts";
 import {
 	parseCoverage,
@@ -22,6 +25,66 @@ import { createReportFolder } from "../../src/features/code-quality/services/col
 
 const fixture = async (name: string) =>
 	Bun.file(join(import.meta.dir, "../fixtures/native-reports", name + ".txt")).text();
+it("weights units, preserves persistent gaps and refuses mismatched checksum and scope attribution", () => {
+	const record = (path: string, weight: number, hit: boolean, key = ""): FileMetric => ({
+		path,
+		pkg: "pkg",
+		module: "module",
+		state: hit ? "covered" : "uncovered",
+		semantics: "same",
+		total: { found: weight, hit: hit ? weight : 0 },
+		points: [{ line: 1, weight, hit, key }],
+	});
+	const files = (...rows: FileMetric[]) => new Map(rows.map((f) => [f.path, f]));
+	const a = record("pkg/a", 1, true);
+	const b = record("pkg/b", 9, false);
+	const next = files(a, b);
+	expect(summary(next).percent).toBe(10);
+	for (const level of levels) {
+		const opts = { level, limit: 1, offset: 0 };
+		const same = compareFiles(next, next, undefined, undefined, opts);
+		expect(same.totals).toMatchObject({ state: "unchanged", persistent: 9, percentagePoints: 0 });
+		expect(same.groupCount).toBe(level === "file" ? 2 : 1);
+		expect(same.findings[0]?.kind).toBe("persistent");
+		for (const old of [record("pkg/a", 1, true, "other"), { ...a, pkg: "different" }]) {
+			const changed = compareFiles(files(record("pkg/a", 1, false)), files(old), undefined, undefined, opts);
+			expect(changed.totals).toMatchObject({ state: "incomparable", lost: 0, percentagePoints: null });
+		}
+	}
+	const change = { from: a.path, path: a.path, type: "A", binary: false, ambiguous: false, hunks: [] };
+	const diff = { base: "a", candidate: "b", changes: new Map([[a.path, change]]) };
+	const options = { level: "repository", limit: 2, offset: 0 } as const;
+	for (const reason of ["verification", "incomplete-campaign", "divergent-history"]) {
+		const result = compareFiles(next, undefined, diff, reason, options);
+		expect(result.patch).toMatchObject({ status: "unresolved", percent: null });
+		expect(result.totals.introduced).toBe(0);
+	}
+	expect(
+		compareFiles(
+			files({ ...a, state: "unsupported", total: undefined, points: [] }),
+			undefined,
+			diff,
+			undefined,
+			options,
+		).patch?.status,
+	).toBe("unresolved");
+});
+it("maps deletion and insertion boundaries without counting adjacent unchanged lines", () => {
+	const c = {
+		from: "a",
+		path: "b",
+		type: "R",
+		binary: false,
+		ambiguous: false,
+		hunks: [
+			{ old: 1, removed: 1, start: 1, count: 0 },
+			{ old: 4, removed: 0, start: 3, count: 2 },
+		],
+	};
+	expect([1, 2, 3, 4, 5].map((n) => originalLine(c, n))).toEqual([2, 3, null, null, 4]);
+	expect(originalLine(c, 2, 4)).toBeNull();
+	expect([1, 2, 3, 4].map((n) => removed(c, n))).toEqual([true, false, false, false]);
+});
 it("rejects foreign history versions, unsafe IDs and unbounded cleanup requests", () => {
 	for (const id of [
 		"coverage:v2:" + "a".repeat(64),

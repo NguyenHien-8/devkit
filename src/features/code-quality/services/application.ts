@@ -143,6 +143,7 @@ export async function runManaged(
 	return rediscover(project, provider, tool, { profile: record.profile }, signal);
 }
 
+export { analyzeHistory } from "./analyze-history.ts";
 export { coverageStore } from "./coverage-store.ts";
 export { hashQuality } from "./evidence-store.ts";
 export { inspectStored, type ProfileReport, profileStatus, runProfile, type TaskBinding } from "./orchestrate.ts";

@@ -84,15 +84,31 @@ export function ignoredDigest(paths: string) {
 	return paths ? createHash("sha256").update(paths).digest("hex") : undefined;
 }
 
-async function checkoutState(root: string, signal: AbortSignal, taskPath?: string) {
-	const paths = taskPath ? [".", ":(exclude,literal)" + taskPath] : ["."];
-	if (process.env.GIT_DIR || process.env.GIT_WORK_TREE || process.env.GIT_INDEX_FILE)
+export function checkoutParent(root: string) {
+	if (
+		[
+			"GIT_DIR",
+			"GIT_WORK_TREE",
+			"GIT_INDEX_FILE",
+			"GIT_COMMON_DIR",
+			"GIT_OBJECT_DIRECTORY",
+			"GIT_ALTERNATE_OBJECT_DIRECTORIES",
+			"GIT_SHALLOW_FILE",
+			"GIT_GRAFT_FILE",
+		].some((key) => process.env[key])
+	)
 		throw new Error("Clear Git checkout overrides before running checks.");
 	let parent = root;
 	while (!existsSync(join(parent, ".git"))) {
 		if (parent === dirname(parent)) return null;
 		parent = dirname(parent);
 	}
+	return parent;
+}
+async function checkoutState(root: string, signal: AbortSignal, taskPath?: string) {
+	const paths = taskPath ? [".", ":(exclude,literal)" + taskPath] : ["."];
+	const parent = checkoutParent(root);
+	if (!parent) return null;
 	const git = async (...args: string[]) => {
 		const output = await execute(root, [localGit(), ...args], signal, readOnlyGitEnvironment);
 		signal.throwIfAborted();

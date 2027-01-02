@@ -226,6 +226,12 @@ Task Notes or Specification evidence. Keep the full report privately outside
 the checkout. The reference identifies the observation. It grants no permission,
 proves no later freshness and never accepts a requirement automatically.
 
+### Inspect coverage gaps
+
+Run `devkit quality coverage --history gaps --limit 10` in a repository
+with saved observations. Use [offline coverage analytics](../development/QUALITY.md#offline-coverage-analytics)
+for snapshot comparisons, patch coverage, trends and optional Architecture context.
+
 ### Import a coverage campaign
 
 Run `devkit quality coverage --json` in the selected Git owner to obtain the

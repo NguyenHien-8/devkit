@@ -12,6 +12,7 @@ import {
 import { evaluate } from "../../src/features/code-quality/domain/policy.ts";
 import type { Provider } from "../../src/features/code-quality/domain/provider.ts";
 import {
+	analyzeHistory,
 	coverageStore,
 	hashQuality,
 	inspectEvidence,
@@ -542,6 +543,10 @@ it("compares new commits without relaxing execution reuse or accepting added unm
 		const measured = evidenceStore(await projectContext(core)).read(ref);
 		expect(measured.snapshot).toBe(initial.checks[0]?.snapshot);
 		if (!measured.snapshot) throw Error("Missing profile snapshot");
+		expect(
+			(await analyzeHistory(core, { history: "analyze", reference: ref }, new AbortController().signal)).candidate
+				.snapshot,
+		).toBe(measured.snapshot);
 		expect((await history.list({ evidence: ref })).results.map((r) => r.id)).toEqual([measured.snapshot]);
 		expect((await history.inspect(measured.snapshot)).manifest).toMatchObject({
 			trust: "verified-run",

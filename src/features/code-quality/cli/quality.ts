@@ -50,7 +50,15 @@ export function registerQualityCommand(program: Command) {
 		.option("--rollup", "read the same relative manifest in each authorized repository of this scope")
 		.option("--manifest <file>", "validate and combine a coverage campaign")
 		.option("--persist", "save this imported or executed coverage observation")
-		.option("--history <operation>", "list, inspect, export, verify, rebuild, usage, pin, unpin or cleanup")
+		.option(
+			"--history <operation>",
+			"analyze, compare, patch, trend, gaps, list, inspect, export, verify, rebuild, usage, pin, unpin or cleanup",
+		)
+		.option("--group-by <level>", "repository, package, module, directory or file")
+		.option("--metric <dimension>", "lines, branches, functions or statements")
+		.option("--path <prefix>", "filter analysis by repository path")
+		.option("--merge-base", "use the unique common ancestor for patch or comparison")
+		.option("--ownership", "include optional current Architecture context for findings")
 		.option("--snapshot <id>", "select a coverage:v1 snapshot")
 		.option("--campaign <id>", "filter history by campaign")
 		.option("--repository <id>", "filter by repository identity")

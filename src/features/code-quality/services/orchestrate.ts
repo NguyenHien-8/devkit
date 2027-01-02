@@ -367,7 +367,7 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 		const base = baseline(store, checkedBaseline, body);
 		if (
 			body.coverage &&
-			result.inventory &&
+			result.inventory?.campaign &&
 			base?.coverageRevision &&
 			body.coverageRevision &&
 			!body.revision?.dirty &&
@@ -378,8 +378,9 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 				target.root,
 				base.coverageRevision,
 				body.coverageRevision,
-				result.inventory,
+				result.inventory.campaign,
 				signal,
+				body.request.packageRoot,
 			).catch(() => undefined);
 		}
 		records.set(job.identity, body);

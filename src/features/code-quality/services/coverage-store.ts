@@ -110,6 +110,7 @@ function newest(a: Entry, b: Entry) {
 			: 1;
 }
 export type Query = {
+	before?: string;
 	campaign?: string;
 	repository?: string;
 	revision?: string;
@@ -261,8 +262,11 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 		ensure();
 		return { ...entry, payload };
 	}
-	async function inspect(id: string) {
-		const result = await readEntry(await manifest(id));
+	async function inspect(id: string, budget = Number.POSITIVE_INFINITY) {
+		const entry = await manifest(id);
+		if (objects(entry.manifest).reduce((n, o) => n + o.bytes, 0) > budget)
+			throw Error("History byte budget exceeded. Narrow the query.");
+		const result = await readEntry(entry);
 		if (!result) throw new Error("Missing coverage observation.");
 		return result;
 	}
@@ -322,8 +326,11 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 				linked = evidenceStore(await projectContext(core)).read(q.evidence).snapshot;
 			}
 		}
+		const anchor = q.before ? entries.findIndex((e) => e.id === q.before) : -1;
+		if (q.before && anchor < 0) throw Error("Missing coverage history anchor.");
 		const rows = entries.filter(
-			({ id, manifest: m }) =>
+			({ id, manifest: m }, index) =>
+				index > anchor &&
 				(q.campaign === undefined || q.campaign === m.campaign) &&
 				(q.profile === undefined || q.profile === m.profile) &&
 				(q.evidence === undefined || q.evidence === m.evidence || id === linked) &&

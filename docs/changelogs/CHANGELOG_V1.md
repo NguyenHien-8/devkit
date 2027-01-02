@@ -6,6 +6,8 @@
 
 ### Added
 
+- [Analyze coverage offline](../development/QUALITY.md#offline-coverage-analytics) by repository, package, module, directory or file. Compare snapshots, inspect changed executable units and find losses even when total coverage improves.
+
 - Publish [verified line coverage](../development/QUALITY.md#codecov-publication) for `main` to Codecov and link the report from the README badge.
 
 - Save and inspect [owner-scoped coverage history](../development/QUALITY.md#private-coverage-history), export eligible reports, verify or rebuild the index and preview cleanup while protecting evidence references.

@@ -105,6 +105,22 @@ export async function saveCampaign(core: Core, report: Report, capture: Capture,
 	const native = capture.native;
 	const trust = !native ? "imported" : native.evidence.verified ? "verified-run" : "unverified";
 	const normalized = privateModel(report);
+	// Keep numeric LCOV coordinates next to redacted identities. Never infer
+	// coordinates from the hashes in an earlier observation.
+	for (const [i, u] of report.units.entries()) {
+		const locations: Partial<Record<"branches" | "functions", [number, number | null, string][]>> = {};
+		for (const metric of ["branches", "functions"] as const) {
+			const values = u[metric];
+			if (values?.length)
+				locations[metric] = values.map(([name]) => {
+					const [line, end] = name.split(",", 3);
+					const start = name.indexOf(",") + 1;
+					const identity = name.slice(metric === "functions" ? name.indexOf(",", start) + 1 : start);
+					return [Number(line), metric === "functions" && end ? Number(end) : null, sha256(identity)];
+				});
+		}
+		if (Object.keys(locations).length) normalized.units[i].locations = locations;
+	}
 	return store.publish(
 		{
 			campaign: c.campaign,
@@ -164,7 +180,13 @@ export async function saveNative(core: Core, result: QualityResult, signal: Abor
 			policy: result.policyDigest,
 			configuration: hashQuality([result.scope, result.execution.executable]),
 			inputs: result.evidence.inputs,
-			excluded: result.inventory?.excluded,
+			excluded: result.inventory?.excluded.map((e) => ({
+				...e,
+				path:
+					result.scope.packageRoot && result.scope.packageRoot !== "."
+						? result.scope.packageRoot + "/" + e.path
+						: e.path,
+			})),
 			native: result,
 			profile,
 			evidence: result.evidence.reference,

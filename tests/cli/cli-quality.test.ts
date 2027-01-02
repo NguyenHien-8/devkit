@@ -4,6 +4,7 @@ import { mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
+import { dimensions, metricFiles, summary } from "../../src/features/code-quality/domain/analytics.ts";
 import { test as bunTest } from "../../src/features/code-quality/providers/javascript.ts";
 import { sha256 } from "../../src/features/code-quality/services/artifact.ts";
 import { collectResult } from "../../src/features/code-quality/services/collect.ts";
@@ -116,6 +117,28 @@ it("imports the seven offline producer formats through one Git-bound CLI campaig
 	expect(stored.json().manifest).toMatchObject({ trust: "imported", reusable: false });
 	expect(stored.json().payload.report.totals).toEqual(explicit.json().totals);
 	expect(stored.json().payload.report.units).toHaveLength(explicit.json().units.length);
+	const observation = { ...stored.json().payload, id: saved.json().snapshot, trust: "imported", dirty: false };
+	for (const metric of dimensions) {
+		const { hit, found } = explicit.json().metrics.repository[metric];
+		expect(summary(metricFiles(observation, metric))).toMatchObject({ hit, found });
+	}
+	{
+		const metric = "lines";
+		const analysis = await inspect(
+			"--history",
+			"analyze",
+			"--snapshot",
+			saved.json().snapshot,
+			"--metric",
+			metric,
+			"--group-by",
+			"package",
+			"--json",
+		).env(isolated);
+		if (analysis.exitCode) throw Error(analysis.stderr.toString());
+		const { hit, found } = explicit.json().metrics.repository[metric];
+		expect(analysis.json()).toMatchObject({ schemaVersion: 1, metric, summary: { hit, found } });
+	}
 	expect(stored.text()).not.toContain("/src/src");
 	const exportResult = await inspect(...args, "--lcov");
 	expect(exportResult.exitCode).not.toBe(0);
@@ -140,6 +163,11 @@ it("persists native coverage across CLI sessions and previews cleanup before app
 	expect((await history("inspect", "--snapshot", snapshot)).manifest.reusable).toBe(false);
 	expect((await history("export", "--snapshot", snapshot, "--scope", "test")).text).toBe(coverage.lcov);
 	expect(coverage.lcov).toContain("preload.ts");
+	expect(await history("trend", "--snapshot", snapshot)).toMatchObject({ reason: "insufficient-history", trend: [] });
+	expect(await history("gaps", "--snapshot", snapshot, "--ownership")).toMatchObject({
+		context: "unavailable",
+		summary: { hit: 1, found: 1 },
+	});
 	expect(await history("cleanup", "--max-count", "0")).toMatchObject({ remove: [snapshot], applied: false });
 	expect((await history("list")).total).toBe(1);
 	expect((await history("cleanup", "--max-count", "0", "--apply")).applied).toBe(true);

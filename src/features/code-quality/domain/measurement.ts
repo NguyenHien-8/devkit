@@ -12,10 +12,13 @@ export function measured(f: Units) {
 			f.events?.some((e) => typeof e.hits === "number" || e.covered !== undefined),
 	);
 }
+export function instrumentation(o: Origin, key: Metric) {
+	return o.instrumentation?.[key] ?? [o.provider, o.version, o.platform, o.format, o.reportVersion];
+}
 function semantics({ origin: o, file: f }: Sample, key: Metric) {
 	// Equivalence is an explicit producer contract per metric. It cannot override
 	// the actual representation, coordinates, source version or exclusions.
-	const contract = o.instrumentation?.[key] ?? [o.provider, o.version, o.platform, o.format, o.reportVersion];
+	const contract = instrumentation(o, key);
 	return JSON.stringify([
 		contract,
 		f.sourceVersion,

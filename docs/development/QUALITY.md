@@ -250,6 +250,69 @@ Without limits only orphans qualify. Repeat with `--apply` to recalculate
 under the owner lock and delete. Shared blobs survive until the last retained
 reference is gone. An impossible count or byte budget fails before deletion.
 
+## Offline coverage analytics
+
+Use a single repository owner with [saved observations](#private-coverage-history).
+These queries read the canonical union and verify stored objects. They do not
+run tools from your project, fetch Git history, update the index, certify a
+gate or turn an observation into reusable evidence.
+
+```sh
+devkit quality coverage --history analyze --group-by module --json
+devkit quality coverage --history compare --snapshot "$candidate" --baseline "$previous" --details
+devkit quality coverage --history patch --revision "$head" --base-revision "$base" --merge-base
+devkit quality coverage --history gaps --reference "$evidence" --ownership --limit 10
+devkit quality coverage --history trend --metric branches --group-by package --json
+```
+
+- Select a `coverage:v1:` snapshot, a `quality:v1:` evidence reference linked
+  to a snapshot, or the newest matching observation. Use full Git object IDs
+  for revisions. Campaign, repository, profile, provider and scope filters
+  select observations containing that producer or pass. Totals always use
+  the campaign union, so overlapping passes contribute once.
+- Compare or inspect gaps with either reference type as `--baseline`, or use
+  `--base-revision` for the latest matching observation at that commit.
+  Without a base DevKit checks up to 12 previous observations in store order
+  for a compatible ancestor or repeat with comparable units. Check `selection`,
+  `lineage`, `skipped`, snapshot IDs and execution IDs before interpreting a
+  trend. A trend page walks backwards from the candidate, comparing each
+  eligible point to the last compatible point. Repeats retain distinct
+  executions. Incompatible points and insufficient history remain visible.
+- Patch requires an explicit base. Use `--merge-base` for the unique common
+  ancestor. Missing history, divergent direct comparisons, ambiguous moves,
+  binary changes and unknown measurements cannot establish a passing
+  percentage. Candidate patch totals can stand alone without an older
+  observation. Check `removedUnitsAvailable` before interpreting removed
+  counts. Git uses zero-context hunks, 50% rename similarity and a 512
+  rename limit. A pure rename adds no executable units. Modified units
+  contribute to the patch and their old counterparts to removals.
+- Choose `lines` (default), `branches`, `functions` or `statements`. Group
+  by `repository` (default), `package`, `module`, `directory` or `file`.
+  `--path` matches a path or subtree on the candidate side, or the old
+  path for a deletion. A module is the inventory's configured grouping.
+  Native weights determine hit and executable totals. Percentages use those
+  totals, never a mean of file percentages. Missing units have no percentage.
+- JSON schema version 1 separates the candidate summary, baseline, groups,
+  patch, findings and trend. Compare denominator changes and percentage
+  points alongside lost, recovered, persistent and newly uncovered units.
+  A gain elsewhere cannot cancel a loss. Changed instrumentation, scope,
+  configuration, mappings or availability may prevent attribution.
+  Summary-only counters and older redacted identities without coordinates
+  cannot locate a changed line. Imports describe reported results only.
+- Findings prioritize changed gaps, losses, newly unmeasured sources and
+  persistent gaps. `--ownership` asks the saved Architecture model for file
+  owners and authored outgoing dependencies only at a matching clean HEAD.
+  This context suggests areas to investigate and proves no test relationship.
+- `--limit` defaults to 20 (maximum 100), `--offset` to zero (maximum 10,000).
+  They page groups and findings, or historical observations for trends
+  (at most 12 per page). `--details` includes up to 100 units or hunks per
+  listed file. Analysis bounds stored reads to 128 MiB per query and Git
+  output to 16 MiB per command with a 30-second Git comparison window.
+
+See the [unit model](../../src/features/code-quality/domain/analytics.ts),
+[comparison](../../src/features/code-quality/domain/comparison.ts) and
+[historical selection](../../src/features/code-quality/services/analyze-history.ts).
+
 ## Native coverage on GitHub Actions
 
 The [CI workflow](../../.github/workflows/ci.yml) waits for the test and
