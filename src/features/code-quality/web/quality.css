@@ -6,7 +6,9 @@
 	--line: var(--color-line);
 	font-size: 13px;
 	font-variant-numeric: tabular-nums;
+	container: quality / inline-size;
 	overflow: auto;
+	scrollbar-gutter: stable;
 	min-width: 0;
 	flex: 1;
 	color: var(--color-ink);
@@ -51,7 +53,8 @@
 	min-height: 32px;
 	max-width: 100%;
 }
-.dq header > button {
+.dq header > button,
+.dq-actions button[aria-label] {
 	padding: 0;
 }
 .dq button:disabled {
@@ -102,11 +105,42 @@
 	text-transform: none;
 	width: 100%;
 }
-.dq-controls label {
-	flex: 1 1 100px;
+.dq-bar,
+.dq-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
 }
-.dq-controls label:nth-child(6) {
-	flex-grow: 2;
+.dq-bar {
+	margin: 12px 0;
+}
+.dq-actions {
+	margin-inline-start: auto;
+}
+.dq-actions button {
+	background: transparent;
+	border-color: transparent;
+}
+.dq-actions button[aria-expanded="true"] {
+	background: var(--color-surface-2);
+	border-color: var(--line);
+}
+.dq-controls {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+	padding: 12px;
+	background: var(--color-surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-panel);
+}
+.dq-controls label {
+	max-width: none;
+}
+.dq-controls select {
+	background: var(--color-paper);
+	min-width: 0;
+	text-overflow: ellipsis;
 }
 .dq-meta {
 	color: var(--color-ink-2);
@@ -127,6 +161,7 @@
 	margin: 14px 0;
 }
 .dq-modes {
+	margin: 0;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px;
@@ -203,7 +238,7 @@
 }
 .dq-graphs svg {
 	width: 100%;
-	max-height: 210px;
+	max-height: clamp(210px, 18cqi, 340px);
 }
 .dq-graphs text {
 	fill: var(--color-ink-2);
@@ -226,7 +261,7 @@
 .dq-plot {
 	position: relative;
 	display: grid;
-	grid-template-columns: 1.15fr 1fr;
+	grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
 	align-items: center;
 	gap: 10px;
 }
@@ -350,7 +385,7 @@
 	right: 0;
 	top: 100%;
 	margin-top: 4px;
-	width: min(500px, 100vw - 64px);
+	width: min(500px, 100cqi - 16px);
 	max-height: 230px;
 	overflow: auto;
 	z-index: 3;
@@ -535,9 +570,17 @@
 	overflow: auto;
 	margin: 10px 0;
 }
-@media (max-width: 980px) {
+@container quality (min-width: 640px) and (max-width: 1040px) {
+	.dq-controls {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.dq-controls label:nth-child(6) {
+		grid-column: span 2;
+	}
+}
+@container quality (max-width: 840px) {
 	.dq-graphs {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.dq header nav {
 		order: 3;
@@ -569,5 +612,28 @@
 	}
 	.dq form {
 		margin-left: 0;
+	}
+}
+@container quality (max-width: 520px) {
+	.dq-plot {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.dq-legend {
+		max-height: 130px;
+	}
+	.dq header {
+		gap: 8px;
+	}
+	.dq-bar .dq-modes {
+		flex: 1 1 100%;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.dq-meta {
+		gap: 8px;
+		overflow-wrap: anywhere;
+	}
+	.dq-metrics > * {
+		min-width: 0;
 	}
 }

@@ -9,40 +9,30 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 	const { run: r, detail: d } = t;
 	return (
 		<>
-			<div className="dq-tools">
-				<h2>
-					{r.provider} {r.toolVersion} · {r.platform}
-				</h2>
-				<code>{r.revision.slice(0, 10)}</code>
-				<b>
-					{r.complete ? r.status : "Incomplete execution · " + r.status} · {r.durationMs} ms
-				</b>
-				{r.task && <a href={taskPageHref({ id: r.task, title: "" }, projectId)}>{r.task}</a>}
-				{r.specification && (
-					<a
-						href={
-							(projectId ? projectPageBase(projectId) : "") +
-							"/api/specifications/" +
-							encodeURIComponent(r.specification)
-						}
-					>
-						{r.specification}
-					</a>
-				)}
-				{r.snapshot && (
-					<button type="button" onClick={() => nav.go({ view: "coverage", snapshot: r.snapshot, run: "", case: "" })}>
-						View coverage
-					</button>
-				)}
-			</div>
 			<details className="dq-proof">
-				<summary>Evidence</summary>
+				<summary>Evidence{!r.complete && " · Incomplete execution"}</summary>
+				{r.task && (
+					<p>
+						<a href={taskPageHref({ id: r.task, title: "" }, projectId)}>{r.task}</a>
+					</p>
+				)}
+				{r.specification && (
+					<p>
+						<a
+							href={
+								(projectId ? projectPageBase(projectId) : "") +
+								"/api/specifications/" +
+								encodeURIComponent(r.specification)
+							}
+						>
+							{r.specification}
+						</a>
+					</p>
+				)}
 				<code>
 					{r.evidence ?? "No verified evidence"} · {r.digest}
 				</code>
-				<p>
-					{r.task} {r.specification} · {r.packageRoot}
-				</p>
+				<p>{r.packageRoot}</p>
 			</details>
 			<div className="dq-metrics">
 				{Object.entries({ total: r.total, ...r.counts }).map(([key, n]) => (

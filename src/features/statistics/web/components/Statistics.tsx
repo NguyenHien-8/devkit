@@ -103,10 +103,10 @@ function StatisticsHeaderControls({
 							role="tab"
 							aria-selected={selected}
 							onClick={() => onSelectTab(tab.id)}
-							className={`inline-flex cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1 text-[13px] font-medium transition-colors focus-ring ${
+							className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border px-2.5 py-1.5 text-[13px] transition-colors focus-ring ${
 								selected
-									? "bg-surface text-ink ring-1 ring-inset ring-line"
-									: "text-ink-2 hover:bg-hover hover:text-ink"
+									? "bg-surface-2 text-accent-text border-line font-semibold"
+									: "border-transparent text-ink hover:bg-hover"
 							}`}
 						>
 							<span>{tab.label}</span>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Segment } from "../domain/explorer";
 import { type Navigation, percent, type View } from "./controls";
 export const tone = (n: number | null) => (n === null ? "muted" : n >= 80 ? "good" : n >= 50 ? "mid" : "low");
@@ -85,7 +85,17 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 	const mode = nav.params.get("chart") ?? "Sunburst";
 	const [active, highlight] = useState<string>();
 	const { subtotal, chart } = data.breakdown;
-	const tiles = layout(chart, subtotal.found);
+	const tiles = useMemo(
+		() =>
+			layout(chart, subtotal.found).map((tile) => {
+				const target = new URLSearchParams(nav.params);
+				target.delete("offset");
+				target.set(tile.node.folder ? "path" : "file", tile.node.name);
+				target.set("snapshot", data.current.snapshot);
+				return { ...tile, href: "?" + target };
+			}),
+		[chart, subtotal.found, nav.params, data.current.snapshot],
+	);
 	const levels = Math.max(1, ...tiles.map((t) => t.level + 1));
 	const band = 72 / levels;
 	const tip = tiles.find((t) => t.node.name === active)?.node;
@@ -124,18 +134,14 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 			{tiles.length ? (
 				<div className="dq-plot">
 					<svg viewBox="0 0 220 220" aria-label={mode + " by measured units"}>
-						{tiles.map(({ node: n, start, span, level, x, y, width, height }) => {
-							const target = new URLSearchParams(nav.params);
-							target.delete("offset");
-							target.set(n.folder ? "path" : "file", n.name);
-							target.set("snapshot", data.current.snapshot);
+						{tiles.map(({ node: n, start, span, level, x, y, width, height, href }) => {
 							const label = n.name + " · " + n.hit + "/" + n.found + " · " + percent(n.percent);
 							const dim =
 								tip && tip.name !== n.name && !tip.name.startsWith(n.name + "/") && !n.name.startsWith(tip.name + "/");
 							return (
 								<a
 									key={n.name}
-									href={"?" + target}
+									href={href}
 									aria-label={label}
 									data-highlight={active === n.name}
 									data-tone={tone(n.percent)}

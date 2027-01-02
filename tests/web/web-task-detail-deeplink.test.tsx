@@ -2023,12 +2023,12 @@ describe("task detail routes", () => {
 		expect(taskPageOf(container)).toBeNull();
 	});
 
-	it("names the project and its task prefix above the title of the Tasks page", async () => {
-		const container = await renderApp("/tasks");
+	it("starts the standalone Tasks page with the title, even with query filters", async () => {
+		const container = await renderApp("/tasks?ready=true");
 		const header = container.querySelector("main header");
 		expect(header?.querySelector("h1")?.textContent).toBe("Tasks");
-		// The project's name, then its task prefix, come before the title.
-		expect(header?.textContent).toMatch(/^Route QA\s*BACK\s*Tasks/);
+		expect(header?.textContent).toMatch(/^Tasks/);
+		expect(header?.querySelector("p")).toBeNull();
 	});
 
 	it("ignores a stale duplicate repair plan when a newer data load wins", async () => {

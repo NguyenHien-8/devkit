@@ -16,22 +16,6 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 	const change = (group: string) => go({ group, module: "", component: "" });
 	return (
 		<>
-			<div className="dq-modes">
-				{[
-					["tree", "Overview"],
-					["profile", "Profiles"],
-					["component", "Components"],
-				].map(([value = "", name]) => (
-					<button
-						key={value}
-						type="button"
-						aria-pressed={value === group || (value === "tree" && !["profile", "component"].includes(group))}
-						onClick={() => change(value)}
-					>
-						{name}
-					</button>
-				))}
-			</div>
 			<div className="dq-metrics">
 				{data.metrics.map((m) => (
 					<button

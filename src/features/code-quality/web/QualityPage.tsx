@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { IconButton } from "../../../shared/web/components/ui/IconButton";
 import { CloseIcon } from "../../../shared/web/components/ui/icons";
 import { sessionFetch } from "../../../shared/web/lib/browser-session";
+import { FilterButton } from "../../tasks/web/components/TaskToolbar";
 import { projectPageBase } from "../../workspaces/web/lib/workspace";
 import type { Dashboard } from "../services/dashboard";
 import { Coverage, Source } from "./Coverage";
@@ -18,6 +19,7 @@ const tabs = {
 	configuration: "Configuration",
 };
 export default function QualityPage({ projectId }: { projectId?: string }) {
+	const [expanded, expand] = useState(false);
 	const [params, setParams] = useSearchParams();
 	const filters = new URLSearchParams(params);
 	filters.delete("task");
@@ -26,7 +28,8 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 	const context = new URLSearchParams(filters);
 	for (const k of ["search", "offset", "snapshot"]) context.delete(k);
 	const scope = (projectId ?? "") + "?" + context;
-	const [loaded, set] = useState<{ scope: string; url: string; data?: Dashboard }>();
+	const view = params.get("view") ?? "coverage";
+	const [loaded, set] = useState<{ projectId?: string; view: string; scope: string; url: string; data?: Dashboard }>();
 	const [retry, refresh] = useState(0);
 	useEffect(() => {
 		const c = new AbortController();
@@ -38,15 +41,14 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				if (!response.ok) throw Error();
 				const data: Dashboard = await response.json();
 				if (data.schemaVersion !== 1) throw Error();
-				if (!signal.aborted) set({ scope, url, data });
+				if (!signal.aborted) set({ projectId, view, scope, url, data });
 			} catch {
-				if (!signal.aborted) set({ scope, url });
+				if (!signal.aborted) set({ projectId, view, scope, url });
 			}
 		};
 		void get();
 		return () => c.abort();
-	}, [url, retry, scope]);
-	const view = params.get("view") ?? "coverage";
+	}, [url, retry, scope, projectId, view]);
 	const updating = loaded?.url !== url;
 	const waiting =
 		updating &&
@@ -88,8 +90,19 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 		},
 	};
 	const { go } = nav;
+	const group = params.get("group") ?? "tree";
+	const count = [
+		"branch",
+		"revision",
+		"profile",
+		"provider",
+		"package",
+		...(view === "tests" ? ["run"] : view === "configuration" || view === "providers" ? [] : ["snapshot", "baseline"]),
+	].filter((key) => filters.has(key)).length;
+	// Keep only the picker choices mounted while the same project and tab load new results.
+	const options = loaded && loaded.projectId === projectId && loaded.view === view ? loaded.data : undefined;
 	const history =
-		data?.history.map((h) => ({
+		options?.history.map((h) => ({
 			value: h.id,
 			label:
 				(h.revision?.slice(0, 8) ?? "—") +
@@ -98,7 +111,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				" · " +
 				h.providers.join(", "),
 		})) ?? [];
-	const snapshot = data && "current" in data ? data.current.snapshot : undefined;
+	const snapshot = options && "current" in options ? options.current.snapshot : undefined;
 	return (
 		<section aria-busy={updating} className="dq" aria-label="Code Quality">
 			<header>
@@ -133,15 +146,9 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 						</button>
 					))}
 				</nav>
-				{[...filters.keys()].some((k) => k !== "view") && (
-					<IconButton label="Clear filters" onClick={() => setParams({ view })}>
-						<CloseIcon />
-					</IconButton>
-				)}
 				<IconButton
 					label={"Reload measurements"}
 					onClick={() => {
-						set(undefined);
 						refresh(retry + 1);
 					}}
 				>
@@ -158,6 +165,79 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 					</svg>
 				</IconButton>
 			</header>
+			<div className="dq-bar">
+				{view === "coverage" && !params.has("file") && (
+					<div className="dq-modes">
+						{Object.entries({ tree: "Overview", profile: "Profiles", component: "Components" }).map(([value, name]) => (
+							<button
+								key={value}
+								type="button"
+								aria-pressed={value === group || (value === "tree" && !["profile", "component"].includes(group))}
+								onClick={() => go({ group: value, module: "", component: "" })}
+							>
+								{name}
+							</button>
+						))}
+					</div>
+				)}
+				<div className="dq-actions">
+					{[...filters.keys()].some((k) => k !== "view") && (
+						<IconButton label="Clear filters" onClick={() => setParams({ view })}>
+							<CloseIcon />
+						</IconButton>
+					)}
+					<FilterButton panelId="quality-filters" open={expanded} count={count} onToggle={() => expand(!expanded)} />
+				</div>
+			</div>
+			<div id="quality-filters" hidden={!expanded}>
+				{expanded && options && (
+					<>
+						<div className="dq-controls">
+							{["branch", "revision", "profile", "provider", "package"].map((key) => (
+								<Picker
+									key={key}
+									nav={nav}
+									field={key}
+									label={key === "branch" ? "Branch context" : key}
+									values={
+										key === "branch"
+											? options.choices.branches
+											: key === "revision"
+												? options.choices.revisions
+												: key === "profile"
+													? options.choices.profiles
+													: key === "provider"
+														? options.choices.providers
+														: options.view === "coverage"
+															? options.packages
+															: options.choices.packages
+									}
+								/>
+							))}
+							{view === "tests" ? (
+								<Picker nav={nav} field="run" label="Test run" values={history} empty="Latest" />
+							) : (
+								view !== "configuration" &&
+								view !== "providers" && (
+									<>
+										<Picker nav={nav} field="snapshot" label="Snapshot" values={history} empty="Latest" />
+										<Picker
+											nav={nav}
+											field="baseline"
+											label="Baseline"
+											values={history.filter((h) => h.value !== snapshot)}
+											empty={view === "coverage" ? "None" : "Automatic"}
+										/>
+									</>
+								)
+							)}
+						</div>
+						{options.historyTotal > 40 && (
+							<Pager nav={nav} total={options.historyTotal} limit={40} field="historyOffset" />
+						)}
+					</>
+				)}
+			</div>
 			{updating && !waiting ? (
 				<p role="status">Loading measurements…</p>
 			) : !data ? (
@@ -169,47 +249,6 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				</div>
 			) : (
 				<>
-					<div className="dq-controls">
-						{["branch", "revision", "profile", "provider", "package"].map((key) => (
-							<Picker
-								key={key}
-								nav={nav}
-								field={key}
-								label={key === "branch" ? "Branch context" : key}
-								values={
-									key === "branch"
-										? data.choices.branches
-										: key === "revision"
-											? data.choices.revisions
-											: key === "profile"
-												? data.choices.profiles
-												: key === "provider"
-													? data.choices.providers
-													: data.view === "coverage"
-														? data.packages
-														: data.choices.packages
-								}
-							/>
-						))}
-						{view === "tests" ? (
-							<Picker nav={nav} field="run" label="Test run" values={history} empty="Latest" />
-						) : (
-							view !== "configuration" &&
-							view !== "providers" && (
-								<>
-									<Picker nav={nav} field="snapshot" label="Snapshot" values={history} empty="Latest" />
-									<Picker
-										nav={nav}
-										field="baseline"
-										label="Baseline"
-										values={history.filter((h) => h.value !== snapshot)}
-										empty={view === "coverage" ? "None" : "Automatic"}
-									/>
-								</>
-							)
-						)}
-					</div>
-					{data.historyTotal > 40 && <Pager nav={nav} total={data.historyTotal} limit={40} field="historyOffset" />}
 					{"current" in data && (
 						<div className="dq-meta">
 							<code title={data.current.revision}>{data.current.revision.slice(0, 10)}</code>
