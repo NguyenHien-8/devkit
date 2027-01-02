@@ -267,6 +267,21 @@ artifact for the same commit. Treat the individual producer artifacts as
 diagnostics until the campaign passes validation. No separate reporting
 service or test rerun is required.
 
+### Codecov publication
+
+After native verification succeeds on a push to `NguyenHien-8/devkit` on
+`main`, a separate job checks the downloaded campaign owner, revision,
+completeness and SHA-256 digest, then uploads only the aggregate `lcov.info`
+to [Codecov](https://app.codecov.io/gh/NguyenHien-8/devkit). Only this job
+requests an OIDC token. No upload secret or local Codecov setup is needed.
+Pull requests and forks keep native validation without this publication job.
+
+The [badge](../../README.md) shows the latest published main-branch line
+coverage. Use the matching Actions artifact for file eligibility, omitted
+measurements and native counters. A failed handoff check blocks upload.
+A Codecov upload failure emits a warning and may leave the badge stale.
+[Hosted status](../../codecov.yml) is informational.
+
 The shared [artifact reader](../../src/features/code-quality/services/artifact.ts)
 checks file identity and size before and after reading. Native invocations
 resolve the system temporary base before creating a private report directory.

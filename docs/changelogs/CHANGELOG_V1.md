@@ -6,6 +6,8 @@
 
 ### Added
 
+- Publish [verified line coverage](../development/QUALITY.md#codecov-publication) for `main` to Codecov and link the report from the README badge.
+
 - Save and inspect [owner-scoped coverage history](../development/QUALITY.md#private-coverage-history), export eligible reports, verify or rebuild the index and preview cleanup while protecting evidence references.
 
 - [Plan work across Roadmaps, Milestones, Specifications and Tasks](../guides/CLI-INSTRUCTIONS.md#collaborative-planning) through the CLI or authorized MCP tools. Inspect blockers and reassess affected evidence when requirements change. Existing standalone work stays independent.

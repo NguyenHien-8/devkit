@@ -174,6 +174,32 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 	assert.equal(report.status, "complete");
 	assert.equal(report.profile, "full");
 	assert.equal(report.campaign.revision, env.GITHUB_SHA);
+	// Exercise the publishing job's handoff on real validated output without contacting Codecov.
+	const yaml = require("node:module").createRequire(require.resolve("gray-matter"))("js-yaml");
+	const workflow = yaml.load(readFileSync(resolve(__dirname, "../../../.github/workflows/ci.yml"), "utf8"));
+	const guard = workflow.jobs.codecov.steps.find((s) => s.id === "verify");
+	const program = /^node <<'NODE'\n([\s\S]+)\nNODE\n?$/.exec(guard.run)[1];
+	const handoff = (overrides = {}) =>
+		execFileSync(process.execPath, ["-e", program], {
+			cwd: join(dir, "out"),
+			env: { ...env, ...overrides },
+			stdio: "pipe",
+		});
+	handoff();
+	assert.throws(() => handoff({ GITHUB_SHA: "0".repeat(40) }));
+	assert.throws(() => handoff({ GITHUB_REPOSITORY: "another/repository" }));
+	const verifiedSummary = join(dir, "out", "summary.json");
+	const originalSummary = readFileSync(verifiedSummary);
+	for (const change of [{ status: "partial" }, { lineExport: "incomplete" }]) {
+		writeFileSync(verifiedSummary, JSON.stringify({ ...report, ...change }));
+		assert.throws(() => handoff());
+	}
+	writeFileSync(verifiedSummary, originalSummary);
+	const verified = join(dir, "out", "lcov.info");
+	const bytes = readFileSync(verified);
+	writeFileSync(verified, Buffer.concat([bytes, Buffer.from(" ")]));
+	assert.throws(() => handoff());
+	writeFileSync(verified, bytes);
 	assert.equal(report.campaign.owner, env.GITHUB_REPOSITORY);
 	assert.equal(report.campaign.campaign, "10-1");
 	assert.deepEqual(

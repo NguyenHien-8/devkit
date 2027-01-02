@@ -110,6 +110,53 @@ it("requires read-only native verification and retention for the tested SHA", ()
 	assert.ok(!upload.if && !upload["continue-on-error"]);
 });
 
+it("limits Codecov to the verified main push report and isolates its upload permission", () => {
+	const { jobs } = workflow("ci.yml");
+	const job = jobs.codecov;
+	assert.equal(job.needs, "coverage");
+	assert.equal(
+		job.if,
+		"github.event_name == 'push' && github.repository == 'NguyenHien-8/devkit' && github.ref == 'refs/heads/main'",
+	);
+	assert.deepEqual(job.permissions, { contents: "read", "id-token": "write" });
+	assert.deepEqual(
+		Object.keys(jobs).filter((id) => jobs[id].permissions?.["id-token"]),
+		["codecov"],
+	);
+	const [trust, checkout, setup, download, verify, upload, warning] = job.steps;
+	assert.equal(trust.run, jobs.coverage.steps[0].run);
+	assert.equal(checkout.with["persist-credentials"], false);
+	for (const step of job.steps.filter((s) => s.uses)) assert.match(step.uses, /@[a-f0-9]{40}$/);
+	assert.match(setup.uses, /^actions\/setup-node@/);
+	assert.match(download.uses, /^actions\/download-artifact@[a-f0-9]{40}$/);
+	assert.deepEqual(download.with, { name: jobs.coverage.steps.at(-1).with.name, path: "${{ runner.temp }}/verified" });
+	assert.equal(verify["working-directory"], download.with.path);
+	assert.ok(!verify.if && !verify["continue-on-error"] && !upload.if);
+	assert.match(upload.uses, /^codecov\/codecov-action@[a-f0-9]{40}$/);
+	assert.deepEqual(upload.with, {
+		use_oidc: true,
+		override_commit: "${{ github.sha }}",
+		files: `${download.with.path}/lcov.info`,
+		disable_search: true,
+		disable_file_fixes: true,
+		plugins: "noop",
+		disable_telem: true,
+		fail_ci_if_error: true,
+	});
+	assert.equal(upload["continue-on-error"], true);
+	assert.equal(warning.if, `steps.${upload.id}.outcome == 'failure'`);
+	assert.match(warning.run, /::warning::/);
+	const config = yaml.load(readFileSync(path.join(__dirname, "../../../codecov.yml"), "utf8"));
+	assert.equal(config.coverage.status.project.default.informational, true);
+	assert.equal(config.comment, false);
+	const readme = readFileSync(path.join(__dirname, "../../../README.md"), "utf8");
+	assert.ok(
+		readme.includes(
+			'<a href="https://app.codecov.io/gh/NguyenHien-8/devkit"><img src="https://codecov.io/gh/NguyenHien-8/devkit/branch/main/graph/badge.svg"',
+		),
+	);
+});
+
 it("shares scanner upgrades with a mandatory full test job in CI only", () => {
 	const ci = workflow("ci.yml").jobs;
 	const qualification = (job) => job.steps.find((step) => step.uses === "./.github/actions/qualify-scanners");
