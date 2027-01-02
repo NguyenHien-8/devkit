@@ -459,15 +459,25 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 				trust: "unverified",
 				limitations: ["ignored-paths"],
 			},
-			trend: [],
+			trend: [
+				[10, 80],
+				[6, null],
+				[2, 50],
+				[0, 0],
+			].map(([hour, percent]) => ({
+				id: "s" + hour,
+				revision: hour ? "abcdef" : undefined,
+				at: new Date(Number(hour) * 3600000).toISOString(),
+				percent,
+			})),
 			metrics: [],
 			limit: 20,
 			breakdown: {
 				total: 0,
 				rows: [],
 				suggestions: [],
-				chart: [],
-				subtotal: { files, hit: 0, found: 0, counts: {}, percent: null },
+				chart: [{ name: "core.ts", hit: 1, found: 2, percent: 50, folder: false, children: [] }],
+				subtotal: { files, hit: 1, found: 2, counts: { partial: 1 }, percent: 50 },
 			},
 		});
 	const requests: string[] = [];
@@ -495,6 +505,22 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 				</MemoryRouter>,
 			);
 		});
+		const history = required(container.querySelector(".dq-coverage-history"));
+		expect(history.querySelector("a")?.getAttribute("aria-label")).toEndWith("0.00%");
+		expect(history.querySelectorAll("line")).toHaveLength(1);
+		const points = [...history.querySelectorAll("a circle:first-child")].map((p) => Number(p.getAttribute("cx")));
+		const [x0 = 0, x1 = 0, x2 = 0] = points;
+		expect(points).toHaveLength(3);
+		expect((x1 - x0) / (x2 - x0)).toBeCloseTo(0.2);
+		expect(history.querySelector("a")?.getAttribute("href")).toContain("snapshot=s0");
+		for (const mode of ["Grid", "Icicle", "Sunburst"]) {
+			const button = required([...container.querySelectorAll("button")].find((b) => b.textContent === mode));
+			await act(async () => button.click());
+			expect(container.querySelector(".dq-plot a")?.getAttribute("href")).toContain("file=core.ts");
+			expect(container.querySelector(mode === "Sunburst" ? ".dq-total" : ".dq-tile-label")?.textContent).toBe(
+				mode === "Sunburst" ? "50.00%" : "core.ts",
+			);
+		}
 		const files = required([...container.querySelectorAll("button")].find((b) => b.textContent === "File list"));
 		const state = required(container.querySelector<HTMLButtonElement>("[role=combobox][aria-label=State]"));
 		expect(container.querySelector(".dq-crumbs")).toBeNull();

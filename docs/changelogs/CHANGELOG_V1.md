@@ -69,6 +69,8 @@
 
 ### Fixed
 
+- Repository coverage history spaces observations by elapsed time and leaves gaps between incomparable runs. Responsive coverage maps show measured counts, clearer hierarchy and file labels where space permits.
+
 - Settings and other standalone Browser pages can render their project header outside a router while routed lists retain their compact titles.
 
 - Code Quality shows actions relevant to each tab, separates effective rules and gates from repository settings, and keeps long chart paths readable.

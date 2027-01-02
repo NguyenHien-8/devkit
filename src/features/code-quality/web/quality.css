@@ -205,7 +205,7 @@
 	background: var(--tone, var(--color-accent-strong));
 }
 .dq-graphs {
-	--chart-height: clamp(210px, 18cqi, 340px);
+	--chart-height: clamp(248px, 21cqi, 360px);
 	grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
 	padding: 0;
 	align-items: center;
@@ -263,12 +263,13 @@
 }
 .dq-plot {
 	display: grid;
-	grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
 	grid-template-rows: 74px 1fr;
 	align-items: center;
 	gap: 10px;
 }
 .dq-plot svg {
+	height: var(--chart-height);
 	grid-row: 1 / -1;
 	min-width: 0;
 	overflow: visible;
@@ -277,11 +278,56 @@
 	fill: var(--tone);
 	stroke: var(--color-surface);
 	stroke-width: 0.8;
-	transition: opacity 0.12s;
+	transition: fill 150ms, opacity 150ms;
 }
 .dq-plot a[data-highlight="true"] {
 	stroke: var(--color-ink);
 	stroke-width: 1.6;
+}
+.dq-plot a > path {
+	transition: d 160ms ease-out;
+}
+.dq-plot a[data-dim="true"] {
+	fill: color-mix(in srgb, var(--tone) 38%, var(--color-ink-2));
+}
+.dq-plot a[data-dim="true"] path {
+	opacity: 0.55;
+}
+.dq-plot rect {
+	stroke-width: 1.25;
+}
+.dq-plot a[data-highlight="true"] rect {
+	stroke-width: 2;
+}
+.dq-plot .dq-tile-label {
+	fill: var(--color-surface);
+	stroke: none;
+	pointer-events: none;
+	font: 600 11px var(--font-mono);
+}
+.dq-plot .dq-count {
+	font-size: 8px;
+}
+.dq-graphs .dq-coverage-history {
+	display: flex;
+	flex-direction: column;
+}
+.dq-coverage-history .dq-readout {
+	font-size: 12px;
+	color: var(--color-ink-2);
+	margin: 10px 0 4px;
+	min-height: 20px;
+}
+.dq-readout strong {color: var(--brand);}
+.dq-coverage-history > svg {
+	height: calc(var(--chart-height) - 12px);
+	flex: 1 0 auto;
+	max-height: none;
+}
+.dq-coverage-history svg text {font-size: 11px;}
+.dq-coverage-history circle {transition: r 120ms;}
+@media (prefers-reduced-motion: reduce) {
+	.dq-plot a, .dq-plot a > path, .dq-coverage-history circle {transition: none;}
 }
 .dq-chart-info {
 	align-self: start;

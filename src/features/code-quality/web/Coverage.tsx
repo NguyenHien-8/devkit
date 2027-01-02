@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { ChevronLeftIcon } from "../../../shared/web/components/ui/icons";
 import { TOKEN_CLASS, tokenizedLines } from "../../../shared/web/lib/code-tokens";
+import { CoverageHistory } from "./CoverageHistory";
 import { CoverageMap, tone } from "./CoverageMap";
-import { type Navigation, Pager, Picker, percent, Trend, type View } from "./controls";
+import { type Navigation, Pager, Picker, percent, type View } from "./controls";
 import { FileSearch } from "./FileSearch";
 
 type Data = View<"coverage">;
@@ -40,7 +41,7 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 				))}
 			</div>
 			<div className="dq-graphs">
-				<Trend points={data.trend} nav={nav} field="snapshot" />
+				<CoverageHistory points={data.trend} nav={nav} />
 				<CoverageMap data={data} nav={nav} />
 			</div>
 			{group === "profile" ? (

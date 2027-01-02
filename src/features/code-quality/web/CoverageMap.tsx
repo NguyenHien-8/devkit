@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Segment } from "../domain/explorer";
+import { useChartSize } from "./chart-size";
 import { type Navigation, percent, type View } from "./controls";
 export const tone = (n: number | null) => (n === null ? "muted" : n >= 80 ? "good" : n >= 50 ? "mid" : "low");
 
@@ -39,65 +40,82 @@ type Tile = {
 	width: number;
 	height: number;
 };
-function layout(chart: Segment[], total: number) {
+// Split near half the measured weight along the longer edge. Leave omitted
+// weight unallocated rather than inflating the last visible sibling.
+function layout(chart: Segment[], total: number, width: number, height: number) {
 	const tiles: Tile[] = [];
 	function visit(
 		nodes: Segment[],
-		parent: number,
+		weight: number,
 		level: number,
-		origin: number,
-		span: number,
-		left: number,
-		top: number,
-		w0: number,
-		h0: number,
+		start: number,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
 	) {
-		let start = origin;
-		let x = left;
-		let y = top;
-		let width = w0;
-		let height = h0;
-		let remaining = parent;
-		for (const node of nodes) {
-			const size = (span * node.found) / parent;
-			const horizontal = width >= height;
-			const w = horizontal ? (width * node.found) / remaining : width;
-			const h = horizontal ? height : (height * node.found) / remaining;
-			tiles.push({ node, level, start, span: size, x, y, width: w, height: h });
-			// Keep the folder reachable above its children, including single-child chains.
-			const header = Math.min(6, h / 5);
-			visit(node.children, node.found, level + 1, start, size, x, y + header, w, h - header);
-			start += size;
-			remaining -= node.found;
-			if (horizontal) {
-				x += w;
-				width -= w;
-			} else {
-				y += h;
-				height -= h;
-			}
+		const node = nodes[0];
+		if (!node || !weight) return;
+		const horizontal = w >= h;
+		if (nodes.length === 1) {
+			const ratio = node.found / weight;
+			const width = horizontal ? w * ratio : w;
+			const height = horizontal ? h : h * ratio;
+			tiles.push({ node, level, start, span: node.found / total, x, y, width, height });
+			const header = Math.min(18, height / 5);
+			visit(node.children, node.found, level + 1, start, x, y + header, width, height - header);
+			return;
 		}
+		let split = 1;
+		let sum = node.found;
+		for (const next of nodes.slice(1, -1)) {
+			if (Math.abs(weight / 2 - sum - next.found) >= Math.abs(weight / 2 - sum)) break;
+			sum += next.found;
+			split++;
+		}
+		const cut = sum / weight;
+		visit(nodes.slice(0, split), sum, level, start, x, y, horizontal ? w * cut : w, horizontal ? h : h * cut);
+		visit(
+			nodes.slice(split),
+			weight - sum,
+			level,
+			start + sum / total,
+			horizontal ? x + w * cut : x,
+			horizontal ? y : y + h * cut,
+			horizontal ? w * (1 - cut) : w,
+			horizontal ? h : h * (1 - cut),
+		);
 	}
-	visit(chart, total, 0, 0, 1, 3, 3, 214, 214);
+	visit(chart, total, 0, 0, 0, 0, width, height);
 	return tiles;
 }
+
+function tileLabel(n: Segment, width: number, height: number) {
+	const chars = Math.floor((width - 12) / 7);
+	if (chars < 4 || height < 16) return null;
+	const name = n.name.slice(n.name.lastIndexOf("/") + 1) + (n.folder ? "/" : "");
+	if (name.length <= chars) return name;
+	const stem = name.replace(/\.[^.]+$/, "");
+	return stem.length <= chars ? stem : name.slice(0, chars - 1) + "…";
+}
 export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Navigation }) {
+	const size = useChartSize();
 	const mode = nav.params.get("chart") ?? "Sunburst";
 	const [active, highlight] = useState<string>();
 	const { subtotal, chart } = data.breakdown;
 	const tiles = useMemo(
 		() =>
-			layout(chart, subtotal.found).map((tile) => {
+			layout(chart, subtotal.found, size.width, size.height).map((tile) => {
 				const target = new URLSearchParams(nav.params);
 				target.delete("offset");
 				target.set(tile.node.folder ? "path" : "file", tile.node.name);
 				target.set("snapshot", data.current.snapshot);
 				return { ...tile, href: "?" + target };
 			}),
-		[chart, subtotal.found, nav.params, data.current.snapshot],
+		[chart, subtotal.found, size.width, size.height, nav.params, data.current.snapshot],
 	);
 	const levels = Math.max(1, ...tiles.map((t) => t.level + 1));
-	const band = 72 / levels;
+	const band = 64 / levels;
 	const tip = tiles.find((t) => t.node.name === active)?.node;
 	const basenameStart = tip ? tip.name.lastIndexOf("/") + 1 : 0;
 	const open = (n: Segment) => nav.go({ [n.folder ? "path" : "file"]: n.name, snapshot: data.current.snapshot });
@@ -132,8 +150,18 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 			</div>
 			{tiles.length ? (
 				<div className="dq-plot">
-					<svg viewBox="0 0 220 220" aria-label={mode + " by measured units"}>
+					<svg ref={size.ref} viewBox={ring ? "0 0 220 220" : undefined} aria-label={mode + " by measured units"}>
 						{tiles.map(({ node: n, start, span, level, x, y, width, height, href }) => {
+							const box = grid
+								? { x, y, width, height }
+								: {
+										x: start * size.width,
+										y: (level * size.height) / levels,
+										width: span * size.width,
+										height: size.height / levels,
+									};
+							const labelHeight = grid && n.children.length ? Math.min(18, height / 5) : box.height;
+							const caption = ring ? null : tileLabel(n, box.width, labelHeight);
 							const label = n.name + " · " + n.hit + "/" + n.found + " · " + percent(n.percent);
 							const dim =
 								tip && tip.name !== n.name && !tip.name.startsWith(n.name + "/") && !n.name.startsWith(tip.name + "/");
@@ -144,7 +172,7 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 									aria-label={label}
 									data-highlight={active === n.name}
 									data-tone={tone(n.percent)}
-									style={{ opacity: dim ? 0.35 : 1 }}
+									data-dim={dim}
 									onMouseEnter={() => highlight(n.name)}
 									onMouseLeave={() => highlight(undefined)}
 									onFocus={() => highlight(n.name)}
@@ -159,27 +187,32 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 											d={arc(
 												start * 2 * Math.PI,
 												(start + span) * 2 * Math.PI - Math.min(span, 0.000001),
-												34 + (level + 1) * band + (active === n.name ? 3 : 0),
-												34 + level * band,
+												40 + (level + 1) * band + (active === n.name ? 3 : 0),
+												40 + level * band,
 											)}
 										/>
-									) : grid ? (
-										<rect x={x} y={y} width={width} height={height} />
 									) : (
-										<rect
-											x={start * 218 + 1}
-											width={span * 218}
-											y={(level * 200) / levels + 10}
-											height={200 / levels}
-										/>
+										<>
+											<rect {...box} rx={2} />
+											{caption && (
+												<text className="dq-tile-label" x={box.x + 6} y={box.y + labelHeight / 2 + 4}>
+													{caption}
+												</text>
+											)}
+										</>
 									)}
 								</a>
 							);
 						})}
 						{ring && (
-							<text x="110" y="115" textAnchor="middle" className="dq-total">
-								{percent(subtotal.percent)}
-							</text>
+							<>
+								<text x="110" y="109" textAnchor="middle" className="dq-total">
+									{percent(subtotal.percent)}
+								</text>
+								<text x="110" y="123" textAnchor="middle" className="dq-count">
+									{subtotal.hit}/{subtotal.found}
+								</text>
+							</>
 						)}
 					</svg>
 					<div className="dq-chart-info">
