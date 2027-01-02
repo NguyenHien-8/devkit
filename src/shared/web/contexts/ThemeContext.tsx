@@ -11,8 +11,6 @@ interface ThemeContextType {
 }
 
 const STORAGE_KEY = "devkit-theme";
-const LIGHT_PAPER = "#F2F5F7";
-const DARK_PAPER = nativeDark.palette.paper;
 const WASH_IN_MS = 90;
 const WASH_OUT_MS = 140;
 
@@ -46,8 +44,6 @@ function installDarkPalette(): void {
 	for (const [name, value] of Object.entries({
 		paper: palette.paper,
 		ink: palette.ink,
-		muted: palette.muted,
-		hairline: palette.hairline,
 		yellow: palette.diffModified,
 		red: palette.diffRemoved,
 		keyword: palette.syntaxKeyword,
@@ -64,12 +60,6 @@ function prefersReducedMotion(): boolean {
 
 function applyRootTheme(theme: Theme): void {
 	document.documentElement.classList.toggle("dark", theme === "dark");
-}
-
-function outgoingPaperColor(theme: Theme): string {
-	const computed = getComputedStyle(document.documentElement).getPropertyValue("--color-paper").trim();
-	if (computed) return computed;
-	return theme === "dark" ? DARK_PAPER : LIGHT_PAPER;
 }
 
 interface ThemeProviderProps {
@@ -144,7 +134,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 		veil.id = "theme-fade";
 		veil.className = "ui-theme-fade";
 		veil.setAttribute("aria-hidden", "true");
-		const paper = outgoingPaperColor(outgoing);
+		const paper = getComputedStyle(document.body).backgroundColor;
 		veil.style.background = paper;
 		veil.style.background = `color-mix(in srgb, ${paper} 85%, transparent)`;
 		body.appendChild(veil);

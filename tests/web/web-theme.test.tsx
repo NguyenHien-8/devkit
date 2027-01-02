@@ -89,7 +89,7 @@ describe("ThemeProvider dark default and paper-wash transitions", () => {
 
 		expect(localStorage.getItem("devkit-theme")).toBeNull();
 		expect(document.documentElement.classList.contains("dark")).toBe(true);
-		expect(document.documentElement.style.getPropertyValue("--dark-paper")).toBe("#111315");
+		expect(document.documentElement.style.getPropertyValue("--dark-paper")).toBe("#0a0a0a");
 
 		darkMatches = true;
 		await act(async () => {

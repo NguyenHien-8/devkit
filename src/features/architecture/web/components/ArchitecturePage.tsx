@@ -68,7 +68,7 @@ function ArchitectureBadgeIcon() {
 function UninitializedGromaCard({ onStartSetup }: { onStartSetup: () => void }) {
 	const { t } = useI18n();
 	return (
-		<div className="flex h-full min-h-[calc(100dvh-3rem)] w-full flex-1 items-center justify-center bg-surface p-6">
+		<div className="flex h-full min-h-[calc(100dvh-3rem)] w-full flex-1 items-center justify-center bg-paper p-6">
 			<div className="w-full max-w-lg rounded-panel border border-line bg-surface p-6">
 				<ArchitectureBadgeIcon />
 				<h1 className="text-base font-semibold text-ink">{t("architecture.setupTitle")}</h1>
@@ -278,7 +278,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	if (loading) {
 		return (
-			<div className="flex h-full min-h-[calc(100dvh-3rem)] w-full flex-1 items-center justify-center bg-surface text-xs text-ink-3">
+			<div className="flex h-full min-h-[calc(100dvh-3rem)] w-full flex-1 items-center justify-center bg-paper text-xs text-ink-3">
 				{t("architecture.loadingStatus")}
 			</div>
 		);
@@ -286,7 +286,7 @@ export default function ArchitecturePage({ projectId }: ArchitecturePageProps) {
 
 	if (missingProject) {
 		return (
-			<div className="flex h-full flex-col items-center justify-center gap-3 bg-surface text-sm text-ink">
+			<div className="flex h-full flex-col items-center justify-center gap-3 bg-paper text-sm text-ink">
 				<p role="alert">{t("architecture.projectUnavailable")}</p>
 				<button
 					type="button"

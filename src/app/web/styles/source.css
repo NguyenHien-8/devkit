@@ -41,12 +41,14 @@
    "static" keeps every token in the built stylesheet even while no utility uses it. Without it, Tailwind drops
    the light value of an unused token, while its dark value below is plain CSS and stays. */
 @theme static {
-    --color-paper: #F2F5F7;         /* page background */
-    --color-surface: #FFFFFF;       /* panels */
-    --color-surface-2: #EDF1F4;     /* group headers, chips, code */
-    --color-hover: #EAEEF2;         /* row and button hover */
-    --color-line: #D6DEE5;          /* hairlines */
-    --color-line-soft: #E6EBEF;     /* row separators */
+    --color-shell: var(--color-surface-2); /* outer frame and navigation */
+    --color-shell-hover: #EAEAEA;
+    --color-paper: #FFFFFF;        /* main content */
+    --color-surface: var(--color-paper); /* cards and popovers */
+    --color-surface-2: #F5F5F5;    /* group headers, chips, code */
+    --color-hover: var(--color-surface-2);
+    --color-line: #E5E5E5;
+    --color-line-soft: var(--color-line);
     --color-ink: #0E3149;           /* text; background of the primary button and tooltips */
     --color-ink-2: #455E75;         /* secondary text */
     --color-ink-3: #54687A;         /* IDs, counts, hints */
@@ -86,16 +88,18 @@
    checkboxes and scrollbars, dark as well. */
 .dark {
     color-scheme: dark;
-    background-color: var(--color-paper);
-    --color-paper: var(--dark-paper, #111315);
-    --color-surface: #191B1E;
-    --color-surface-2: #202327;
-    --color-hover: #26292D;
-    --color-line: var(--dark-hairline);
-    --color-line-soft: #24272B;
+    background-color: var(--color-shell);
+    --color-shell: #2A2A2A;
+    --color-shell-hover: var(--color-hover);
+    --color-paper: var(--dark-paper);
+    --color-surface: #171717;
+    --color-surface-2: #262626;
+    /* Keep status text legible on hovered rows. */
+    --color-hover: #353535;
+    --color-line: rgba(255, 255, 255, 0.07);
     --color-ink: var(--dark-ink);
     --color-ink-2: #BDC2C9;
-    --color-ink-3: var(--dark-muted);
+    --color-ink-3: #ACACAC;
     --color-on-ink: var(--color-paper);
     --color-accent: #00C0C9;
     --color-accent-strong: #00C0C9;
@@ -238,7 +242,7 @@
        before the app renders, already has the colors of the stored theme, and it fades with the controls
        when the theme changes. */
     body {
-        @apply bg-paper text-ink antialiased transition-colors duration-200;
+        @apply bg-shell text-ink antialiased transition-colors duration-200;
     }
 
     button {
@@ -296,31 +300,13 @@
         border-radius: var(--radius-circle);
     }
 
-    /* Custom Blue-Dark Theme for MDEditor - moved to utilities for higher precedence */
+    /* Editor syntax and accents override the library defaults. */
     .wmde-markdown-var[data-color-mode*="dark"],
     .wmde-markdown[data-color-mode*="dark"],
     [data-color-mode*="dark"] .wmde-markdown,
     [data-color-mode*="dark"] .wmde-markdown-var,
     div[data-color-mode*="dark"] .wmde-markdown-var,
     div[data-color-mode*="dark"] .wmde-markdown {
-        /* Base canvas and text colors */
-        --color-canvas-default: #1e293b !important;
-        /* slate-800 - main background */
-        --color-canvas-subtle: #334155 !important;
-        /* slate-700 - subtle background */
-        --color-fg-default: #f1f5f9 !important;
-        /* slate-100 - primary text */
-        --color-fg-muted: #94a3b8 !important;
-        /* slate-400 - muted text */
-        --color-fg-subtle: #64748b !important;
-        /* slate-500 - subtle text */
-
-        /* Borders */
-        --color-border-default: #475569 !important;
-        /* slate-600 - borders */
-        --color-border-muted: #334155 !important;
-        /* slate-700 - muted borders */
-
         /* Only the editor's highlighting of its own text still reads these: punctuation, links and code, functions in
            code blocks, and headings. Code in rendered Markdown takes the syntax tokens (below). */
         --color-prettylights-syntax-comment: #94a3b8 !important;
@@ -333,8 +319,11 @@
         --color-accent-emphasis: #2563eb !important;
     }
 
-    /* Task views, documents, decisions and answers share Markdown colors. The data-color-mode
-       selector outranks the library theme above. */
+    /* Share the page palette across editor previews and rendered records. */
+    [data-color-mode] .wmde-markdown,
+    [data-color-mode] .wmde-markdown-var,
+    .wmde-markdown[data-color-mode],
+    .wmde-markdown-var[data-color-mode],
     .task-markdown[data-color-mode] .wmde-markdown {
         --color-canvas-default: var(--color-surface) !important;
         --color-canvas-subtle: var(--color-surface-2) !important;
@@ -344,6 +333,9 @@
         --color-border-default: var(--color-line) !important;
         --color-border-muted: var(--color-line-soft) !important;
         --color-neutral-muted: var(--color-surface-2) !important;
+    }
+
+    .task-markdown[data-color-mode] .wmde-markdown {
         --color-accent-fg: var(--color-accent-text) !important;
         --color-accent-emphasis: var(--color-accent-strong) !important;
     }

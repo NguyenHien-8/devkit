@@ -151,8 +151,8 @@ const Icons = {
 const navItemClass = (isActive: boolean) =>
 	`rounded-control transition-colors duration-200 focus-ring ${
 		isActive
-			? "bg-surface font-medium text-ink ring-1 ring-inset ring-line"
-			: "text-ink-2 hover:bg-hover hover:text-ink"
+			? "bg-shell-hover font-medium text-ink ring-1 ring-inset ring-line"
+			: "text-ink-2 hover:bg-shell-hover hover:text-ink"
 	}`;
 
 interface SideNavigationProps {
@@ -476,7 +476,7 @@ const SideNavigation = memo(function SideNavigation({
 								<button
 									type="button"
 									onClick={onRetry}
-									className="flex w-full items-center justify-center rounded-control bg-blocked-bg p-3 font-bold text-blocked hover:bg-hover focus-ring"
+									className="flex w-full items-center justify-center rounded-control bg-blocked-bg p-3 font-bold text-blocked hover:bg-shell-hover focus-ring"
 									aria-label={t("nav.failedToLoadRetry")}
 									title={t("nav.failedToLoadRetry")}
 								>

@@ -97,7 +97,7 @@ export function TaskPageLayer({
 			data-state={state}
 			inert={inert || state === "closed" || undefined}
 			className={`absolute inset-0 z-20 isolate overflow-hidden ${
-				isPanel ? "ui-backdrop bg-black/[0.04] dark:bg-black/35" : "ui-view-enter bg-surface"
+				isPanel ? "ui-backdrop bg-black/[0.04] dark:bg-black/35" : "ui-view-enter bg-paper"
 			}`}
 		>
 			<div

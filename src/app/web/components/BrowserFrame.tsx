@@ -100,7 +100,7 @@ export default function BrowserFrame({
 						id="devkit-navigation"
 						data-state={drawerState}
 						aria-label={t("nav.menu")}
-						className="ui-sheet-left fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-80 max-w-full overflow-hidden border-r border-line bg-paper p-0 text-ink backdrop:bg-black/40 backdrop:transition-opacity backdrop:duration-200"
+						className="ui-sheet-left fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-80 max-w-full overflow-hidden border-r border-line bg-shell p-0 text-ink backdrop:bg-black/40 backdrop:transition-opacity backdrop:duration-200"
 						onCancel={(event) => {
 							if (supportsCssAnimationExit()) {
 								event.preventDefault();
@@ -132,7 +132,7 @@ export default function BrowserFrame({
 			) : (
 				sidebar
 			)}
-			<div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden rounded-panel border border-line bg-surface transition-colors duration-200">
+			<div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden rounded-panel border border-line bg-paper transition-colors duration-200">
 				{children}
 			</div>
 		</div>

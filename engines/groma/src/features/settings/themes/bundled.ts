@@ -52,7 +52,7 @@ export const bundledThemes: readonly ThemeDefinition[] = [
       scheme: 'dark',
       chromeOpacity: 0.35,
       palette: {
-        paper: '#111315',
+        paper: '#0a0a0a',
         ink: '#E6E8EB',
         muted: '#9AA0A8',
         accentText: GROMA_ACCENT,

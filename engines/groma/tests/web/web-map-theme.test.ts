@@ -43,7 +43,7 @@ test('new pages and the embedded shell use the same native dark palette, includi
   expect(coverTheme(undefined, themes).id).toBe('dark')
   expect(coverTheme(new URL('https://example.test/architecture/auto/'), themes).id).toBe('light')
   expect(requireValue(devkitThemes.find(theme => theme.id === 'devkit-dark')).palette).toBe(nativeDark.palette)
-  expect(themeCss(themes)).toContain('--paper: #111315')
+  expect(themeCss(themes)).toContain('--paper: #0a0a0a')
 })
 
 test('saved choices respect enabled themes, host defaults and explicit publication paths on first paint', () => {

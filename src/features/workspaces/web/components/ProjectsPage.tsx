@@ -203,7 +203,7 @@ function ProjectList({ state, manage }: ProjectActions) {
 	});
 	if (!rows.length)
 		return (
-			<div className="rounded-panel border border-dashed border-line bg-paper px-5 py-12 text-center">
+			<div className="rounded-panel border border-dashed border-line bg-surface px-5 py-12 text-center">
 				<h2 className="font-medium">{state.workspace ? l.blank : state.root ? l.unconfigured : l.none}</h2>
 				{state.root && !state.workspace && (
 					<Button variant="primary" className="mt-4" onClick={() => manage({ kind: "initialize" })}>
@@ -348,7 +348,7 @@ export function ProjectsPanel() {
 			</header>
 			{!state && !problem && <p role="status">{l.loading}</p>}
 			{state && (
-				<section className="space-y-3 rounded-panel border border-line bg-paper p-4">
+				<section className="space-y-3 rounded-panel border border-line bg-surface p-4">
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						{state.workspaces.length ? (
 							<label className="min-w-0 flex-1 basis-56 text-xs font-medium text-ink-2">
