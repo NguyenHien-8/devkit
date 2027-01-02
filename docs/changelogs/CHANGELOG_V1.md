@@ -6,6 +6,8 @@
 
 ### Added
 
+- Plan and run [native coverage toolchains](../development/QUALITY.md#native-toolchains) across packages, with authorized version probes, separate test and export results, and provider-specific measurements in coverage history.
+
 - Evaluate [coverage gates](../development/QUALITY.md#native-coverage-gates-and-reports) locally and in CI with inherited policies, patch and regression findings, offline reports and a shared PR summary.
 
 - [Analyze coverage offline](../development/QUALITY.md#offline-coverage-analytics) by repository, package, module, directory or file. Compare snapshots, inspect changed executable units and find losses even when total coverage improves.

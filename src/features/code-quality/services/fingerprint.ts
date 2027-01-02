@@ -78,6 +78,16 @@ export async function fingerprint(
 		if (!inventory) reasons.add("unverified-inventory");
 		record([inventoryVersion, inventory?.slice().sort()]);
 	}
+	if (tool.native) {
+		record(tool.native);
+		for (const path of tool.native.assets ?? [])
+			if (!(await include(path, true))) throw Error("Cannot fingerprint runtime asset.");
+		for (const path of tool.native.inputs ?? []) await include(path);
+		for (const step of [...tool.native.steps, ...(tool.native.probes ?? [])])
+			if (step.bin !== bin && !step.bin.startsWith("{output}")) {
+				if (!(await include(step.bin, true))) throw Error("Cannot fingerprint native component.");
+			}
+	}
 	const executable = await digest(bin, signal);
 	record(executable);
 	if (root !== project.source) reasons.add("package-context");

@@ -155,14 +155,20 @@ cannot run tools. Inspect scripts, dependencies, test preloads and configuration
 your account's permissions. This is not a sandbox. Avoid running untrusted projects.
 No check installs tools or requests automatic fixes.
 
-Inspect a package before authorizing a check. Discovery reads configuration and
+Inspect a package before authorizing a check. Passive discovery reads configuration and
 resolves binaries locally. It never probes a version, runs a profile or installs
 a dependency. Availability means detected, with compatibility checked at execution.
+Use `inspect --provider <id> --allow-execution` to explicitly authorize version
+probes. See [native toolchains](../development/QUALITY.md#native-toolchains) for
+provider IDs, prerequisites, report formats and mixed-package profiles.
 A plan shows the fixed arguments, any private report paths as placeholders and
 whether an authorized profile script still needs to resolve the file list.
 
 ```sh
 devkit quality inspect --json
+devkit quality inspect --provider node --coverage --allow-execution --json
+devkit quality plan test coverage --provider node --json
+devkit quality run test coverage --provider node --allow-execution --json
 devkit quality plan lint format-check --provider biome --json
 devkit quality plan test coverage --profile platform --json
 devkit quality run type-check --package-root packages/client --allow-execution

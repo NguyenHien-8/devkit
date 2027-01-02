@@ -37,7 +37,10 @@ for profile status and the [Task binding](../../src/features/planning/services/q
 to validate requirements. Consumers must not infer freshness from a receipt ID.
 Extend [format readers](../../src/features/code-quality/domain/coverage-readers.ts) independently of native invocation. Keep identity and counter merging in [campaign aggregation](../../src/features/code-quality/domain/campaign.ts).
 Reuse [report collection](../../src/features/code-quality/services/collect.ts) for
-JUnit and LCOV. Never supply project-defined command strings to the registry.
+[Bun passes](../../src/features/code-quality/services/bun-collect.ts) and
+[supervised native steps](../../src/features/code-quality/services/native-collect.ts).
+Document prerequisites and actual qualification in the [provider matrix](QUALITY.md#compatibility-and-qualification).
+Never supply project-defined command strings to the registry.
 See the [execution and evidence contract](../guides/CLI-INSTRUCTIONS.md#code-quality).
 For DevKit itself, substitute `bun src/app/cli.ts` for `devkit` in those examples.
 [Repository profiles](../../package.json) use the [CI runner](../../scripts/ci/run-ci-tests.ts)

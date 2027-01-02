@@ -147,13 +147,16 @@ function legacy(o: Observation): Compact {
 		verified: true,
 		reference: o.id,
 		summary: {},
-		lines: r.totals.lines,
-		covered: r.totals.covered,
+		lines: r.metrics.repository.lines?.found ?? r.totals.lines,
+		covered: r.metrics.repository.lines?.hit ?? r.totals.covered,
 		coverageRevision: r.campaign.revision,
 		coverage: {
 			schemaVersion: 1,
 			basis: o.policy,
-			complete: r.status === "complete" && r.lineExport === "binary-lines-only",
+			complete:
+				r.status === "complete" &&
+				(r.lineExport === "binary-lines-only" ||
+					r.units.every((u) => u.totals?.statements?.found || u.totals?.lines?.found)),
 			eligible: r.eligible,
 			unmeasured: r.totals.unmeasured,
 			unsupported: r.totals.unsupported,

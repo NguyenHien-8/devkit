@@ -4,6 +4,7 @@ import type { Check } from "../domain/reports.ts";
 import { bunTool, test } from "../providers/javascript.ts";
 import { execute } from "./execute.ts";
 import { fingerprint } from "./fingerprint.ts";
+import { probeTool } from "./probe.ts";
 import { projectContext } from "./project.ts";
 import { rediscover } from "./rediscover.ts";
 import { builtins, discover, selectPlan, validateTool } from "./selection.ts";
@@ -13,6 +14,26 @@ export type { Check } from "../domain/reports.ts";
 export { type QualityResult, runQuality } from "./run.ts";
 export { checkoutRevision, ignoredDigest, ignoredInventory, qualitySource, revisionOutsideTask } from "./scope.ts";
 
+export async function inspectTool(core: Core, request: Selection & { allowExecution: boolean }, signal: AbortSignal) {
+	if (request.allowExecution !== true) throw Error("Pass --allow-execution to probe tools.");
+	if (!request.provider) throw Error("Specify --provider to probe one tool.");
+	const p = await projectContext(core, request.packageRoot);
+	const { provider, tool } = await selectPlan(p, request);
+	const result = await probeTool(p.root, provider, tool, AbortSignal.any([signal, AbortSignal.timeout(15000)]), {
+		remaining: 1024 * 1024,
+	});
+	return {
+		schemaVersion: qualityVersion,
+		provider: provider.id,
+		compatible: result.status === "passed",
+		version: result.version,
+		components: result.components,
+		pinned: tool.pinned,
+		reason: result.reason,
+		platform: process.platform,
+		architecture: process.arch,
+	};
+}
 export async function inspectQuality(core: Core, packageRoot?: string) {
 	const project = await projectContext(core, packageRoot);
 	const providers: Array<
@@ -20,12 +41,14 @@ export async function inspectQuality(core: Core, packageRoot?: string) {
 			available: boolean;
 			error?: string;
 			pinned?: string;
+			format?: string;
 		}
 	> = [];
 	for (const provider of builtins) {
 		const { id, capabilities, languages, requirements, tool } = provider;
 		try {
-			const found = await discover(project, provider, {});
+			const found = await discover(project, provider, provider.native ? { coverage: true } : {});
+			if (provider.native && !found) continue;
 			providers.push({
 				id,
 				tool,
@@ -34,6 +57,7 @@ export async function inspectQuality(core: Core, packageRoot?: string) {
 				requirements,
 				available: Boolean(found),
 				pinned: found?.pinned,
+				format: found?.native?.report.format,
 			});
 		} catch (error) {
 			providers.push({
@@ -53,6 +77,9 @@ export async function inspectQuality(core: Core, packageRoot?: string) {
 		packageRoot: packageRoot ?? ".",
 		providers,
 		defaults: project.policy.providers,
+		catalog: builtins
+			.filter((p) => p.native)
+			.map(({ id, languages, requirements, capabilities }) => ({ id, languages, requirements, capabilities })),
 		unsupported: capabilities.filter((c) => !providers.some((p) => p.capabilities.includes(c))),
 	};
 }
@@ -69,6 +96,9 @@ export async function planQuality(core: Core, request: Selection) {
 		capabilities,
 		coverage,
 		args: tool.args,
+		native: tool.native,
+		platform: process.platform,
+		architecture: process.arch,
 		reportArgs: provider.reports?.args("<private>", coverage),
 		pinned: tool.pinned,
 		file: request.file,

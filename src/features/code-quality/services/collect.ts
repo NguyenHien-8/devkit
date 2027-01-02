@@ -1,25 +1,16 @@
-import { lstat, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
-import { coverageReport, type LineMap } from "../domain/coverage.ts";
-import { ReportError, type Units, validateLocations } from "../domain/coverage-readers.ts";
-import { validateJUnit } from "../domain/junit.ts";
+import { join } from "node:path";
+import type { coverageReport, LineMap } from "../domain/coverage.ts";
+import { ReportError, type Units } from "../domain/coverage-readers.ts";
+
 import type { Artifact, ExecutionPlan, Invocation, Provider } from "../domain/provider.ts";
 import { type Diagnostics, normalize, type Output } from "../domain/reports.ts";
 import { ArtifactError, artifact, artifactFailure, sha256 } from "./artifact.ts";
 import { execute, type OutputBudget } from "./execute.ts";
-import { assertOwner } from "./project.ts";
-import { validateArgs } from "./selection.ts";
+import { nativeCoverage, nativeSteps } from "./native-collect.ts";
 
-async function validateOwners(root: string, folders: Set<string>) {
-	for (const folder of folders) {
-		try {
-			await assertOwner(root, folder);
-		} catch {
-			throw new ArtifactError("ownership", "invalid-owner");
-		}
-	}
-}
+import { validateArgs } from "./selection.ts";
 
 function recordProblem(raw: Output, artifact: string, detail: ArtifactError, category?: string) {
 	raw.reportDiagnostics ??= [];
@@ -43,6 +34,7 @@ export async function collectResult(
 	coverage: boolean,
 	budget: OutputBudget,
 	signal?: AbortSignal,
+	native?: ExecutionPlan["tool"]["native"],
 ) {
 	const lines: LineMap = new Map();
 	function problem(artifact: string, operation: string, reason: string, error?: unknown) {
@@ -67,7 +59,8 @@ export async function collectResult(
 		);
 	let terminal: Diagnostics = { findings: [], summary: {} };
 	try {
-		terminal = normalize(provider.parse, raw);
+		const test = raw.steps?.find((s) => s.phase === "test");
+		if (!raw.steps || test) terminal = normalize(provider.parse, test ?? raw);
 	} catch {
 		problem("terminal", "parse", "invalid-or-incomplete");
 	}
@@ -91,67 +84,27 @@ export async function collectResult(
 	let tested: string[] | undefined;
 	let lcov: string | undefined;
 	let evidence: ReturnType<typeof coverageReport> | undefined;
-	if (provider.reports) {
-		raw.junit = await read("junit.xml");
-		if (terminal.fileCount === undefined) problem("terminal", "parse", "missing-test-count");
-		if (raw.junit && terminal.fileCount !== undefined) {
-			let checkingFiles = false;
-			try {
-				const reported = validateJUnit(raw.junit, root, files, terminal.summary, terminal.fileCount);
-				checkingFiles = true;
-				const folders = new Set<string>();
-				for (const path of reported) {
-					const absolute = join(root, path);
-					if (relative(absolute, await realpath(absolute)) || !(await lstat(absolute)).isFile())
-						throw new ArtifactError("identity", "missing-or-aliased");
-					folders.add(dirname(absolute));
-				}
-				await validateOwners(root, folders);
-				tested = reported;
-			} catch (error) {
-				if (checkingFiles) problem("test-source", "identity", "invalid", artifactFailure("identity", error));
-				else if (raw.junit.trim())
-					problem(
-						"junit.xml",
-						"validate",
-						raw.junit.includes("<testsuites") && !raw.junit.includes("</testsuites>")
-							? "truncated"
-							: "malformed-or-inconsistent",
-						error,
-					);
-			}
-		}
-		if (coverage) {
-			lcov = await read("lcov.info");
-			if (lcov) {
-				let checkingSources = false;
-				try {
-					const locations = new Map<string, Units>();
-					evidence = coverageReport(lcov, root, lines, (file, path) => locations.set(path, file));
-					checkingSources = true;
-					await validateOwners(root, new Set([...lines.keys()].map((file) => dirname(resolve(root, file)))));
-					for (const [path, file] of locations) {
-						const code = await artifact(path, 16 * 1024 * 1024, undefined, signal);
-						validateLocations(file, code);
-						measurements.push({ ...file, path: relative(root, path).replaceAll("\\", "/"), content: sha256(code) });
-					}
-				} catch (error) {
-					evidence = undefined;
-					lines.clear();
-					if (checkingSources) problem("coverage-source", "validate", "invalid-location", error);
-					else if (lcov.trim())
-						problem(
-							"lcov.info",
-							"validate",
-							error instanceof Error && error.message.endsWith("Incomplete LCOV report.")
-								? "truncated"
-								: "malformed-or-inconsistent",
-							error,
-						);
-				}
-			}
+	let descriptor: Awaited<ReturnType<typeof nativeCoverage>> | undefined;
+	if (native && coverage && folder && !raw.exitCode && !raw.incomplete && !signal?.aborted) {
+		try {
+			descriptor = await nativeCoverage(root, folder, native, lines, measurements, raw, budget, signal);
+		} catch (error) {
+			problem(native.report.file, "validate", "invalid-native-report", error);
 		}
 	}
+	if (provider.reports)
+		({ tested, lcov, evidence } = await provider.reports.collect(
+			raw,
+			root,
+			files,
+			terminal,
+			coverage,
+			lines,
+			measurements,
+			read,
+			problem,
+			signal,
+		));
 	if (budget.exceeded) {
 		raw.incomplete = true;
 		raw.limitExceeded = true;
@@ -161,12 +114,24 @@ export async function collectResult(
 	const status: "invalid-report" | "failed" | "passed" =
 		raw.reportErrors?.length || raw.incomplete ? "invalid-report" : failed ? "failed" : "passed";
 	const artifacts: Artifact[] = [];
+	if (raw.report !== undefined)
+		artifacts.push({ kind: "coverage", digest: sha256(raw.report), bytes: Buffer.byteLength(raw.report) });
 	for (const kind of ["junit", "lcov", "stdout", "stderr"] as const) {
 		const text = kind === "lcov" ? lcov : raw[kind];
 		if (text !== undefined) artifacts.push({ kind, digest: sha256(text), bytes: Buffer.byteLength(text) });
 	}
 	return {
 		lines,
+		descriptor: descriptor
+			? { ...descriptor, executionDigest: sha256(JSON.stringify([summary, artifacts])) }
+			: lcov
+				? {
+						format: "lcov" as const,
+						digest: sha256(lcov),
+						executionDigest: raw.junit ? sha256(raw.junit) : undefined,
+						reportVersion: undefined,
+					}
+				: undefined,
 		measurements,
 		tested,
 		result: {
@@ -197,15 +162,20 @@ export async function invoke(
 	budget: OutputBudget,
 	capture?: (text: string) => Promise<void>,
 ) {
-	const folder = provider.reports ? await createReportFolder() : undefined;
+	const folder = provider.reports || tool.native ? await createReportFolder() : undefined;
 	let collected: Awaited<ReturnType<typeof collectResult>> | undefined;
 	let durationMs: number;
+	let collectionMs: number;
 	try {
 		const args = [...pass.args, ...(folder ? (provider.reports?.args(folder, coverage) ?? []) : [])];
 		validateArgs(args);
 		const started = performance.now();
-		const raw = await execute(root, [tool.bin, ...args], signal, pass.env, budget);
+		const raw =
+			tool.native && folder
+				? await nativeSteps(root, tool.native, folder, signal, budget)
+				: await execute(root, [tool.bin, ...args], signal, pass.env, budget);
 		durationMs = Math.round(performance.now() - started);
+		const collectionStart = performance.now();
 		collected = await collectResult(
 			provider,
 			raw,
@@ -215,6 +185,7 @@ export async function invoke(
 			coverage,
 			budget,
 			signal,
+			tool.native,
 		);
 		if (capture && collected.result.coverage && collected.result.status !== "invalid-report") {
 			try {
@@ -224,6 +195,7 @@ export async function invoke(
 				collected.result.status = "invalid-report";
 			}
 		}
+		collectionMs = performance.now() - collectionStart;
 	} finally {
 		if (folder)
 			try {
@@ -236,5 +208,5 @@ export async function invoke(
 				}
 			}
 	}
-	return { ...collected, result: { name: pass.name, durationMs, ...collected.result } };
+	return { ...collected, result: { name: pass.name, durationMs, collectionMs, ...collected.result } };
 }

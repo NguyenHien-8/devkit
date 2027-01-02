@@ -181,6 +181,7 @@ export async function saveNative(core: Core, result: QualityResult, signal: Abor
 	if (!result.policyDigest) throw new Error("Missing coverage policy fingerprint.");
 	const raw = new Map<string, string>();
 	for (const pass of result.invocations ?? [result]) {
+		if (pass.raw?.report) raw.set(sha256(pass.raw.report), pass.raw.report);
 		if (pass.coverage) raw.set(sha256(pass.coverage.lcov), pass.coverage.lcov);
 	}
 	return saveCampaign(

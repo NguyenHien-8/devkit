@@ -9,6 +9,7 @@ import { builtins, selectPlan, Unavailable } from "./selection.ts";
 export type Job = {
 	request: Selection;
 	provider?: string;
+	native?: import("../domain/provider.ts").NativePlan;
 	identity: string;
 	steps: Step[];
 	after: string[];
@@ -71,11 +72,12 @@ export async function qualityPlan(core: Core, name: string, providers: readonly 
 					resolved.profile,
 					resolved.file,
 					resolved.capabilities,
-					plan.tool.args,
+					...(plan.tool.native ? [] : [plan.tool.args]),
 					after,
 				]);
 				job = {
 					request: resolved,
+					native: plan.tool.native,
 					provider: resolved.provider,
 					identity,
 					steps: [item],
@@ -101,7 +103,10 @@ export async function qualityPlan(core: Core, name: string, providers: readonly 
 			const previous = jobs.get(key);
 			if (previous) {
 				previous.steps.push(item);
-				if (job.request.coverage) previous.request.coverage = true;
+				if (job.request.coverage) {
+					previous.request.coverage = true;
+					previous.native = job.native;
+				}
 			} else jobs.set(key, job);
 		}
 	}
@@ -131,7 +136,8 @@ export async function qualityPlan(core: Core, name: string, providers: readonly 
 		)
 			throw new Error("Missing applicable " + capability + " check for " + metric);
 	}
-	for (const job of ordered) job.identity = hashQuality([job.identity, job.request.coverage]);
+	for (const job of ordered)
+		job.identity = hashQuality([job.identity, job.request.coverage, ...(job.native ? [job.native] : [])]);
 	const execution = hashQuality(ordered.map((job) => job.identity));
 	return {
 		schemaVersion: 1,

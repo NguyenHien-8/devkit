@@ -16,6 +16,7 @@ import type { Output } from "../domain/reports.ts";
 import { invoke } from "./collect.ts";
 import { defaultOutputBytes, execute, type OutputBudget } from "./execute.ts";
 import { fingerprint } from "./fingerprint.ts";
+import { probeTool } from "./probe.ts";
 import { projectContext } from "./project.ts";
 import { repositoryIdentity, revision, sourcePaths } from "./scope.ts";
 import { builtins, selectPlan, Unavailable } from "./selection.ts";
@@ -72,6 +73,7 @@ async function checkProject(
 	let before: Awaited<ReturnType<typeof revision>> = null;
 	let observed: Awaited<ReturnType<typeof fingerprint>> | undefined;
 	let version: string | null = null;
+	let components: Awaited<ReturnType<typeof probeTool>>["components"] | undefined;
 	let probe: Output | undefined;
 	let plan: Output | undefined;
 	let selection: Invocation[] | undefined;
@@ -99,6 +101,7 @@ async function checkProject(
 				? compatibleLines(runs.map((r) => r.lines))
 				: undefined;
 		if (lines?.incompatible.length) issue = "incompatible-coverage";
+		const metric = resolved?.tool.native?.report.summaryMetric;
 		let campaign: ReturnType<typeof aggregateCoverage> | undefined;
 		if (lines && sources && before?.head && version && resolved && runs.length) {
 			const contextId = {
@@ -118,23 +121,46 @@ async function checkProject(
 				language: sources?.language.get(f.path),
 				packageRoot: sources && packageOf(qualify(f.path), packageRoots),
 			}));
-			const parts = runs.map((r) => ({
-				origin: {
-					...contextId,
-					provider: resolved?.provider.id ?? "unknown",
-					version: version ?? "unknown",
-					platform: process.platform + "-" + process.arch,
-					packageRoot: request.packageRoot ?? ".",
-					scope: r.result.name,
-					executionDigest: r.result.artifacts.find((a) => a.kind === "junit")?.digest,
-					format: "lcov" as const,
-					digest: r.result.artifacts.find((a) => a.kind === "lcov")?.digest ?? "",
-				},
-				files: r.measurements.filter((f) => allowed.has(f.path)).map((f) => ({ ...f, path: qualify(f.path) })),
-			}));
+			const executionProvider = resolved.provider;
+			const producerVersion = version;
+			const parts = runs.flatMap((r) =>
+				r.descriptor
+					? [
+							{
+								origin: {
+									...contextId,
+									provider: executionProvider.id,
+									version: producerVersion,
+									platform: process.platform + "-" + process.arch,
+									packageRoot: selected,
+									scope: r.result.name,
+									executionDigest: components
+										? createHash("sha256")
+												.update(JSON.stringify([components, r.descriptor.executionDigest]))
+												.digest("hex")
+										: r.descriptor.executionDigest,
+									format: r.descriptor.format,
+									reportVersion: r.descriptor.reportVersion,
+									digest: r.descriptor.digest,
+								},
+								files: r.measurements.filter((f) => allowed.has(f.path)).map((f) => ({ ...f, path: qualify(f.path) })),
+							},
+						]
+					: [],
+			);
 			try {
 				campaign = aggregateCoverage(contextId, paths, parts);
-				if (campaign.status !== "complete" || campaign.lineExport === "incomplete") issue = "incomplete-coverage";
+				if (
+					campaign.status !== "complete" ||
+					!campaign.completeness.execution ||
+					(campaign.lineExport === "incomplete" &&
+						!(
+							metric &&
+							campaign.metrics.repository[metric]?.found &&
+							campaign.units.every((u) => u.totals?.[metric]?.found)
+						))
+				)
+					issue = "incomplete-coverage";
 			} catch {
 				issue = "invalid-coverage-provenance";
 			}
@@ -144,8 +170,16 @@ async function checkProject(
 				? {
 						...coverageInventory(sources.files, lines.merged),
 						campaign,
+						summaryMetric: metric,
 						measuredScopes: runs
-							.filter((run) => sources?.files.some((s) => s.supported && run.lines.get(s.path)?.size))
+							.filter((run) =>
+								sources?.files.some(
+									(s) =>
+										s.supported &&
+										(run.lines.get(s.path)?.size ||
+											(metric && run.measurements.some((m) => m.path === s.path && m.totals?.[metric]?.found))),
+								),
+							)
 							.map((run) => run.result.name),
 						excluded: sources.excluded,
 						incompatible: lines.incompatible,
@@ -177,6 +211,7 @@ async function checkProject(
 								version,
 								before,
 								observed?.fingerprint,
+								...(components ? [components] : []),
 								artifacts,
 							]),
 						)
@@ -196,8 +231,10 @@ async function checkProject(
 			tool: provider?.tool ?? null,
 			capabilities: resolved?.capabilities ?? [],
 			execution: {
+				collectionMs: runs.reduce((sum, r) => sum + r.result.collectionMs, 0),
 				platform: process.platform,
 				architecture: process.arch,
+				components,
 				executable: observed?.executable,
 				passes: artifacts,
 			},
@@ -240,16 +277,11 @@ async function checkProject(
 		const observe = (passes?: Invocation[], inventory?: string[]) =>
 			fingerprint(context, provider, tool, request, passes, signal, inventory);
 		observed = await observe(undefined, paths);
-		probe = await execute(root, [tool.bin, ...(provider.versionArgs ?? ["--version"])], signal, {}, budget);
-		if (signal.aborted) return finish("cancelled");
-		if (probe.incomplete || probe.exitCode !== 0) return finish("error", "Tool version probe failed.");
-		try {
-			version = provider.version(probe);
-		} catch {
-			return finish("invalid-report", "Invalid tool version.");
-		}
-		if (tool.pinned && version !== tool.pinned)
-			return finish("unavailable", "Tool version differs from project requirements.");
+		const checked = await probeTool(root, provider, tool, signal, budget);
+		probe = checked.probe;
+		version = checked.version;
+		if (tool.native) components = checked.components;
+		if (checked.status !== "passed") return finish(checked.status, checked.reason);
 		async function unchanged() {
 			const after = await projectContext(core, request.packageRoot);
 			if (
@@ -293,6 +325,8 @@ async function checkProject(
 				return finish("stale", "Project or check inputs changed or could no longer be verified.");
 		}
 		if (signal.aborted) return finish("cancelled");
+		if (tool.native && runs.some((r) => r.result.raw.exitCode !== 0 && !r.result.raw.incomplete))
+			return finish("failed", "Native step failed.");
 		if (runs.some((r) => r.result.status === "invalid-report"))
 			return finish("invalid-report", "Missing or invalid tool report. Inspect raw diagnostics.");
 		return finish(runs.some((r) => r.result.status === "failed") ? "failed" : "passed");

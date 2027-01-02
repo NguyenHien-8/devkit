@@ -65,6 +65,97 @@ action also checks its installation on each affected native host.
 - Tooling uses Node's test runner. [Discovery tests](../../scripts/ci/tests/test-profiles.test.cjs)
   compare the combined file lists against Git so an omitted or duplicated suite fails.
 
+## Native toolchains
+
+Choose a package with `--package-root` relative to the authorized repository.
+Run `quality inspect --json` to see candidates and prerequisites. This reads local
+markers and paths only. A matching manifest does not prove that tools work.
+An explicit provider takes priority over package policy, then unambiguous
+discovery. Pick a provider when both a Bun lock and Node pin exist, or when
+multiple exporters match. DevKit pins its own Bun choice in [quality.json](../../devkit/quality.json).
+
+```sh
+devkit quality plan test coverage --package-root packages/api --provider node --json
+devkit quality inspect --package-root packages/api --provider node --coverage --allow-execution --json
+devkit quality run test coverage --package-root packages/api --provider node --allow-execution --json
+```
+
+Only authorize trusted packages. The second command runs version probes, the
+third runs the selected toolchain. These commands grant local execution, including
+project configuration, dependencies and test scripts. DevKit uses installed
+tools and cached prerequisites. It does not provision missing software. Native
+code can write caches or access the network with your permissions. Isolate
+untrusted code separately. Use the real executable on PATH, with no shell wrappers
+requiring `.bat` or `.cmd`. Package-local entries must resolve inside the package.
+
+### Compatibility and qualification
+
+Ranges below describe selection and probe constraints. PASS records a real
+Windows x64 run for the stated fixture and version in DEV-78. NOT_RUN means
+only contract checks were available locally. All Linux and macOS native results
+for this change are NOT_RUN. Use the [offline contracts](../../tests/unit/quality-toolchains.test.ts),
+[Node integration](../../tests/integration/quality-native.test.ts) and
+[Go qualification](../../scripts/ci/qualify-native-go.ts) to reproduce results.
+Metrics depend on the counters actually reported. See [reader contracts](#coverage-reader-contracts).
+
+| Provider | Installed tools and package requirements | Native execution and measurement | Windows x64 |
+| --- | --- | --- | --- |
+| [test](https://bun.com/docs/test/code-coverage) | Bun, existing file or repository profile | Bun test, JUnit and LCOV lines per pass | PASS 1.5.0 |
+| [node](https://nodejs.org/api/test.html) | Node 22–26 with built-in coverage reporter, numeric .node-version or .nvmrc when present | node:test TAP and V8 LCOV lines, file or package | PASS 26.15.1 |
+| [vitest-v8](https://vitest.dev/guide/coverage.html) | Node 22–26, local Vitest 3–4 and matching @vitest/coverage-v8 | Vitest run, JSON results and Istanbul statements, functions and branches | NOT_RUN |
+| vitest-istanbul | Same versions, matching @vitest/coverage-istanbul | Same output via Istanbul instrumentation | NOT_RUN |
+| [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) | 0.x, Cargo 1, Cargo.lock, cached crates and matching llvm-tools-preview | Frozen package tests, LCOV lines | NOT_RUN |
+| [clang](https://clang.llvm.org/docs/SourceBasedCodeCoverage.html) | Clang 14–23, matching llvm-profdata and llvm-cov on PATH | Compile one self-contained TAP test with --file, run, merge and export LCOV lines. Includes Objective-C and Objective-C++ where supported | NOT_RUN |
+| [gcc](https://gcovr.com/en/stable/output/lcov.html) | GCC 10–16, matching gcov and gcovr 8 | Compile one C/C++ TAP file, run and export LCOV lines | NOT_RUN |
+| [coverage-py](https://coverage.readthedocs.io/en/latest/commands/cmd_json.html) | Python 3 and coverage.py 7, prefer local .venv or venv | unittest then coverage JSON lines and available branches | NOT_RUN |
+| [pytest-cov](https://pytest-cov.readthedocs.io/en/latest/reporting.html) | Python 3, pytest, pytest-cov 5–7 and coverage.py 7 | pytest terminal totals and coverage JSON | NOT_RUN |
+| [go](https://pkg.go.dev/cmd/go) | Go 1.20+, cached go.mod package | go test in module root with JSON events, count profile, statements and blocks | PASS 1.26.2 |
+| [maven-jacoco](https://www.jacoco.org/jacoco/trunk/doc/report-mojo.html) | Maven 3–4, Java 11–29, cached JaCoCo | Offline test and jacoco:report, XML lines and branches | NOT_RUN |
+| [gradle-jacoco](https://docs.gradle.org/current/userguide/jacoco_plugin.html) | Gradle 8–9, Java 11–29, cached JaCoCo | Offline test and jacocoTestReport, same XML | NOT_RUN |
+| [dotnet](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-code-coverage) | .NET SDK 8–10, one restored and built C# VSTest target, coverlet.collector | No restore or build, one Cobertura attachment with lines and branch counters | NOT_RUN |
+| [swiftpm](https://github.com/swiftlang/swift-package-manager/blob/main/Sources/Commands/SwiftTestCommand.swift) | Swift 5–6, dependency-free Package.swift and XCTest | SwiftPM scratch build and test, one LLVM JSON report. Summary counts cannot supply line coordinates | NOT_RUN |
+| [dart](https://pub.dev/packages/coverage) | Dart 3, resolved test and coverage packages | JSON test events then format_coverage to LCOV lines | NOT_RUN |
+| [flutter](https://github.com/flutter/flutter/blob/master/packages/flutter_tools/lib/src/commands/test.dart) | Cached SDK with Dart 3, flutter_test and package_config.json | SDK snapshot, no pub, JSON events and LCOV lines | NOT_RUN |
+| [phpunit](https://docs.phpunit.de/en/12.5/code-coverage.html) | PHP 8, local PHPUnit 10–13, Xdebug or PCOV | PHPUnit totals and Cobertura lines | NOT_RUN |
+| [simplecov](https://github.com/fortissimo1997/simplecov-lcov) | Ruby 3–4, Bundler, locked SimpleCov and simplecov-lcov | Minitest --file, configure LCOV lines at DEVKIT_COVERAGE_FILE and use COVERAGE_DIR | NOT_RUN |
+
+Both JVM builds must direct build outputs to `DEVKIT_BUILD_DIR`, write XML
+to `DEVKIT_COVERAGE_FILE` and print a single aggregate summary such as
+`Tests run: 4, Failures: 0, Errors: 0, Skipped: 1`. Use standard
+`src/main/java` or `src/main/kotlin` roots. Select compatible JDK, build tool
+and plugin versions within these ranges. Unsupported layouts, missing summaries,
+zero executed tests and missing or ambiguous artifacts cannot verify coverage.
+
+### Mixed package profile
+
+In the repository's `devkit/quality.json`, for example,
+
+```json
+{
+  "profiles": {
+    "mixed": {
+      "checks": [
+        { "id": "api", "provider": "node", "packageRoot": "packages/api", "capabilities": ["test"], "coverage": true },
+        { "id": "worker", "provider": "go", "packageRoot": "packages/worker", "capabilities": ["test"], "coverage": true, "required": false }
+      ]
+    }
+  }
+}
+```
+
+Inspect with `devkit quality plan --quality-profile mixed --json`, then run
+`devkit quality run --quality-profile mixed --allow-execution --json`.
+An unavailable optional job retains its own diagnostic. Equivalent requests
+share execution and keep separate gate results. Only disjoint, independent
+jobs can overlap. Test completion is checked separately from export. A bad
+report cannot validate a measurement even when tests passed. Go statements
+cannot satisfy a line gate. Private run folders isolate collector output.
+Native component probes, executable hashes, plans and selected inputs bind
+observations to a run. Installed package caches and plugins are not exhaustively
+fingerprinted, so the additional toolchains carry `native-toolchain` and cannot
+supply reusable evidence. The execution time breakdown includes native step
+durations and `execution.collectionMs` for report reading and validation.
+
 ## Read a coverage artifact
 
 To collect from one pass through the suite, choose a fresh output directory

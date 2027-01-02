@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { Project, Provider } from "../domain/provider.ts";
 import type { Output } from "../domain/reports.ts";
+import { bunReports } from "../services/bun-collect.ts";
 import { scopedFile } from "../services/project.ts";
 import { biomeReport, testDiagnostics, typeDiagnostics } from "./diagnostics.ts";
 import { javascriptInputs } from "./javascript-inputs.ts";
@@ -93,6 +94,7 @@ export const test: Provider = {
 	parse: testDiagnostics,
 	profile: { parse: testPlan, select: profileSelection },
 	reports: {
+		collect: bunReports,
 		files: (pass) => pass.args.filter((arg) => arg.startsWith("./")),
 		args: (folder, coverage) => [
 			"--reporter=junit",

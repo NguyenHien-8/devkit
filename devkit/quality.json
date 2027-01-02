@@ -1,4 +1,5 @@
 {
+	"providers": { "test": "test", "coverage": "test" },
 	"modules": {
 		".": "core",
 		"scripts": "tooling",

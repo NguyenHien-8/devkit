@@ -47,6 +47,9 @@ export function findingCounts(result: QualityResult) {
 }
 export function compact(result: QualityResult, identity: string, request: Selection): RecordData {
 	const inventory = result.inventory;
+	const metric = inventory?.summaryMetric;
+	const native = metric ? inventory?.campaign?.metrics.repository[metric] : undefined;
+	const statements = metric === "statements" ? native : undefined;
 	if (
 		!result.evidence.verified ||
 		result.status !== "passed" ||
@@ -75,12 +78,13 @@ export function compact(result: QualityResult, identity: string, request: Select
 		verified: true,
 		summary: result.summary,
 		findings: findingCounts(result),
-		lines: inventory?.totals.lines,
-		covered: inventory?.totals.covered,
+		lines: metric === "lines" ? native?.found : inventory?.totals.lines,
+		covered: metric === "lines" ? native?.hit : inventory?.totals.covered,
 		coverageRevision: inventory ? (result.revision?.head ?? undefined) : undefined,
 		coverage: inventory
 			? {
 					schemaVersion: 1,
+					statements,
 					basis: hashQuality([
 						inventoryVersion,
 						inventory.campaign?.campaign.repository,
@@ -92,10 +96,12 @@ export function compact(result: QualityResult, identity: string, request: Select
 					]),
 					complete:
 						inventory.campaign?.status === "complete" &&
-						inventory.campaign.lineExport === "binary-lines-only" &&
+						(inventory.campaign.lineExport === "binary-lines-only" || !!native?.found) &&
 						!inventory.incompatible.length &&
 						inventory.measuredScopes.length === result.execution.passes.length &&
-						result.execution.passes.every((p) => p.status === "passed" && p.artifacts.some((a) => a.kind === "lcov")),
+						result.execution.passes.every(
+							(p) => p.status === "passed" && p.artifacts.some((a) => a.kind === "lcov" || a.kind === "coverage"),
+						),
 					eligible: inventory.sources.length - inventory.totals.unsupported,
 					unmeasured: inventory.totals.unmeasured,
 					unsupported: inventory.totals.unsupported,

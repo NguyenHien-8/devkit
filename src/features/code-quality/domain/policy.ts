@@ -254,6 +254,7 @@ export type Observation = {
 	lines?: number;
 	covered?: number;
 	coverage?: {
+		statements?: { found: number; hit: number };
 		schemaVersion: 1;
 		basis: string;
 		complete: boolean;
@@ -319,7 +320,19 @@ export function evaluate(
 			"> 0 passed and 0 failures",
 			Boolean(summary.passed) && summary.failed === 0,
 		);
-	if (coverage)
+	const statements = observation.coverage?.statements;
+	if (coverage && statements)
+		condition(
+			"measured statements",
+			statements.found,
+			"> 0 with valid hits",
+			Number.isSafeInteger(statements.found) &&
+				Number.isSafeInteger(statements.hit) &&
+				statements.found > 0 &&
+				statements.hit >= 0 &&
+				statements.hit <= statements.found,
+		);
+	else if (coverage)
 		condition(
 			"measured lines",
 			observation.lines ?? null,

@@ -5,6 +5,8 @@ export type Output = {
 	exitCode: number;
 	incomplete?: boolean;
 	junit?: string;
+	report?: string;
+	steps?: (Pick<Output, "stdout" | "stderr" | "exitCode" | "incomplete"> & { phase: string; durationMs: number })[];
 	reportErrors?: string[];
 	reportDiagnostics?: { artifact: string; operation: string; reason: string; category?: string }[];
 	limitExceeded?: boolean;

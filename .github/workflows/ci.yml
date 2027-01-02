@@ -122,6 +122,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y expect
           expect -v
+      - name: Qualify native Go statement coverage offline
+        if: matrix.test_profile == 'full'
+        run: bun scripts/ci/qualify-native-go.ts
       - name: Run tests
         env: &test-env
           RUN_INTERACTIVE_TUI_TESTS: ${{ matrix.test_profile == 'full' && '1' || '0' }}

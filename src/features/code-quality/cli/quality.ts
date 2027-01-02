@@ -10,6 +10,7 @@ import {
 	coverageStore,
 	inspectQuality,
 	inspectStored,
+	inspectTool,
 	planQuality,
 	profileStatus,
 	qualityPlan,
@@ -213,7 +214,29 @@ export function registerQualityCommand(program: Command) {
 				}
 				const packageRoot = options.packageRoot;
 				if (command === "inspect") {
+					if (options.allowExecution) {
+						const result = await supervised((signal) =>
+							inspectTool(
+								core,
+								{
+									allowExecution: options.allowExecution === true,
+									provider: options.provider,
+									packageRoot,
+									file: options.file,
+									coverage: options.coverage,
+								},
+								signal,
+							),
+						);
+						if (options.json) console.log(JSON.stringify(result));
+						else console.log(result.provider, result.version ?? "unknown", result.reason ?? "compatible");
+						if (!result.compatible) process.exitCode = 1;
+						return;
+					}
 					const info = await inspectQuality(core, packageRoot);
+					if (!options.json)
+						for (const p of info.catalog.filter((c) => !info.providers.some((v) => v.id === c.id)))
+							console.log(p.id, "not detected", p.requirements);
 					if (options.json) console.log(JSON.stringify(info));
 					else
 						for (const p of info.providers)
@@ -242,7 +265,7 @@ export function registerQualityCommand(program: Command) {
 							plan.provider,
 							plan.capabilities.join(", "),
 							plan.packageRoot,
-							plan.args,
+							plan.native?.steps.map((s) => s.phase + " " + s.args.join(" ")) ?? plan.args,
 							plan.discoveryPending ? "Profile resolved only at execution." : "",
 							"Run with --allow-execution.",
 						);
@@ -270,8 +293,15 @@ export function registerQualityCommand(program: Command) {
 				if (options.persist && !snapshot) console.error("No validated coverage observation to persist.");
 				if (snapshot && !options.json) console.error(snapshot);
 				if (options.json) console.log(JSON.stringify({ ...result, snapshot }));
-				else if (command === "run" && !request.coverage) {
-					console.log(result.provider ?? command, result.status, result.summary, result.reason ?? "");
+				else if (command === "run" && (!request.coverage || result.raw?.steps)) {
+					console.log(
+						result.provider ?? command,
+						result.version ?? "",
+						result.status,
+						result.inventory?.campaign?.metrics.repository ?? "",
+						result.summary,
+						result.reason ?? "",
+					);
 					for (const issue of result.findings
 						.filter((f) => f.severity === "error" || f.severity === "fatal")
 						.slice(0, 10))

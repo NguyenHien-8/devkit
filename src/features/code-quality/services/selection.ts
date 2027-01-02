@@ -1,5 +1,6 @@
+import { existsSync } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { isWithin } from "../../../shared/path-within.ts";
 import {
 	type Capability,
@@ -11,8 +12,11 @@ import {
 	type Selection,
 	type Tool,
 } from "../domain/provider.ts";
+import { dart, php, ruby, swift } from "../providers/additional.ts";
 import { biome, test, types } from "../providers/javascript.ts";
-
+import { dotnet, go, jacoco } from "../providers/managed.ts";
+import { node, vitest } from "../providers/node.ts";
+import { compiler, python, rust } from "../providers/systems.ts";
 export function registry(providers: readonly Provider[]) {
 	const ids = new Set<string>();
 	for (const provider of providers) {
@@ -28,7 +32,28 @@ export function registry(providers: readonly Provider[]) {
 	}
 	return [...providers].sort((a, b) => a.id.localeCompare(b.id));
 }
-export const builtins = registry([biome, types, test]);
+export const builtins = registry([
+	swift,
+	dart(true),
+	dart(false),
+	php,
+	ruby,
+	go,
+	dotnet,
+	jacoco(true),
+	jacoco(false),
+	compiler(true),
+	compiler(false),
+	python(true),
+	python(false),
+	rust,
+	biome,
+	types,
+	test,
+	node,
+	vitest("v8"),
+	vitest("istanbul"),
+]);
 export function validateOptions(request: Selection) {
 	if (request.schemaVersion !== undefined && request.schemaVersion !== qualityVersion)
 		throw new Error("Unsupported quality request version.");
@@ -54,6 +79,23 @@ export async function validateTool(project: Project, provider: Provider, tool: T
 	validateArgs(provider.versionArgs ?? []);
 	if (!isAbsolute(tool.bin) || !(await stat(tool.bin)).isFile())
 		throw new Error("Expected an absolute executable file.");
+	if (tool.native) {
+		if (
+			tool.native.steps.filter((s) => s.phase === "test").length !== 1 ||
+			!/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*(?:\.[a-z0-9]+)+$/i.test(tool.native.report.file)
+		)
+			throw Error("Invalid native plan.");
+		for (const step of [...tool.native.steps, ...(tool.native.probes ?? [])]) {
+			validateArgs(step.args);
+			if (step.bin.startsWith("{output}/") && /^\{output\}\/[\w.-]+$/.test(step.bin)) continue;
+			if (
+				!isAbsolute(step.bin) ||
+				!(await stat(step.bin)).isFile() ||
+				(isWithin(project.source, step.bin) && !isWithin(project.root, await realpath(step.bin)))
+			)
+				throw Error("Unsafe tool component.");
+		}
+	}
 	const bin = await realpath(tool.bin);
 	if (isWithin(project.source, tool.bin) && !isWithin(project.root, bin)) throw new Error("Unsafe tool location.");
 	return { ...tool, bin };
@@ -82,13 +124,13 @@ export async function selectPlan(
 			[...wanted].every((c) => p.capabilities.includes(c)) &&
 			(!testOptions || p.capabilities.includes("test")) &&
 			(!request.profile || p.profile) &&
-			(!wanted.has("coverage") || p.reports),
+			(!wanted.has("coverage") || p.reports || p.native),
 	);
 	if (!candidates.length)
 		throw new Error("Unsupported capability or incompatible provider: " + [id, ...wanted].filter(Boolean).join(", "));
 	const plans: ExecutionPlan[] = [];
 	for (const provider of candidates) {
-		const tool = await discover(project, provider, request);
+		const tool = await discover(project, provider, id ? { ...request, provider: id } : request);
 		if (!tool) continue;
 		const selected =
 			tool.produces ??
@@ -104,10 +146,21 @@ export async function selectPlan(
 			throw new Error("Provider cannot produce requested read-only results.");
 		plans.push({ provider, tool, capabilities: selected, version: qualityVersion, coverage: wanted.has("coverage") });
 	}
+	if (
+		!id &&
+		candidates.some((p) => p.matches?.(project)) &&
+		!["bun.lock", "bun.lockb", "bunfig.toml"].some((f) => existsSync(join(project.root, f)))
+	) {
+		const fallback = plans.findIndex((p) => p.provider === test);
+		if (fallback !== -1) plans.splice(fallback, 1);
+	}
 	if (plans.length > 1)
 		throw new Error("Ambiguous providers: " + plans.map((p) => p.provider.id).join(", ") + ". Use --provider.");
 	const plan = plans[0];
-	if (!plan) throw new Unavailable(candidates.map((p) => p.requirements).join(" or "));
+	if (!plan) {
+		const relevant = candidates.filter((p) => p.matches?.(project));
+		throw new Unavailable((relevant.length ? relevant : candidates).map((p) => p.requirements).join(" or "));
+	}
 	return plan;
 }
 export class Unavailable extends Error {}

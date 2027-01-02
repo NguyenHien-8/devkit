@@ -115,7 +115,9 @@ async function validate(
 		return "inputs";
 }
 function eligible(record: RecordData, ref: string, session?: Set<string>) {
-	return (record.portable && !record.selection) || !!session?.has(ref);
+	return (
+		!record.limitations.includes("native-toolchain") && ((record.portable && !record.selection) || !!session?.has(ref))
+	);
 }
 export async function inspectStored(core: Core, ref: string) {
 	const project = await projectContext(core);

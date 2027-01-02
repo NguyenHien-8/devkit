@@ -65,6 +65,8 @@ Coverage history in src/features/code-quality/services/snapshots.ts binds campai
 
 The coverage CLI reads a bounded history through src/features/code-quality/services/analyze-history.ts. The domain compares canonical executable units using Git correspondence from services/patch.ts. Saved Architecture ownership can annotate findings without affecting the counters or evidence validity. Coverage gates evaluate canonical observations against inherited policy and comparable revisions. Local and CI reports share that decision, while publication verifies the artifact handoff independently.
 
+Native coverage recipes in src/features/code-quality/providers declare package markers, version probes and test and export steps. The shared supervisor runs authorized tools. The native-collect.ts service validates private artifacts through the reader registry while bun-collect.ts reconciles Bun passes against JUnit. The planner combines compatible checks without treating optional tool failures as measured coverage.
+
 ## Relationships
 
 | Source | Target | Description | Technology |

@@ -1,4 +1,6 @@
 import type { Core } from "../../../app/devkit.ts";
+import type { coverageReport, LineMap } from "./coverage.ts";
+import type { Units } from "./coverage-readers.ts";
 import type { Check, Diagnostics, Output } from "./reports.ts";
 
 export const qualityVersion = 1;
@@ -47,7 +49,30 @@ export type Policy = import("./policy.ts").Profiles & {
 	include?: string[];
 	exclude?: string[];
 };
-export type Tool = { bin: string; args: string[]; produces?: Capability[]; pinned?: string };
+export type NativeStep = {
+	stdoutReport?: boolean;
+	phase: "build" | "test" | "collect" | "export";
+	bin: string;
+	args: string[];
+	env?: Record<string, string | null>;
+};
+export type NativePlan = {
+	steps: NativeStep[];
+	report: {
+		format: import("./coverage-readers.ts").ReportFormat;
+		file: string;
+		prefix?: string;
+		roots?: string[];
+		summaryMetric?: "lines" | "statements";
+		attachment?: boolean;
+		swift?: boolean;
+	};
+	assets?: string[];
+	inputs?: string[];
+	probes?: { bin: string; args: string[]; pattern: string }[];
+	env?: Record<string, string | null>;
+};
+export type Tool = { native?: NativePlan; bin: string; args: string[]; produces?: Capability[]; pinned?: string };
 export type InputCollector = {
 	include: (path: string, external?: boolean) => Promise<string | undefined>;
 	record: (value: unknown) => void;
@@ -56,6 +81,8 @@ export type InputCollector = {
 	paths: () => Promise<string[]>;
 };
 export type Provider = {
+	native?: boolean;
+	matches?: (project: Project) => boolean;
 	id: string;
 	tool: string;
 	capabilities: readonly Capability[];
@@ -79,7 +106,22 @@ export type Provider = {
 		parse: (project: Project, text: string) => Promise<Invocation[]>;
 		select: (passes: Invocation[]) => ProfileSelection;
 	};
-	reports?: { args: (folder: string, coverage: boolean) => string[]; files: (pass: Invocation) => string[] };
+	reports?: {
+		collect(
+			raw: Output,
+			root: string,
+			files: string[],
+			terminal: Diagnostics,
+			coverage: boolean,
+			lines: LineMap,
+			measurements: (Units & { content: string })[],
+			read: (name: string) => Promise<string | undefined>,
+			problem: (name: string, operation: string, reason: string, error?: unknown) => void,
+			signal?: AbortSignal,
+		): Promise<{ tested?: string[]; lcov?: string; evidence?: ReturnType<typeof coverageReport> }>;
+		args: (folder: string, coverage: boolean) => string[];
+		files: (pass: Invocation) => string[];
+	};
 };
 export type ExecutionPlan = {
 	version: typeof qualityVersion;
@@ -89,7 +131,7 @@ export type ExecutionPlan = {
 	coverage: boolean;
 };
 export type Status = "passed" | "failed" | "unavailable" | "invalid-report" | "error" | "cancelled" | "stale";
-export type Artifact = { kind: "junit" | "lcov" | "stdout" | "stderr"; digest: string; bytes: number };
+export type Artifact = { kind: "junit" | "lcov" | "coverage" | "stdout" | "stderr"; digest: string; bytes: number };
 export type Evidence = {
 	verified: boolean;
 	reusable: boolean;
