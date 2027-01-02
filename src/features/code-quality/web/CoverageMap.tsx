@@ -181,12 +181,24 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 							</text>
 						)}
 					</svg>
+					<div className="dq-chart-info">
+						{tip && (
+							<div role="tooltip">
+								<span>
+									<bdi>{tip.name}</bdi>
+								</span>
+								<strong>
+									{tip.hit}/{tip.found} · {percent(tip.percent)}
+								</strong>
+							</div>
+						)}
+					</div>
 					<div className="dq-legend">
 						{roots.map((n) => (
 							<button
 								type="button"
 								key={n.name}
-								title={n.name}
+								aria-label={`${n.name} · ${percent(n.percent)}`}
 								data-tone={tone(n.percent)}
 								onFocus={() => highlight(n.name)}
 								onBlur={() => highlight(undefined)}
@@ -203,11 +215,6 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 							</button>
 						))}
 					</div>
-					{tip && (
-						<div role="tooltip">
-							{tip.name} · {tip.hit}/{tip.found} · {percent(tip.percent)}
-						</div>
-					)}
 				</div>
 			) : (
 				<p className="dq-empty">No measured units in this selection.</p>

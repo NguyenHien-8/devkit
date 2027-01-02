@@ -448,7 +448,17 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 			schemaVersion: 1,
 			view: "coverage",
 			history: [],
-			current: { revision: "abc", providers: [], snapshot: "s1" },
+			choices: { branches: [], revisions: [], profiles: [], providers: [], packages: [] },
+			packages: [],
+			dirty: true,
+			current: {
+				revision: "abc",
+				providers: [],
+				snapshot: "s1",
+				status: "complete",
+				trust: "unverified",
+				limitations: ["ignored-paths"],
+			},
 			trend: [],
 			metrics: [],
 			limit: 20,
@@ -464,7 +474,14 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 	globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {
 		const url = new URL(String(input), "http://localhost");
 		requests.push(url.search);
-		if (url.searchParams.has("state")) return second.promise;
+		if (url.searchParams.has("days"))
+			return Response.json({
+				schemaVersion: 1,
+				view: "empty",
+				history: [],
+				choices: { branches: [], revisions: [], profiles: [], providers: [], packages: [] },
+			});
+		if (url.searchParams.has("state")) return (await second.promise).clone();
 		if (url.searchParams.has("group")) return first.promise;
 		return result(3);
 	}, original);
@@ -497,6 +514,27 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 		expect(container.querySelector("tfoot")?.textContent).toContain("Subtotal · 1 files");
 		expect(container.querySelector(".dq-scroll[inert]")).toBeNull();
 		expect(state.dataset.value).toBe("covered");
+		expect(container.querySelector('[aria-label="Clear filters"]')).toBeNull();
+		const reload = required(container.querySelector<HTMLButtonElement>('[aria-label="Reload measurements"]'));
+		expect(reload.previousElementSibling?.getAttribute("aria-controls")).toBe("quality-filters");
+		const evidence = required(container.querySelector("details"));
+		expect(evidence.querySelector("summary")?.textContent).toMatch(/unverified/i);
+		expect(evidence.querySelector("summary")?.textContent).toContain("Working tree");
+		expect(evidence.textContent).toContain("ignored-paths");
+		const runs = requests.length;
+		await act(async () => reload.click());
+		expect(requests).toHaveLength(runs + 1);
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(requests.at(-1)).toBe("?group=file&state=covered");
+		const period = () => required(container.querySelector<HTMLButtonElement>("[role=combobox][aria-label=Period]"));
+		await act(async () => period().click());
+		await act(async () => required(container.querySelector<HTMLElement>('[role=option][data-value="7"]')).click());
+		expect(container.querySelector("table")).toBeNull();
+		expect(period().dataset.value).toBe("7");
+		await act(async () => period().click());
+		await act(async () => required(container.querySelector<HTMLElement>('[role=option][data-value=""]')).click());
+		expect(requests.at(-1)).toBe("?group=file&state=covered");
+		expect(container.querySelector("table")).toBeTruthy();
 	} finally {
 		globalThis.fetch = original;
 	}

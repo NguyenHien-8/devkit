@@ -46,7 +46,9 @@ export function Picker({
 			wrapperClassName={
 				field === "snapshot" || field === "run"
 					? "dq-picker dq-history-picker relative min-w-0"
-					: "dq-picker relative min-w-0"
+					: field === "policy"
+						? "dq-picker dq-policy-picker relative min-w-0"
+						: "dq-picker relative min-w-0"
 			}
 			menuClassName="min-w-full max-w-72 max-h-56"
 		>
@@ -104,6 +106,16 @@ export function Search({ nav, placeholder }: { nav: Navigation; placeholder: str
 		</form>
 	);
 }
+export function PeriodPicker({ nav }: { nav: Navigation }) {
+	return (
+		<Picker
+			nav={nav}
+			field="days"
+			label="Period"
+			values={[7, 30, 90, 365].map((n) => ({ label: n + " days", value: String(n) }))}
+		/>
+	);
+}
 export function Trend({
 	points,
 	nav,
@@ -118,12 +130,7 @@ export function Trend({
 		<div className="dq-trend">
 			<div className="dq-tools">
 				<h3>{field === "run" ? "Pass rate" : "Repository coverage"} history</h3>
-				<Picker
-					nav={nav}
-					field="days"
-					label="Period"
-					values={[7, 30, 90, 365].map((n) => ({ label: n + " days", value: String(n) }))}
-				/>
+				<PeriodPicker nav={nav} />
 			</div>
 			{items.filter((p) => p.percent !== null).length < 2 ? (
 				<p>Two measured observations are needed for a trend.</p>

@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IconButton } from "../../../shared/web/components/ui/IconButton";
-import { ActivityIcon, CloseIcon, ListIcon, ShapesIcon } from "../../../shared/web/components/ui/icons";
+import { ActivityIcon, ListIcon, ShapesIcon } from "../../../shared/web/components/ui/icons";
 import { SegmentedControl } from "../../../shared/web/components/ui/SegmentedControl";
 import { sessionFetch } from "../../../shared/web/lib/browser-session";
 import { FilterButton } from "../../tasks/web/components/TaskToolbar";
 import { projectPageBase } from "../../workspaces/web/lib/workspace";
 import type { Dashboard } from "../services/dashboard";
 import { Coverage, Source } from "./Coverage";
-import { type Navigation, Pager, Picker } from "./controls";
+import { type Navigation, Pager, PeriodPicker, Picker } from "./controls";
 import { Details, Tests } from "./Insights";
 
 const modes = [
@@ -24,6 +24,49 @@ const tabs = {
 	providers: "Providers",
 	configuration: "Configuration",
 };
+function SnapshotEvidence({ data }: { data: Extract<Dashboard, { current: unknown }> }) {
+	const { current, dirty, reason } = data;
+	return (
+		<details className="dq-proof">
+			<summary>
+				<span>Evidence</span>
+				<code title={current.revision}>{current.revision.slice(0, 10)}</code>
+				<span className="dq-tag">{current.status}</span>
+				<span className="dq-tag" data-status={current.trust === "verified-run" ? "passed" : "unavailable"}>
+					{current.trust.replaceAll("-", " ")}
+				</span>
+				{dirty && (
+					<span className="dq-tag" data-status="unavailable">
+						Working tree snapshot
+					</span>
+				)}
+				{reason && <span data-status="unavailable">Comparison unavailable · {reason.replaceAll("-", " ")}</span>}
+			</summary>
+			<dl>
+				<dt>Revision</dt>
+				<dd>
+					<code>{current.revision}</code>
+				</dd>
+				<dt>Providers</dt>
+				<dd>{current.providers.map((p) => p.provider + " " + p.version).join(", ") || "—"}</dd>
+				<dt>Snapshot</dt>
+				<dd>
+					<code>{current.snapshot}</code>
+				</dd>
+				<dt>Evidence ID</dt>
+				<dd>
+					<code>{current.evidence ?? "No verified evidence"}</code>
+				</dd>
+				{!!current.limitations?.length && (
+					<>
+						<dt>Limitations</dt>
+						<dd>{current.limitations.join(", ")}</dd>
+					</>
+				)}
+			</dl>
+		</details>
+	);
+}
 export default function QualityPage({ projectId }: { projectId?: string }) {
 	const [expanded, expand] = useState(false);
 	const [params, setParams] = useSearchParams();
@@ -43,6 +86,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 		view: string;
 		scope: string;
 		url: string;
+		retry: number;
 		requestedSnapshot: string | null;
 		data?: Dashboard;
 	}>();
@@ -57,21 +101,22 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				if (!response.ok) throw Error();
 				const data: Dashboard = await response.json();
 				if (data.schemaVersion !== 1) throw Error();
-				if (!signal.aborted) set({ projectId, view, scope, url, requestedSnapshot, data });
+				if (!signal.aborted) set({ projectId, view, scope, url, retry, requestedSnapshot, data });
 			} catch {
-				if (!signal.aborted) set({ projectId, view, scope, url, requestedSnapshot });
+				if (!signal.aborted) set({ projectId, view, scope, url, retry, requestedSnapshot });
 			}
 		};
 		void get();
 		return () => c.abort();
 	}, [url, retry, scope, projectId, view, requestedSnapshot]);
-	const updating = loaded?.url !== url;
+	const changing = loaded?.url !== url;
+	const updating = changing || loaded.retry !== retry;
 	const waiting =
-		updating &&
+		changing &&
 		loaded?.scope === scope &&
 		loaded.data?.view === "coverage" &&
 		(requestedSnapshot === loaded.data.current.snapshot || requestedSnapshot === loaded.requestedSnapshot);
-	const data = updating && !waiting ? undefined : loaded?.data;
+	const data = changing && !waiting ? undefined : loaded?.data;
 	const nav: Navigation = {
 		busy: updating,
 		params,
@@ -117,6 +162,14 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 	].filter((key) => filters.has(key)).length;
 	// Keep only the picker choices mounted while the same project and tab load new results.
 	const options = loaded && loaded.projectId === projectId && loaded.view === view ? loaded.data : undefined;
+	const hasTrend = options?.view === "coverage" || (options?.view === "tests" && options.tests);
+	const choices = {
+		branch: options?.choices.branches,
+		revision: options?.choices.revisions,
+		profile: options?.choices.profiles,
+		provider: options?.choices.providers,
+		package: options?.view === "coverage" ? options.packages : options?.choices.packages,
+	};
 	const history =
 		options?.history.map((h) => ({
 			value: h.id,
@@ -162,24 +215,6 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 						</button>
 					))}
 				</nav>
-				<IconButton
-					label={"Reload measurements"}
-					onClick={() => {
-						refresh(retry + 1);
-					}}
-				>
-					<svg
-						width="18"
-						height="18"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="1.8"
-						aria-hidden="true"
-					>
-						<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
-					</svg>
-				</IconButton>
 			</header>
 			<div className="dq-bar">
 				{view === "coverage" && !params.has("file") && (
@@ -192,37 +227,34 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 					/>
 				)}
 				<div className="dq-actions">
-					{[...filters.keys()].some((k) => k !== "view") && (
-						<IconButton label="Clear filters" onClick={() => setParams({ view })}>
-							<CloseIcon />
-						</IconButton>
-					)}
+					{params.has("days") && !hasTrend && <PeriodPicker nav={nav} />}
 					<FilterButton panelId="quality-filters" open={expanded} count={count} onToggle={() => expand(!expanded)} />
+					<IconButton label="Reload measurements" loading={updating} onClick={() => refresh(retry + 1)}>
+						<svg
+							width="18"
+							height="18"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.8"
+							aria-hidden="true"
+						>
+							<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
+						</svg>
+					</IconButton>
 				</div>
 			</div>
 			<div id="quality-filters" hidden={!expanded}>
-				{expanded && options && (
+				{expanded && (options || !updating) && (
 					<>
 						<div className="dq-controls">
-							{["branch", "revision", "profile", "provider", "package"].map((key) => (
+							{Object.entries(choices).map(([key, values]) => (
 								<Picker
 									key={key}
 									nav={nav}
 									field={key}
 									label={key === "branch" ? "Branch Context" : key}
-									values={
-										key === "branch"
-											? options.choices.branches
-											: key === "revision"
-												? options.choices.revisions
-												: key === "profile"
-													? options.choices.profiles
-													: key === "provider"
-														? options.choices.providers
-														: options.view === "coverage"
-															? options.packages
-															: options.choices.packages
-									}
+									values={values ?? []}
 								/>
 							))}
 							{view === "tests" ? (
@@ -243,13 +275,13 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 								)
 							)}
 						</div>
-						{options.historyTotal > 40 && (
+						{options && options.historyTotal > 40 && (
 							<Pager nav={nav} total={options.historyTotal} limit={40} field="historyOffset" />
 						)}
 					</>
 				)}
 			</div>
-			{updating && !waiting ? (
+			{updating && !data ? (
 				<p role="status">Loading measurements…</p>
 			) : !data ? (
 				<div role="alert">
@@ -260,24 +292,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				</div>
 			) : (
 				<>
-					{"current" in data && (
-						<div className="dq-meta">
-							<code title={data.current.revision}>{data.current.revision.slice(0, 10)}</code>
-							<span>{data.current.providers.map((p) => p.provider + " " + p.version).join(", ")}</span>
-							<span>
-								{data.current.status} · {data.current.trust}
-							</span>
-							{data.dirty && <b>Working tree snapshot</b>}
-							{data.reason && <b>Comparison unavailable · {data.reason}</b>}
-							{data.current.evidence && (
-								<details>
-									<summary>Evidence</summary>
-									<p>{data.current.snapshot}</p>
-									<code>{data.current.evidence}</code> · {data.current.limitations?.join(", ")}
-								</details>
-							)}
-						</div>
-					)}
+					{"current" in data && <SnapshotEvidence data={data} />}
 					{data.view === "invalid" ? (
 						<p role="alert">{data.diagnostic}</p>
 					) : data.view === "empty" ? (

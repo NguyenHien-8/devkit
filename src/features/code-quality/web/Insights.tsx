@@ -10,33 +10,69 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 	return (
 		<>
 			<details className="dq-proof">
-				<summary>Evidence{!r.complete && " · Incomplete execution"}</summary>
-				{r.task && (
-					<p>
-						<a href={taskPageHref({ id: r.task, title: "" }, projectId)}>{r.task}</a>
-					</p>
-				)}
-				{r.specification && (
-					<p>
-						<a
-							href={
-								(projectId ? projectPageBase(projectId) : "") +
-								"/api/specifications/" +
-								encodeURIComponent(r.specification)
-							}
-						>
-							{r.specification}
-						</a>
-					</p>
-				)}
-				<code>
-					{r.evidence ?? "No verified evidence"} · {r.digest}
-				</code>
-				<p>{r.packageRoot}</p>
+				<summary>
+					<span>Evidence</span>
+					<time dateTime={r.at}>{new Date(r.at).toLocaleString()}</time>
+					{r.dirty && (
+						<span className="dq-tag" data-status="unavailable">
+							Working tree snapshot
+						</span>
+					)}
+					{!r.complete && (
+						<span className="dq-tag" data-status="unavailable">
+							Incomplete execution
+						</span>
+					)}
+					{!r.evidence && (
+						<span className="dq-tag" data-status="unavailable">
+							No verified evidence
+						</span>
+					)}
+				</summary>
+				<dl>
+					{r.task && (
+						<>
+							<dt>Task</dt>
+							<dd>
+								<a href={taskPageHref({ id: r.task, title: "" }, projectId)}>{r.task}</a>
+							</dd>
+						</>
+					)}
+					{r.specification && (
+						<>
+							<dt>Specification</dt>
+							<dd>
+								<a
+									href={
+										(projectId ? projectPageBase(projectId) : "") +
+										"/api/specifications/" +
+										encodeURIComponent(r.specification)
+									}
+								>
+									{r.specification}
+								</a>
+							</dd>
+						</>
+					)}
+					{r.evidence && (
+						<>
+							<dt>Evidence ID</dt>
+							<dd>
+								<code>{r.evidence}</code>
+							</dd>
+						</>
+					)}
+					<dt>Digest</dt>
+					<dd>
+						<code>{r.digest}</code>
+					</dd>
+					<dt>Package</dt>
+					<dd>{r.packageRoot}</dd>
+				</dl>
 			</details>
 			<div className="dq-metrics">
 				{Object.entries({ total: r.total, ...r.counts }).map(([key, n]) => (
-					<div key={key} data-status={key}>
+					<div key={key} data-status={n ? key : undefined}>
 						<span>{key}</span>
 						<strong>{n}</strong>
 					</div>
@@ -59,7 +95,7 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 						</p>
 					))}
 					<p>
-						Pass rate {percent(r.passRate)} · {t.trend.length} recent runs {r.dirty && "· Working tree"}
+						Pass rate {percent(r.passRate)} · {t.trend.length} recent runs
 					</p>
 				</div>
 			</div>
@@ -100,44 +136,49 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 									Recorded attempt {i + 1} · {a.outcome} · {a.ms ?? "—"} ms
 								</p>
 							))}
-							{d.history?.map((p) => (
-								<button type="button" key={p.id} onClick={() => nav.go({ run: p.id })}>
-									{p.revision.slice(0, 8)} · {p.outcome} · {p.ms ?? "—"} ms
-								</button>
-							))}
+							<div className="dq-history">
+								{d.history?.map((p) => (
+									<button type="button" key={p.id} onClick={() => nav.go({ run: p.id })}>
+										{p.revision.slice(0, 8)} · {p.outcome} · {p.ms ?? "—"} ms
+									</button>
+								))}
+							</div>
 						</section>
 					)}
-					{!t.total && <p className="dq-note">No matching tests.</p>}
-					<div className="dq-scroll">
-						<table>
-							<thead>
-								<tr>
-									<th>Test case</th>
-									<th>Suite</th>
-									<th>Outcome</th>
-									<th>Duration</th>
-									<th>Failures</th>
-								</tr>
-							</thead>
-							<tbody>
-								{t.rows.map((c) => (
-									<tr key={c.id}>
-										<td>
-											<button type="button" onClick={() => nav.go({ case: c.id })}>
-												{c.name}
-											</button>
-										</td>
-										<td>{c.suite}</td>
-										<td data-status={c.outcome}>
-											{c.outcome} {c.flaky && " · flaky"} {c.regression && " · regression"}
-										</td>
-										<td>{c.ms ?? "—"} ms</td>
-										<td>{c.failures}</td>
+					{!t.total ? (
+						<p className="dq-note">No matching tests.</p>
+					) : (
+						<div className="dq-scroll">
+							<table>
+								<thead>
+									<tr>
+										<th>Test case</th>
+										<th>Suite</th>
+										<th>Outcome</th>
+										<th>Duration</th>
+										<th>Failures</th>
 									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
+								</thead>
+								<tbody>
+									{t.rows.map((c) => (
+										<tr key={c.id}>
+											<td>
+												<button type="button" onClick={() => nav.go({ case: c.id })}>
+													{c.name}
+												</button>
+											</td>
+											<td>{c.suite}</td>
+											<td data-status={c.outcome}>
+												{c.outcome} {c.flaky && " · flaky"} {c.regression && " · regression"}
+											</td>
+											<td>{c.ms ?? "—"} ms</td>
+											<td>{c.failures}</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					)}
 					<Pager nav={nav} total={t.total} limit={data.limit} />
 				</>
 			)}
@@ -199,11 +240,20 @@ export function Details({
 				<Pager nav={nav} limit={data.limit} total={Math.max(data.count, data.changesCount ?? 0)} />
 				<details>
 					<summary>Snapshot history</summary>
-					{data.history.map((h) => (
-						<button type="button" key={h.id} onClick={() => nav.go({ snapshot: h.id })}>
-							{h.revision?.slice(0, 10)} · {new Date(h.created).toLocaleString()} · {h.status}
-						</button>
-					))}
+					<div className="dq-history">
+						{data.history.map((h) => (
+							<button
+								type="button"
+								key={h.id}
+								aria-pressed={data.current.snapshot === h.id}
+								onClick={() => nav.go({ snapshot: h.id })}
+							>
+								<code>{h.revision?.slice(0, 10) ?? "—"}</code>
+								<time dateTime={h.created}>{new Date(h.created).toLocaleString()}</time>
+								<span className="dq-tag">{h.status}</span>
+							</button>
+						))}
+					</div>
 				</details>
 			</>
 		);
@@ -247,7 +297,13 @@ export function Details({
 	return (
 		<>
 			<div className="dq-tools">
-				<Picker nav={nav} label="Policy profile" field="policy" values={data.policies.profiles} empty="Default" />
+				<Picker
+					nav={nav}
+					label="Policy profile"
+					field="policy"
+					values={data.policies.profiles}
+					empty={nav.params.has("policy") ? "Default" : (data.policies.profile ?? "Default")}
+				/>
 				<strong>{data.policies.name ?? "Repository rules"}</strong>
 			</div>
 			{data.view === "gates" ? (
@@ -256,8 +312,8 @@ export function Details({
 						Historical coverage verdict · <span data-status={data.assessment.verdict}>{data.assessment.verdict}</span>
 					</h2>
 					<p>
-						Historical snapshot under selected policy · not a fresh verification ·{" "}
-						{data.assessment.limitations.join(", ")}
+						Historical snapshot under selected policy · not a fresh verification
+						{data.assessment.limitations.length > 0 && " · " + data.assessment.limitations.join(", ")}
 					</p>
 					{data.assessment.total === 0 ? (
 						<p className="dq-note">No coverage conditions configured for this profile.</p>
@@ -307,7 +363,7 @@ export function Details({
 						...data.policy,
 					}).map(([key, value]) => (
 						<details key={key} open={key === "Effective gates" || key === "Effective rules"}>
-							<summary>{key}</summary>
+							<summary>{key.charAt(0).toUpperCase() + key.slice(1)}</summary>
 							{value && typeof value === "object" && !Object.keys(value).length ? (
 								<p>No entries configured.</p>
 							) : (

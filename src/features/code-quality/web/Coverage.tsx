@@ -131,88 +131,94 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 								: "Ownership requires a clean, matching revision with an architecture map."}
 						</p>
 					)}
-					<div className="dq-scroll" inert={nav.busy}>
-						<table>
-							<thead>
-								<tr>
-									{[
-										["name", "Files"],
-										["found", "Tracked"],
-										["hit", "Covered"],
-										["", "Partial"],
-										["missed", "Missed"],
-										["percent", "Coverage %"],
-									].map(([key = "", title]) => (
-										<th
-											key={title}
-											aria-sort={
-												p.get("sort") === key ? (p.get("direction") === "desc" ? "descending" : "ascending") : undefined
-											}
-										>
-											{key ? (
-												<button
-													type="button"
-													onClick={() =>
-														go({
-															sort: key,
-															direction: p.get("sort") === key && p.get("direction") === "desc" ? "asc" : "desc",
-														})
-													}
-												>
-													{title} {p.get("sort") === key ? (p.get("direction") === "desc" ? "↓" : "↑") : ""}
-												</button>
-											) : (
-												title
-											)}
-										</th>
-									))}
-								</tr>
-							</thead>
-							<tbody>
-								{!rows.length && (
+					<div className="dq-results">
+						<div className="dq-scroll" inert={nav.busy}>
+							<table>
+								<thead>
 									<tr>
-										<td colSpan={6}>No files match the selected filters.</td>
-									</tr>
-								)}
-								{rows.map((r) => (
-									<tr key={r.name}>
-										<td>
-											<button type="button" onClick={() => drill(r.kind, r.name)}>
-												{r.kind === "tree" && (
-													<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-														<path fill="currentColor" d="M1 3h5l2 2h7v8H1z" />
-													</svg>
+										{[
+											["name", "Files"],
+											["found", "Tracked"],
+											["hit", "Covered"],
+											["", "Partial"],
+											["missed", "Missed"],
+											["percent", "Coverage %"],
+										].map(([key = "", title]) => (
+											<th
+												key={title}
+												aria-sort={
+													p.get("sort") === key
+														? p.get("direction") === "desc"
+															? "descending"
+															: "ascending"
+														: undefined
+												}
+											>
+												{key ? (
+													<button
+														type="button"
+														onClick={() =>
+															go({
+																sort: key,
+																direction: p.get("sort") === key && p.get("direction") === "desc" ? "asc" : "desc",
+															})
+														}
+													>
+														{title} {p.get("sort") === key ? (p.get("direction") === "desc" ? "↓" : "↑") : ""}
+													</button>
+												) : (
+													title
 												)}
-												{r.name.slice(r.name.startsWith(path + "/") ? path.length + 1 : 0)}
-											</button>
-											{(!r.found || r.states.length > 1) && <small> · {r.states.join(", ")}</small>}
-										</td>
-										<td>{r.found || "—"}</td>
-										<td>{r.found ? r.hit : "—"}</td>
-										<td title="Hit lines with known branch misses">{r.partial ?? "—"}</td>
-										<td>{r.found ? r.missed : "—"}</td>
-										<td>
-											{r.percent !== null && (
-												<progress value={r.percent} max={100} aria-label={r.name} data-tone={tone(r.percent)} />
-											)}{" "}
-											{percent(r.percent)}
-										</td>
+											</th>
+										))}
 									</tr>
-								))}
-							</tbody>
-							<tfoot>
-								<tr>
-									<th>Subtotal · {subtotal.files} files</th>
-									<td>{subtotal.found}</td>
-									<td>{subtotal.hit}</td>
-									<td>{subtotal.partial ?? "—"}</td>
-									<td>{subtotal.found - subtotal.hit}</td>
-									<td>{percent(subtotal.percent)}</td>
-								</tr>
-							</tfoot>
-						</table>
+								</thead>
+								<tbody>
+									{!rows.length && (
+										<tr>
+											<td colSpan={6}>No files match the selected filters.</td>
+										</tr>
+									)}
+									{rows.map((r) => (
+										<tr key={r.name}>
+											<td>
+												<button type="button" onClick={() => drill(r.kind, r.name)}>
+													{r.kind === "tree" && (
+														<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+															<path fill="currentColor" d="M1 3h5l2 2h7v8H1z" />
+														</svg>
+													)}
+													{r.name.slice(r.name.startsWith(path + "/") ? path.length + 1 : 0)}
+												</button>
+												{(!r.found || r.states.length > 1) && <small>{r.states.join(", ")}</small>}
+											</td>
+											<td>{r.found || "—"}</td>
+											<td>{r.found ? r.hit : "—"}</td>
+											<td title="Hit lines with known branch misses">{r.partial ?? "—"}</td>
+											<td>{r.found ? r.missed : "—"}</td>
+											<td>
+												{r.percent !== null && (
+													<progress value={r.percent} max={100} aria-label={r.name} data-tone={tone(r.percent)} />
+												)}{" "}
+												{percent(r.percent)}
+											</td>
+										</tr>
+									))}
+								</tbody>
+								<tfoot>
+									<tr>
+										<th>Subtotal · {subtotal.files} files</th>
+										<td>{subtotal.found}</td>
+										<td>{subtotal.hit}</td>
+										<td>{subtotal.partial ?? "—"}</td>
+										<td>{subtotal.found - subtotal.hit}</td>
+										<td>{percent(subtotal.percent)}</td>
+									</tr>
+								</tfoot>
+							</table>
+						</div>
+						<Pager nav={nav} total={total} limit={data.limit} />
 					</div>
-					<Pager nav={nav} total={total} limit={data.limit} />
 				</>
 			)}
 		</>
