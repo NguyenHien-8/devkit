@@ -99,6 +99,7 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 	const levels = Math.max(1, ...tiles.map((t) => t.level + 1));
 	const band = 72 / levels;
 	const tip = tiles.find((t) => t.node.name === active)?.node;
+	const basenameStart = tip ? tip.name.lastIndexOf("/") + 1 : 0;
 	const open = (n: Segment) => nav.go({ [n.folder ? "path" : "file"]: n.name, snapshot: data.current.snapshot });
 	const grid = mode === "Grid";
 	const ring = mode === "Sunburst";
@@ -183,11 +184,17 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 					</svg>
 					<div className="dq-chart-info">
 						{tip && (
-							<div role="tooltip">
-								<span>
-									<bdi>{tip.name}</bdi>
-								</span>
-								<strong>
+							<div role="tooltip" aria-label={tip.name}>
+								<bdi>
+									{tip.name.slice(basenameStart)}
+									{tip.folder && "/"}
+								</bdi>
+								{basenameStart > 0 && (
+									<span dir="rtl">
+										<bdi dir="ltr">{tip.name.slice(0, basenameStart)}</bdi>
+									</span>
+								)}
+								<strong data-tone={tone(tip.percent)}>
 									{tip.hit}/{tip.found} · {percent(tip.percent)}
 								</strong>
 							</div>

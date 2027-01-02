@@ -539,6 +539,78 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 		globalThis.fetch = original;
 	}
 });
+it("shows only relevant quality actions and preserves typed values and inherited gates in configuration", async () => {
+	const container = installDom(false);
+	activeRoot = createRoot(container);
+	const original = globalThis.fetch;
+	const common = {
+		schemaVersion: 1,
+		history: [],
+		choices: { branches: [], profiles: [], revisions: [], providers: [], packages: ["core"] },
+	};
+	globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {
+		const view = new URL(String(input), "http://localhost").searchParams.get("view");
+		if (view === "providers") return Response.json({ ...common, view, providers: [] });
+		if (view !== "configuration") return Response.json({ ...common, view: "empty" });
+		return Response.json({
+			...common,
+			view,
+			policy: { modules: { src: "core" } },
+			policies: {
+				profiles: ["strict"],
+				profile: "strict",
+				name: "measured",
+				rules: { maxTodo: 0, completeReports: false, requiredScopes: ["web", "core"] },
+				gates: [
+					{
+						id: "lost-lines",
+						origin: "repository",
+						metric: "lines",
+						kind: "losses",
+						threshold: 0,
+						severity: "blocking",
+					},
+				],
+			},
+		});
+	}, original);
+	try {
+		await act(async () =>
+			activeRoot?.render(
+				<MemoryRouter initialEntries={["/quality?view=configuration&package=core"]}>
+					<I18nProvider>
+						<QualityPage />
+					</I18nProvider>
+				</MemoryRouter>,
+			),
+		);
+		const filter = () => container.querySelector<HTMLButtonElement>('[aria-controls="quality-filters"]');
+		const switchTab = async (name: string) => {
+			const button = required(
+				[...container.querySelectorAll<HTMLButtonElement>("nav button")].find((b) => b.textContent === name),
+			);
+			await act(async () => button.click());
+		};
+		expect(filter()).toBeNull();
+		expect(container.querySelector('[aria-label="Reload measurements"]')).toBeNull();
+		expect(container.querySelector('[aria-label="Policy profile"]')?.textContent).toContain("strict");
+		expect(container.querySelector("dl")?.textContent).toContain("false");
+		expect(container.querySelector("dl")?.textContent).toContain("0");
+		expect(container.textContent).toContain("lost-lines");
+		expect(container.textContent).toContain("repository");
+		await switchTab("Changes");
+		expect(container.querySelector('[aria-label="Reload measurements"]')).toBeNull();
+		await act(async () => required(filter()).click());
+		expect(container.querySelector('[aria-label="Baseline"]')).toBeTruthy();
+		expect(container.querySelector('[aria-label="Package"]')).toBeNull();
+		await switchTab("Providers");
+		expect(filter()).toBeNull();
+		expect(container.querySelector('[aria-label="Package"]')).toBeTruthy();
+		expect(container.querySelector('[aria-label="Reload toolchains"]')).toBeTruthy();
+	} finally {
+		globalThis.fetch = original;
+	}
+});
 it("renders dashboard dates like the explicit local zone around midnight and DST boundaries", () => {
 	const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 	const now = new Date("2026-03-09T00:01:00Z");

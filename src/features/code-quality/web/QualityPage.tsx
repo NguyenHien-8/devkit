@@ -122,6 +122,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 		params,
 		go: (change, replace = false) => {
 			const next = new URLSearchParams(params);
+			if ("view" in change) expand(false);
 			if ("file" in change && change.file && loaded?.data && "current" in loaded.data)
 				next.set("snapshot", loaded.data.current.snapshot);
 			if ("case" in change && change.case && loaded?.data?.view === "tests" && loaded.data.tests)
@@ -152,14 +153,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 	};
 	const { go } = nav;
 	const group = params.get("group") ?? "tree";
-	const count = [
-		"branch",
-		"revision",
-		"profile",
-		"provider",
-		"package",
-		...(view === "tests" ? ["run"] : view === "configuration" || view === "providers" ? [] : ["snapshot", "baseline"]),
-	].filter((key) => filters.has(key)).length;
+	const providers = view === "providers";
 	// Keep only the picker choices mounted while the same project and tab load new results.
 	const options = loaded && loaded.projectId === projectId && loaded.view === view ? loaded.data : undefined;
 	const hasTrend = options?.view === "coverage" || (options?.view === "tests" && options.tests);
@@ -168,8 +162,14 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 		revision: options?.choices.revisions,
 		profile: options?.choices.profiles,
 		provider: options?.choices.providers,
-		package: options?.view === "coverage" ? options.packages : options?.choices.packages,
+		...(view === "coverage" || view === "tests"
+			? { package: options?.view === "coverage" ? options.packages : options?.choices.packages }
+			: {}),
 	};
+	const count = [
+		...Object.keys(choices),
+		...(providers ? ["days", "historyOffset"] : view === "tests" ? ["run"] : ["snapshot", "baseline"]),
+	].filter((key) => filters.has(key)).length;
 	const history =
 		options?.history.map((h) => ({
 			value: h.id,
@@ -181,6 +181,71 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				h.providers.join(", "),
 		})) ?? [];
 	const snapshot = options && "current" in options ? options.current.snapshot : undefined;
+	const overview = view === "coverage" && !params.has("file");
+	const canFilter = view === "coverage" || view === "tests" || view === "changes" || view === "gates";
+	const canReload = overview || view === "tests" || providers;
+	const actions = (canFilter || canReload) && (
+		<div className="dq-actions">
+			{params.has("days") && !hasTrend && !providers && <PeriodPicker nav={nav} />}
+			{canFilter && (
+				<FilterButton panelId="quality-filters" open={expanded} count={count} onToggle={() => expand(!expanded)} />
+			)}
+			{canReload && (
+				<IconButton
+					label={providers ? "Reload toolchains" : "Reload measurements"}
+					loading={updating}
+					onClick={() => refresh(retry + 1)}
+				>
+					<svg
+						width="18"
+						height="18"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.8"
+						aria-hidden="true"
+					>
+						<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
+					</svg>
+				</IconButton>
+			)}
+		</div>
+	);
+	const fields = (
+		<>
+			<div className="dq-controls">
+				{providers && <PeriodPicker nav={nav} />}
+				{Object.entries(choices).map(([key, values]) => (
+					<Picker
+						key={key}
+						nav={nav}
+						field={key}
+						label={key === "branch" ? "Branch Context" : key}
+						values={values ?? []}
+					/>
+				))}
+				{view === "tests" ? (
+					<Picker nav={nav} field="run" label="Test run" values={history} empty="Latest" />
+				) : (
+					!providers && (
+						<>
+							<Picker nav={nav} field="snapshot" label="Snapshot" values={history} empty="Latest" />
+							<Picker
+								nav={nav}
+								field="baseline"
+								label="Baseline"
+								values={history.filter((h) => h.value !== snapshot)}
+								empty={view === "coverage" ? "None" : "Automatic"}
+							/>
+						</>
+					)
+				)}
+			</div>
+			{options && options.historyTotal > 40 && (
+				<Pager nav={nav} total={options.historyTotal} limit={40} field="historyOffset" />
+			)}
+		</>
+	);
 	return (
 		<section aria-busy={updating} className="dq" aria-label="Code Quality">
 			<header>
@@ -215,9 +280,10 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 						</button>
 					))}
 				</nav>
+				{!overview && actions}
 			</header>
-			<div className="dq-bar">
-				{view === "coverage" && !params.has("file") && (
+			{overview && (
+				<div className="dq-bar">
 					<SegmentedControl
 						label="Coverage views"
 						className="dq-modes"
@@ -225,62 +291,35 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 						value={group === "profile" || group === "component" ? group : "tree"}
 						onChange={(value) => go({ group: value, module: "", component: "" })}
 					/>
-				)}
-				<div className="dq-actions">
-					{params.has("days") && !hasTrend && <PeriodPicker nav={nav} />}
-					<FilterButton panelId="quality-filters" open={expanded} count={count} onToggle={() => expand(!expanded)} />
-					<IconButton label="Reload measurements" loading={updating} onClick={() => refresh(retry + 1)}>
-						<svg
-							width="18"
-							height="18"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="1.8"
-							aria-hidden="true"
-						>
-							<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
-						</svg>
-					</IconButton>
+					{actions}
 				</div>
-			</div>
-			<div id="quality-filters" hidden={!expanded}>
-				{expanded && (options || !updating) && (
-					<>
-						<div className="dq-controls">
-							{Object.entries(choices).map(([key, values]) => (
-								<Picker
-									key={key}
-									nav={nav}
-									field={key}
-									label={key === "branch" ? "Branch Context" : key}
-									values={values ?? []}
-								/>
-							))}
-							{view === "tests" ? (
-								<Picker nav={nav} field="run" label="Test run" values={history} empty="Latest" />
-							) : (
-								view !== "configuration" &&
-								view !== "providers" && (
-									<>
-										<Picker nav={nav} field="snapshot" label="Snapshot" values={history} empty="Latest" />
-										<Picker
-											nav={nav}
-											field="baseline"
-											label="Baseline"
-											values={history.filter((h) => h.value !== snapshot)}
-											empty={view === "coverage" ? "None" : "Automatic"}
-										/>
-									</>
-								)
-							)}
-						</div>
-						{options && options.historyTotal > 40 && (
-							<Pager nav={nav} total={options.historyTotal} limit={40} field="historyOffset" />
-						)}
-					</>
-				)}
-			</div>
+			)}
+			{canFilter && (
+				<div id="quality-filters" hidden={!expanded}>
+					{expanded && (options || !updating) && fields}
+				</div>
+			)}
+			{providers && (
+				<div className="dq-tools dq-provider-bar">
+					<h2>Toolchains</h2>
+					{(params.has("package") || !!options?.choices.packages.length) && (
+						<Picker nav={nav} field="package" label="Package" values={options?.choices.packages ?? []} />
+					)}
+					<button
+						type="button"
+						aria-expanded={expanded}
+						aria-controls="dq-observations"
+						onClick={() => expand(!expanded)}
+					>
+						Observation scope{count > 0 && ` (${count})`}
+					</button>
+				</div>
+			)}
+			{providers && (
+				<div id="dq-observations" hidden={!expanded}>
+					{expanded && fields}
+				</div>
+			)}
 			{updating && !data ? (
 				<p role="status">Loading measurements…</p>
 			) : !data ? (

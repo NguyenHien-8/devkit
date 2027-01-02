@@ -264,7 +264,7 @@
 .dq-plot {
 	display: grid;
 	grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-	grid-template-rows: 68px 1fr;
+	grid-template-rows: 74px 1fr;
 	align-items: center;
 	gap: 10px;
 }
@@ -285,33 +285,36 @@
 }
 .dq-chart-info {
 	align-self: start;
-	text-align: right;
+	text-align: left;
 	font-size: 12px;
 	min-width: 0;
 }
 .dq-chart-info [role="tooltip"] {
+	line-height: 19px;
 	background: var(--color-surface-2);
 	border: 1px solid var(--line);
-	padding: 5px 8px;
+	padding: 6px 10px;
 	border-radius: var(--radius-control);
 }
-.dq-chart-info span {
-	/* Keep the filename visible even when a deep path exceeds two lines. */
-	display: flex;
-	flex-direction: column;
-	justify-content: flex-end;
+.dq-chart-info [role="tooltip"] > :is(bdi,span) {
+	display: block;
 	font-family: var(--font-mono);
-	line-height: 18px;
-	max-height: 36px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 	overflow: hidden;
-	overflow-wrap: anywhere;
 }
-.dq-chart-info bdi {
-	flex-shrink: 0;
+.dq-chart-info [role="tooltip"] > bdi {
+	font-weight: 600;
+}
+.dq-chart-info span {
+	color: var(--color-ink-2);
+}
+.dq-chart-info strong {
+	color: var(--tone);
 }
 .dq-legend {
 	min-width: 0;
-	max-height: calc(var(--chart-height) - 78px);
+	max-height: calc(var(--chart-height) - 84px);
 	overflow: auto;
 }
 .dq-legend button {
@@ -617,7 +620,7 @@
 	padding: 2px 7px;
 	border-radius: var(--radius-control);
 }
-.dq-tag::first-letter {
+.dq-tag:not(code)::first-letter {
 	text-transform: uppercase;
 }
 .dq-proof dl {
@@ -650,6 +653,71 @@
 .dq pre {
 	overflow: auto;
 	margin: 10px 0;
+}
+.dq-policy-bar h2, .dq-provider-bar h2 {
+	margin: 0 auto 0 0;
+}
+.dq-policy-name {
+	color: var(--brand);
+	font-weight: 600;
+}
+.dq-config {
+	overflow-wrap: anywhere;
+}
+.dq-config h3, .dq-effective li > div, .dq-effective dl > div, .dq-effective dd {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+}
+.dq-config h3 svg {
+	color: var(--brand);
+}
+.dq-config h3 code, .dq-effective li code {
+	font-weight: 400;
+	color: var(--color-ink-2);
+	font-size: 12px;
+}
+.dq-effective {
+	display: grid;
+	grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr));
+	gap: 12px;
+	margin: 14px 0 22px;
+}
+.dq-effective section {
+	background: var(--color-surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-panel);
+	padding: 4px 16px;
+}
+.dq-effective h3 .dq-tag, .dq-effective li .dq-tag, .dq-effective dd {
+	margin-left: auto;
+}
+.dq-effective dl > div, .dq-effective li, .dq-effective p {
+	border-top: 1px solid var(--line);
+	padding: 11px 0;
+}
+.dq-effective p {
+	color: var(--color-ink-2);
+}
+.dq-effective li > div + div {
+	margin: 6px 0;
+}
+.dq-effective dd {
+	justify-content: flex-end;
+}
+.dq-effective dd .dq-tag {
+	color: var(--good);
+}
+.dq-config summary .dq-tag {
+	margin-left: 6px;
+}
+.dq-config pre {
+	background: var(--color-surface);
+	border-radius: var(--radius-control);
+	padding: 12px;
+	margin-bottom: 0;
+	line-height: 1.65;
 }
 @container quality (max-width: 840px) {
 	.dq-graphs {
@@ -697,7 +765,7 @@
 	}
 	.dq-plot {
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: 68px auto auto;
+		grid-template-rows: 74px auto auto;
 	}
 	.dq-plot svg {
 		grid-row: 2;
@@ -707,6 +775,9 @@
 	}
 	.dq header {
 		gap: 8px;
+	}
+	.dq-policy-bar h2, .dq-provider-bar h2 {
+		flex-basis: 100%;
 	}
 	.dq-bar .dq-modes {
 		flex: 1 1 100%;

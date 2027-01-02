@@ -1,6 +1,7 @@
 import { useBrowserAccess } from "../../../shared/web/contexts/BrowserAccessContext";
 import { taskPageHref } from "../../tasks/web/lib/task-links";
 import { projectPageBase } from "../../workspaces/web/lib/workspace";
+import { Configuration } from "./Configuration";
 import { type Navigation, Pager, Picker, percent, Search, Trend, type View } from "./controls";
 export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 	const { projectId } = useBrowserAccess();
@@ -260,7 +261,6 @@ export function Details({
 	if (data.view === "providers")
 		return (
 			<>
-				<h2>Toolchains</h2>
 				<p>Passive discovery only. A detected tool or a past run does not certify this platform.</p>
 				<div className="dq-scroll">
 					<table>
@@ -296,7 +296,8 @@ export function Details({
 		);
 	return (
 		<>
-			<div className="dq-tools">
+			<div className="dq-tools dq-policy-bar">
+				{data.view === "configuration" && <h2>Effective configuration</h2>}
 				<Picker
 					nav={nav}
 					label="Policy profile"
@@ -304,7 +305,7 @@ export function Details({
 					values={data.policies.profiles}
 					empty={nav.params.has("policy") ? "Default" : (data.policies.profile ?? "Default")}
 				/>
-				<strong>{data.policies.name ?? "Repository rules"}</strong>
+				<span className="dq-policy-name">{data.policies.name ?? "Repository rules"}</span>
 			</div>
 			{data.view === "gates" ? (
 				<>
@@ -354,24 +355,7 @@ export function Details({
 					<Pager nav={nav} total={data.assessment.total} limit={data.limit} />
 				</>
 			) : (
-				<>
-					<h2>Effective configuration</h2>
-					<p>Repository · devkit/quality.json · coverage gates inherit repository defaults.</p>
-					{Object.entries({
-						"Effective rules": data.policies.rules,
-						"Effective gates": data.policies.gates,
-						...data.policy,
-					}).map(([key, value]) => (
-						<details key={key} open={key === "Effective gates" || key === "Effective rules"}>
-							<summary>{key.charAt(0).toUpperCase() + key.slice(1)}</summary>
-							{value && typeof value === "object" && !Object.keys(value).length ? (
-								<p>No entries configured.</p>
-							) : (
-								<pre>{JSON.stringify(value, null, 2)}</pre>
-							)}
-						</details>
-					))}
-				</>
+				<Configuration data={data} />
 			)}
 		</>
 	);

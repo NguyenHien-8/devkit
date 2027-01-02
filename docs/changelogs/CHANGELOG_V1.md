@@ -69,6 +69,8 @@
 
 ### Fixed
 
+- Code Quality shows actions relevant to each tab, separates effective rules and gates from repository settings, and keeps long chart paths readable.
+
 - Keep the coverage explorer in place when switching groups or filtering by state. Tables fit their rows, chart details stay clear of the plot and evidence summaries flag comparison limits. The period selector remains available for empty results.
 
 - Dashboard tabs now avoid blocking the first paint on layout measurements, and long task lists spend less time formatting local dates.
