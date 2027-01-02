@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { Link, type To, useLocation } from "react-router-dom";
+import { Link, type To, useInRouterContext, useLocation } from "react-router-dom";
 import { useI18n } from "../contexts/I18nContext";
 import { type PageProject, usePageOwner } from "../contexts/ProjectContext";
 import { ProjectMark, TaskPrefix } from "./ProjectMark";
@@ -67,12 +67,18 @@ export function NewButton({ label, onClick, ref }: NewButtonProps) {
 const compactPages = new Set(["/", "/tasks", "/milestones", "/drafts", "/documentation", "/decisions", "/statistics"]);
 
 function OwnerLine() {
-	const { pathname } = useLocation();
+	return useInRouterContext() ? <RoutedOwnerLine /> : <OwnerLabel />;
+}
+
+function RoutedOwnerLine() {
+	return <OwnerLabel compact={compactPages.has(useLocation().pathname)} />;
+}
+
+function OwnerLabel({ compact = false }: { compact?: boolean }) {
 	const owner = usePageOwner();
 	const { t } = useI18n();
 	if (owner === null) return null;
-	if (compactPages.has(pathname) && (owner === "loading" || (typeof owner === "object" && owner.id === undefined)))
-		return null;
+	if (compact && (owner === "loading" || (typeof owner === "object" && owner.id === undefined))) return null;
 	return (
 		<p className="flex min-h-[22px] min-w-0 items-center gap-1.5 text-[13px] font-medium text-ink-2">
 			{owner === "workspace" && t("common.workspace")}

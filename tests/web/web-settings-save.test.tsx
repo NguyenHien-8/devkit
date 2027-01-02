@@ -2,10 +2,13 @@ import { afterEach, beforeEach, expect, it, jest } from "bun:test";
 import { JSDOM } from "jsdom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import type { DevKitConfig } from "../../src/features/settings/types/settings.ts";
 import Settings from "../../src/features/settings/web/components/Settings.tsx";
 import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
+import { PageHeader } from "../../src/shared/web/components/PageHeader.tsx";
 import { BrowserAccessProvider } from "../../src/shared/web/contexts/BrowserAccessContext.tsx";
+import { ProjectProvider } from "../../src/shared/web/contexts/ProjectContext.tsx";
 import { comboboxValue, findCombobox, selectComboboxOption, setNativeInputValue } from "../support/react-dom-input.ts";
 import { required } from "../support/required.ts";
 
@@ -97,6 +100,28 @@ function field<Field extends HTMLElement = HTMLInputElement>(selector: string) {
 	if (!result) throw new Error(`Missing field: ${selector}`);
 	return result;
 }
+
+it("keeps the project label outside a router and on Settings, hiding it only on compact pages", async () => {
+	const container = required(document.getElementById("root"));
+	root = createRoot(container);
+	const header = (
+		<ProjectProvider config={config}>
+			<PageHeader title="Page" />
+		</ProjectProvider>
+	);
+	await act(async () => root?.render(header));
+	expect(container.textContent).toContain(config.projectName);
+	for (const path of ["/settings", "/tasks", "/tasks/DEV-1"]) {
+		await act(async () =>
+			root?.render(
+				<MemoryRouter key={path} initialEntries={[path]}>
+					{header}
+				</MemoryRouter>,
+			),
+		);
+		expect(container.textContent?.includes(config.projectName)).toBe(path !== "/tasks");
+	}
+});
 
 it("offers no editor command field and saves an empty checklist after its last item is removed", async () => {
 	const writes = serveConfig();

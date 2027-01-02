@@ -69,6 +69,8 @@
 
 ### Fixed
 
+- Settings and other standalone Browser pages can render their project header outside a router while routed lists retain their compact titles.
+
 - Code Quality shows actions relevant to each tab, separates effective rules and gates from repository settings, and keeps long chart paths readable.
 
 - Keep the coverage explorer in place when switching groups or filtering by state. Tables fit their rows, chart details stay clear of the plot and evidence summaries flag comparison limits. The period selector remains available for empty results.
