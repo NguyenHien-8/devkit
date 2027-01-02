@@ -21,9 +21,11 @@ import { object, parseJson } from "../domain/readers/model.ts";
 import { mapLines } from "../domain/source-map.ts";
 import { canonicalPath as local, type Prefix, pathResolver } from "../domain/source-path.ts";
 import { artifact, sha256 } from "./artifact.ts";
+import { hashQuality } from "./evidence-store.ts";
 import { patchCoverage } from "./patch.ts";
 import { assertOwner, projectContext } from "./project.ts";
 import { repositoryIdentity, revision, sourcePaths } from "./scope.ts";
+import { saveCampaign } from "./snapshots.ts";
 
 type Mapping = {
 	path: string;
@@ -68,7 +70,8 @@ function remap(file: Units, mapping: Mapping) {
 	}
 	return { ...file, lines, checksums };
 }
-export async function importCoverage(core: Core, manifest?: string, base?: string) {
+export async function importCoverage(core: Core, manifest?: string, base?: string, persist?: AbortSignal) {
+	const raw = new Map<string, string>();
 	const project = await projectContext(core);
 	const repository = repositoryIdentity(core, project.root);
 	const { root, project: owner } = project;
@@ -197,6 +200,7 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 		const report = await read(file, remaining);
 		remaining -= Buffer.byteLength(report);
 		if (sha256(report) !== origin.digest) throw new Error("Report digest mismatch.");
+		if (persist) raw.set(origin.digest, report);
 		const files: Measurement["files"] = [];
 		const {
 			format,
@@ -326,7 +330,22 @@ export async function importCoverage(core: Core, manifest?: string, base?: strin
 		JSON.stringify(after.policy) !== JSON.stringify(project.policy)
 	)
 		throw new Error("Coverage checkout changed.");
-	return { ...result, excluded, patch, reusable: false };
+	const snapshot = persist
+		? await saveCampaign(
+				core,
+				result,
+				{
+					raw,
+					excluded,
+					patch,
+					configuration: hashQuality(input),
+					policy: hashQuality(project.policy),
+					inputs: hashQuality(before),
+				},
+				persist,
+			)
+		: undefined;
+	return { ...result, excluded, patch, reusable: false, ...(snapshot && { snapshot }) };
 }
 function key(value: unknown) {
 	return typeof value === "string" && /^[a-z0-9][a-z0-9_+#.-]{0,127}$/i.test(value);

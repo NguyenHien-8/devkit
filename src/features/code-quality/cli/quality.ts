@@ -7,6 +7,7 @@ import { type Capability, capabilities } from "../domain/provider.ts";
 import {
 	type Check,
 	configuredProfiles,
+	coverageStore,
 	inspectQuality,
 	inspectStored,
 	planQuality,
@@ -14,10 +15,13 @@ import {
 	qualityPlan,
 	runProfile,
 	runQuality,
+	saveNative,
+	saveRollup,
 } from "../services/application.ts";
 import { importCoverage } from "../services/import-coverage.ts";
 
 import { coverageRollup } from "../services/rollup.ts";
+import { history, historyKeys } from "./history.ts";
 export function registerQualityCommand(program: Command) {
 	program
 		.command("quality")
@@ -45,6 +49,19 @@ export function registerQualityCommand(program: Command) {
 		.option("--profile <name>", "execute the project quality:plan:<name> Bun test profile")
 		.option("--rollup", "read the same relative manifest in each authorized repository of this scope")
 		.option("--manifest <file>", "validate and combine a coverage campaign")
+		.option("--persist", "save this imported or executed coverage observation")
+		.option("--history <operation>", "list, inspect, export, verify, rebuild, usage, pin, unpin or cleanup")
+		.option("--snapshot <id>", "select a coverage:v1 snapshot")
+		.option("--campaign <id>", "filter history by campaign")
+		.option("--repository <id>", "filter by repository identity")
+		.option("--revision <sha>", "filter by source revision")
+		.option("--scope <name>", "filter history or export this native report")
+		.option("--limit <count>", "history page size (1-100)")
+		.option("--offset <count>", "history page offset")
+		.option("--max-count <count>", "retained snapshot count")
+		.option("--max-days <days>", "maximum age of unprotected snapshots")
+		.option("--max-bytes <bytes>", "retained coverage storage budget")
+		.option("--apply", "execute coverage cleanup instead of previewing")
 		.option("--base-revision <sha>", "evaluate changed executable lines")
 		.option("--details", "include source measurements, gaps and excluded paths")
 		.option("--lcov", "write validated aggregate to stdout")
@@ -62,33 +79,55 @@ export function registerQualityCommand(program: Command) {
 				wanted: Capability[],
 				options,
 			) => {
+				if (historyKeys.some((k) => options[k] !== undefined)) {
+					if (command !== "coverage" || wanted.length || !options.history)
+						throw new Error("Use quality coverage --history <operation>.");
+					return supervised((signal) => history(options, signal));
+				}
+				if (
+					options.persist &&
+					!(command === "coverage"
+						? options.manifest
+						: (command === "test" || command === "run") &&
+							(options.coverage || wanted.includes("coverage")) &&
+							!options.task &&
+							!options.qualityProfile)
+				)
+					throw new Error("Persist a coverage execution or manifest only.");
 				if (options.rollup) {
 					if (
 						command !== "coverage" ||
 						wanted.length ||
 						!options.manifest ||
-						Object.keys(options).some((k) => !["manifest", "rollup", "details", "json"].includes(k))
+						Object.keys(options).some((k) => !["manifest", "rollup", "details", "json", "persist"].includes(k))
 					)
 						throw new Error("Use quality coverage --rollup --manifest <file> [--json] [--details].");
-					const result = await coverageRollup(
-						await requireProjectOrSuperprojectRoot(),
-						options.manifest,
-						options.details,
-					);
-					console.log(JSON.stringify(result));
+					const root = await requireProjectOrSuperprojectRoot();
+					const { result, snapshot } = await supervised(async (signal) => {
+						const store = options.persist ? await coverageStore(new Core(root), signal) : undefined;
+						const result = await coverageRollup(root, options.manifest, options.details);
+						return { result, snapshot: store ? await saveRollup(store, result) : undefined };
+					});
+					console.log(JSON.stringify({ ...result, snapshot }));
 					if (result.status !== "complete") process.exitCode = 1;
 					return;
 				}
 				const core = new Core(await requireProjectRoot());
 				if (command === "coverage") {
 					if (
+						(options.lcov && (options.json || options.details)) ||
 						wanted.length ||
-						Object.keys(options).some((k) => !["manifest", "baseRevision", "details", "lcov", "json"].includes(k)) ||
+						Object.keys(options).some(
+							(k) => !["manifest", "baseRevision", "details", "lcov", "json", "persist"].includes(k),
+						) ||
 						(!options.manifest && (options.lcov || options.baseRevision || options.details))
 					)
 						throw new Error("Select a coverage manifest and reporting options only.");
-					const result = await importCoverage(core, options.manifest, options.baseRevision);
+					const result = await supervised((signal) =>
+						importCoverage(core, options.manifest, options.baseRevision, options.persist ? signal : undefined),
+					);
 					if (!("status" in result)) return console.log(JSON.stringify(result));
+					if (result.snapshot && !options.json) console.error(result.snapshot);
 					const { lcov, units, sources, excluded, identity, rejected, ...summary } = result;
 					if (options.lcov) {
 						if (summary.lineExport === "incomplete")
@@ -210,11 +249,18 @@ export function registerQualityCommand(program: Command) {
 							timeoutMs: options.timeoutMs === undefined ? undefined : Number(options.timeoutMs),
 							maxOutputBytes: options.maxOutputBytes === undefined ? undefined : Number(options.maxOutputBytes),
 							allowExecution: options.allowExecution === true,
+							persistCoverage: options.persist === true,
 						},
 						signal,
 					),
 				);
-				if (options.json) console.log(JSON.stringify(result));
+				const snapshot =
+					options.persist && result.inventory?.campaign
+						? await supervised((signal) => saveNative(core, result, signal))
+						: undefined;
+				if (options.persist && !snapshot) console.error("No validated coverage observation to persist.");
+				if (snapshot && !options.json) console.error(snapshot);
+				if (options.json) console.log(JSON.stringify({ ...result, snapshot }));
 				else if (command === "run" && !request.coverage) {
 					console.log(result.provider ?? command, result.status, result.summary, result.reason ?? "");
 					for (const issue of result.findings
@@ -234,7 +280,8 @@ export function registerQualityCommand(program: Command) {
 						else if (result.raw?.stdout) process.stderr.write(result.raw.stdout);
 					} else if (result.raw?.stdout) process.stdout.write(result.raw.stdout);
 				}
-				process.exitCode = result.status === "passed" ? 0 : result.status === "cancelled" ? 130 : 1;
+				process.exitCode =
+					result.status === "passed" && (!options.persist || snapshot) ? 0 : result.status === "cancelled" ? 130 : 1;
 			},
 		);
 }

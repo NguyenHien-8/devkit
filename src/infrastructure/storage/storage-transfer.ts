@@ -11,9 +11,14 @@ export function exists(path: string) {
 	return Boolean(lstatSync(path, { throwIfNoEntry: false }));
 }
 
-export async function atomicFile(path: string, contents: string, mode: "create" | "replace" = "replace") {
+export async function atomicFile(
+	path: string,
+	contents: string,
+	mode: "create" | "replace" = "replace",
+	durable = false,
+) {
 	const temporary = join(dirname(path), ".pending-" + randomUUID());
-	await writeFile(temporary, contents, { flag: "wx", mode: 0o600 });
+	await writeFile(temporary, contents, { flag: "wx", mode: 0o600, flush: durable });
 	const pending = lstatSync(temporary, { bigint: true });
 	try {
 		assertActiveLocksHeld();

@@ -19,6 +19,7 @@ import { fingerprint } from "./fingerprint.ts";
 import { projectContext } from "./project.ts";
 import { repositoryIdentity, revision, sourcePaths } from "./scope.ts";
 import { builtins, selectPlan, Unavailable } from "./selection.ts";
+import { nativeCapture } from "./snapshots.ts";
 
 export async function runQuality(
 	core: Core,
@@ -93,7 +94,10 @@ async function checkProject(
 		else if (before.submodules) issue = "unverified-submodules";
 		const excluded = runs.flatMap((r) => r.result.coverage?.excluded ?? []);
 		if (!issue && excluded.some((path) => !outsideCheckout(root, path))) issue = "unresolved-source";
-		const lines = coverage && !issue ? compatibleLines(runs.map((r) => r.lines)) : undefined;
+		const lines =
+			coverage && (!issue || (status === "failed" && runs.every((r) => r.result.coverage)))
+				? compatibleLines(runs.map((r) => r.lines))
+				: undefined;
 		if (lines?.incompatible.length) issue = "incompatible-coverage";
 		let campaign: ReturnType<typeof aggregateCoverage> | undefined;
 		if (lines && sources && before?.head && version && resolved && runs.length) {
@@ -186,6 +190,7 @@ async function checkProject(
 		};
 		return {
 			check,
+			...(campaign && { policyDigest: createHash("sha256").update(JSON.stringify(context.policy)).digest("hex") }),
 			schemaVersion: qualityVersion,
 			provider: provider?.id,
 			tool: provider?.tool ?? null,
@@ -278,9 +283,10 @@ async function checkProject(
 			selection = passes;
 			observed = await observe(selection);
 		}
+		const capture = request.persistCoverage && paths ? await nativeCapture(core, project, paths, signal) : undefined;
 		for (const pass of passes) {
 			if (signal.aborted) return finish("cancelled");
-			runs.push(await invoke(root, execution, pass, signal, budget));
+			runs.push(await invoke(root, execution, pass, signal, budget, capture));
 			if (budget.exceeded) return finish("error");
 			if (signal.aborted) return finish("cancelled");
 			if (!(await unchanged().catch(() => false)))

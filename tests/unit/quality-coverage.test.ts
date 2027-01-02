@@ -12,6 +12,7 @@ import {
 	reportBudget,
 	validateLocations,
 } from "../../src/features/code-quality/domain/coverage-readers.ts";
+import { filename, retentionPlan, snapshotPrefix } from "../../src/features/code-quality/domain/history.ts";
 import { packageOf, productionFiles, sourceInventory } from "../../src/features/code-quality/domain/inventory.ts";
 import { evaluate, sourceKey, validateProfiles } from "../../src/features/code-quality/domain/policy.ts";
 import { mapLines } from "../../src/features/code-quality/domain/source-map.ts";
@@ -21,6 +22,18 @@ import { createReportFolder } from "../../src/features/code-quality/services/col
 
 const fixture = async (name: string) =>
 	Bun.file(join(import.meta.dir, "../fixtures/native-reports", name + ".txt")).text();
+it("rejects foreign history versions, unsafe IDs and unbounded cleanup requests", () => {
+	for (const id of [
+		"coverage:v2:" + "a".repeat(64),
+		snapshotPrefix + "../" + "1".repeat(61),
+		snapshotPrefix + "a".repeat(65),
+	]) {
+		expect(() => filename(id)).toThrow("Invalid coverage");
+	}
+	for (const limit of [-1, 0.5, Number.POSITIVE_INFINITY, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
+		expect(() => retentionPlan([], new Map(), new Set(), { maxDays: limit }, 0)).toThrow();
+	}
+});
 it("detects seven native reports and keeps binary observations distinct from counts", async () => {
 	const parsed = async (name: string, format: ReportFormat, source: string) => {
 		const raw = await fixture(name);

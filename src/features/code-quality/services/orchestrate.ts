@@ -4,6 +4,7 @@ import type { Core } from "../../../app/devkit.ts";
 import { pinOwner, withScopeLocks } from "../../../infrastructure/storage/scope-registry.ts";
 import { evaluate, type Observation } from "../domain/policy.ts";
 import type { Project, Provider } from "../domain/provider.ts";
+import { coverageStore } from "./coverage-store.ts";
 import {
 	compact,
 	evidenceStore,
@@ -21,6 +22,7 @@ import { rediscover } from "./rediscover.ts";
 import { runQuality } from "./run.ts";
 import { revision, revisionOutsideTask } from "./scope.ts";
 import { builtins, selectPlan } from "./selection.ts";
+import { saveNative } from "./snapshots.ts";
 
 export type TaskBinding = {
 	specRevision?: string;
@@ -43,6 +45,7 @@ type Options = {
 };
 const observations = new WeakMap<object, Set<string>>();
 type Outcome = Observation & {
+	snapshot?: string;
 	findings?: Record<string, number>;
 	portable?: boolean;
 	identity: string;
@@ -53,6 +56,20 @@ type Outcome = Observation & {
 };
 type Store = ReturnType<typeof evidenceStore>;
 type Revision = Awaited<ReturnType<typeof revision>>;
+
+async function checkSnapshot(core: Core, record: RecordData, signal: AbortSignal) {
+	if (!record.snapshot) return;
+	const { manifest, payload } = await (await coverageStore(core, signal)).inspect(record.snapshot);
+	if (
+		!manifest.managed ||
+		manifest.evidence !== record.nativeReference ||
+		manifest.trust !== "verified-run" ||
+		payload.inputs !== record.inputs ||
+		payload.report.campaign.owner !== record.project ||
+		hashQuality(payload.verification.revision) !== hashQuality(record.revision)
+	)
+		throw new Error("Coverage snapshot does not match its evidence.");
+}
 
 async function validate(
 	project: Project,
@@ -85,6 +102,7 @@ async function validate(
 			return "revision";
 	}
 	const target = await projectContext(project.core, record.request.packageRoot);
+	await checkSnapshot(project.core, record, signal);
 	const { provider, tool } = await selectPlan(target, record.request, providers);
 	const inputs = await fingerprint(target, provider, tool, record.request, record.selection, signal);
 	if (
@@ -110,6 +128,7 @@ export async function inspectStored(core: Core, ref: string) {
 	return {
 		reference: ref,
 		nativeReference: record.nativeReference,
+		snapshot: record.snapshot,
 		selection: record.request,
 		passes: record.passes,
 		provider: record.provider,
@@ -242,6 +261,16 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 	const comparison = options.baseline ?? (latest?.basis === basis ? latest.baseline : undefined);
 	if (comparison !== undefined && !/^quality:v1:[a-f0-9]{64}$/.test(comparison))
 		throw new Error("Invalid baseline reference.");
+	// The same comparison is used for patch analysis, dependencies and final gates.
+	let checkedBaseline = comparison;
+	if (comparison) {
+		try {
+			await checkSnapshot(core, store.read(comparison), signal);
+		} catch {
+			signal.throwIfAborted();
+			checkedBaseline = undefined;
+		}
+	}
 	const entries: Record<string, string> = {};
 	if (latest?.basis === basis)
 		for (const job of plan.jobs) {
@@ -314,7 +343,13 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 		if (!run) return { ...failure(job, ref ? "stale" : "missing", reason), reference: ref };
 		if (signal.aborted || budget.exceeded) return failure(job, "cancelled", "Profile execution limit reached.");
 		executed.add(job.identity);
-		const result = await runQuality(core, { ...job.request, allowExecution: true }, signal, providers, budget);
+		const result = await runQuality(
+			core,
+			{ ...job.request, allowExecution: true, persistCoverage: true },
+			signal,
+			providers,
+			budget,
+		);
 		if (!result.evidence.verified || hashQuality(before) !== hashQuality(result.revision))
 			return {
 				...failure(
@@ -328,7 +363,8 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 				durationMs: result.durationMs,
 			};
 		const body = compact(result, job.identity, job.request);
-		const base = baseline(store, comparison, body);
+		if (result.inventory?.campaign) body.snapshot = await saveNative(core, result, signal, name);
+		const base = baseline(store, checkedBaseline, body);
 		if (
 			body.coverage &&
 			result.inventory &&
@@ -355,6 +391,7 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 			provider: body.provider,
 			reused,
 			reference: referenceOf(body),
+			snapshot: body.snapshot,
 			status: body.status,
 			verified: body.verified,
 			summary: body.summary,
@@ -396,7 +433,7 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 			if (
 				!result.verified ||
 				job.steps.some(
-					(s) => !evaluate(s, result, plan.rules, baseline(store, comparison, records.get(job.identity))).passed,
+					(s) => !evaluate(s, result, plan.rules, baseline(store, checkedBaseline, records.get(job.identity))).passed,
 				)
 			)
 				for (const step of job.steps) blocked.add(step.id);
@@ -435,7 +472,7 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 			(run && record && (await validate(project, record, after, providers, signal).catch(() => "inputs")))
 		)
 			result = failure(job, "stale", budget.exceeded ? "Profile output limit exceeded." : "Project or inputs changed.");
-		const base = baseline(store, comparison, record);
+		const base = baseline(store, checkedBaseline, record);
 		checks.push({
 			...result,
 			coverage: result.coverage && { ...result.coverage, sources: undefined },

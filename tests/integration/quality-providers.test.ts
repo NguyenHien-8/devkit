@@ -3,6 +3,7 @@ import { mkdir, realpath, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 import { Core } from "../../src/app/devkit.ts";
+import { filename } from "../../src/features/code-quality/domain/history.ts";
 import {
 	classifySources,
 	coverageInventory,
@@ -11,6 +12,7 @@ import {
 import { evaluate } from "../../src/features/code-quality/domain/policy.ts";
 import type { Provider } from "../../src/features/code-quality/domain/provider.ts";
 import {
+	coverageStore,
 	hashQuality,
 	inspectEvidence,
 	inspectQuality,
@@ -19,6 +21,7 @@ import {
 	qualityPlan,
 	runProfile,
 	runQuality,
+	saveRollup,
 } from "../../src/features/code-quality/services/application.ts";
 import { evidenceStore } from "../../src/features/code-quality/services/evidence-store.ts";
 import { independent } from "../../src/features/code-quality/services/plan.ts";
@@ -46,6 +49,11 @@ afterEach(async () => {
 	}
 });
 let privateFolder: string | undefined;
+let historyFolder: string | undefined;
+afterEach(async () => {
+	if (historyFolder) await safeCleanup(historyFolder);
+	historyFolder = undefined;
+});
 
 it("binds imported Windows and POSIX reports to owner, Git and package content with explicit patch accounting", async () => {
 	const { importCoverage } = await import("../../src/features/code-quality/services/import-coverage.ts");
@@ -283,7 +291,12 @@ it("partitions identical paths by active repository and confines nested project 
 	const project = entries.find((s) => s.id === id);
 	if (!project) throw new Error("Missing project");
 	expect((await coverageRollup(workspace, file)).totals.lines).toBe(2);
-	expect((await coverageRollup(project.path, file)).totals.lines).toBe(1);
+	const rollup = await coverageRollup(project.path, file);
+	expect(rollup.totals.lines).toBe(1);
+	const parent = new Core(project.path);
+	const snapshot = await saveRollup(await coverageStore(parent), rollup);
+	expect((await (await coverageStore(parent)).inspect(snapshot)).payload.totals.lines).toBe(1);
+	await expect((await coverageStore(new Core(workspace))).inspect(snapshot)).rejects.toThrow();
 	await Bun.write(join(root, "second", file), await Bun.file(join(root, "first", file)).text());
 	await expect(coverageRollup(workspace, file)).rejects.toThrow("owner");
 });
@@ -520,10 +533,23 @@ it("compares new commits without relaxing execution reuse or accepting added unm
 		await Bun.write(join(root, "app.ts"), "export const v=1;\n");
 		await commitProfile(config);
 		const run = (baseline?: string) => runProfile(core, "measured", { allowExecution: true, baseline });
+		const history = await coverageStore(core);
+		historyFolder = history.folder;
 		const initial = await run();
 		expect(initial.verdict).toBe("blocked");
 		const ref = initial.checks[0]?.reference;
 		if (!ref) throw new Error("Missing measured reference.");
+		const measured = evidenceStore(await projectContext(core)).read(ref);
+		expect(measured.snapshot).toBe(initial.checks[0]?.snapshot);
+		if (!measured.snapshot) throw Error("Missing profile snapshot");
+		expect((await history.list({ evidence: ref })).results.map((r) => r.id)).toEqual([measured.snapshot]);
+		expect((await history.inspect(measured.snapshot)).manifest).toMatchObject({
+			trust: "verified-run",
+			reusable: false,
+			profile: "measured",
+		});
+		expect((await history.cleanup({ maxDays: 0 })).protected).toContain(measured.snapshot);
+		await expect(history.cleanup({ maxBytes: 0 }, true)).rejects.toThrow("protected");
 		await Bun.write(join(root, "app.ts"), "export const v=2;\n");
 		await $`git -c commit.gpgsign=false commit -qam candidate`.cwd(root).quiet();
 		const next = await run(ref);
@@ -533,6 +559,15 @@ it("compares new commits without relaxing execution reuse or accepting added unm
 			reused: 0,
 			checks: [{ comparison: { comparable: true }, coverage: { patch: { covered: 1, lines: 1 } } }],
 		});
+		const baselinePath = join(history.folder, filename(measured.snapshot) + ".json");
+		const original = await Bun.file(baselinePath).text();
+		await Bun.write(baselinePath, "{}");
+		expect(await profileStatus(core, "measured", { baseline: ref })).toMatchObject({
+			verdict: "blocked",
+			executed: 0,
+			checks: [{ comparison: { comparable: false } }],
+		});
+		await Bun.write(baselinePath, original);
 		await Bun.write(join(root, "extra.ts"), "export const unmeasured=true;\n");
 		await $`git add .`.cwd(root).quiet();
 		await $`git -c commit.gpgsign=false commit -qm extra`.cwd(root).quiet();

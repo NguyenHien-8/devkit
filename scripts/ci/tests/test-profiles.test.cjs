@@ -33,6 +33,7 @@ it("shares profile discovery with CI and keeps DOM separate from parallel tests"
 			"tests/cli/cli-quality.test.ts",
 			"tests/unit/quality-reports.test.ts",
 			"tests/integration/quality-providers.test.ts",
+			"tests/integration/coverage-history.test.ts",
 		])
 			assert.ok(files.includes(file));
 		assert.equal(files.length, new Set(files).size);

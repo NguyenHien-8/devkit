@@ -27,7 +27,12 @@ export type Selection = {
 	profile?: string;
 	coverage?: boolean;
 };
-export type QualityRequest = Selection & { allowExecution: boolean; timeoutMs?: number; maxOutputBytes?: number };
+export type QualityRequest = Selection & {
+	allowExecution: boolean;
+	timeoutMs?: number;
+	maxOutputBytes?: number;
+	persistCoverage?: boolean;
+};
 export type Invocation = { name: string; args: string[]; env?: Record<string, string | null> };
 export type ProfileSelection = {
 	digest: string;

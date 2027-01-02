@@ -190,6 +190,66 @@ XML to 32. Repeated identifier expansion shares a campaign budget.
 also apply to automatic selection. A declared report scope can be complete
 without a line metric. Native CI still requires line measurements.
 
+## Private coverage history
+
+Use the selected DevKit owner. Add `--persist` to an authorized native coverage
+run, a manifest import or a workspace rollup. Ordinary collection and native CI
+do not require a history store. Managed quality profiles automatically link
+verified coverage to the compact `quality:v1:` record used by Task, Specification,
+baseline and Continuity checks. Earlier records without a snapshot remain valid
+under their original rules.
+
+```sh
+devkit quality test --coverage --file tests/unit/quality-reports.test.ts --allow-execution --persist --json
+devkit quality coverage --manifest coverage/import.json --persist --json
+devkit quality coverage --history list --limit 10 --offset 0 --json
+devkit quality coverage --history inspect --snapshot "$id" --json
+devkit quality coverage --history export --snapshot "$id" --scope test
+devkit quality coverage --history usage
+devkit quality coverage --history verify
+devkit quality coverage --history rebuild
+devkit quality coverage --history pin --snapshot "$id"
+devkit quality coverage --history cleanup --max-days 90 --max-count 50 --max-bytes 67108864
+```
+
+Set `id` to the returned `coverage:v1:<sha256>`. List newest first (25 by
+default, 100 maximum) with optional `--campaign`, `--repository`, `--revision`,
+`--scope`, `--provider`, `--profile` and `--reference quality:v1:…` filters.
+List reads metadata. Inspect verifies the snapshot and its artifacts without
+replaying the checkout. Export defaults to normalized JSON. Use `--lcov`
+for a complete binary-line projection or `--scope` for retained native bytes.
+All seven readers retain normalized measurements and producer digests.
+Only validated LCOV or Go text containing known relative paths and simple
+counter records is eligible for byte-preserving export. Opaque reports,
+source maps, source text and diagnostic streams are excluded. Producer
+labels and path mappings with private details use digests. See `omittedReports`.
+Rollups retain child identities, revisions, provenance hashes and totals only.
+
+The [store](../../src/features/code-quality/services/coverage-store.ts) uses
+`continuity/coverage-<owner>/` in the external owner's data directory or the
+private `~/.devkit-continuity/` base for local projects. Source relocation
+within an external binding keeps history, while fresh evidence must still
+pass the current binding, revision, inputs and reuse checks. A snapshot is
+always historical, even when the original run was verified. Imported,
+partial or failed observations cannot satisfy a gate by being saved.
+
+Each publication creates an immutable SHA-256 manifest after verifying its
+owner-local content-addressed blobs. A failed run can leave unreferenced
+blobs. Missing or stale indexes fall back to manifests. Use `verify` for a full
+audit and `rebuild` to finish interrupted hard-link publication and regenerate
+the index. Damaged referenced bytes block cleanup. Restore those exact
+bytes from a trusted backup. Rebuilding cannot recreate missing measurements.
+
+The [limits and retention policy](../../src/features/code-quality/domain/history.ts)
+bound history to 512 MiB of manifests and blobs, 8,192 entries, 64 MiB per
+object, 64 KiB per manifest and a separate 16 MiB index. Nothing expires
+automatically. Pin manual references explicitly and use `unpin` to release them.
+Managed snapshots stay protected even if receipt publication was interrupted.
+Cleanup previews orphaned objects, unprotected snapshots and reclaimable bytes.
+Without limits only orphans qualify. Repeat with `--apply` to recalculate
+under the owner lock and delete. Shared blobs survive until the last retained
+reference is gone. An impossible count or byte budget fails before deletion.
+
 ## Native coverage on GitHub Actions
 
 The [CI workflow](../../.github/workflows/ci.yml) waits for the test and

@@ -230,8 +230,9 @@ proves no later freshness and never accepts a requirement automatically.
 
 Run `devkit quality coverage --json` in the selected Git owner to obtain the
 schema version, owner, repository and full revision. Keep reports and the
-manifest in an ignored directory in that clean checkout. The import is
-read-only. It never runs project tools or supplies a local Task approval.
+manifest in an ignored directory in that clean checkout. Imports are read-only
+unless you request [private coverage history](../development/QUALITY.md#private-coverage-history)
+with `--persist`. They never run project tools or supply a local Task approval.
 
 ```sh
 devkit quality coverage --manifest coverage/campaign.json

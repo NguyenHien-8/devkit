@@ -109,9 +109,41 @@ it("imports the seven offline producer formats through one Git-bound CLI campaig
 	expect(explicit.json().provenance.map((o: { format: string }) => o.format)).toEqual(inputs.map((i) => i[2]));
 	await save(true);
 	expect((await inspect(...args, "--json", "--details")).text()).toBe(explicit.text());
+	const isolated = { ...process.env, HOME: base, USERPROFILE: base };
+	const saved = await inspect(...args, "--persist", "--json").env(isolated);
+	if (saved.exitCode) throw Error(saved.stderr.toString());
+	const stored = await inspect("--history", "inspect", "--snapshot", saved.json().snapshot, "--json").env(isolated);
+	expect(stored.json().manifest).toMatchObject({ trust: "imported", reusable: false });
+	expect(stored.json().payload.report.totals).toEqual(explicit.json().totals);
+	expect(stored.json().payload.report.units).toHaveLength(explicit.json().units.length);
+	expect(stored.text()).not.toContain("/src/src");
 	const exportResult = await inspect(...args, "--lcov");
 	expect(exportResult.exitCode).not.toBe(0);
 	expect(exportResult.text()).toBe("");
+});
+it("persists native coverage across CLI sessions and previews cleanup before applying", async () => {
+	await Bun.write(join(root, "tests/support/preload.ts"), "export const preload = true;");
+	await Bun.write(join(root, "bunfig.toml"), '[test]\npreload = ["./tests/support/preload.ts"]\n');
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c user.name=Test -c user.email=test@example.org -c commit.gpgsign=false commit -qm fixture`
+		.cwd(root)
+		.quiet();
+	const call = async (...args: string[]) => {
+		const result = await cli("quality", ...args, "--json").env({ ...process.env, HOME: base, USERPROFILE: base });
+		if (result.exitCode) throw Error(result.stderr.toString());
+		return result.json();
+	};
+	const { snapshot, coverage } = await call("test", "--coverage", "--allow-execution", "--file", testFile, "--persist");
+	expect(snapshot).toMatch(/^coverage:v1:[a-f0-9]{64}$/);
+	const history = (...args: string[]) => call("coverage", "--history", ...args);
+	expect((await history("inspect", "--snapshot", snapshot)).manifest.reusable).toBe(false);
+	expect((await history("export", "--snapshot", snapshot, "--scope", "test")).text).toBe(coverage.lcov);
+	expect(coverage.lcov).toContain("preload.ts");
+	expect(await history("cleanup", "--max-count", "0")).toMatchObject({ remove: [snapshot], applied: false });
+	expect((await history("list")).total).toBe(1);
+	expect((await history("cleanup", "--max-count", "0", "--apply")).applied).toBe(true);
+	expect((await history("verify")).snapshots).toBe(0);
 });
 it("inspects and plans passively, then co-produces test and coverage evidence in one execution", async () => {
 	const marker = join(root, "executed");

@@ -195,6 +195,7 @@ export async function invoke(
 	pass: Invocation,
 	signal: AbortSignal,
 	budget: OutputBudget,
+	capture?: (text: string) => Promise<void>,
 ) {
 	const folder = provider.reports ? await createReportFolder() : undefined;
 	let collected: Awaited<ReturnType<typeof collectResult>> | undefined;
@@ -215,6 +216,14 @@ export async function invoke(
 			budget,
 			signal,
 		);
+		if (capture && collected.result.coverage && collected.result.status !== "invalid-report") {
+			try {
+				await capture(collected.result.coverage.lcov);
+			} catch (error) {
+				recordProblem(raw, "lcov.info", artifactFailure("persist", error));
+				collected.result.status = "invalid-report";
+			}
+		}
 	} finally {
 		if (folder)
 			try {

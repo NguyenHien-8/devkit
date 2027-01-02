@@ -14,6 +14,7 @@ import { qualitySource, type revision } from "./scope.ts";
 
 export const hashQuality = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export type RecordData = Observation & {
+	snapshot?: string;
 	schemaVersion: 1;
 	nativeReference?: string;
 	findings: Record<string, number>;
@@ -119,13 +120,17 @@ export type Receipt = {
 	profile: string;
 	entries: Record<string, string>;
 };
+export function qualityBase(data: string, source: string | null, external: boolean) {
+	const base = external ? join(data, "continuity") : join(homedir(), ".devkit-continuity");
+	if ((source && inside(source, base)) || (!external && inside(data, base)))
+		throw new Error("Evidence must stay outside source and records.");
+	return base;
+}
 export function evidenceStore(project: Project) {
 	const { source, core, project: owner } = project;
 	const data = core.fs.rootDir;
 	const external = sourceBinding(data);
-	const base = external ? join(data, "continuity") : join(homedir(), ".devkit-continuity");
-	if (inside(source, base) || (!external && inside(data, base)))
-		throw new Error("Evidence must stay outside source and records.");
+	const base = qualityBase(data, source, !!external);
 	const parent = directoryIdentity(dirname(base));
 	const folder = join(base, "quality-" + owner);
 	function ensure(create = false) {
