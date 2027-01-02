@@ -146,10 +146,17 @@ export async function runManaged(
 export { analyzeHistory } from "./analyze-history.ts";
 export { coverageStore } from "./coverage-store.ts";
 export { hashQuality } from "./evidence-store.ts";
+export { nativeReport } from "./native-report.ts";
 export { inspectStored, type ProfileReport, profileStatus, runProfile, type TaskBinding } from "./orchestrate.ts";
 export { qualityPlan } from "./plan.ts";
 export { saveNative, saveRollup } from "./snapshots.ts";
 export async function configuredProfiles(core: Core) {
 	const { policy, project } = await projectContext(core);
-	return { schemaVersion: qualityVersion, project, profiles: policy.profiles ?? {}, policies: policy.policies ?? {} };
+	return {
+		schemaVersion: qualityVersion,
+		project,
+		profiles: policy.profiles ?? {},
+		policies: policy.policies ?? {},
+		coverageGates: policy.coverageGates,
+	};
 }

@@ -1,5 +1,5 @@
 import type { Core } from "../../../app/devkit.ts";
-import { coverageMetrics, key, type Step } from "../domain/policy.ts";
+import { coverageMetrics, effectiveGates, key, type Step } from "../domain/policy.ts";
 import type { Project, Provider, Selection } from "../domain/provider.ts";
 import { hashQuality } from "./evidence-store.ts";
 import { defaultOutputBytes } from "./execute.ts";
@@ -22,6 +22,10 @@ export async function qualityPlan(core: Core, name: string, providers: readonly 
 	const profile = key(name) && policy.profiles?.[name];
 	if (!profile) throw new Error("Unknown quality profile. List configured profiles first.");
 	const rules = profile.policy ? (policy.policies?.[profile.policy] ?? {}) : {};
+	const gates =
+		profile.gates?.length || profile.checks.some((s) => s.coverage || s.capabilities.includes("coverage"))
+			? effectiveGates(policy, name)
+			: [];
 	const packages = new Map<string, Project>([[".", project]]);
 	const jobs = new Map<string, Job>();
 	const available = providers.map((p) => p.id);
@@ -111,7 +115,8 @@ export async function qualityPlan(core: Core, name: string, providers: readonly 
 	}
 	if (ordered.length > 32) throw new Error("Profile expands beyond 32 invocations.");
 	if (
-		coverageMetrics.some((m) => rules[m] !== undefined && rules[m] !== false && !rules.informational?.includes(m)) &&
+		(coverageMetrics.some((m) => rules[m] !== undefined && rules[m] !== false && !rules.informational?.includes(m)) ||
+			gates.some((g) => g.severity === "blocking")) &&
 		!ordered.some((j) => j.request.coverage && j.steps.some((s) => s.required !== false && s.coverage))
 	)
 		throw new Error("Select coverage on a required check for this policy.");
@@ -135,6 +140,7 @@ export async function qualityPlan(core: Core, name: string, providers: readonly 
 		execution,
 		jobs: ordered,
 		policy: profile.policy,
+		gates,
 		rules,
 		timeoutMs: profile.timeoutMs ?? 3600000,
 		maxOutputBytes: profile.maxOutputBytes ?? defaultOutputBytes,

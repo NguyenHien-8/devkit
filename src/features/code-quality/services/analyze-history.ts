@@ -19,6 +19,7 @@ import { commonBase, revisionDiff } from "./patch.ts";
 import { qualitySource, repositoryIdentity, revision } from "./scope.ts";
 
 type Options = Query & {
+	ancestorOnly?: boolean;
 	history: string;
 	reference?: string;
 	snapshot?: string;
@@ -69,6 +70,9 @@ async function architecture(core: Core, source: string, candidate: Observation, 
 }
 
 export async function analyzeHistory(core: Core, q: Options, signal: AbortSignal) {
+	return (await resolveHistory(core, q, signal)).analysis;
+}
+export async function resolveHistory(core: Core, q: Options, signal: AbortSignal) {
 	const {
 		history: action,
 		snapshot,
@@ -138,7 +142,7 @@ export async function analyzeHistory(core: Core, q: Options, signal: AbortSignal
 			execution: m.execution,
 			evidence: m.evidence,
 			limitations: p.verification?.limitations,
-			policy: p.policy,
+			policy: p.measurementPolicy ?? p.policy,
 			configuration: p.configuration,
 			selection: p.verification?.selection,
 			dirty: !!p.verification?.revision?.dirty,
@@ -223,7 +227,7 @@ export async function analyzeHistory(core: Core, q: Options, signal: AbortSignal
 			const oldFiles = metricFiles(older, metric);
 			const from = older.report.campaign.revision;
 			const to = newer.report.campaign.revision;
-			let mismatch = comparable(older, newer, metric);
+			let mismatch = q.ancestorOnly && from === to ? "same-revision" : comparable(older, newer, metric);
 			let link = "unavailable";
 			let delta: typeof diff | undefined;
 			try {
@@ -297,33 +301,39 @@ export async function analyzeHistory(core: Core, q: Options, signal: AbortSignal
 	signal.throwIfAborted();
 	if ((await qualitySource(core)).project !== project) throw Error("Coverage owner changed during analysis.");
 	return {
-		schemaVersion: 1,
-		action,
-		metric,
-		level,
-		selection,
+		current,
+		prior,
+		diff,
 		reason,
-		lineage,
-		candidate: describe(current),
-		baseline: prior && describe(prior),
-		summary: stats,
-		...analysis,
-		trend,
-		skipped,
-		context: context ?? (q.ownership ? "unavailable" : undefined),
-		details: q.details
-			? {
-					changes:
-						diff &&
-						[...diff.changes.values()]
-							.filter((c) => within(c.path))
+		analysis: {
+			schemaVersion: 1,
+			action,
+			metric,
+			level,
+			selection,
+			reason,
+			lineage,
+			candidate: describe(current),
+			baseline: prior && describe(prior),
+			summary: stats,
+			...analysis,
+			trend,
+			skipped,
+			context: context ?? (q.ownership ? "unavailable" : undefined),
+			details: q.details
+				? {
+						changes:
+							diff &&
+							[...diff.changes.values()]
+								.filter((c) => within(c.path))
+								.slice(offset, offset + limit)
+								.map((c) => ({ ...c, hunks: c.hunks.slice(0, 100), hunkCount: c.hunks.length })),
+						files: [...files.values()]
+							.filter((f) => within(f.path))
 							.slice(offset, offset + limit)
-							.map((c) => ({ ...c, hunks: c.hunks.slice(0, 100), hunkCount: c.hunks.length })),
-					files: [...files.values()]
-						.filter((f) => within(f.path))
-						.slice(offset, offset + limit)
-						.map(({ points, ...f }) => ({ ...f, points: points.slice(0, 100), unitCount: points.length })),
-				}
-			: undefined,
+							.map(({ points, ...f }) => ({ ...f, points: points.slice(0, 100), unitCount: points.length })),
+					}
+				: undefined,
+		},
 	};
 }

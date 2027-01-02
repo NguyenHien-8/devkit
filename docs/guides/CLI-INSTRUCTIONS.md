@@ -226,6 +226,13 @@ Task Notes or Specification evidence. Keep the full report privately outside
 the checkout. The reference identifies the observation. It grants no permission,
 proves no later freshness and never accepts a requirement automatically.
 
+### Evaluate coverage gates
+
+Use `devkit quality coverage --history report --reference <quality-ref>`
+for Markdown or add `--report-format json`, `html` or `lcov`. See
+[native coverage gates and reports](../development/QUALITY.md#native-coverage-gates-and-reports)
+for baseline selection, diagnostic snapshots and exit status.
+
 ### Inspect coverage gaps
 
 Run `devkit quality coverage --history gaps --limit 10` in a repository

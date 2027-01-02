@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { type Dimension, dimensions } from "./analytics.ts";
 import { type Capability, capabilities, type Selection } from "./provider.ts";
 
 export const coverageMetrics = [
@@ -39,12 +40,85 @@ export type Step = Pick<Selection, "provider" | "file" | "profile" | "coverage" 
 };
 export type Profile = {
 	checks: Step[];
+	gates?: CoverageGate[];
 	policy?: string;
 	timeoutMs?: number;
 	maxOutputBytes?: number;
 	concurrency?: number;
 };
-export type Profiles = { profiles?: Record<string, Profile>; policies?: Record<string, Rules> };
+export type CoverageGate = {
+	id: string;
+	kind: "coverage" | "patch" | "measurement" | "losses" | "scope" | "source" | "complete";
+	metric?: Dimension;
+	threshold?: number;
+	target?: string;
+	severity?: "blocking" | "info";
+};
+type Layers = { project?: CoverageGate[]; repository?: CoverageGate[]; modules?: Record<string, CoverageGate[]> };
+export type Profiles = { profiles?: Record<string, Profile>; policies?: Record<string, Rules>; coverageGates?: Layers };
+export type EffectiveGate = CoverageGate & {
+	origin: string;
+	module?: string;
+	metric: Dimension;
+	severity: "blocking" | "info";
+};
+
+function validateGates(value: unknown, module = false) {
+	if (!Array.isArray(value) || !value.length || value.length > 64) throw Error("Select 1 to 64 coverage conditions.");
+	const ids = new Set<string>();
+	for (const g of value) {
+		object(g, ["id", "kind", "metric", "threshold", "target", "severity"]);
+		if (!key(g.id) || ids.has(g.id)) throw Error("Duplicate or invalid coverage condition.");
+		ids.add(g.id);
+		const kind = String(g.kind);
+		if (
+			typeof g.kind !== "string" ||
+			!["coverage", "patch", "measurement", "losses", "scope", "source", "complete"].includes(kind) ||
+			(g.severity !== undefined && g.severity !== "info" && g.severity !== "blocking") ||
+			(g.metric !== undefined && !dimensions.some((m) => m === g.metric))
+		)
+			throw Error("Invalid coverage condition.");
+		if (["complete", "scope"].includes(kind) && (module || g.metric !== undefined))
+			throw Error("Campaign conditions have no module or metric.");
+		if (kind === "source" || kind === "scope") {
+			if (
+				typeof g.target !== "string" ||
+				!g.target.trim() ||
+				/[\\:\p{Cc}]/u.test(g.target) ||
+				g.target.split("/").some((s) => !s || s === "." || s === "..")
+			)
+				throw Error("Invalid coverage target.");
+		} else if (g.target !== undefined) throw Error("Unexpected coverage target.");
+		if (["coverage", "patch", "measurement", "losses"].includes(kind)) {
+			if (
+				typeof g.threshold !== "number" ||
+				!Number.isFinite(g.threshold) ||
+				g.threshold < 0 ||
+				(kind === "losses" ? !Number.isSafeInteger(g.threshold) : g.threshold > 100)
+			)
+				throw Error("Invalid coverage threshold.");
+		} else if (g.threshold !== undefined) throw Error("Unexpected coverage threshold.");
+	}
+}
+// Inheritance is cumulative. A lower layer can add a stricter constraint,
+// never replace an inherited condition or downgrade its severity.
+export function effectiveGates(config: Profiles, profile?: string) {
+	const layers = config.coverageGates;
+	const gates: EffectiveGate[] = [];
+	function append(entries: CoverageGate[] | undefined, origin: string, module?: string) {
+		for (const g of entries ?? [])
+			gates.push({ ...g, metric: g.metric ?? "lines", severity: g.severity ?? "blocking", origin, module });
+	}
+	append(layers?.project, "project");
+	append(layers?.repository, "repository");
+	for (const name of Object.keys(layers?.modules ?? {}).sort()) append(layers?.modules?.[name], "module/" + name, name);
+	if (profile) {
+		if (!key(profile) || !config.profiles?.[profile]) throw Error("Unknown coverage profile.");
+		append(config.profiles[profile].gates, "profile/" + profile);
+	}
+	if (gates.length > 128) throw Error("Too many effective coverage conditions.");
+	return gates;
+}
 
 export function key(value: unknown): value is string {
 	return (
@@ -67,6 +141,17 @@ function list<T>(value: unknown, valid: (entry: T) => boolean): asserts value is
 		throw new Error("Expected a nonempty list of distinct supported selections.");
 }
 export function validateProfiles(config: Profiles) {
+	const layers = config.coverageGates;
+	if (layers !== undefined) {
+		object(layers, ["project", "repository", "modules"]);
+		if (layers.project !== undefined) validateGates(layers.project);
+		if (layers.repository !== undefined) validateGates(layers.repository);
+		if (layers.modules !== undefined) {
+			object(layers.modules);
+			for (const gates of Object.values(layers.modules)) validateGates(gates, true);
+		}
+		effectiveGates(config);
+	}
 	if (config.policies !== undefined) {
 		object(config.policies);
 		for (const policy of Object.values(config.policies)) {
@@ -100,7 +185,9 @@ export function validateProfiles(config: Profiles) {
 	if (config.profiles === undefined) return;
 	object(config.profiles);
 	for (const [name, profile] of Object.entries(config.profiles)) {
-		object(profile, ["checks", "policy", "timeoutMs", "maxOutputBytes", "concurrency"]);
+		object(profile, ["checks", "policy", "timeoutMs", "maxOutputBytes", "concurrency", "gates"]);
+		if (profile.gates !== undefined) validateGates(profile.gates);
+		effectiveGates(config, name);
 		if (profile.policy !== undefined && (!key(profile.policy) || !config.policies?.[profile.policy]))
 			throw new Error("Unknown policy in " + name);
 		for (const k of ["timeoutMs", "maxOutputBytes", "concurrency"] as const) {
@@ -189,7 +276,13 @@ export type Observation = {
 	};
 	reason?: string;
 };
-export function evaluate(step: Step, observation: Observation, rules: Rules, baseline?: Observation) {
+export function evaluate(
+	step: Step,
+	observation: Observation,
+	rules: Rules,
+	baseline?: Observation,
+	assessment?: import("./coverage-gates.ts").Assessment,
+) {
 	const conditions: {
 		name: string;
 		observed: number | string | null;
@@ -309,8 +402,20 @@ export function evaluate(step: Step, observation: Observation, rules: Rules, bas
 			else threshold("noCoverageRegression", percent(observation), previous, true);
 		}
 	}
+	if (coverage && assessment) {
+		for (const c of assessment.conditions)
+			if (!c.origin.startsWith("policy/") || c.state !== "passed")
+				condition(
+					c.id,
+					c.observed,
+					c.threshold,
+					c.state === "passed" || c.state === "not-applicable",
+					required && c.severity === "blocking",
+				);
+	}
 	return {
 		id: step.id,
+		report: coverage ? assessment?.id : undefined,
 		required,
 		criteria: step.criteria,
 		reference: observation.reference,

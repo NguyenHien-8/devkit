@@ -52,8 +52,9 @@ export function registerQualityCommand(program: Command) {
 		.option("--persist", "save this imported or executed coverage observation")
 		.option(
 			"--history <operation>",
-			"analyze, compare, patch, trend, gaps, list, inspect, export, verify, rebuild, usage, pin, unpin or cleanup",
+			"analyze, compare, patch, trend, gaps, report, list, inspect, export, verify, rebuild, usage, pin, unpin or cleanup",
 		)
+		.option("--report-format <format>", "native coverage report: markdown, json, html or lcov")
 		.option("--group-by <level>", "repository, package, module, directory or file")
 		.option("--metric <dimension>", "lines, branches, functions or statements")
 		.option("--path <prefix>", "filter analysis by repository path")

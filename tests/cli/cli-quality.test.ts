@@ -379,6 +379,49 @@ it("keeps separate LCOV per profile pass and merges identical line sets once", a
 	expect(await Bun.file(join(root, "coverage/lcov.info")).exists()).toBe(false);
 });
 
+it("re-evaluates current coverage policy from stored CLI evidence and rejects stale selection", async () => {
+	const configure = (threshold: number, file = testFile) =>
+		Bun.write(
+			join(root, "devkit/quality.json"),
+			JSON.stringify({
+				profiles: {
+					quick: {
+						checks: [{ id: "run", file, capabilities: ["coverage"] }],
+						gates: [
+							{ id: "lines", kind: "coverage", threshold },
+							{ id: "missing", kind: "losses", threshold: 0, severity: "info" },
+						],
+					},
+				},
+			}),
+		);
+	await configure(100);
+	await $`git init -q`.cwd(root).quiet();
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false commit -qm initial`.cwd(root).quiet();
+	const call = (...args: string[]) =>
+		cli("quality", ...args, "--json").env({
+			...process.env,
+			DEVKIT_TEST_CLI_BUNDLE: undefined,
+			HOME: base,
+			USERPROFILE: base,
+		});
+	const first = await call("run", "--quality-profile", "quick", "--allow-execution");
+	expect(first.exitCode).toBe(0);
+	const check = first.json().checks[0];
+	const report = () => call("coverage", "--history", "report", "--reference", check.reference);
+	const local = await report();
+	expect(local.exitCode).toBe(0);
+	expect(local.json()).toMatchObject({ verdict: "passed", id: check.coverageGates.id, observation: check.snapshot });
+	await configure(80);
+	const updated = await report();
+	expect(updated.json().policy).not.toBe(local.json().policy);
+	expect(updated.json().verified).toBe(true);
+	await configure(80, "different.test.ts");
+	const stale = await report();
+	expect(stale.exitCode).toBe(1);
+	expect(stale.json()).toMatchObject({ verified: false, verdict: "blocked" });
+});
 it("evaluates a profile against the same private LCOV after policy changes, never after source drift", async () => {
 	const profile = join(root, "devkit/quality.json");
 	const config = (n: number) =>

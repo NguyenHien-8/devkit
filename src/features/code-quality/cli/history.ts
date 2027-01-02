@@ -1,9 +1,11 @@
 import { requireProjectOrSuperprojectRoot } from "../../../app/cli/project.ts";
 import { Core } from "../../../app/devkit.ts";
-import { analyzeHistory, coverageStore } from "../services/application.ts";
+import { analyzeHistory, coverageStore, nativeReport } from "../services/application.ts";
 
 type Options = {
 	metric?: string;
+	reportFormat?: string;
+	qualityProfile?: string;
 	groupBy?: string;
 	path?: string;
 	ownership?: boolean;
@@ -35,6 +37,7 @@ function number(value?: string) {
 	return Number(value);
 }
 export const historyKeys = [
+	"reportFormat",
 	"metric",
 	"groupBy",
 	"path",
@@ -60,6 +63,37 @@ export async function history(options: Options, signal: AbortSignal) {
 	function only(...keys: string[]) {
 		if (Object.keys(options).some((k) => !["history", "json", ...keys].includes(k)))
 			throw new Error("Unexpected coverage history option.");
+	}
+	if (action === "report") {
+		only(
+			"qualityProfile",
+			"snapshot",
+			"reference",
+			"baseline",
+			"baseRevision",
+			"mergeBase",
+			"revision",
+			"reportFormat",
+			"details",
+			"campaign",
+			"scope",
+			"provider",
+			"profile",
+			"lcov",
+		);
+		if ([json, options.lcov, options.reportFormat].filter(Boolean).length > 1)
+			throw Error("Choose a single report format.");
+		const { qualityProfile, reportFormat, lcov, limit: _limit, offset: _offset, ...query } = options;
+		const report = await nativeReport(
+			core,
+			query,
+			qualityProfile,
+			reportFormat ?? (lcov ? "lcov" : json ? "json" : "markdown"),
+			signal,
+		);
+		process.stdout.write(report.text);
+		if (report.blocked) process.exitCode = 1;
+		return;
 	}
 	if (["analyze", "compare", "patch", "trend", "gaps"].includes(action)) {
 		only(

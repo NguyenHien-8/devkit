@@ -38,6 +38,8 @@ For [Code Quality](../standards.md#code-quality), always require `status: passed
 Confirm relevant inputs, including tools, configuration, dependencies and inputs outside
 the [fingerprint](../../guides/CLI-INSTRUCTIONS.md#test-profiles-and-evidence).
 Keep the original report intact. Its flags alone cannot establish current validity.
+When the selected profile includes [coverage gates](../QUALITY.md#native-coverage-gates-and-reports),
+check the current policy verdict as well as measurement validity.
 
 - **Same task and uninterrupted session.** You may retain the result of a check you observed
   even with `reusable: false` only if you can account for every limitation and all relevant

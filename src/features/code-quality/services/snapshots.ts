@@ -74,6 +74,26 @@ type Capture = {
 	excluded: unknown;
 	patch?: unknown;
 };
+export function privateCoverage(report: Report) {
+	const normalized = privateModel(report);
+	// Keep numeric LCOV coordinates next to redacted identities. Never infer
+	// coordinates from the hashes in an earlier observation.
+	for (const [i, u] of report.units.entries()) {
+		const locations: Partial<Record<"branches" | "functions", [number, number | null, string][]>> = {};
+		for (const metric of ["branches", "functions"] as const) {
+			const values = u[metric];
+			if (values?.length)
+				locations[metric] = values.map(([name]) => {
+					const [line, end] = name.split(",", 3);
+					const start = name.indexOf(",") + 1;
+					const identity = name.slice(metric === "functions" ? name.indexOf(",", start) + 1 : start);
+					return [Number(line), metric === "functions" && end ? Number(end) : null, sha256(identity)];
+				});
+		}
+		if (Object.keys(locations).length) normalized.units[i].locations = locations;
+	}
+	return normalized as Report;
+}
 export async function saveCampaign(core: Core, report: Report, capture: Capture, signal: AbortSignal) {
 	const { campaign: c, provenance } = report;
 	const store = await coverageStore(core, signal);
@@ -104,23 +124,7 @@ export async function saveCampaign(core: Core, report: Report, capture: Capture,
 	});
 	const native = capture.native;
 	const trust = !native ? "imported" : native.evidence.verified ? "verified-run" : "unverified";
-	const normalized = privateModel(report);
-	// Keep numeric LCOV coordinates next to redacted identities. Never infer
-	// coordinates from the hashes in an earlier observation.
-	for (const [i, u] of report.units.entries()) {
-		const locations: Partial<Record<"branches" | "functions", [number, number | null, string][]>> = {};
-		for (const metric of ["branches", "functions"] as const) {
-			const values = u[metric];
-			if (values?.length)
-				locations[metric] = values.map(([name]) => {
-					const [line, end] = name.split(",", 3);
-					const start = name.indexOf(",") + 1;
-					const identity = name.slice(metric === "functions" ? name.indexOf(",", start) + 1 : start);
-					return [Number(line), metric === "functions" && end ? Number(end) : null, sha256(identity)];
-				});
-		}
-		if (Object.keys(locations).length) normalized.units[i].locations = locations;
-	}
+	const normalized = privateCoverage(report);
 	return store.publish(
 		{
 			campaign: c.campaign,
@@ -143,6 +147,13 @@ export async function saveCampaign(core: Core, report: Report, capture: Capture,
 			patch: capture.patch && privateModel(capture.patch),
 			inputs: capture.inputs,
 			policy: capture.policy,
+			measurementPolicy: hashQuality([
+				project.policy.modules,
+				project.policy.languages,
+				project.policy.include,
+				project.policy.exclude,
+				project.policy.providers,
+			]),
 			configuration: capture.configuration,
 			inventory: hashQuality(report.identity),
 			mapping: hashQuality(report.units.map((u) => u.mappings)),

@@ -2,8 +2,10 @@ import { join } from "node:path";
 import { assertActiveLocksHeld } from "../../../../shared/file-lock.ts";
 import type { Core } from "../../../app/devkit.ts";
 import { pinOwner, withScopeLocks } from "../../../infrastructure/storage/scope-registry.ts";
+import { type Assessment, assessCoverage, policyFingerprint } from "../domain/coverage-gates.ts";
 import { evaluate, type Observation } from "../domain/policy.ts";
 import type { Project, Provider } from "../domain/provider.ts";
+import { resolveHistory } from "./analyze-history.ts";
 import { coverageStore } from "./coverage-store.ts";
 import {
 	compact,
@@ -127,6 +129,7 @@ export async function inspectStored(core: Core, ref: string) {
 	);
 	return {
 		reference: ref,
+		identity: record.identity,
 		nativeReference: record.nativeReference,
 		snapshot: record.snapshot,
 		selection: record.request,
@@ -406,6 +409,29 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 			durationMs: body.durationMs,
 		};
 	}
+	const assessed = new Map<string, Assessment>();
+	const policyInputs = { rules: plan.rules, policy: plan.policy, profile: name, gates: plan.gates };
+	async function assess(job: Job, result: Outcome) {
+		if (!job.request.coverage || !result.verified || !plan.gates.length) return;
+		if (!result.snapshot) throw Error("Missing profile coverage snapshot.");
+		const history = await resolveHistory(
+			core,
+			{
+				history: comparison && !checkedBaseline ? "analyze" : "compare",
+				snapshot: result.snapshot,
+				ancestorOnly: true,
+				baseline: checkedBaseline,
+			},
+			signal,
+		);
+		const report = assessCoverage({
+			...policyInputs,
+			...history,
+			verified: true,
+			reason: comparison && !checkedBaseline ? "invalid-baseline" : history.reason,
+		});
+		assessed.set(job.identity, report);
+	}
 	const blocked = new Set<string>();
 	for (let i = 0; i < plan.jobs.length; ) {
 		const batch: Job[] = [];
@@ -430,11 +456,19 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 				status.status === "fulfilled"
 					? status.value
 					: failure(job, signal.aborted ? "cancelled" : "error", "Quality check could not finish.");
+			await assess(job, result);
 			outcomes.push(result);
 			if (
 				!result.verified ||
 				job.steps.some(
-					(s) => !evaluate(s, result, plan.rules, baseline(store, checkedBaseline, records.get(job.identity))).passed,
+					(s) =>
+						!evaluate(
+							s,
+							result,
+							plan.rules,
+							baseline(store, checkedBaseline, records.get(job.identity)),
+							assessed.get(job.identity),
+						).passed,
 				)
 			)
 				for (const step of job.steps) blocked.add(step.id);
@@ -474,7 +508,17 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 		)
 			result = failure(job, "stale", budget.exceeded ? "Profile output limit exceeded." : "Project or inputs changed.");
 		const base = baseline(store, checkedBaseline, record);
+		const assessment = result.verified ? assessed.get(job.identity) : undefined;
 		checks.push({
+			coverageGates: assessment && {
+				id: assessment.id,
+				policy: assessment.policy,
+				revision: assessment.revision,
+				baseline: assessment.baseline,
+				limitations: assessment.limitations,
+				conditions: assessment.conditions,
+				verdict: assessment.verdict,
+			},
 			...result,
 			coverage: result.coverage && { ...result.coverage, sources: undefined },
 			comparison:
@@ -485,7 +529,7 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 							comparable: !!base && !base.incomparable,
 						}
 					: undefined,
-			gates: job.steps.map((s) => evaluate(s, result, plan.rules, base)),
+			gates: job.steps.map((s) => evaluate(s, result, plan.rules, base, assessment)),
 		});
 	}
 	signal.throwIfAborted();
@@ -499,6 +543,7 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 		execution: plan.execution,
 		task: task?.id,
 		policy: plan.policy,
+		policyFingerprint: policyFingerprint(policyInputs),
 		baseline: comparison,
 		historical,
 		requiredEvaluation: hashQuality([
@@ -509,6 +554,7 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 		]),
 		evaluation: hashQuality([
 			plan.rules,
+			plan.gates,
 			comparison,
 			basis,
 			checks.map((c) => [c.identity, c.status, c.reference, c.gates]),

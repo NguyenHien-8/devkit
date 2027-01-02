@@ -7,6 +7,7 @@ import { aggregateCoverage, type Campaign, type Origin } from "../../src/feature
 import { compareFiles } from "../../src/features/code-quality/domain/comparison.ts";
 import { originalLine, removed } from "../../src/features/code-quality/domain/correspondence.ts";
 import { coverageReport } from "../../src/features/code-quality/domain/coverage.ts";
+import { assessCoverage } from "../../src/features/code-quality/domain/coverage-gates.ts";
 import {
 	parseCoverage,
 	ReportError,
@@ -15,13 +16,20 @@ import {
 	reportBudget,
 	validateLocations,
 } from "../../src/features/code-quality/domain/coverage-readers.ts";
+import { renderCoverage } from "../../src/features/code-quality/domain/coverage-render.ts";
 import { filename, retentionPlan, snapshotPrefix } from "../../src/features/code-quality/domain/history.ts";
 import { packageOf, productionFiles, sourceInventory } from "../../src/features/code-quality/domain/inventory.ts";
-import { evaluate, sourceKey, validateProfiles } from "../../src/features/code-quality/domain/policy.ts";
+import {
+	effectiveGates,
+	evaluate,
+	sourceKey,
+	validateProfiles,
+} from "../../src/features/code-quality/domain/policy.ts";
 import { mapLines } from "../../src/features/code-quality/domain/source-map.ts";
 import { pathResolver } from "../../src/features/code-quality/domain/source-path.ts";
 import { artifact, artifactChunks } from "../../src/features/code-quality/services/artifact.ts";
 import { createReportFolder } from "../../src/features/code-quality/services/collect.ts";
+import { readPolicy } from "../../src/features/code-quality/services/project.ts";
 
 const fixture = async (name: string) =>
 	Bun.file(join(import.meta.dir, "../fixtures/native-reports", name + ".txt")).text();
@@ -324,6 +332,136 @@ function part(scope: string, raw: string) {
 const inventory = productionFiles(["src/entry.js", "src/pending.js", "src/native.rs"], ["javascript"]);
 const one = part("one", native);
 const two = part("two", native.replace("DA:2,0", "DA:2,8").replace("LH:1", "LH:2"));
+it("inherits all gate layers, keeps stricter protections and evaluates exact native denominators", () => {
+	const report = aggregateCoverage(campaign, inventory, [one, two]);
+	const current = {
+		id: "observation",
+		report,
+		trust: "verified-run",
+		dirty: false,
+		excluded: [],
+		configuration: "a",
+		policy: "1",
+	};
+	const project = { id: "floor", kind: "measurement", threshold: 50.00001 } as const;
+	const config = {
+		coverageGates: {
+			project: [project],
+			repository: [{ ...project, threshold: 50 }],
+			modules: { project: [{ id: "branches", kind: "coverage", metric: "branches", threshold: 50 }] },
+		},
+		profiles: {
+			checks: {
+				checks: [{ id: "tests", capabilities: ["coverage"] }],
+				gates: [{ id: "absent", kind: "coverage", metric: "statements", threshold: 0, severity: "info" }],
+			},
+		},
+	};
+	const policy = readPolicy(config);
+	const gates = effectiveGates(policy, "checks");
+	expect(gates.map((g) => g.origin)).toEqual(["project", "repository", "module/project", "profile/checks"]);
+	expect(() => readPolicy({ coverageGates: { project: [project, project] } })).toThrow();
+	for (const g of [
+		{ ...project, threshold: 101 },
+		{ ...project, kind: "wrong" },
+		{ ...project, severity: "optional" },
+		{ id: "outside", kind: "source", target: "../x" },
+	]) {
+		expect(() => readPolicy({ coverageGates: { repository: [g] } })).toThrow();
+	}
+	const input = { current, gates, rules: {}, verified: true };
+	const result = assessCoverage(input);
+	expect(result.verdict).toBe("blocked");
+	expect(result.conditions.map((c) => [c.state, c.denominator])).toEqual([
+		["failed", 2],
+		["passed", 2],
+		["passed", 2],
+		["unavailable", null],
+	]);
+	expect(assessCoverage({ ...input, gates: gates.slice(1) }).verdict).toBe("passed");
+	for (const change of [
+		{ verified: false },
+		{ current: { ...current, trust: "imported" } },
+		{ current: { ...current, report: aggregateCoverage(campaign, inventory, [one]) } },
+	]) {
+		expect(assessCoverage({ ...input, ...change }).conditions.every((c) => c.state === "unavailable")).toBe(true);
+	}
+});
+it("refuses self-baselines and incomplete comparisons, and keeps a changed gap distinct from lost coverage", () => {
+	const current = {
+		id: "second",
+		report: aggregateCoverage(campaign, inventory, [one, part("two", native)]),
+		trust: "verified-run",
+		dirty: false,
+		excluded: [],
+		configuration: "a",
+		policy: "1",
+	};
+	const prior = { ...current, id: "first", report: aggregateCoverage(campaign, inventory, [one, two]) };
+	const gates = effectiveGates({
+		coverageGates: {
+			project: [
+				{ id: "losses", kind: "losses", threshold: 0 },
+				{ id: "patch", kind: "patch", threshold: 100 },
+			],
+		},
+	});
+	const diff = { base: campaign.revision, candidate: campaign.revision, changes: new Map() };
+	const input = { current, gates, rules: {}, verified: true };
+	expect(assessCoverage(input).conditions.map((c) => c.state)).toEqual(["unavailable", "unavailable"]);
+	expect(assessCoverage({ ...input, prior: current, diff }).conditions.every((c) => c.state === "incomparable")).toBe(
+		true,
+	);
+	expect(assessCoverage({ ...input, prior: { ...prior, policy: "other" }, diff }).verdict).toBe("blocked");
+	const result = assessCoverage({ ...input, prior, diff });
+	expect(result.conditions[0]).toMatchObject({ state: "failed", observed: 1, denominator: 2 });
+	expect(result.conditions[1]?.state).toBe("not-applicable");
+	diff.changes.set("src/entry.js", {
+		type: "M",
+		from: "src/entry.js",
+		path: "src/entry.js",
+		hunks: [{ old: 2, removed: 1, start: 2, count: 1 }],
+	});
+	const patch = assessCoverage({ ...input, diff });
+	expect(patch.conditions[1]).toMatchObject({ state: "failed", observed: 0, denominator: 1 });
+});
+it("renders the same native decisions offline with no executable labels or private paths", () => {
+	const report = aggregateCoverage(campaign, inventory, [one, two]);
+	const current = {
+		id: "example",
+		report,
+		trust: "verified-run",
+		dirty: false,
+		excluded: [],
+		configuration: "a",
+		policy: "1",
+		limitations: [
+			"<img src=x onerror=alert(1)>",
+			"::error::",
+			"/private/foo",
+			"token=secret",
+			"[link](javascript:alert(1))",
+		],
+	};
+	const r = assessCoverage({
+		current,
+		gates: [],
+		rules: { minCoverage: 100, maxSkipped: 0 },
+		verified: true,
+		policy: "minimum",
+	});
+	expect(r.verdict).toBe("passed");
+	expect(renderCoverage(r, "lcov", report.lcov)).toBe(report.lcov as string);
+	for (const format of ["html", "markdown", "json"]) {
+		const text = renderCoverage(r, format);
+		expect(text).toContain(r.id);
+		expect(text).toContain("minCoverage");
+		expect(text).not.toMatch(/::error|private\/foo|token=secret/);
+		if (format !== "json") expect(text).not.toMatch(/<img|<script/);
+	}
+	expect(renderCoverage(r, "markdown")).not.toContain("[link](");
+	expect(() => renderCoverage({ ...r, verified: false }, "lcov", report.lcov)).toThrow();
+});
 it("merges compatible units once and retains separate measurement counts", () => {
 	const r = aggregateCoverage(campaign, inventory, [one, two]);
 	expect(r).toMatchObject({

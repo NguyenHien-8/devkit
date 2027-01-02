@@ -68,7 +68,7 @@ function identify(p: Point, line = p.line) {
 	return JSON.stringify([line, p.end && p.line ? p.end - p.line : undefined, p.key]);
 }
 const within = (s: string, path?: string) => !path || s === path || s.startsWith(path + "/");
-export type AnalysisOptions = { level: Level; path?: string; limit: number; offset: number };
+export type AnalysisOptions = { level: Level; path?: string; limit: number; groupLimit?: number; offset: number };
 export function compareFiles(
 	next: Map<string, FileMetric>,
 	previous: Map<string, FileMetric> | undefined,
@@ -261,7 +261,7 @@ export function compareFiles(
 	}
 	const sorted = [...rows.keys()].sort();
 	const selected = sorted
-		.slice(offset, offset + limit)
+		.slice(offset, offset + (options.groupLimit ?? limit))
 		.map((name) => ({ name, ...result(rows.get(name) ?? bucket(), !!previous) }));
 	const prioritized = Object.keys(advice).flatMap((k) => findings.get(k as Reason) ?? []);
 	return {

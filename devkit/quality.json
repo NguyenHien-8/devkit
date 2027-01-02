@@ -79,7 +79,11 @@
 					"profile": "full"
 				}
 			],
-			"policy": "measured"
+			"policy": "measured",
+			"gates": [
+				{ "id": "changed-lines", "kind": "patch", "threshold": 100, "severity": "info" },
+				{ "id": "lost-lines", "kind": "losses", "threshold": 0, "severity": "info" }
+			]
 		}
 	}
 }

@@ -63,7 +63,7 @@ Code Quality uses this project binding to select one authorized source root. Its
 
 Coverage history in src/features/code-quality/services/snapshots.ts binds campaign observations to owner-private artifacts. The coverage-store.ts service verifies content before publishing immutable manifests, derives lookup indexes and protects managed evidence during cleanup. Historical measurements never substitute for current gate evaluation.
 
-The coverage CLI reads a bounded history through src/features/code-quality/services/analyze-history.ts. The domain compares canonical executable units using Git correspondence from services/patch.ts. Saved Architecture ownership can annotate findings without affecting the counters or evidence validity.
+The coverage CLI reads a bounded history through src/features/code-quality/services/analyze-history.ts. The domain compares canonical executable units using Git correspondence from services/patch.ts. Saved Architecture ownership can annotate findings without affecting the counters or evidence validity. Coverage gates evaluate canonical observations against inherited policy and comparable revisions. Local and CI reports share that decision, while publication verifies the artifact handoff independently.
 
 ## Relationships
 

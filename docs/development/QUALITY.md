@@ -313,6 +313,74 @@ See the [unit model](../../src/features/code-quality/domain/analytics.ts),
 [comparison](../../src/features/code-quality/domain/comparison.ts) and
 [historical selection](../../src/features/code-quality/services/analyze-history.ts).
 
+## Native coverage gates and reports
+
+Use `devkit quality plan --quality-profile <name> --json` to inspect the
+selected checks, named policy and effective gates before executing a profile.
+[Configuration](../../devkit/quality.json) belongs to the selected project.
+For coverage checks, [policy resolution](../../src/features/code-quality/domain/policy.ts)
+adds `coverageGates.project`, `coverageGates.repository`, entries from
+`coverageGates.modules` by sorted module name, then `profiles.<name>.gates`.
+Each array has distinct IDs. Layer-qualified IDs preserve every inherited
+condition and the existing named policy. An advisory profile entry cannot
+cancel a blocking project rule. Profiles without coverage need no coverage
+run unless they explicitly require one.
+
+```json
+{
+  "coverageGates": {
+    "project": [{ "id": "inventory", "kind": "measurement", "threshold": 85 }],
+    "repository": [{ "id": "core", "kind": "scope", "target": "core" }],
+    "modules": {
+      "core": [{ "id": "changes", "kind": "patch", "metric": "lines", "threshold": 90, "severity": "info" }]
+    }
+  }
+}
+```
+
+These numbers are illustrative. DevKit's `full-coverage` retains complete
+reports and the architecture, core and DOM scopes. Its 100% changed-line
+target and zero comparable lost lines are both informational.
+
+- `coverage` tests covered units over measured units. `measurement` tests
+  measured files over eligible files. `patch` tests changed executable units.
+  These are minimum percentages, evaluated before display rounding.
+- `losses` sets a maximum integer count of previously covered comparable
+  units that lost coverage. Added, removed and reclassified units appear
+  independently. All four kinds support `lines` (default), `branches`,
+  `functions` and `statements` when available.
+- `source` requires a measured relative path as `target`. Campaign-wide
+  `scope` requires a producer scope as `target` and `complete` requires a
+  complete campaign. The default severity is `blocking`.
+- A failed, unavailable or incomparable blocking condition blocks the
+  verdict. An empty or non-executable patch is not applicable. Unresolved
+  mappings cannot count as an empty patch. Informational conditions stay
+  visible. Verification describes the measurements separately from the verdict.
+
+```sh
+devkit quality coverage --history report --reference quality:v1:<digest> --json
+devkit quality coverage --history report --reference quality:v1:<digest> --baseline coverage:v1:<digest> --report-format html
+devkit quality coverage --history report --snapshot coverage:v1:<digest> --details
+```
+
+Replace placeholders before running. Use a current, reusable coverage
+reference from the matching quality profile for a standalone verdict.
+A snapshot alone gives historical diagnostics. The command returns 0 for
+a passed report and 1 for blocked or invalid input. It defaults to Markdown.
+Select one of `json`, `html`, `markdown` or `lcov` with `--report-format`.
+LCOV carries verified line measurements only. Use the versioned JSON for
+condition IDs, evidence, denominators, available metrics and limitations.
+The renderer limits findings to five per metric or 100 with `--details`.
+Reports identify the observation, revision, effective policy digest and
+comparison. Reevaluate after policy or baseline changes. A report ID
+alone cannot prove that a Task's required checks still pass.
+
+Use the [offline comparison](#offline-coverage-analytics) selection rules.
+Reports skip repeated revisions during automatic ancestor selection.
+An explicit `--base-revision` permits patch analysis without old coverage.
+Loss detection needs a compatible baseline. A snapshot cannot be its own
+baseline. Missing history and changed measurement inputs remain visible.
+
 ## Native coverage on GitHub Actions
 
 The [CI workflow](../../.github/workflows/ci.yml) waits for the test and
@@ -324,11 +392,20 @@ with the combined summary, normalized units and one authoritative line report.
 An empty required scope, stale artifact or incompatible production overlap blocks
 verification. A selected subset does not imply full scanner qualification.
 
-The Actions job summary shows measured lines and file classifications by
-module. Download `summary.json`, `units.json` and `lcov.info` from the verified
-artifact for the same commit. Treat the individual producer artifacts as
-diagnostics until the campaign passes validation. No separate reporting
-service or test rerun is required.
+A read-only job without a checkout selects a successful main push at the
+exact base SHA. The [report producer](../../scripts/ci/coverage-reports.ts)
+checks the run and attempt, owner, artifact hashes and revision. For a PR
+merge commit it checks the base and head parents and measures the tested
+merge against the base. A head checkout uses the merge base. Missing
+history or a missing exact artifact cannot substitute another revision.
+
+Download `report.json`, `report.md` or self-contained `report.html` alongside
+`summary.json`, `units.json`, `lcov.info` and their `handoff.json` digest index.
+Blocked gates retain a separate `coverage-diagnostic-<sha>` bundle. Invalid
+producer inputs fail validation before publication. Inspect producer logs
+and the Actions summary in that case. A separate job without a checkout
+updates one bot comment for the current same-repository PR head and base.
+Forks and restricted tokens use the summary and artifacts.
 
 ### Codecov publication
 

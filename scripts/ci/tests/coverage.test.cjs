@@ -147,6 +147,8 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 	env.SCANNER_BASE = commit();
 	write(plugins + "/scanners/r/code.ts", "export const v=1; // update\n");
 	env.GITHUB_SHA = commit();
+	env.DEVKIT_COVERAGE_BASE = env.SCANNER_BASE;
+	delete env.DEVKIT_PR_HEAD;
 	const script = (name) => resolve(__dirname, "..", name + ".ts").replaceAll("\\", "/");
 	run(
 		"bun",
@@ -173,6 +175,20 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 	const report = JSON.parse(readFileSync(join(dir, "out", "summary.json")));
 	assert.equal(report.status, "complete");
 	assert.equal(report.profile, "full");
+	const reportFile = (name) => join(dir, "out", name);
+	const native = JSON.parse(readFileSync(reportFile("report.json")));
+	assert.equal(native.verdict, "passed");
+	assert.equal(native.verified, true);
+	assert.equal(native.metrics[0].hit, report.totals.covered);
+	assert.equal(native.metrics[0].patch.base, env.SCANNER_BASE);
+	assert.equal(native.conditions.find((c) => c.kind === "losses").state, "unavailable");
+	assert.equal(native.conditions.find((c) => c.kind === "losses").severity, "info");
+	for (const name of ["report.html", "report.md"]) {
+		const body = readFileSync(reportFile(name), "utf8");
+		assert.ok(body.includes(native.id));
+		assert.ok(body.includes("changed-lines"));
+		assert.ok(!body.includes(cwd));
+	}
 	assert.equal(report.campaign.revision, env.GITHUB_SHA);
 	// Exercise the publishing job's handoff on real validated output without contacting Codecov.
 	const yaml = require("node:module").createRequire(require.resolve("gray-matter"))("js-yaml");
@@ -188,6 +204,88 @@ test("rebuilds a revision-bound campaign and rejects tampered reports and stale 
 	handoff();
 	assert.throws(() => handoff({ GITHUB_SHA: "0".repeat(40) }));
 	assert.throws(() => handoff({ GITHUB_REPOSITORY: "another/repository" }));
+	assert.throws(() => handoff({ GITHUB_RUN_ID: "11" }));
+	for (const name of ["report.md", "report.json", "report.html", "units.json", "handoff.json"]) {
+		const path = reportFile(name);
+		const original = readFileSync(path);
+		writeFileSync(path, name === "handoff.json" ? "{}" : Buffer.concat([original, Buffer.from(" ")]));
+		assert.throws(() => handoff());
+		writeFileSync(path, original);
+	}
+	const modulePath = JSON.stringify(script("coverage-reports"));
+	const read = () =>
+		run(
+			"bun",
+			"-e",
+			`import {readBaseline} from ${modulePath};await readBaseline(process.argv[1],process.env.GITHUB_REPOSITORY,process.env.GITHUB_SHA,"10-1")`,
+			join(dir, "out"),
+		);
+	read();
+	const merge = git(
+		"-c",
+		"user.name=Test",
+		"-c",
+		"user.email=test@example.org",
+		"-c",
+		"commit.gpgsign=false",
+		"commit-tree",
+		"HEAD^{tree}",
+		"-p",
+		env.SCANNER_BASE,
+		"-p",
+		env.GITHUB_SHA,
+		"-m",
+		"synthetic",
+	);
+	// Replay validated observations, remove one mandatory scope and check PR parent binding.
+	run(
+		"bun",
+		"-e",
+		`import {readBaseline,publishNative} from ${modulePath};
+	const [input,out,merge]=process.argv.slice(1);
+	const prior=await readBaseline(input,process.env.GITHUB_REPOSITORY,process.env.GITHUB_SHA,"10-1");
+	const r=prior.report;
+	const replay=()=>publishNative(process.cwd(),input,out,r.context,r,{plan:r.plan},prior.excluded,[],r.scannerSelection,r.ids,{});
+	await replay();
+	const original=r.provenance;
+	r.provenance=original.filter(p=>p.scope!=="dom");
+	await replay();
+	r.context.revision=r.campaign.revision=merge;
+	r.provenance=original.map(p=>({...p,revision:merge}));
+	process.env.DEVKIT_PR_HEAD=process.env.GITHUB_SHA;
+	const pr=(suffix)=>publishNative(process.cwd(),input,out+suffix,r.context,r,{plan:r.plan},prior.excluded,[],r.scannerSelection,r.ids,{});
+	await pr("-merge");
+	process.env.DEVKIT_PR_HEAD=process.env.DEVKIT_COVERAGE_BASE;
+	await pr("-wrong");`,
+		join(dir, "out"),
+		join(dir, "replay"),
+		merge,
+	);
+	const merged = JSON.parse(readFileSync(join(dir, "replay-merge", "report.json")));
+	assert.equal(merged.baseRevision, env.SCANNER_BASE);
+	assert.equal(merged.revision, merge);
+	const wrong = JSON.parse(readFileSync(join(dir, "replay-wrong", "report.json")));
+	assert.equal(wrong.baseRevision, undefined);
+	assert.ok(wrong.limitations.includes("history-unavailable"));
+	const replay = JSON.parse(readFileSync(join(dir, "replay", "report.json")));
+	assert.deepEqual(replay.conditions, native.conditions);
+	assert.equal(replay.id, native.id);
+	const blocked = JSON.parse(readFileSync(join(dir, "replay-diagnostic", "report.json")));
+	assert.equal(blocked.verdict, "blocked");
+	assert.ok(blocked.conditions.some((c) => c.severity === "blocking" && c.state === "failed"));
+	assert.match(readFileSync(join(dir, "replay-diagnostic", "report.md"), "utf8"), /blocked/);
+	assert.throws(() =>
+		execFileSync(process.execPath, ["-e", program], { cwd: join(dir, "replay-diagnostic"), env, stdio: "pipe" }),
+	);
+	assert.throws(() => readWithWrongRun());
+	function readWithWrongRun() {
+		return run(
+			"bun",
+			"-e",
+			`import {readBaseline} from ${modulePath};await readBaseline(process.argv[1],process.env.GITHUB_REPOSITORY,process.env.GITHUB_SHA,"10-2")`,
+			join(dir, "out"),
+		);
+	}
 	const verifiedSummary = join(dir, "out", "summary.json");
 	const originalSummary = readFileSync(verifiedSummary);
 	for (const change of [{ status: "partial" }, { lineExport: "incomplete" }]) {

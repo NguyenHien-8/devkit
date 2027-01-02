@@ -90,12 +90,14 @@ it("exports full coverage and JUnit from the same required invocation", () => {
 it("requires read-only native verification and retention for the tested SHA", () => {
 	const ci = workflow("ci.yml");
 	const job = ci.jobs.coverage;
-	assert.deepEqual(ci.jobs.coverage.needs, ["test", "build-test"]);
+	assert.deepEqual(ci.jobs.coverage.needs, ["test", "build-test", "coverage-base"]);
 	assert.deepEqual(ci.jobs.coverage.permissions, { contents: "read" });
 	const downloads = ci.jobs.coverage.steps.filter((s) => s.uses?.startsWith("actions/download-artifact@"));
 	assert.deepEqual(
 		downloads.map((d) => d.with.name ?? d.with.pattern),
-		["coverage-full", "coverage-tooling", "scanner-coverage-raw"].map((name) => `${name}-\${{ github.sha }}`),
+		["coverage-full", "coverage-tooling", "scanner-coverage-raw", "coverage-base"].map(
+			(name) => `${name}-\${{ github.sha }}`,
+		),
 	);
 	assert.ok(ci.jobs.coverage.steps.some((s) => s.run?.includes("validate-coverage.ts") && !s["continue-on-error"]));
 	assert.equal(ci.permissions["id-token"], undefined);
@@ -110,6 +112,85 @@ it("requires read-only native verification and retention for the tested SHA", ()
 	assert.ok(!upload.if && !upload["continue-on-error"]);
 });
 
+it("isolates coverage baseline and updates a single current bot report without running PR code", () => {
+	const ci = workflow("ci.yml");
+	assert.deepEqual(ci.permissions, { contents: "read" });
+	const base = ci.jobs["coverage-base"];
+	assert.deepEqual(base.permissions, { actions: "read" });
+	assert.ok(!base.steps.some((s) => s.uses?.includes("checkout")));
+	assert.match(base.steps[1].run, /event=push&branch=main&status=success&head_sha=/);
+	const job = ci.jobs["coverage-comment"];
+	assert.deepEqual(job.permissions, { "pull-requests": "write" });
+	assert.match(job.if, /head\.repo\.full_name == github\.repository/);
+	assert.ok(!job.steps.some((s) => s.uses));
+	assert.equal(job.needs, "coverage");
+	assert.equal(job.concurrency["cancel-in-progress"], false);
+	const code = /^node <<'NODE'\n([\s\S]+)\nNODE\n?$/.exec(job.steps[1].run)[1];
+	const env = {
+		GITHUB_REPOSITORY: "org/project",
+		GITHUB_RUN_ID: "22",
+		GITHUB_RUN_ATTEMPT: "1",
+		HEAD_SHA: "head",
+		BASE_SHA: "base",
+		PR: "8",
+		LINES: "1/2",
+		RESULT: "success",
+		VERDICT: "passed",
+	};
+	const writes = [];
+	let comments = [];
+	let fallback = false;
+	const api = {
+		execFileSync: (_bin, argv) => {
+			if (argv[1].includes("?per_page")) return JSON.stringify([comments]);
+			if (argv[1].includes("/pulls/"))
+				return JSON.stringify({
+					state: "open",
+					head: { repo: { full_name: "org/project" }, sha: "head" },
+					base: { sha: "base" },
+				});
+			writes.push(argv);
+			return "{}";
+		},
+	};
+	const execute = (extra = {}, forbidden = false) =>
+		require("node:vm").runInNewContext(code, {
+			process: {
+				env: { ...env, ...extra },
+				exit: () => {
+					throw Error("stale");
+				},
+			},
+			require: (name) =>
+				name === "node:fs"
+					? {
+							appendFileSync: () => {
+								fallback = true;
+							},
+						}
+					: forbidden
+						? {}
+						: api,
+		});
+	execute();
+	assert.equal(writes[0][3], "POST");
+	assert.equal(fallback, false);
+	comments = [{ id: 1, user: { login: "github-actions[bot]" }, body: writes[0].at(-1).slice(5) }];
+	execute();
+	execute({ GITHUB_RUN_ID: "21" });
+	execute({ GITHUB_RUN_ID: "23", HEAD_SHA: "old" });
+	execute({ GITHUB_RUN_ID: "23", BASE_SHA: "old" });
+	assert.equal(writes.length, 1);
+	execute({ GITHUB_RUN_ATTEMPT: "2", LINES: "::error::secret", RESULT: "failure", VERDICT: "blocked" });
+	assert.equal(writes[1][3], "PATCH");
+	assert.match(writes[1][1], /comments\/1$/);
+	assert.match(writes[1].at(-1), /blocked/);
+	assert.doesNotMatch(writes[1].at(-1), /secret/);
+	fallback = false;
+	execute({}, true);
+	assert.ok(fallback);
+	assert.equal(writes.length, 2);
+});
 it("limits Codecov to the verified main push report and isolates its upload permission", () => {
 	const { jobs } = workflow("ci.yml");
 	const job = jobs.codecov;

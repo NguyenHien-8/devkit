@@ -24,7 +24,7 @@ export function readPolicy(value: unknown): Policy {
 	};
 	if (!value || typeof value !== "object" || Array.isArray(value)) return invalid();
 	for (const [key, items] of Object.entries(value)) {
-		if (key === "profiles" || key === "policies") continue;
+		if (key === "profiles" || key === "policies" || key === "coverageGates") continue;
 		if (key === "include" || key === "exclude") {
 			if (
 				!Array.isArray(items) ||

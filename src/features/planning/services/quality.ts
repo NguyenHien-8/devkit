@@ -59,6 +59,21 @@ export function qualitySummary(report: ProfileReport) {
 		verdict: report.verdict,
 		remaining: report.remaining,
 		references,
+		coverage: report.checks.flatMap((c) =>
+			c.coverageGates && c.gates.some((g) => g.required)
+				? [
+						{
+							snapshot: c.snapshot,
+							report: c.coverageGates.id,
+							policy: c.coverageGates.policy,
+							revision: c.coverageGates.revision,
+							baseline: c.coverageGates.baseline,
+							verdict: c.coverageGates.verdict,
+							limitations: c.coverageGates.limitations,
+						},
+					]
+				: [],
+		),
 		evaluation: report.requiredEvaluation,
 		portable: report.checks.filter((c) => c.gates.some((g) => g.required)).every((c) => c.portable),
 	};

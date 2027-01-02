@@ -29,7 +29,9 @@ export async function fingerprint(
 		provider.id,
 		root,
 		// Preserve the original provider fingerprint for projects without profiles.
-		Object.fromEntries(Object.entries(policy).filter(([name]) => name !== "profiles" && name !== "policies")),
+		Object.fromEntries(
+			Object.entries(policy).filter(([name]) => name !== "profiles" && name !== "policies" && name !== "coverageGates"),
+		),
 		process.platform,
 		process.arch,
 		selection?.digest,

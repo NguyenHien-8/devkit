@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFile, mkdir, realpath, writeFile } from "node:fs/promises";
+import { appendFile, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import policy from "../../devkit/quality.json";
 import { aggregateCoverage, type Measurement } from "../../src/features/code-quality/domain/campaign.ts";
@@ -27,6 +27,7 @@ import { selectedScanners } from "../architecture/qualify-scanners.ts";
 import { scannerTestPlan } from "../architecture/scanner-tests.ts";
 import pin from "../architecture/upstream.json";
 import { campaignDirectory, ciContext } from "./coverage-context.ts";
+import { publishNative } from "./coverage-reports.ts";
 import { type TestPass, testPlan } from "./run-ci-tests.ts";
 import { toolingSelection, validateToolingEvents } from "./tooling-coverage.ts";
 
@@ -257,67 +258,52 @@ export async function validateCampaign(sourceDirectory: string, destination: str
 		ok(Number.isSafeInteger(count) && count >= 0);
 	ok(lines > 0 && covered <= lines);
 	deepStrictEqual(ciContext(), context);
-	const { lcov, units, ...compact } = result;
-	await mkdir(out);
+
 	const scannerSelection = ids.length === pin.scanners.length ? "full" : ids.length ? "affected" : "skipped";
 	const limitations = [
 		"Native workers and compiled children have no verified unit report.",
 		"Name-filtered scanner passes record execution only.",
 	];
-	const manifest = {
-		...summary,
-		...compact,
+	const { assessment, markdown } = await publishNative(
+		root,
+		input,
+		out,
+		context,
+		result,
+		{
+			context,
+			finalContext: context,
+			profile: "full",
+			plan: summary.plan,
+			bun: Bun.version,
+			revision: { head: context.revision, dirty: false, changes: null },
+			passes: reports.map(({ scope, executionDigest, raw }) => ({
+				name: scope,
+				status: "passed",
+				junit: executionDigest,
+				lcov: sha256(raw),
+			})),
+		},
 		excluded,
-		omitted,
 		limitations,
-		lcov: sha256(lcov),
 		scannerSelection,
 		ids,
-	};
-	for (const [file, content] of [
-		["lcov.info", lcov],
-		["units.json", JSON.stringify(units)],
-		["summary.json", JSON.stringify(manifest)],
-	] as const) {
-		const path = join(out, file);
-		await writeFile(path, content, { flag: "wx" });
-		await checked(path, sha256(content));
-	}
+		omitted,
+	);
+	const passed = assessment.verdict === "passed";
 	await stepSummary([
-		"### Validated native line coverage",
-		"",
-		"Complete campaign for `" + context.revision + "`. Scanner qualification **" + scannerSelection + "**.",
-		covered + "/" + lines + " reported lines covered (" + ((100 * covered) / lines).toFixed(2) + "%).",
-		...limitations,
-		"Files with hits " +
-			measured +
-			", zero hits " +
-			uncovered +
-			", unmeasured " +
-			unmeasured +
-			", unsupported " +
-			unsupported +
-			".",
-		"",
-		"| Module | Covered / reported lines | Measured files | Zero hits | Unmeasured | Unsupported |",
-		"| --- | ---: | ---: | ---: | ---: | ---: |",
-		...Object.entries(result.modules).map(([name, m]) =>
-			[
-				"",
-				name.replace(/[^a-zA-Z0-9_-]/g, "_"),
-				m.covered + "/" + m.lines,
-				m.measured,
-				m.zeroHit,
-				m.unmeasured,
-				m.unsupported,
-				"",
-			]
-				.join(" | ")
-				.trim(),
-		),
-		"",
-		"Download `coverage-verified-" + context.revision + "` for the summary, normalized units and LCOV.",
+		markdown,
+		"Scanner qualification **" + scannerSelection + "**.",
+		passed
+			? "Download `coverage-verified-" + context.revision + "` for the summary, normalized units and LCOV."
+			: "Coverage gates blocked. See the diagnostic report.",
 	]);
+	if (process.env.DEVKIT_COVERAGE_OUTPUT)
+		await appendFile(
+			process.env.DEVKIT_COVERAGE_OUTPUT,
+			"lines=" + covered + "/" + lines + "\nverdict=" + assessment.verdict + "\n",
+		);
+	if (!passed) throw Error("Coverage gates blocked.");
 	console.log(JSON.stringify({ campaign, modules: result.modules, omitted }));
 }
 if (import.meta.main) {
@@ -326,6 +312,7 @@ if (import.meta.main) {
 	try {
 		await validateCampaign(input, out);
 	} catch (error) {
+		if (error instanceof Error && error.message === "Coverage gates blocked.") throw error;
 		const state = error instanceof Error && error.message === "Partial coverage campaign." ? "Partial" : "Invalid";
 		await stepSummary([
 			"### " + state + " native coverage",
