@@ -1,6 +1,6 @@
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import * as ts from '../../framework-compiler.ts'
 import { caller, executable, type Operation, operationName } from './functions.ts'
 
 /** Follow assignment targets, excluding property keys and default-value reads. */
@@ -49,7 +49,7 @@ export class Evidence {
   /** `readable` holds every source the program reads: components and handlers may live in any of them. */
   constructor(root: string, program: ts.Program, readable: ts.SourceFile[]) {
     this.root = root
-    this.checker = program.getTypeChecker()
+    this.checker = program.getProject().checker
     this.files = new Set(readable)
     const suffixes = (program.getCompilerOptions().moduleSuffixes ?? []).filter(suffix => suffix !== '')
     this.platforms = suffixes.length ? [...suffixes, '.web'] : []
@@ -69,7 +69,9 @@ export class Evidence {
   private reactPassThrough(callee: ts.Expression): boolean {
     const member = ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined
     const local = ts.isPropertyAccessExpression(callee) ? callee.expression : callee
-    const declaration = ts.isIdentifier(local) ? this.checker.getSymbolAtLocation(local)?.declarations?.[0] : undefined
+    const declaration = ts.isIdentifier(local)
+      ? this.checker.getSymbolAtLocation(local)?.declarations[0]?.resolve()
+      : undefined
     const statement = declaration && ts.findAncestor(declaration, ts.isImportDeclaration)
     if (!statement || !ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== 'react')
       return false
@@ -92,7 +94,7 @@ export class Evidence {
   private functionValue(name: ts.Node, depth = 0): Operation | undefined {
     let symbol = this.checker.getSymbolAtLocation(name)
     if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = this.checker.getAliasedSymbol(symbol)
-    const declaration = symbol?.valueDeclaration
+    const declaration = symbol?.valueDeclaration?.resolve()
     if (!declaration || !this.files.has(declaration.getSourceFile())) return undefined
     if (executable(declaration)) return declaration
     if (
@@ -113,7 +115,7 @@ export class Evidence {
     if (own === '') return true
     const theirs = platform(used.fileName, this.platforms)
     if (theirs !== '') return theirs === own
-    return !ts.sys.fileExists(used.fileName.replace(/(\.[cm]?[jt]sx?)$/, `${own}$1`))
+    return !ts.fileExists(used.fileName.replace(/(\.[cm]?[jt]sx?)$/, `${own}$1`))
   }
 
   private unsupported(node: ts.Node, reason: string): void {
@@ -170,9 +172,12 @@ export class Evidence {
     }
     if (parameter === undefined || !ts.isObjectBindingPattern(parameter.name)) return []
     const found = parameter.name.elements
-      .filter(element => !element.dotDotDotToken && named((element.propertyName ?? element.name).getText()))
+      .filter(
+        element => element.name && !element.dotDotDotToken && named((element.propertyName ?? element.name).getText()),
+      )
       .map(element => {
-        const symbol = ts.isIdentifier(element.name) ? this.checker.getSymbolAtLocation(element.name) : undefined
+        const symbol =
+          element.name && ts.isIdentifier(element.name) ? this.checker.getSymbolAtLocation(element.name) : undefined
         return symbol === undefined
           ? []
           : this.calls(

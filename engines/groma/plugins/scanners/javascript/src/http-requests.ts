@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import * as ts from '../../framework-compiler.ts'
 import { axiosRequest, fetchRequest, type RequestFact, runtimeFetch } from '../../http-clients.ts'
 import { requestUrl } from '../../http-url.ts'
 import {

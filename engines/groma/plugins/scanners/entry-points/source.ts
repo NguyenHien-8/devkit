@@ -66,6 +66,7 @@ async function buildEntries(
   root: string,
   context: EntryContext,
   call: Node & { expression: Node; arguments: readonly Node[] },
+  authored: (file: string) => string,
 ): Promise<SourceEntry[]> {
   const { ts } = context
   const callee = call.expression
@@ -88,7 +89,7 @@ async function buildEntries(
   if (!native && (await literalText(context, fields.get('target'))) !== 'browser') return []
   const array = entrypoints && (await heldAt(context, entrypoints))
   if (typeof array !== 'object' || !ts.isArrayLiteralExpression(array.node)) return []
-  const declaration = relative(root, call.getSourceFile().fileName)
+  const declaration = relative(root, authored(call.getSourceFile().fileName))
   const files = await Promise.all(array.node.elements.map(node => entryPath(root, context, node)))
   return files.flatMap(file =>
     file === undefined ? [] : [{ file, declaration, name: path.posix.basename(file).replace(/\.[^.]+$/, '') }],
@@ -101,10 +102,11 @@ export async function sourceBuildEntries(
   ts: EntryCompiler,
   checker: Checker,
   sources: readonly SourceFile[],
+  authored: (file: string) => string = file => file,
 ): Promise<SourceEntry[]> {
   const context = urlContext(ts, checker, sources)
   const calls = sourceCalls<Node, Call>(ts, sources)
-  return (await Promise.all(calls.map(call => buildEntries(root, context, call)))).flat()
+  return (await Promise.all(calls.map(call => buildEntries(root, context, call, authored)))).flat()
 }
 
 /** Compiler-resolved local modules, not inferred architecture dependencies. */
@@ -113,8 +115,9 @@ export async function entrySourceInputs(
   ts: EntryCompiler,
   checker: Checker,
   sources: readonly SourceFile[],
+  authored: (file: string) => string = file => file,
 ): Promise<EntrySources> {
-  const selected = new Set(sources.map(source => relative(root, source.fileName)))
+  const selected = new Set(sources.map(source => relative(root, authored(source.fileName))))
   const imports = new Map<string, string[]>()
   for (const source of sources) {
     const literals: Node[] = []
@@ -127,14 +130,14 @@ export async function entrySourceInputs(
     const declarations = await Promise.all(
       symbols.flatMap(symbol => (symbol && checker.module(symbol) ? [checker.declaration(symbol)] : [])),
     )
-    imports.set(relative(root, source.fileName), [
+    imports.set(relative(root, authored(source.fileName)), [
       ...new Set(
         declarations.flatMap(declaration => {
-          const file = declaration && relative(root, declaration.getSourceFile().fileName)
+          const file = declaration && relative(root, authored(declaration.getSourceFile().fileName))
           return file && selected.has(file) ? [file] : []
         }),
       ),
     ])
   }
-  return { imports, entries: await sourceBuildEntries(root, ts, checker, sources) }
+  return { imports, entries: await sourceBuildEntries(root, ts, checker, sources, authored) }
 }

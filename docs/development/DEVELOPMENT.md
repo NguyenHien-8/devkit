@@ -6,8 +6,9 @@ Use [`.node-version`](../../.node-version) for the local Node runtime. CI,
 Pages, release scripts and Nix read the same pin. The hosted runner prepares
 TLS trust before checkout using its own Node installation. The Core, Engine
 and scanner workspaces use the same TypeScript compiler. Angular, JavaScript,
-React and Vue scanners keep TypeScript 6.0.3 as a runtime dependency for the
-JavaScript compiler API that TypeScript 7 no longer exports.
+React and Vue bundle the synchronous TypeScript SDK and its matching WebAssembly
+compiler. Keep both pins aligned in the scanner workspace. The TypeScript scanner
+continues to use the asynchronous native SDK.
 
 Run these commands to bootstrap the project:
 

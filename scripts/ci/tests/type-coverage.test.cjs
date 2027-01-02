@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
-const { existsSync, readFileSync } = require("node:fs");
+const { existsSync, readdirSync, readFileSync } = require("node:fs");
+const { createRequire } = require("node:module");
 const { relative, resolve, sep } = require("node:path");
 const { test } = require("node:test");
 
@@ -26,6 +27,19 @@ test("all type-checking projects install the root TypeScript compiler version", 
 	for (const project of [".", engine, scanners]) {
 		assert.equal(manifest(project).devDependencies.typescript, version, project);
 		assert.equal(manifest(`${project}/node_modules/typescript`).version, version, project);
+	}
+	const wasm = "@typescript/typescript-wasip1-wasm";
+	assert.equal(manifest(scanners).devDependencies[wasm], version);
+	assert.equal(manifest(`${scanners}/node_modules/${wasm}`).version, version);
+	for (const scanner of readdirSync(resolve(root, scanners, "scanners"), { withFileTypes: true })) {
+		if (!scanner.isDirectory()) continue;
+		const project = `${scanners}/scanners/${scanner.name}`;
+		const file = resolve(root, project, "package.json");
+		if (!existsSync(file)) continue;
+		const dependency = manifest(project).dependencies?.typescript;
+		if (!dependency) continue;
+		assert.equal(dependency, version, project);
+		assert.equal(createRequire(file)("typescript/package.json").version, version, project);
 	}
 });
 

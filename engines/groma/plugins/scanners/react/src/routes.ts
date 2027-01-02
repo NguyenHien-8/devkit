@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { HttpEndpointSegment, ScanHttpEndpoint } from '@groma/scanner'
-import ts from 'typescript'
 import { requireValue } from '../../../../src/shared/require-value.ts'
+import * as ts from '../../framework-compiler.ts'
 import { pathText } from '../../http-url.ts'
 import { executable, type Operation } from './functions.ts'
 
@@ -149,7 +149,7 @@ function statementExports(source: ts.SourceFile, statement: ts.Statement): [stri
       ? [[declaration.name.text, served(source, declaration.initializer)]]
       : ts.isObjectBindingPattern(declaration.name)
         ? declaration.name.elements.flatMap((element): [string, Served][] =>
-            ts.isIdentifier(element.name) ? [[element.name.text, source]] : [],
+            element.name && ts.isIdentifier(element.name) ? [[element.name.text, source]] : [],
           )
         : [],
   )

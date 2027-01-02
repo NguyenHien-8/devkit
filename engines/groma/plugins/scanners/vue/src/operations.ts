@@ -1,6 +1,6 @@
 import type { ScanOperation } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import * as ts from '../../framework-compiler.ts'
 import { typeScriptOperations } from '../../typescript-operations.ts'
 import type { VueProject } from './project.ts'
 import { sfcScripts } from './sfc.ts'
@@ -14,7 +14,7 @@ const { operationFields } = typeScriptOperations(ts)
 function comparedOperations(file: string, text: string): ScanOperation[] {
   const operations: ScanOperation[] = []
   for (const script of sfcScripts(file, text)) {
-    const source = ts.createSourceFile(script.fileName, script.text, ts.ScriptTarget.Latest, true)
+    const source = ts.createSourceFile(script.fileName, script.text)
     const visit = (node: ts.Node): void => {
       const fields = operationFields(node)
       if (fields.tokens !== undefined) {
@@ -32,7 +32,7 @@ function comparedOperations(file: string, text: string): ScanOperation[] {
 export function addComparedOperations(project: VueProject, operations: Map<string, ScanOperation>): void {
   for (const source of project.files) {
     if (!project.sfc(source.fileName)) continue
-    const file = relative(project.root, source.fileName)
+    const file = relative(project.root, project.authored(source.fileName))
     // The id is the file and the declaration position, so binding evidence for the same function is this entry.
     for (const operation of comparedOperations(file, project.text(source.fileName))) {
       operations.set(operation.id, operation)

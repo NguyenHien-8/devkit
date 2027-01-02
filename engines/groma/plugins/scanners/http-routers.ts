@@ -15,7 +15,7 @@ import {
  * The routers of the TypeScript family, read the same way under every compiler: the Express, Fastify,
  * Hono and Koa instances the sources create, the calls that register routes on them, and the references
  * that hand them to code the scan does not read. The TypeScript scanner reads them with the native SDK
- * over the program, and the JavaScript scanner with the classic compiler over one file. ./http-routes.ts
+ * over the program, and the JavaScript scanner with the synchronous SDK over one file. ./http-routes.ts
  * turns them into endpoints, in the order they run.
  */
 

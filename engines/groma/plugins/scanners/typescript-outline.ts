@@ -13,10 +13,8 @@ import { is } from './typescript-kinds.ts'
 
 /*
  * The source outline of the TypeScript-family scanners. The TypeScript scanner parses only the requested files in one
- * native SDK program; the framework and JavaScript scanners parse each file alone with the classic
- * `typescript` module they pin and bundle. Kind numbers differ between the compilers, so every kind is looked up by
- * name in the SyntaxKind the caller passes; a scanner must pass the compiler that parsed its nodes. Visibility comes
- * from the modifiers written in the source; documentation tags such as JSDoc `@private` do not change it.
+ * native SDK program. The four framework and JavaScript scanners use the synchronous SDK with WASM.
+ * Only modifiers within the declaration count. The SDK also emits synthetic modifiers for JSDoc tags before it.
  */
 
 type KindName =
@@ -51,10 +49,9 @@ interface OutlineSyntax {
 
 type Kinds = OutlineSyntax['SyntaxKind']
 
-/** A classic compiler, which parses each file's text alone. */
+/** A synchronous compiler, which parses each file's text alone. */
 interface OutlineCompiler extends OutlineSyntax {
-  ScriptTarget: { Latest: number }
-  createSourceFile(fileName: string, text: string, target: number, setParentNodes: boolean): SourceFile
+  createSourceFile(fileName: string, text: string): SourceFile
 }
 
 interface Node {
@@ -122,7 +119,7 @@ interface OutlineScope {
 const NO_EXPORTS: ReadonlySet<string> = new Set()
 
 function hasModifier(node: Node, kind: number): boolean {
-  return node.modifiers?.some(modifier => modifier.kind === kind) ?? false
+  return node.modifiers?.some(modifier => modifier.kind === kind && modifier.getStart() >= node.getStart()) ?? false
 }
 
 /** Local names a same-file `export { name }` list, `export default name` or `export = name` publishes; re-exports name other files. */
@@ -258,7 +255,7 @@ export function outlineClassExpression(
 
 /** Outline one block of source text by parsing it alone. */
 export function outlineDeclarations(ts: OutlineCompiler, block: OutlineBlock): CodeDeclaration[] {
-  return outlineSource(ts, ts.createSourceFile(block.fileName, block.text, ts.ScriptTarget.Latest, true), block)
+  return outlineSource(ts, ts.createSourceFile(block.fileName, block.text), block)
 }
 
 /** Outline each referenced TypeScript file by parsing its source alone. */

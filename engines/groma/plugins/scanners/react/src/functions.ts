@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import * as ts from '../../framework-compiler.ts'
 
 /** A function whose body the scanner can read: the shape every operation and handler takes. */
 export type Operation =
@@ -30,7 +30,7 @@ export function caller(node: ts.Node): Operation | undefined {
 
 /** An operation's own name, or the name of the variable that holds it. */
 export function operationName(node: Operation): string {
-  const name = node.name
+  const name = 'name' in node ? node.name : undefined
   if (name !== undefined && !ts.isComputedPropertyName(name)) return name.text
   return ts.isVariableDeclaration(node.parent) ? node.parent.name.getText() : 'callback'
 }

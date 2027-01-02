@@ -51,7 +51,7 @@
   },
   "dependencies": {
     "@groma/scanner": "workspace:*",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   },
   "devDependencies": {
     "@types/react": "19.3.4",

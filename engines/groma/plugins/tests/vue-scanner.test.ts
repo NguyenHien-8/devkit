@@ -60,6 +60,84 @@ async function storedArchitecture(root: string) {
   return buildArchitectureModel((await loadArchitecture(root)).documents)
 }
 
+test.concurrent('a Vue solution resolves aliased SFCs and ordinary imports through the same referenced config', async () => {
+  const { temporary, root, scanner } = await setup()
+  try {
+    await writeFile(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }),
+    )
+    await writeFile(
+      path.join(root, 'tsconfig.app.json'),
+      JSON.stringify({
+        compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler', paths: { '@/*': ['./*'] } },
+        include: ['*.vue'],
+      }),
+    )
+    const host = path.join(root, 'Host.vue')
+    await writeFile(
+      host,
+      (await readFile(host, 'utf8')).replace('./Emitter.vue', '@/Emitter.vue').replace('./receiver', '@/receiver'),
+    )
+    const result = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
+    expect(result.diagnostics.filter(item => item.code === 'unsupported-vue-binding')).toEqual([])
+    const receiver = requireValue(result.operations?.find(operation => operation.file === 'receiver.ts'))
+    expect(result.invocations?.some(call => call.targets.includes(receiver.id))).toBe(true)
+    expect(result.files.map(file => file.file).filter(file => file.endsWith('.vue.ts'))).toEqual([])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
+})
+
+test.concurrent('Vue keeps the JSX script dialect and original component paths', async () => {
+  const { temporary, root, scanner } = await setup()
+  try {
+    const host = path.join(root, 'Host.vue')
+    const original = await readFile(host, 'utf8')
+    await writeFile(path.join(root, 'Template.vue'), '<template><p>Only template</p></template>')
+    await writeFile(path.join(root, 'Render.vue'), '<script setup lang="jsx">const view = () => <div /></script>')
+    await writeFile(
+      host,
+      original.replace('lang="ts"', 'lang="tsx"').replace('</script>', 'const render = () => <div />\n</script>'),
+    )
+    const result = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
+    expect(
+      result.files
+        .map(source => source.file)
+        .filter(file => file.includes('.vue'))
+        .sort(),
+    ).toEqual(['Emitter.vue', 'External.vue', 'Host.vue', 'Render.vue', 'Template.vue'])
+    expect(result.invocations?.map(call => call.binding?.file)).toEqual(['Host.vue', 'Host.vue'])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
+})
+
+test.concurrent('Vue applies inherited compiler macros in extends order', async () => {
+  const { temporary, root, scanner } = await setup()
+  try {
+    const config = path.join(root, 'tsconfig.json')
+    const emit = path.join(root, 'Emitter.vue')
+    await writeFile(emit, (await readFile(emit, 'utf8')).replace('defineEmits', 'myEmit'))
+    const plugin = path.join(root, 'plugin.cjs')
+    await writeFile(plugin, "require('node:fs').writeFileSync(__dirname + '/plugin-ran', '')")
+    for (const name of ['older', 'myEmit'])
+      await writeFile(
+        path.join(root, name + '.json'),
+        JSON.stringify({ vueCompilerOptions: { plugins: [plugin], macros: { defineEmits: [name] } } }),
+      )
+    await writeFile(
+      config,
+      JSON.stringify({ ...JSON.parse(await readFile(config, 'utf8')), extends: ['./older.json', './myEmit.json'] }),
+    )
+    const result = requireValue(await scanner.scan(root, {}, await vueFiles(root)))
+    expect(await Bun.file(path.join(root, 'plugin-ran')).exists()).toBe(false)
+    expect(result.invocations?.map(call => call.member)).toEqual(['saved', 'saved'])
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
+})
+
 test.concurrent('Vue resolves SFC events and original UTF-16 positions beyond TypeScript', async () => {
   const { temporary, root, scanner } = await setup()
   try {

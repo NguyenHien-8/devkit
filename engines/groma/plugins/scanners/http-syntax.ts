@@ -1,11 +1,9 @@
 /*
  * The value syntax every TypeScript-family reader shares: the wrappers that leave a value as it is, what
- * an object literal states for one property, the variable an expression initializes, and URL text. The
- * classic compiler's and the native SDK's nodes have the same shape, so each reader passes its own
- * predicates over the structural Node below.
+ * an object literal states for one property, the variable an expression initializes, and URL text.
  */
 
-/** A syntax node as the classic compiler and the native SDK both describe it. */
+/** A syntax node shared by the SDK readers. */
 export interface Node {
   kind: number
   parent: Node

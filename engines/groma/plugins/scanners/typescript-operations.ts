@@ -4,10 +4,8 @@ import { is } from './typescript-kinds.ts'
 
 /*
  * The operations the TypeScript-family scanners let core compare as possible duplicate logic, and their
- * binding-normalized body tokens, as docs/architecture-findings.md#compared-operations states. The TypeScript
- * scanner passes its native SDK's syntax kinds; the JavaScript and Vue scanners pass the classic `typescript`
- * module they pin and bundle. Kind numbers differ between the compilers, so every kind is looked up by name in
- * the SyntaxKind the caller passes; a scanner must pass the compiler that parsed its nodes.
+ * binding-normalized body tokens, as docs/architecture-findings.md#compared-operations states. Each scanner passes
+ * the SDK that parsed its nodes so the kind names match.
  */
 
 type KindName =

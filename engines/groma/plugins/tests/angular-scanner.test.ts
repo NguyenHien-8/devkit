@@ -355,10 +355,10 @@ test.concurrent('Angular scans an Nx application through its solution config wit
       },
     }),
     'apps/shop/tsconfig.json': JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }),
-    // A TypeScript 7 option the scanner's compiler does not know.
+    // A genuinely unknown setting alongside the supported TypeScript 7 option.
     'apps/shop/tsconfig.app.json': JSON.stringify({
       extends: '../../tsconfig.base.json',
-      compilerOptions: { singleThreaded: true },
+      compilerOptions: { singleThreaded: true, unknownScannerOption: true },
       include: ['src/**/*.ts'],
     }),
     [`${shop}/main.ts`]: "import { Shop } from './shop'\nimport { env } from './env'\nexport const app = [Shop, env]\n",

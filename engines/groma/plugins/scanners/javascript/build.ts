@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('./', import.meta.url))
 
 /** Bundle the compiler so scanning needs neither Node packages nor a project build. */
 export async function buildPackage(destination: string): Promise<void> {
-  await buildFrameworkPackage(root, destination, { declarationLibraries: false })
+  await buildFrameworkPackage(root, destination)
 }
 
 if (import.meta.main) {

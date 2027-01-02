@@ -19,8 +19,7 @@ import { boundExport, type IndexCompiler, requiredModule, useAt } from './http-u
 /*
  * The values the TypeScript-family HTTP readers fold: what a name certainly holds, URL text, methods,
  * option objects, and where an imported or required name comes from. Every scanner in the family reads
- * them here, the framework scanners over the classic compiler they bundle and the TypeScript scanner
- * over the native SDK, each through its own Checker adapter.
+ * them here through its own Checker adapter.
  */
 interface Access extends Node {
   expression: Node
@@ -191,7 +190,7 @@ export async function runtimeGlobal(context: UrlContext, node: Node): Promise<bo
 
 /**
  * A declaration in an ambient context, such as a `declare` statement or `declare global`, whose value
- * lives outside the sources. The classic compilers keep the flag out of their public types.
+ * lives outside the sources.
  */
 function ambient(ts: UrlCompiler, declaration: Node & { flags?: number }): boolean {
   const flag = (ts.NodeFlags as { Ambient?: number }).Ambient ?? 0

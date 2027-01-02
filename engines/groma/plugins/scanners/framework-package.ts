@@ -1,22 +1,14 @@
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { scannerMetadata } from './package-metadata.ts'
 
-/**
- * Build a package that carries its own pinned TypeScript compiler. Only a scanner that creates compiler
- * programs reads the compiler's declaration libraries; a scanner that parses single files leaves them out.
- */
-export async function buildFrameworkPackage(
-  root: string,
-  destination: string,
-  { declarationLibraries = true } = {},
-): Promise<void> {
+/** Bundle the SDK and keep its WASM compiler (including standard libraries) beside the entry point. */
+export async function buildFrameworkPackage(root: string, destination: string): Promise<void> {
   const manifestFile = path.join(root, 'package.json')
   const manifest = JSON.parse(await readFile(manifestFile, 'utf8'))
   const id: string = manifest.groma.scanner.id
-  const typescript = createRequire(manifestFile).resolve('typescript')
-  const declarations = path.dirname(typescript)
+  const wasm = createRequire(import.meta.url).resolve('@typescript/typescript-wasip1-wasm/lib/tsc.wasm')
   const output = path.join(destination, 'dist')
   await mkdir(output, { recursive: true })
   const result = await Bun.build({
@@ -29,20 +21,16 @@ export async function buildFrameworkPackage(
       {
         name: `${id}-typescript`,
         setup(build) {
-          build.onResolve({ filter: /^typescript$/ }, () => ({ path: './typescript.cjs', external: true }))
+          build.onLoad({ filter: /[/\\]typescript-wasip1-wasm[/\\]dist[/\\]index\.js$/ }, () => ({
+            loader: 'js',
+            contents: "export const wasmURL = new URL('./tsc.wasm', import.meta.url)",
+          }))
         },
       },
     ],
   })
   if (!result.success) throw new Error(result.logs.join('\n'))
-  // Keep the compiler beside its libraries so its own filename resolves at runtime.
-  await cp(typescript, path.join(output, 'typescript.cjs'))
-  if (declarationLibraries) {
-    for (const file of await readdir(declarations)) {
-      if (file.startsWith('lib.') && file.endsWith('.d.ts'))
-        await cp(path.join(declarations, file), path.join(output, file))
-    }
-  }
+  await cp(wasm, path.join(output, 'tsc.wasm'))
   await writeFile(
     path.join(destination, 'package.json'),
     `${JSON.stringify(

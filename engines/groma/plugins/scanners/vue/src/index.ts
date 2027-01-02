@@ -1,11 +1,10 @@
 import path from 'node:path'
 import { createScanObservation, type ScannerPlugin, type ScannerSettings, type ScanObservation } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { requireValue } from '../../../../src/shared/require-value.ts'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
 import { entrySourceInputs } from '../../entry-points/source.ts'
-import { classicChecker } from '../../http-checker.ts'
+import * as ts from '../../framework-compiler.ts'
 import { combineObservations } from '../../observations.ts'
 import { isUnder } from '../../projects.ts'
 import { frameworkProjects, frameworkSourceFiles, hasDependency, packageRootName } from '../../typescript-project.ts'
@@ -23,7 +22,7 @@ export async function scanVue(
   const parts = []
   const { selected, owners } = await vueProjects(root, files)
   for (const [project, sources] of selected) {
-    const observation = await scanVueProject(project, root, sources, owners, files)
+    const observation = await ts.withCompiler(root, () => scanVueProject(project, root, sources, owners, files))
     if (observation) parts.push({ key: relative(root, project), observation })
   }
   return combineObservations(parts)
@@ -82,7 +81,10 @@ async function scanVueProject(
     },
   })
   addComparedOperations(project, evidence.operations)
-  const reported = project.files.map(source => ({ file: relative(root, source.fileName), symbols: [] }))
+  const reported = project.files.map(source => ({
+    file: relative(root, project.authored(source.fileName)),
+    symbols: [],
+  }))
   const sourceUnits = project.files.flatMap(source => project.sourceUnit(source.fileName) ?? [])
   for (const file of new Set(sourceUnits.flatMap(unit => unit.files))) {
     if (!reported.some(source => source.file === file)) reported.push({ file, symbols: [] })
@@ -107,7 +109,9 @@ async function scanVueProject(
       ...(httpEndpoints.length ? { httpEndpoints } : {}),
       ...(httpRequests.length ? { httpRequests } : {}),
     }),
-    await entrySourceInputs(root, ts, classicChecker(ts, project.checker), project.files),
+    await entrySourceInputs(root, ts, ts.frameworkChecker(project.checker), project.files, file =>
+      project.authored(file),
+    ),
     files,
   )
 }
@@ -128,7 +132,10 @@ export default {
     }),
   checkReadiness: async (root, _settings, files) => {
     const { selected, owners } = await vueProjects(root, files)
-    for (const [project, sources] of selected) vueProject(project, root, files, sources, owners)
+    for (const [project, sources] of selected)
+      await ts.withCompiler(root, async () => {
+        vueProject(project, root, files, sources, owners)
+      })
   },
   scan: scanVue,
 } satisfies ScannerPlugin

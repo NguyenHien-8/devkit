@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import ts from 'typescript'
+import * as ts from '../../framework-compiler.ts'
 
 const SOURCE = /\.(?:js|mjs|cjs|jsx)$/
 
@@ -13,6 +13,7 @@ export interface JavaScriptSource {
    * slash: that name may not exist on disk, or may be another listed file, so a fact does not name the file by it.
    */
   syntax: ts.SourceFile
+  program: ts.Program
 }
 
 /** The JavaScript sources among a scanner's files. */
@@ -20,12 +21,21 @@ export function javaScriptFiles(files: readonly string[]): string[] {
   return files.filter(file => SOURCE.test(file))
 }
 
-/** Each JavaScript source among the files, parsed alone, so no project configuration, dependency or build tool is needed. */
-export async function javaScriptSources(root: string, files: readonly string[]): Promise<JavaScriptSource[]> {
-  const sources: JavaScriptSource[] = []
-  for (const file of javaScriptFiles(files)) {
-    const text = await readFile(path.join(root, file), 'utf8')
-    sources.push({ file, syntax: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true) })
-  }
-  return sources
+/** Each isolated program sees only its own JavaScript file. */
+export async function javaScriptSource(root: string, file: string): Promise<JavaScriptSource> {
+  const text = await readFile(path.join(root, file), 'utf8')
+  const session = ts.compiler()
+  const name = path.resolve(root, file).replaceAll('\\', '/')
+  session.virtual.clear()
+  session.virtual.set(name, text)
+  const program = session.api.createProgram([name], {
+    allowJs: true,
+    noLib: true,
+    noResolve: true,
+    types: [],
+    noEmit: true,
+  })
+  const syntax = program.getSourceFile(name)
+  if (!syntax) throw new Error(`Unable to parse ${file}`)
+  return { file, syntax, program }
 }

@@ -55,7 +55,7 @@
   "dependencies": {
     "@angular/compiler": "22.3.3",
     "@groma/scanner": "workspace:*",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   },
   "devDependencies": {
     "@angular/core": "22.3.3"

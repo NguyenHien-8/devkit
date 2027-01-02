@@ -1,31 +1,29 @@
 import path from 'node:path'
 import { createScanObservation, type ScanDiagnostic, type ScannerPlugin } from '@groma/scanner'
-import ts from 'typescript'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
+import type { EntrySources } from '../../entry-points/source.ts'
+import * as ts from '../../framework-compiler.ts'
 import { javaScriptEntries } from './entries.ts'
 import { type FileEvidence, javaScriptEvidence } from './evidence.ts'
 import { type HttpFacts, javaScriptHttpFacts } from './http.ts'
 import { readJavaScriptOutline } from './outline.ts'
-import { type JavaScriptSource, javaScriptFiles, javaScriptSources } from './sources.ts'
+import { type JavaScriptSource, javaScriptFiles, javaScriptSource } from './sources.ts'
 
 /** Strict-mode errors on octal literals and escapes, such as `0755` or `'\033'`, which scripts outside strict mode accept. */
 const SLOPPY_MODE_ONLY = new Set([1121, 1487, 1488, 1489])
 
-/**
- * A warning at the first parse error of a file; undefined when the file parses. The public API reports parse errors
- * only through a program, together with checks that reject TypeScript-only syntax the parser still reads, such as a
- * Flow type annotation, so the parse errors are read from the pinned compiler's source file.
- */
-function parseWarning({ file, syntax }: JavaScriptSource): ScanDiagnostic | undefined {
-  const { parseDiagnostics } = syntax as ts.SourceFile & { parseDiagnostics: readonly ts.DiagnosticWithLocation[] }
-  const first = parseDiagnostics.find(diagnostic => !SLOPPY_MODE_ONLY.has(diagnostic.code))
+/** Keep recoverable syntax warnings, excluding type-only diagnostics from the JS grammar. */
+function parseWarning({ file, syntax, program }: JavaScriptSource): ScanDiagnostic | undefined {
+  const first = program
+    .getSyntacticDiagnostics()
+    .find(diagnostic => diagnostic.code < 8000 && !SLOPPY_MODE_ONLY.has(diagnostic.code))
   if (first === undefined) return undefined
   return {
     severity: 'warning',
     code: 'JAVASCRIPT_SOURCE_INVALID',
     file,
-    line: syntax.getLineAndCharacterOfPosition(first.start).line + 1,
-    message: `The file does not parse, so it contributes no evidence: ${ts.flattenDiagnosticMessageText(first.messageText, ' ')}`,
+    line: syntax.getLineAndCharacterOfPosition(first.pos).line + 1,
+    message: `The file does not parse, so it contributes no evidence: ${first.text}`,
   }
 }
 
@@ -42,8 +40,8 @@ function tooDeepWarning({ file }: JavaScriptSource): ScanDiagnostic {
 
 /** What one file contributes to the observation. */
 interface ScannedSource {
-  source: JavaScriptSource
-  evidence: FileEvidence
+  file: string
+  evidence: Pick<FileEvidence, 'operations' | 'invocations' | 'symbols'>
   facts: HttpFacts
 }
 
@@ -55,7 +53,9 @@ async function scanSource(source: JavaScriptSource): Promise<ScannedSource | Sca
   // The HTTP facts name operations, so they are read after the evidence that records them.
   const facts = await javaScriptHttpFacts(source, evidence)
   // With its operations but without its HTTP facts a file would look read, so a file too deep to read contributes nothing.
-  return facts === 'too-deep' ? tooDeepWarning(source) : { source, evidence, facts }
+  if (facts === 'too-deep') return tooDeepWarning(source)
+  const { symbols, operations, invocations } = evidence
+  return { file: source.file, evidence: { symbols, operations, invocations }, facts }
 }
 
 export default {
@@ -67,22 +67,53 @@ export default {
     }
   },
   async scan(root, _settings, files) {
-    const sources = await javaScriptSources(root, files)
+    const sources = javaScriptFiles(files)
     if (!sources.length) return undefined
     const scanned: ScannedSource[] = []
     const warnings: ScanDiagnostic[] = []
-    // A file with a warning keeps its place in the inventory but contributes no evidence.
-    for (const result of await Promise.all(sources.map(scanSource))) {
-      if ('severity' in result) warnings.push(result)
-      else scanned.push(result)
+    const inputs: EntrySources = { imports: new Map(), entries: [] }
+    const selected = new Set(sources)
+    let index = 0
+    // Release each file's program before loading another. A stack trap invalidates the
+    // entire WASM instance, so continue at the next file in a fresh session.
+    while (index < sources.length) {
+      await ts.withCompiler(
+        root,
+        async () => {
+          while (index < sources.length) {
+            const source = await javaScriptSource(root, sources[index++])
+            const result = await scanSource(source)
+            if ('severity' in result) {
+              warnings.push(result)
+              selected.delete(source.file)
+              if (result.code === 'JAVASCRIPT_SOURCE_TOO_DEEP') {
+                ts.compiler().discard()
+                return
+              }
+            } else {
+              const { targets, entries } = await javaScriptEntries(root, source, selected)
+              inputs.imports.set(source.file, targets)
+              inputs.entries.push(...entries)
+              scanned.push(result)
+            }
+            source.program.dispose()
+          }
+        },
+        true,
+      )
     }
-    const symbols = new Map(scanned.map(({ source, evidence }) => [source.file, evidence.symbols]))
+    for (const [file, targets] of inputs.imports)
+      inputs.imports.set(
+        file,
+        targets.filter(target => selected.has(target)),
+      )
+    const symbols = new Map(scanned.map(({ file, evidence }) => [file, evidence.symbols]))
     return withJavaScriptEntries(
       root,
       createScanObservation({
         scanner: { id: 'javascript', technology: 'javascript', engine: 'typescript-sdk', engineVersion: ts.version },
         roots: [{ id: 'javascript-source', kind: 'source-group', name: path.basename(root) }],
-        files: sources.map(({ file }) => ({ file, symbols: symbols.get(file) ?? [], roots: ['javascript-source'] })),
+        files: sources.map(file => ({ file, symbols: symbols.get(file) ?? [], roots: ['javascript-source'] })),
         operations: scanned.flatMap(({ evidence }) => evidence.operations),
         invocations: scanned.flatMap(({ evidence }) => evidence.invocations),
         httpEndpoints: scanned.flatMap(({ facts }) => facts.httpEndpoints),
@@ -97,10 +128,7 @@ export default {
           ...warnings,
         ],
       }),
-      await javaScriptEntries(
-        root,
-        scanned.map(({ source }) => source),
-      ),
+      inputs,
       files,
     )
   },

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ScanDiagnostic } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import * as ts from '../../framework-compiler.ts'
 import { isUnder } from '../../projects.ts'
 import { failDiagnostics, hasDependency, nearestTsConfig } from '../../typescript-project.ts'
 import { nextRouters, type Routers, routeLocation } from './routes.ts'
@@ -21,9 +21,7 @@ function componentConfig(
   typescriptSources: ReadonlySet<string>,
   diagnostics: ScanDiagnostic[],
 ): ts.ParsedCommandLine | undefined {
-  const config = ts.readConfigFile(configFile, ts.sys.readFile)
-  if (config.error) failDiagnostics(ts, 'React', [config.error])
-  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configFile), undefined, configFile)
+  const parsed = ts.compiler().api.parseConfigFile(configFile)
   failDiagnostics(
     ts,
     'React',
@@ -36,7 +34,7 @@ function componentConfig(
         severity: 'warning' as const,
         code: 'react-missing-config-base',
         file: relative(repositoryRoot, configFile),
-        message: `The extended TypeScript config is absent; source uses the available settings. ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`,
+        message: `The extended TypeScript config is absent; source uses the available settings. ${item.text}`,
       })),
   )
   if (parsed.fileNames.length || !parsed.projectReferences?.length) return parsed
@@ -110,13 +108,11 @@ export function reactProject(
         )
       : []
     const roots = [...new Set([...config.fileNames, ...routeFiles.map(file => path.join(repositoryRoot, file))])]
-    const program = ts.createProgram(roots, { ...config.options, noEmit: true })
-    const readable = program
-      .getSourceFiles()
-      .filter(source => typescriptSources.has(relative(repositoryRoot, source.fileName)))
+    const program = ts.compiler().api.createProgram(roots, { ...config.options, noEmit: true })
+    const readable = ts.sources(program, file => typescriptSources.has(relative(repositoryRoot, file)))
     const owned = readable.filter(source => belongs(relative(repositoryRoot, source.fileName)))
     // Only the syntax of a source the scanner reads can fail it.
-    for (const source of owned) failDiagnostics(ts, 'React', program.getSyntacticDiagnostics(source))
+    for (const source of owned) failDiagnostics(ts, 'React', program.getSyntacticDiagnostics(source.fileName))
     const components = owned.filter(source => source.fileName.endsWith('.tsx'))
     if (!components.length) return undefined
     const routes = owned.filter(source => routeFiles.includes(relative(repositoryRoot, source.fileName)))

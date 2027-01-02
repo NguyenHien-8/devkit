@@ -102,7 +102,9 @@ test.concurrent("a JavaScript file that exhausts the compiler's call stack contr
     await writeFile(path.join(root, 'bundle.js'), bundle.join('\n'))
     await writeFile(path.join(root, 'app.js'), 'export function run() { return 1 }\n')
     expect(await Bun.spawn(['git', 'init', '--quiet', root]).exited).toBe(0)
-    const scan = requireValue(await javascript.scan(root, {}, await javascriptFiles(root)))
+    // Put the failure first to exercise the following file on a fresh compiler.
+    const files = await javascriptFiles(root)
+    const scan = requireValue(await javascript.scan(root, {}, files.toSorted().reverse()))
     expect(requireValue(scan.operations).map(operation => operation.file)).toEqual(['app.js'])
     expect(scan.files.find(file => file.file === 'bundle.js')?.symbols).toEqual([])
     const warnings = scan.diagnostics.filter(diagnostic => diagnostic.severity === 'warning')

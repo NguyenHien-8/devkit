@@ -1,10 +1,9 @@
 import path from 'node:path'
 import { createScanObservation, type ScannerSettings, type ScanObservation } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
 import { entrySourceInputs } from '../../entry-points/source.ts'
-import { classicChecker } from '../../http-checker.ts'
+import * as ts from '../../framework-compiler.ts'
 import { combineObservations } from '../../observations.ts'
 import { typeScriptSources } from '../../typescript/src/files.ts'
 import { frameworkProjects, packageRootName } from '../../typescript-project.ts'
@@ -35,8 +34,10 @@ async function eachProject(
     .map(directory => relative(root, directory))
     .sort((left, right) => right.length - left.length)
   for (const directory of directories) {
-    const project = reactProject(directory, root, typescriptSources, configs, packages)
-    if (project !== undefined) await visit(directory, project)
+    await ts.withCompiler(root, async () => {
+      const project = reactProject(directory, root, typescriptSources, configs, packages)
+      if (project !== undefined) await visit(directory, project)
+    })
   }
 }
 
@@ -65,7 +66,7 @@ async function scanProject(
 ) {
   const evidence = new Evidence(root, program, readable)
   for (const source of components) evidence.inspect(source)
-  const httpRequests = await reactHttpRequests(components, readable, program.getTypeChecker(), call =>
+  const httpRequests = await reactHttpRequests(components, readable, program.getProject().checker, call =>
     evidence.operationId(caller(call) ?? call.getSourceFile()),
   )
   const httpEndpoints = nextRouteEndpoints(routes, directory, routers, handler => evidence.operationId(handler))
@@ -105,7 +106,7 @@ async function scanProject(
       ...(httpEndpoints.length ? { httpEndpoints } : {}),
       ...(httpRequests.length ? { httpRequests } : {}),
     }),
-    await entrySourceInputs(root, ts, classicChecker(ts, program.getTypeChecker()), owned),
+    await entrySourceInputs(root, ts, ts.frameworkChecker(program.getProject().checker), owned),
     files,
   )
 }

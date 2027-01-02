@@ -14,6 +14,7 @@ import { vueProject } from '../../plugins/scanners/vue/src/project.ts'
 import { addScanner } from '../../src/features/scanning/runtime/modules/inventory.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { requireValue } from '../../src/shared/require-value.ts'
+import { withCompiler } from '../scanners/framework-compiler.ts'
 
 /** The files Groma hands each scanner with its package defaults. */
 const vueFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -102,18 +103,20 @@ test.concurrent('a template binding keeps the compared body of the function it n
     await rename(path.join(root, 'logic.ts.fixture'), path.join(root, 'logic.ts'))
     const git = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
     expect(await git.exited, await new Response(git.stderr).text()).toBe(0)
-    const { project } = requireValue(vueProject(root, root, await vueFiles(root)))
-    const evidence = new VueEvidence(project)
-    // The compared bodies are recorded before the template bindings name the same functions.
-    addComparedOperations(project, evidence.operations)
-    for (const source of project.files) {
-      const sfc = project.sfc(source.fileName)
-      if (sfc) evidence.inspect(source.fileName, sfc)
-    }
-    const host = await readFile(path.join(root, 'Host.vue'), 'utf8')
-    const handler = `Host.vue#${host.indexOf('(value: string) =>')}`
-    expect(evidence.invocations.some(invocation => invocation.targets.includes(handler))).toBe(true)
-    expect(evidence.operations.get(handler)?.tokens).toBeDefined()
+    await withCompiler(root, async () => {
+      const { project } = requireValue(vueProject(root, root, await vueFiles(root)))
+      const evidence = new VueEvidence(project)
+      // The compared bodies are recorded before the template bindings name the same functions.
+      addComparedOperations(project, evidence.operations)
+      for (const source of project.files) {
+        const sfc = project.sfc(source.fileName)
+        if (sfc) evidence.inspect(source.fileName, sfc)
+      }
+      const host = await readFile(path.join(root, 'Host.vue'), 'utf8')
+      const handler = `Host.vue#${host.indexOf('(value: string) =>')}`
+      expect(evidence.invocations.some(invocation => invocation.targets.includes(handler))).toBe(true)
+      expect(evidence.operations.get(handler)?.tokens).toBeDefined()
+    })
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }

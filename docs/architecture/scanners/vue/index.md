@@ -21,18 +21,18 @@ devkit architecture plugin add /absolute/path/to/devkit/engines/groma/plugins/di
 devkit architecture scan
 ```
 
-The package bundles Vue language-core, Volar TypeScript, Vue compiler-dom and
-its own TypeScript 6.0, the last release with the classic compiler API these
-tools use; the package manifest pins the exact versions. Compiler-sfc
-provides build-time declarations only. The build
-pins compiler imports to that TypeScript installation. The separate TypeScript scanner uses the native TypeScript 7 SDK. Compiler libraries and Vue helper declarations
-ship in the package; no consumer build or installation script is required.
+The package bundles Vue language-core, Vue compiler-dom, Vue helper declarations
+and the TypeScript 7.1.2 SDK with its WebAssembly compiler. No consumer build
+or installation script is required.
 
 [Vue language tools](https://github.com/vuejs/language-tools) supply project
 configuration, SFC parsing, template code generation and original-source
-mappings. [Volar](https://github.com/volarjs/volar.js) integrates the generated
-code with the TypeScript checker, which resolves component imports and handler
-function identities. The scanner translates these facts into the existing
+mappings. The scanner gives the TypeScript checker Volar's virtual scripts
+and maps symbols back to their original SFC positions. The SDK resolves
+component imports, including configured aliases, and handler identities.
+Inherited Vue compiler settings apply in declaration order. The scanner never
+loads project-defined compiler plugins. It uses language-core directly for JS,
+JSX, TS and TSX without a project TypeScript installation. The scanner translates these facts into the existing
 supplied-callback evidence contract; it has no separate type resolver, and its
 only own name lookup is a template tag that no import names, on Vue's
 `GlobalComponents`.

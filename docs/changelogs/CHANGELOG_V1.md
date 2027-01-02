@@ -37,7 +37,7 @@
 
 ### Changed
 
-- Align [development and CI tools](../development/DEVELOPMENT.md#local-development) on TypeScript 7.1.2 and Node.js 26.15.1 LTS. Bun stays at 1.5.0.
+- Align [development and CI tools](../development/DEVELOPMENT.md#local-development) on TypeScript 7.1.2 and Node.js 26.15.1 LTS. Angular, JavaScript, React and Vue scanners now ship the matching TypeScript 7.1.2 WebAssembly compiler. Bun stays at 1.5.0.
 
 - Keep compilation, local exports and runtime independent of [third-party notices](../../.github/license/README.md). Verify notices and revision-specific source instructions separately for release downloads, Pages, Nix and scanner tarballs. Architecture Info lists dependency names, links and versions. Board export appends a new section when README markers are absent.
 

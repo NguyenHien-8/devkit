@@ -1,22 +1,36 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ScanDiagnostic, ScanSourceUnit } from '@groma/scanner'
-import { proxyCreateProgram } from '@volar/typescript'
 import {
-  createParsedCommandLine,
-  createParsedCommandLineByJson,
+  CompilerOptionsResolver,
   createVueLanguagePlugin,
-  type Language,
+  forEachEmbeddedCode,
+  type RawVueCompilerOptions,
   SourceMap,
   VueVirtualCode,
 } from '@vue/language-core'
-import ts from 'typescript'
+import { serviceScriptRE } from '@vue/language-core/lib/plugins/vue-tsx.js'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { requireValue } from '../../../../src/shared/require-value.ts'
+import * as ts from '../../framework-compiler.ts'
 import { failDiagnostics, hasDependency, nearestTsConfig } from '../../typescript-project.ts'
 
-// Hoisted tooling declarations see the host SDK; the bundled runtime uses the package's pinned TypeScript.
-export const vueTypeScript = ts as unknown as Parameters<typeof createVueLanguagePlugin>[0]
+// Vue asks for version discovery and syntax helpers. Programs and resolution belong to TS 7.
+export const vueTypeScript = {
+  ...ts,
+  // Vue creates an unnamed empty TS block for template-only components.
+  // The SDK requires a filename even for a syntax tree that never enters the program.
+  createSourceFile(file: string, text: string) {
+    return ts.createSourceFile(file || 'template-only.ts', text)
+  },
+  findConfigFile(directory: string, exists: (file: string) => boolean, name: string) {
+    for (let current = path.resolve(directory); ; current = path.dirname(current)) {
+      const file = path.join(current, name)
+      if (exists(file)) return file
+      if (current === path.dirname(current)) return undefined
+    }
+  },
+}
 
 export function nodeAt(node: ts.Node, position: number): ts.Node {
   let result = node
@@ -26,46 +40,56 @@ export function nodeAt(node: ts.Node, position: number): ts.Node {
   return result
 }
 
-/** A config's compiler settings with the Vue language plugin they configure, so `.vue` files count among its inputs. */
-function readConfig(configFile: string) {
-  const vue = createParsedCommandLine(vueTypeScript, ts.sys, configFile)
-  const plugin = createVueLanguagePlugin<string>(vueTypeScript, vue.options, vue.vueOptions, id => id)
-  const parsed = ts.parseJsonSourceFileConfigFileContent(
-    ts.readJsonConfigFile(configFile, ts.sys.readFile),
-    ts.sys,
-    path.dirname(configFile),
-    {},
-    configFile,
-    undefined,
-    requireValue(plugin.typescript).extraFileExtensions,
-  )
-  return { configFile, vueOptions: vue.vueOptions, plugin, parsed }
+function configWithVue(configFile: string, parsed: ts.ParsedCommandLine) {
+  const resolver = new CompilerOptionsResolver(vueTypeScript, file => {
+    if (!ts.fileExists(file)) return undefined
+    const text = readFileSync(file, 'utf8')
+    // Type-only Vue stubs may omit the package version. Let Volar use its default target.
+    if (path.basename(file) === 'package.json' && typeof JSON.parse(text).version !== 'string') return undefined
+    return text
+  })
+  const active = new Set<string>()
+  function apply(file: string, value: unknown) {
+    if (!value || typeof value !== 'object' || active.has(file)) return
+    const raw = value as { extends?: string | string[]; vueCompilerOptions?: RawVueCompilerOptions }
+    active.add(file)
+    for (const reference of [raw.extends ?? []].flat()) {
+      if (typeof reference !== 'string') continue
+      const base = ts.compiler().baseConfig(file, reference)
+      if (base?.raw) apply(base.file, base.raw)
+    }
+    // Volar loads configured plugins with require(). Scanning must never run project code.
+    const { plugins: _plugins, ...settings } = raw.vueCompilerOptions ?? {}
+    resolver.addConfig(settings, path.dirname(file))
+    active.delete(file)
+  }
+  apply(configFile, parsed.raw)
+  const vueOptions = resolver.build()
+  const plugin = createVueLanguagePlugin<string>(vueTypeScript, parsed.options, vueOptions, id => id)
+  return { configFile, vueOptions, plugin, parsed }
 }
 
-/** An unconfigured Vue package uses only the selected inputs; no project file is written. */
+function readConfig(configFile: string) {
+  return configWithVue(configFile, ts.compiler().api.parseConfigFile(configFile))
+}
+
 function inferredConfig(root: string, sources: readonly string[]) {
-  const input = {
-    compilerOptions: {
-      allowJs: true,
-      target: 'ESNext',
-      module: 'ESNext',
-      moduleResolution: 'Bundler',
-      jsx: 'preserve',
-    },
-    files: sources,
-  }
-  const vue = createParsedCommandLineByJson(vueTypeScript, ts.sys, root, input)
-  const plugin = createVueLanguagePlugin<string>(vueTypeScript, vue.options, vue.vueOptions, id => id)
-  const parsed = ts.parseJsonConfigFileContent(
-    input,
-    ts.sys,
-    root,
-    {},
-    undefined,
-    undefined,
-    requireValue(plugin.typescript).extraFileExtensions,
+  return configWithVue(
+    path.join(root, 'package.json'),
+    ts.compiler().api.parseJsonConfigFileContent(
+      {
+        compilerOptions: {
+          allowJs: true,
+          target: 'ESNext',
+          module: 'ESNext',
+          moduleResolution: 'Bundler',
+          jsx: 'preserve',
+        },
+        files: sources,
+      },
+      { configDirectory: root },
+    ),
   )
-  return { configFile: path.join(root, 'package.json'), vueOptions: vue.vueOptions, plugin, parsed }
 }
 
 /**
@@ -73,14 +97,34 @@ function inferredConfig(root: string, sources: readonly string[]) {
  * configs that do, which a framework may generate: the first existing one that includes one of the package's SFCs
  * compiles it. Without such a config, as in a checkout the framework has not prepared yet, the solution config stays.
  */
-function sourceConfig(configFile: string, packageSfc: (file: string) => boolean) {
+function sourceConfig(configFile: string, assigned: Set<string>) {
   const config = readConfig(configFile)
   if (config.parsed.fileNames.length) return config
   for (const reference of config.parsed.projectReferences ?? []) {
     const referencedFile = ts.resolveProjectReferencePath(reference)
-    if (!ts.sys.fileExists(referencedFile)) continue
+    if (!ts.fileExists(referencedFile)) continue
     const referenced = readConfig(referencedFile)
-    if (referenced.parsed.fileNames.some(packageSfc)) return referenced
+    if (referenced.parsed.fileNames.some(file => file.endsWith('.vue') && assigned.has(path.resolve(file))))
+      return referenced
+    // The SDK enumerates TS and JS, but does not expand the Vue extension in an include glob.
+    const { include, exclude, files } = referenced.parsed.raw as {
+      include?: string[]
+      exclude?: string[]
+      files?: string[]
+    }
+    if (files && !include) continue
+    const globs = (patterns: string[] = []) =>
+      patterns.map(
+        pattern =>
+          new Bun.Glob((/[*?.]/.test(path.posix.basename(pattern)) ? pattern : `${pattern}/**/*`).replace(/^\.\//, '')),
+      )
+    const included = globs(include ?? ['**/*'])
+    const excluded = globs(exclude)
+    for (const source of assigned) {
+      if (!source.endsWith('.vue')) continue
+      const file = relative(path.dirname(referencedFile), source)
+      if (included.some(glob => glob.match(file)) && !excluded.some(glob => glob.match(file))) return referenced
+    }
   }
   return config
 }
@@ -106,8 +150,9 @@ export class VueProject {
   readonly diagnostics: ScanDiagnostic[]
   /** Vue's GlobalComponents interface with the augmentations the program loads; absent when Vue is not installed. */
   private readonly globals: ts.Type | undefined
-  private language!: Language<string>
-  private readonly plugin
+  private readonly scripts = new Map<string, string>()
+  private readonly components = new Map<string, VueVirtualCode>()
+  private readonly mappings = new Map<string, SourceMap>()
   /** The scanner's files, the only repository files the project reads beyond what the compiler follows. */
   private readonly readable: ReadonlySet<string>
 
@@ -129,14 +174,13 @@ export class VueProject {
     }
     const declaredConfig = nearestTsConfig(root, repositoryRoot, files)
     const { configFile, vueOptions, plugin, parsed } = declaredConfig
-      ? sourceConfig(declaredConfig, file => file.endsWith('.vue') && selected(file))
+      ? sourceConfig(declaredConfig, assigned)
       : inferredConfig(root, [...assigned])
     this.options = vueOptions
-    this.plugin = plugin
     failDiagnostics(
       ts,
       'Vue',
-      parsed.errors.filter(item => item.code !== 5083),
+      parsed.errors.filter(item => item.code !== 5083 && item.code !== 18003),
     )
     this.diagnostics = parsed.errors
       .filter(item => item.code === 5083)
@@ -144,64 +188,94 @@ export class VueProject {
         severity: 'warning',
         code: 'vue-missing-config-base',
         file: relative(repositoryRoot, configFile),
-        message: `The extended TypeScript config is absent; source uses the available settings. ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`,
+        message: `The extended TypeScript config is absent; source uses the available settings. ${item.text}`,
       }))
-    parsed.options.allowNonTsExtensions = true
-    const host = ts.createCompilerHost(parsed.options)
-    host.getCurrentDirectory = () => root
-    this.program = proxyCreateProgram(ts, ts.createProgram, () => ({
-      languagePlugins: [this.plugin],
-      setup: language => {
-        this.language = language
+    const { api, virtual } = ts.compiler()
+    const options = { ...parsed.options, noEmit: true, allowJs: true, allowArbitraryExtensions: true }
+    // Materialize only selected virtual scripts. Preserve their authored names and Volar mappings.
+    for (const file of assigned) {
+      if (!file.endsWith('.vue') || !selected(file)) continue
+      const id = file.replaceAll(path.sep, '/')
+      const text = readFileSync(file, 'utf8')
+      const snapshot = {
+        getLength: () => text.length,
+        getText: (from: number, to: number) => text.slice(from, to),
+        getChangeRange: () => undefined,
+      }
+      const code = plugin.createVirtualCode?.(id, 'vue', snapshot, { getAssociatedScript: () => undefined })
+      if (!(code instanceof VueVirtualCode)) throw new Error(`Invalid Vue component ${file}`)
+      plugin.disposeVirtualCode?.(id, code)
+      const service = requireValue([...forEachEmbeddedCode(code)].find(embedded => serviceScriptRE.test(embedded.id)))
+      const script = service.snapshot
+      const extension = service.id.slice('script_'.length)
+      // TypeScript infers the script dialect from the filename. Keep the virtual
+      // extension internal and never shadow a file on disk.
+      let name = `${id}.${extension}`
+      for (let i = 1; ts.fileExists(name); i++) name = `${id}.${i}.${extension}`
+      virtual.set(name, script.getText(0, script.getLength()))
+      this.scripts.set(id, name)
+      this.components.set(name, code)
+      this.mappings.set(name, new SourceMap(service.mappings))
+      this.validateSfc(id)
+    }
+    const fallback = api.createModuleResolver(options)
+    const resolver = api.createModuleResolver(options, {
+      resolveModuleName: (name, directory, mode) => {
+        const file = path.resolve(directory, name).replaceAll(path.sep, '/')
+        const script = name.startsWith('.') && this.scripts.get(file)
+        if (script) return { resolvedFileName: script }
+        return fallback.resolveModuleName(name, directory, mode).resolvedModule
       },
-      // A root the config declares but the disk lacks stays, so the compiler reports it as absent. The config's declaration
-      // files, such as a framework's generated GlobalComponents, are compiler context even when Git ignores them.
-    }))({
-      rootNames: [
-        ...new Set([
-          ...assigned,
-          ...parsed.fileNames.filter(file => selected(file) || !ts.sys.fileExists(file) || /\.d\.[cm]?ts$/.test(file)),
-        ]),
-      ],
-      options: parsed.options,
-      host,
     })
-    failDiagnostics(ts, 'Vue', this.program.getSyntacticDiagnostics())
+    const roots = [
+      ...new Set([
+        ...assigned,
+        ...parsed.fileNames.filter(file => selected(file) || !ts.fileExists(file) || /\.d\.[cm]?ts$/.test(file)),
+      ]),
+    ]
+    this.program = api.createProgram(
+      roots.map(file => this.scriptName(file)),
+      options,
+      { moduleResolver: resolver },
+    )
+    failDiagnostics(
+      ts,
+      'Vue',
+      this.program
+        .getSyntacticDiagnostics()
+        .map(item => ({ ...item, fileName: item.fileName && this.authored(item.fileName) })),
+    )
     this.diagnostics.push(
       ...this.program
-        .getOptionsDiagnostics()
+        .getProgramDiagnostics()
         .filter(item => item.code === 6053)
         .map(item => ({
-          severity: 'warning',
+          severity: 'warning' as const,
           code: 'vue-missing-config-source',
           file: relative(repositoryRoot, configFile),
-          message: `A declared TypeScript source is absent; available source was still scanned. ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`,
+          message: `A declared TypeScript source is absent; available source was still scanned. ${item.text}`,
         })),
     )
-    this.checker = this.program.getTypeChecker()
-    const vueResolution = ts.resolveModuleName(
-      'vue',
-      path.join(root, 'package.json'),
-      parsed.options,
-      host,
-    ).resolvedModule
+    this.checker = this.program.getProject().checker
+    const vueResolution = fallback.resolveModuleName('vue', root).resolvedModule
     const vueSource = vueResolution && this.program.getSourceFile(vueResolution.resolvedFileName)
     // The checker's module symbol includes augmentations such as `declare module 'vue'`.
     const vueModule = vueSource && this.checker.getSymbolAtLocation(vueSource)
     const exported =
       vueModule && this.checker.getExportsOfModule(vueModule).find(symbol => symbol.name === 'GlobalComponents')
     this.globals = exported && this.checker.getDeclaredTypeOfSymbol(exported)
-    this.files = this.program.getSourceFiles().filter(source => this.owned(source) && selected(source.fileName))
-    for (const source of this.files) this.validateSfc(source.fileName)
+    this.files = ts
+      .sources(this.program, file => selected(this.authored(file)) && !file.includes('/node_modules/'))
+      .filter(source => this.owned(source))
   }
 
   /** Only selected repository source can contribute operations; other compiler inputs are context. */
   owned(source: ts.SourceFile): boolean {
     return (
       !source.isDeclarationFile &&
-      !relative(this.root, source.fileName).startsWith('../') &&
+      !relative(this.root, this.authored(source.fileName)).startsWith('../') &&
       !source.fileName.includes('/node_modules/') &&
-      this.readable.has(relative(this.root, source.fileName))
+      this.readable.has(relative(this.root, this.authored(source.fileName)))
     )
   }
 
@@ -210,8 +284,9 @@ export class VueProject {
    * generate for components registered in every template: `GameTile: typeof import('./GameTile.vue')['default']`.
    */
   globalComponents(tag: string): VueVirtualCode[] {
-    return (this.globals?.getProperty(pascalCase(tag))?.declarations ?? []).flatMap(declaration => {
-      const type = ts.isPropertySignature(declaration) ? declaration.type : undefined
+    return (this.globals?.getProperty(pascalCase(tag))?.declarations ?? []).flatMap(handle => {
+      const declaration = handle.resolve()
+      const type = declaration && ts.isPropertySignature(declaration) ? declaration.type : undefined
       if (
         !type ||
         !ts.isIndexedAccessTypeNode(type) ||
@@ -219,21 +294,32 @@ export class VueProject {
         !defaultExport(type.indexType)
       )
         return []
-      const source = this.checker.getTypeFromTypeNode(type.objectType).getSymbol()?.valueDeclaration
+      const source = this.checker.getTypeFromTypeNode(type.objectType).getSymbol()?.valueDeclaration?.resolve()
       const sfc = source && ts.isSourceFile(source) && this.owned(source) && this.sfc(source.fileName)
       return sfc ? [sfc] : []
     })
   }
 
+  private scriptName(file: string): string {
+    return this.scripts.get(file.replaceAll(path.sep, '/')) ?? file
+  }
+
   sfc(file: string): VueVirtualCode | undefined {
-    const code = this.language.scripts.get(file)?.generated?.root
-    return code instanceof VueVirtualCode ? code : undefined
+    return this.components.get(this.scriptName(file))
+  }
+
+  authored(file: string): string {
+    return this.sfc(file)?.fileName ?? file
+  }
+
+  source(file: string) {
+    return this.program.getSourceFile(this.scriptName(file))
   }
 
   sourceUnit(file: string): ScanSourceUnit | undefined {
     const sfc = this.sfc(file)
     if (!sfc) return undefined
-    const primary = relative(this.root, file)
+    const primary = relative(this.root, sfc.fileName)
     const blocks = [sfc.ir.script, sfc.ir.template, ...sfc.ir.styles]
     const companions = blocks.flatMap(block => {
       const src = block?.attrs.src
@@ -269,36 +355,27 @@ export class VueProject {
   }
 
   private mapping(file: string) {
-    const sfc = this.sfc(file)
-    const service = sfc && requireValue(this.plugin.typescript).getServiceScript(sfc)
-    return (
-      service && {
-        map: new SourceMap(service.code.mappings),
-        offset: service.preventLeadingOffset ? 0 : sfc.snapshot.getLength(),
-      }
-    )
+    return this.mappings.get(this.scriptName(file))
   }
 
   /** Query compiler nodes through Volar mappings, never generated identifier spellings. */
   nodes(file: string, position: number): ts.Node[] {
-    const source = this.program.getSourceFile(file)
+    const source = this.source(file)
     if (!source) return []
     const mapping = this.mapping(file)
     if (!mapping) return [nodeAt(source, position)]
-    return [...mapping.map.toGeneratedLocation(position)].map(([offset]) => nodeAt(source, offset + mapping.offset))
+    return [...mapping.toGeneratedLocation(position)].map(([offset]) => nodeAt(source, offset))
   }
 
   position(node: ts.Node): number | undefined {
     const mapping = this.mapping(node.getSourceFile().fileName)
     if (!mapping) return node.getStart()
-    const positions = new Set(
-      [...mapping.map.toSourceLocation(node.getStart() - mapping.offset)].map(([offset]) => offset),
-    )
+    const positions = new Set([...mapping.toSourceLocation(node.getStart())].map(([offset]) => offset))
     return positions.size === 1 ? [...positions][0] : undefined
   }
 
   text(file: string): string {
-    return this.sfc(file)?.ir.content ?? requireValue(this.program.getSourceFile(file)).text
+    return this.sfc(file)?.ir.content ?? requireValue(this.source(file)).text
   }
 
   line(file: string, position: number): number {
@@ -311,7 +388,7 @@ export function vueProject(
   root: string,
   repositoryRoot: string,
   files: readonly string[],
-  sources: readonly string[] = [],
+  sources: readonly string[] = files.filter(file => /\.(?:vue|[cm]?[jt]sx?)$/.test(file)),
   owners: ReadonlyMap<string, string> = new Map(),
 ) {
   const readable = new Set(files)

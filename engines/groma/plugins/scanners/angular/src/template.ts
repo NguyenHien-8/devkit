@@ -18,9 +18,9 @@ import {
   tmplAstVisitAll,
 } from '@angular/compiler'
 import type { ScanSourceUnit } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { requireValue } from '../../../../src/shared/require-value.ts'
+import * as ts from '../../framework-compiler.ts'
 import { directiveImports, EMITS, outputEmissions, type SourceDirective, sourceOutput } from './directives.ts'
 import { type Evidence, enclosingOperation } from './evidence.ts'
 
@@ -201,7 +201,7 @@ export class Templates {
     const target =
       method === undefined
         ? undefined
-        : checker.getTypeAtLocation(parent.declaration).getProperty(method)?.valueDeclaration
+        : checker.getTypeAtLocation(parent.declaration).getProperty(method)?.valueDeclaration?.resolve()
     const providers = matches.flatMap(child => {
       const output = sourceOutput(child, event.name, checker)
       return output ? [{ child, output }] : []

@@ -1,7 +1,6 @@
 import type { ScanHttpEndpoint, ScanHttpRequest } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
-import { classicChecker } from '../../http-checker.ts'
+import * as ts from '../../framework-compiler.ts'
 import { axiosRequest, type FetchClient, fetchRequest, runtimeFetch } from '../../http-clients.ts'
 import { declarationOf, heldAt, type UrlContext, urlContext } from '../../http-values.ts'
 import { enclosingOperation, type Operation } from './evidence.ts'
@@ -137,18 +136,14 @@ export async function vueHttpFacts(input: VueHttpInput): Promise<{
   httpRequests: ScanHttpRequest[]
   httpEndpoints: ScanHttpEndpoint[]
 }> {
-  const context = urlContext(ts, classicChecker(ts, input.project.checker), input.project.files)
+  const context = urlContext(ts, ts.frameworkChecker(input.project.checker), input.project.files)
   const httpRequests: ScanHttpRequest[] = []
   const httpEndpoints: ScanHttpEndpoint[] = []
   for (const source of input.project.files) {
-    const owned = relative(input.project.root, source.fileName)
+    const file = input.project.authored(source.fileName)
+    const owned = relative(input.project.root, file)
     httpRequests.push(...(await fileRequests(context, source, owned, input)))
-    const endpoint = await fileEndpoint(
-      context,
-      source,
-      { project: relative(input.projectRoot, source.fileName), owned },
-      input,
-    )
+    const endpoint = await fileEndpoint(context, source, { project: relative(input.projectRoot, file), owned }, input)
     if (endpoint !== undefined) httpEndpoints.push(endpoint)
   }
   return { httpRequests, httpEndpoints }

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { CodeFile, SourceReference } from '@groma/scanner'
-import ts from 'typescript'
+import * as ts from '../../framework-compiler.ts'
 import { outlineClassExpression, outlineSource } from '../../typescript-outline.ts'
 import { assignedValue, commonJsExport, topLevelDeclarations } from './declarations.ts'
 
@@ -13,7 +13,7 @@ function assignedNames(value: ts.Expression): string[] {
   if (ts.isClassExpression(value) && value.name) return [value.name.text]
   if (!ts.isObjectLiteralExpression(value)) return []
   return value.properties.flatMap(property => {
-    if (ts.isShorthandPropertyAssignment(property)) return [property.name.text]
+    if (ts.isShorthandPropertyAssignment(property) && ts.isIdentifier(property.name)) return [property.name.text]
     return ts.isPropertyAssignment(property) && ts.isIdentifier(property.initializer) ? [property.initializer.text] : []
   })
 }
@@ -75,23 +75,29 @@ export async function readJavaScriptOutline(
   repositoryRoot: string,
   references: readonly SourceReference[],
 ): Promise<CodeFile[]> {
-  const files: CodeFile[] = []
-  for (const reference of references) {
-    const fileName = path.join(repositoryRoot, reference.file)
-    const text = await readFile(fileName, 'utf8')
-    const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true)
-    const exported = publishedNames(reference.file, source)
-    const classes = source.statements.flatMap(statement => {
-      const assignment = commonJsExport(statement)
-      const value = assignment && assignedValue(assignment.right)
-      return value && ts.isClassExpression(value)
-        ? outlineClassExpression(ts, source, value, { symbols: reference.symbols, exported })
-        : []
-    })
-    const declarations = [...outlineSource(ts, source, { symbols: reference.symbols, exported }), ...classes].sort(
-      (left, right) => left.line - right.line,
-    )
-    if (declarations.length > 0) files.push({ file: reference.file, declarations })
-  }
-  return files
+  return ts.withCompiler(
+    repositoryRoot,
+    async () => {
+      const files: CodeFile[] = []
+      for (const reference of references) {
+        const fileName = path.join(repositoryRoot, reference.file)
+        const text = await readFile(fileName, 'utf8')
+        const source = ts.createSourceFile(fileName, text)
+        const exported = publishedNames(reference.file, source)
+        const classes = source.statements.flatMap(statement => {
+          const assignment = commonJsExport(statement)
+          const value = assignment && assignedValue(assignment.right)
+          return value && ts.isClassExpression(value)
+            ? outlineClassExpression(ts, source, value, { symbols: reference.symbols, exported })
+            : []
+        })
+        const declarations = [...outlineSource(ts, source, { symbols: reference.symbols, exported }), ...classes].sort(
+          (left, right) => left.line - right.line,
+        )
+        if (declarations.length > 0) files.push({ file: reference.file, declarations })
+      }
+      return files
+    },
+    true,
+  )
 }

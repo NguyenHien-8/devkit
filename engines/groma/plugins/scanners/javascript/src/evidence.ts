@@ -1,5 +1,5 @@
 import type { ScanInvocation, ScanOperation, ScanSymbol } from '@groma/scanner'
-import ts from 'typescript'
+import * as ts from '../../framework-compiler.ts'
 import { typeScriptOperations } from '../../typescript-operations.ts'
 import { topLevelDeclarations } from './declarations.ts'
 

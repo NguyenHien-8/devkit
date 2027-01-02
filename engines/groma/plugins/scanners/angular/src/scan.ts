@@ -2,11 +2,10 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { VERSION } from '@angular/compiler'
 import { createScanObservation, type ScanFile, type ScanObservation, type ScanSourceUnit } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { withJavaScriptEntries } from '../../entry-points/javascript.ts'
 import { type EntrySources, entrySourceInputs } from '../../entry-points/source.ts'
-import { classicChecker } from '../../http-checker.ts'
+import * as ts from '../../framework-compiler.ts'
 import { combineObservations } from '../../observations.ts'
 import { packageRootName } from '../../typescript-project.ts'
 import { sourceDirective } from './directives.ts'
@@ -17,7 +16,9 @@ import { Templates } from './template.ts'
 
 /** Readiness reads the configs of every Angular project among the scanner's files; source syntax is the scan's to check. */
 export async function checkAngularReadiness(root: string, _settings: unknown, files: readonly string[]): Promise<void> {
-  projectConfigs(root, [...(await angularProjects(root, files)).keys()], files)
+  return ts.withCompiler(root, async () => {
+    projectConfigs(root, [...(await angularProjects(root, files)).keys()], files)
+  })
 }
 
 export async function scanAngular(
@@ -25,23 +26,29 @@ export async function scanAngular(
   _settings: unknown,
   files: readonly string[],
 ): Promise<ScanObservation | undefined> {
-  const projects = await angularProjects(root, files)
-  const { configs, diagnostics } = projectConfigs(root, [...projects.keys()], files)
-  const inputs: EntrySources = { imports: new Map(), entries: [] }
-  const readable = new Set(files)
-  const parts = []
-  for (const [directory, sources] of projects) {
-    const programs = angularPrograms(root, sources, configs)
-    if (programs.length)
-      parts.push({ key: directory, observation: await scanProject(root, directory, programs, inputs, readable) })
-  }
-  const combined = combineObservations(parts)
-  return withJavaScriptEntries(
-    root,
-    combined && { ...combined, diagnostics: [...combined.diagnostics, ...diagnostics] },
-    inputs,
-    files,
-  )
+  return ts.withCompiler(root, async () => {
+    const projects = await angularProjects(root, files)
+    const { configs, diagnostics } = projectConfigs(root, [...projects.keys()], files)
+    const inputs: EntrySources = { imports: new Map(), entries: [] }
+    const readable = new Set(files)
+    const parts = []
+    for (const [directory, sources] of projects) {
+      const programs = angularPrograms(root, sources, configs)
+      try {
+        if (programs.length)
+          parts.push({ key: directory, observation: await scanProject(root, directory, programs, inputs, readable) })
+      } finally {
+        for (const { program } of programs) program.dispose()
+      }
+    }
+    const combined = combineObservations(parts)
+    return withJavaScriptEntries(
+      root,
+      combined && { ...combined, diagnostics: [...combined.diagnostics, ...diagnostics] },
+      inputs,
+      files,
+    )
+  })
 }
 
 function mergeInputs(inputs: EntrySources, next: EntrySources): void {
@@ -68,7 +75,7 @@ async function scanProject(
   const sourceUnits: ScanSourceUnit[] = []
   const httpRequests = []
   for (const { program, owned, sources } of programs) {
-    const checker = program.getTypeChecker()
+    const checker = program.getProject().checker
     const directives = sources
       .filter(source => readable.has(relative(root, source.fileName)))
       .flatMap(source =>
@@ -96,7 +103,7 @@ async function scanProject(
         })),
       })),
     )
-    mergeInputs(inputs, await entrySourceInputs(root, ts, classicChecker(ts, checker), sources))
+    mergeInputs(inputs, await entrySourceInputs(root, ts, ts.frameworkChecker(checker), sources))
   }
   // Templates, stylesheets, and a directive in another project that a binding here names are read too.
   const observed = new Set(files.map(source => source.file))

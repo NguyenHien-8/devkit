@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { CodeDeclaration, CodeFile, SourceReference } from '@groma/scanner'
-import ts from 'typescript'
+import * as ts from '../../framework-compiler.ts'
 import { outlineDeclarations } from '../../typescript-outline.ts'
 import { sfcScripts } from './sfc.ts'
 
@@ -24,14 +24,20 @@ export async function readVueOutline(
   repositoryRoot: string,
   references: readonly SourceReference[],
 ): Promise<CodeFile[]> {
-  const files: CodeFile[] = []
-  for (const reference of references.filter(reference => SCRIPT.test(reference.file))) {
-    const fileName = path.join(repositoryRoot, reference.file)
-    const text = await readFile(fileName, 'utf8')
-    const declarations = reference.file.endsWith('.vue')
-      ? componentDeclarations(fileName, text, reference.symbols)
-      : outlineDeclarations(ts, { fileName, text, symbols: reference.symbols })
-    if (declarations.length > 0) files.push({ file: reference.file, declarations })
-  }
-  return files
+  return ts.withCompiler(
+    repositoryRoot,
+    async () => {
+      const files: CodeFile[] = []
+      for (const reference of references.filter(reference => SCRIPT.test(reference.file))) {
+        const fileName = path.join(repositoryRoot, reference.file)
+        const text = await readFile(fileName, 'utf8')
+        const declarations = reference.file.endsWith('.vue')
+          ? componentDeclarations(fileName, text, reference.symbols)
+          : outlineDeclarations(ts, { fileName, text, symbols: reference.symbols })
+        if (declarations.length > 0) files.push({ file: reference.file, declarations })
+      }
+      return files
+    },
+    true,
+  )
 }

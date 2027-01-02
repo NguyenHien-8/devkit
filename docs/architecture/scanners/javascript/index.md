@@ -17,10 +17,11 @@ devkit architecture plugin add /absolute/path/to/devkit/engines/groma/plugins/di
 devkit architecture scan
 ```
 
-The package bundles the TypeScript 6.0 compiler, whose parser reads
+The package bundles the TypeScript 7.1.2 WebAssembly compiler, whose parser reads
 JavaScript, including JSX in `.js` and `.jsx` files. Every file is parsed on its own, so no project configuration, module
-resolution or other file changes what a file reports. The compiler's declaration
-libraries are not shipped: the compiler resolves each file's names without them.
+resolution or other file changes what a file reports. The scanner disables standard libraries and
+resolves names only inside the current file. After a compiler stack overflow it
+resumes at the next file with a fresh compiler instance.
 A file the parser cannot read, such as one using a future language
 proposal, keeps its place in the inventory but contributes no declarations,
 operations, calls or HTTP facts, and gets a `JAVASCRIPT_SOURCE_INVALID` warning

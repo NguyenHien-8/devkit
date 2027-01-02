@@ -1,4 +1,4 @@
-import ts from 'typescript'
+import * as ts from '../../framework-compiler.ts'
 
 export interface TopLevelDeclaration {
   name: string

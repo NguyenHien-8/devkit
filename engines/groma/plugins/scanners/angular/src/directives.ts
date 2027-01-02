@@ -1,5 +1,5 @@
-import ts from 'typescript'
 import { requireValue } from '../../../../src/shared/require-value.ts'
+import * as ts from '../../framework-compiler.ts'
 import { unwrapped } from '../../http-syntax.ts'
 
 /** A component's view: its external template, its inline template, and its stylesheets. */
@@ -21,7 +21,7 @@ export interface SourceDirective {
 
 /** Recognize the imported Angular API even when its package is not installed. */
 export function angularImport(node: ts.Node, checker: ts.TypeChecker, name: string, module = '@angular/core'): boolean {
-  const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0]
+  const declaration = checker.getSymbolAtLocation(node)?.declarations[0]?.resolve()
   if (!declaration || !ts.isImportSpecifier(declaration)) return false
   const imported = declaration.parent.parent.parent
   return (
@@ -34,7 +34,11 @@ export function angularImport(node: ts.Node, checker: ts.TypeChecker, name: stri
 
 export function property(object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
   const properties = object.properties.filter(
-    item => item.name && (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) && item.name.text === name,
+    item =>
+      'name' in item &&
+      item.name &&
+      (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) &&
+      item.name.text === name,
   )
   const found = properties.length === 1 ? properties[0] : undefined
   return found && ts.isPropertyAssignment(found) ? found.initializer : undefined
@@ -87,7 +91,7 @@ function importEntry(expression: ts.Expression, checker: ts.TypeChecker): ts.Exp
     return expression.elements.map(element => (ts.isSpreadElement(element) ? element.expression : element))
   let symbol = checker.getSymbolAtLocation(expression)
   if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
-  const value = symbol?.valueDeclaration
+  const value = symbol?.valueDeclaration?.resolve()
   return value && ts.isVariableDeclaration(value) && value.initializer ? [value.initializer] : value
 }
 
@@ -138,7 +142,7 @@ export function sourceOutput(
   const declarations = checker
     .getTypeAtLocation(directive.declaration)
     .getProperties()
-    .map(symbol => symbol.valueDeclaration)
+    .map(symbol => symbol.valueDeclaration?.resolve())
     .filter((node): node is ts.PropertyDeclaration => !!node && ts.isPropertyDeclaration(node))
     .filter(node => isOutput(node, checker) && (outputAlias(node, checker) ?? node.name.getText()) === name)
   return declarations.length === 1 ? declarations[0] : undefined
@@ -164,7 +168,7 @@ export function outputEmissions(
       EMITS.has(node.expression.name.text)
     ) {
       const receiver = checker.getSymbolAtLocation(node.expression.expression)
-      if (receiver?.declarations?.includes(declaration)) calls.push(node)
+      if (receiver?.declarations.some(handle => handle.resolve() === declaration)) calls.push(node)
     }
     ts.forEachChild(node, visit)
   }

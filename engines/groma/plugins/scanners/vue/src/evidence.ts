@@ -1,9 +1,9 @@
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
 import { type DirectiveNode, type ElementNode, ElementTypes, NodeTypes } from '@vue/compiler-dom'
 import { forEachElementNode, parseScriptSetupRanges, type VueVirtualCode } from '@vue/language-core'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
 import { requireValue } from '../../../../src/shared/require-value.ts'
+import * as ts from '../../framework-compiler.ts'
 import { type VueProject, vueTypeScript } from './project.ts'
 
 /** A function or method whose source position an operation can name; the Options API declares methods. */
@@ -42,7 +42,7 @@ function includesEvent(type: ts.TypeNode | undefined, event: string): boolean {
 }
 
 function directEmitOffset(expression: string, event: string): number | undefined {
-  const source = ts.createSourceFile('event.ts', expression, ts.ScriptTarget.Latest, true)
+  const source = ts.createSourceFile('event.ts', expression)
   const statement = source.statements[0]
   const call = statement && ts.isExpressionStatement(statement) ? statement.expression : undefined
   if (source.statements.length !== 1 || !call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression))
@@ -73,7 +73,7 @@ export class VueEvidence {
           this.diagnostics.push({
             severity: 'info',
             code: 'unsupported-vue-binding',
-            file: relative(this.project.root, file),
+            file: relative(this.project.root, this.project.authored(file)),
             line: this.project.line(file, binding),
             message: `${prop.loc.source} has no supported unique SFC event-to-function binding.`,
           })
@@ -100,8 +100,8 @@ export class VueEvidence {
     if (!aliases.length) return undefined
     return aliases.flatMap(target =>
       (target.declarations ?? []).flatMap(declaration => {
-        const source = declaration.getSourceFile()
-        const sfc = this.project.owned(source) && this.project.sfc(source.fileName)
+        const source = declaration.resolve()?.getSourceFile()
+        const sfc = source && this.project.owned(source) && this.project.sfc(source.fileName)
         return sfc ? [sfc] : []
       }),
     )
@@ -112,7 +112,7 @@ export class VueEvidence {
     for (const node of this.project.nodes(file, position)) {
       if (!ts.isIdentifier(node)) continue
       for (const signature of this.project.checker.getTypeAtLocation(node).getCallSignatures()) {
-        const declaration = signature.declaration
+        const declaration = signature.declaration?.resolve()
         if (
           declaration &&
           operation(declaration) &&
@@ -145,7 +145,7 @@ export class VueEvidence {
 
   private emissions(sfc: VueVirtualCode, event: string): ts.CallExpression[] {
     const symbol = this.emitSymbol(sfc)
-    const source = this.project.program.getSourceFile(sfc.fileName)
+    const source = this.project.source(sfc.fileName)
     if (!symbol || !source || !this.declaresEvent(sfc, event)) return []
     const calls: ts.CallExpression[] = []
     const checker = this.project.checker
@@ -224,7 +224,7 @@ export class VueEvidence {
   operationId(node: Operation): string | undefined {
     const position = this.project.position(node)
     if (position === undefined) return undefined
-    const file = relative(this.project.root, node.getSourceFile().fileName)
+    const file = relative(this.project.root, this.project.authored(node.getSourceFile().fileName))
     const id = `${file}#${position}`
     if (this.operations.has(id)) return id
     const declared = ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) ? node.name : undefined
@@ -258,7 +258,7 @@ export class VueEvidence {
     )
       return false
     // The compiler's expression AST distinguishes a direct identifier from calls and dynamic expressions.
-    const expression = ts.createSourceFile('handler.ts', event.exp.content, ts.ScriptTarget.Latest, true)
+    const expression = ts.createSourceFile('handler.ts', event.exp.content)
     const statement = expression.statements[0]
     if (
       expression.statements.length !== 1 ||
@@ -290,7 +290,11 @@ export class VueEvidence {
         member: event.arg.content,
         position,
         line: this.project.line(child.fileName, position),
-        binding: { file: relative(this.project.root, file), position: binding, line: this.project.line(file, binding) },
+        binding: {
+          file: relative(this.project.root, this.project.authored(file)),
+          position: binding,
+          line: this.project.line(file, binding),
+        },
       })
     }
     return script.length + template.length > 0

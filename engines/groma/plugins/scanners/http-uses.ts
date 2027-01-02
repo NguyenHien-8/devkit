@@ -13,8 +13,7 @@ import {
 /*
  * How the sources name and use variables, read from syntax alone: an index of names, imports and dynamic
  * imports, and for one reference the property path it reaches and whether it writes there, hands the
- * value on or only reads it. Shared by every TypeScript-family scanner: the classic compiler's and the
- * native SDK's nodes have the same shape.
+ * value on or only reads it. Shared by every TypeScript-family scanner.
  */
 interface Access extends Node {
   expression: Node

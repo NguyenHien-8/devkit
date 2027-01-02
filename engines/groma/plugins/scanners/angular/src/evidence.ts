@@ -1,6 +1,6 @@
 import type { ScanDiagnostic, ScanInvocation, ScanOperation } from '@groma/scanner'
-import ts from 'typescript'
 import { toPosixRelative as relative } from '../../../../src/shared/repository-path.ts'
+import * as ts from '../../framework-compiler.ts'
 
 function isOperation(node: ts.Node): boolean {
   return (

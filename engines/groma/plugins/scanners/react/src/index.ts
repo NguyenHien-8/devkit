@@ -1,5 +1,5 @@
 import type { ScannerPlugin } from '@groma/scanner'
-import ts from 'typescript'
+import * as ts from '../../framework-compiler.ts'
 import { typeScriptSources } from '../../typescript/src/files.ts'
 import { readTypeScriptOutline } from '../../typescript-outline.ts'
 import { checkReactReadiness, reactProjects, scanReact } from './scan.ts'
@@ -16,6 +16,7 @@ export default {
   listSourceFiles: async (root, _settings, candidates) =>
     (await reactProjects(root, candidates)).length ? typeScriptSources(candidates) : [],
   // Every reference the outline receives is a TypeScript or TSX source this scanner reads.
-  readCodeStructure: (root, references) => readTypeScriptOutline(ts, root, references),
+  readCodeStructure: (root, references) =>
+    ts.withCompiler(root, () => readTypeScriptOutline(ts, root, references), true),
   scan: scanReact,
 } satisfies ScannerPlugin

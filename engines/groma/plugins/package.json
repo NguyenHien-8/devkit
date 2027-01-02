@@ -10,6 +10,7 @@
     "typescript@7.1.2": "patches/typescript@7.1.2.patch"
   },
   "devDependencies": {
+    "@typescript/typescript-wasip1-wasm": "7.1.2",
     "typescript": "7.1.2",
     "web-tree-sitter": "0.27.3"
   },

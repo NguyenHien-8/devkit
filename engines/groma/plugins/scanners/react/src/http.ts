@@ -1,6 +1,5 @@
 import type { ScanHttpRequest } from '@groma/scanner'
-import ts from 'typescript'
-import { classicChecker } from '../../http-checker.ts'
+import * as ts from '../../framework-compiler.ts'
 import { axiosRequest, fetchRequest, runtimeFetch } from '../../http-clients.ts'
 import { sourceCalls } from '../../http-syntax.ts'
 import { urlContext } from '../../http-values.ts'
@@ -15,7 +14,7 @@ export async function reactHttpRequests(
   checker: ts.TypeChecker,
   callerOperation: (call: ts.Node) => string,
 ): Promise<ScanHttpRequest[]> {
-  const context = urlContext(ts, classicChecker(ts, checker), analyzed)
+  const context = urlContext(ts, ts.frameworkChecker(checker), analyzed)
   const calls = sourceCalls<ts.Node, ts.CallExpression>(ts, sources)
   const requests: ScanHttpRequest[] = []
   for (const call of calls) {

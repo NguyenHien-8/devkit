@@ -129,28 +129,11 @@ export function nearestTsConfig(directory: string, root: string, files: Readonly
   }
 }
 
-interface Diagnostic<Message> {
-  category: number
-  file?: { fileName: string }
-  messageText: Message
-}
-
-export function failDiagnostics<Message>(
-  compiler: {
-    DiagnosticCategory: { Error: number }
-    flattenDiagnosticMessageText(message: Message, newline: string): string
-  },
+export function failDiagnostics(
+  compiler: { DiagnosticCategory: { Error: number } },
   framework: string,
-  diagnostics: readonly Diagnostic<Message>[],
+  diagnostics: readonly { category: number; fileName?: string; text: string }[],
 ): void {
   const errors = diagnostics.filter(item => item.category === compiler.DiagnosticCategory.Error)
-  if (errors.length)
-    throw new Error(
-      errors
-        .map(
-          item =>
-            `${item.file?.fileName ?? framework}: ${compiler.flattenDiagnosticMessageText(item.messageText, '\n')}`,
-        )
-        .join('\n'),
-    )
+  if (errors.length) throw new Error(errors.map(item => `${item.fileName ?? framework}: ${item.text}`).join('\n'))
 }

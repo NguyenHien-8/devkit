@@ -1,6 +1,5 @@
 import type { ScanHttpRequest } from '@groma/scanner'
-import ts from 'typescript'
-import { classicChecker } from '../../http-checker.ts'
+import * as ts from '../../framework-compiler.ts'
 import { sourceCalls } from '../../http-syntax.ts'
 import { requestUrl, type UrlPart } from '../../http-url.ts'
 import {
@@ -129,7 +128,7 @@ export async function angularHttpRequests(
   checker: ts.TypeChecker,
   operationOf: (node: ts.Node) => string | undefined,
 ): Promise<ScanHttpRequest[]> {
-  const context = urlContext(ts, classicChecker(ts, checker), sources)
+  const context = urlContext(ts, ts.frameworkChecker(checker), sources)
   const calls = sourceCalls<ts.Node, ts.CallExpression>(ts, sources)
   const requests: ScanHttpRequest[] = []
   for (const call of calls) {

@@ -32,17 +32,13 @@ project's root name when present; otherwise the directory name is used.
 
 ## Compiler tooling
 
-The package bundles `@angular/compiler` and its own TypeScript 6.0. Angular
-supports that TypeScript, see the
-[official compatibility table](https://angular.dev/reference/versions), and it
-is the last release with the classic compiler API this scanner uses. The package
-manifest pins the exact versions. A config
+The package bundles `@angular/compiler` for templates and TypeScript 7.1.2
+for programs, symbols and decorators. Its synchronous SDK uses the packaged
+WebAssembly compiler and standard libraries. A config
 setting this TypeScript cannot read, such as an option from a newer TypeScript
 or an extended config the checkout lacks, produces an `angular-unreadable-config`
 warning; the rest of the config applies.
-The TypeScript scanner uses the native TypeScript 7 SDK. The package build resolves every
-compiler TypeScript import to the scanner's own installation before bundling,
-so workspace dependency hoisting cannot substitute DevKit's compiler.
+No project build or local TypeScript installation is required.
 
 Angular's template parser and selector matcher read template syntax. TypeScript
 resolves local class, property and handler identities. The adapter recognizes
