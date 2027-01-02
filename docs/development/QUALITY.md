@@ -91,10 +91,7 @@ historical tool version cannot establish that a current installation works.
   `snapshot` and optional `baseline` from history, or a test `run`.
 - In `coverage` choose a `metric` and group by tree, file, module, package or
   component. Filter with `path`, `search`, `state`, `package`, `component` or
-  `module`. The repository trend and metric cards give context. Table subtotals
-  and the two-level chart use the filtered population once per file, even when
-  owners overlap. Chart drill-down shows the largest 16 groups and eight children
-  each. Unmeasured units have no percentage. Partial line status requires known
+  `module`. The repository trend and metric cards give context. Table subtotals and the Sunburst, Grid and Icicle views count each file once, even when owners overlap. Charts show up to six levels and 160 nodes per selection, with up to 16 roots and eight children per branch. Drill into a folder for more detail. File suggestions use the same snapshot and filters. Select with the arrow keys and Enter. Unmeasured units have no percentage. Partial line status requires known
   branch detail. Select a `file` and one-based `line` for a source window.
   Only matching content digests qualify. Missing objects, binary data, unsafe
   paths and sources above 1 MiB can leave the source unavailable.

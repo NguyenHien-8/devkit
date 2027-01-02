@@ -49,6 +49,8 @@
 
 ### Changed
 
+- Explore coverage with Sunburst, Grid or Icicle charts and jump to measured files with snapshot-scoped search suggestions.
+
 - Align Browser shell, sidebar, content, panel and hover backgrounds in Light and Dark modes while retaining DevKit accents and saved theme choices.
 
 - Align [development and CI tools](../development/DEVELOPMENT.md#local-development) on TypeScript 7.1.2 and Node.js 26.15.1 LTS. Angular, JavaScript, React and Vue scanners now ship the matching TypeScript 7.1.2 WebAssembly compiler. Bun stays at 1.5.0.

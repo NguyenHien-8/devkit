@@ -1,95 +1,10 @@
 import { useMemo } from "react";
 import { TOKEN_CLASS, tokenizedLines } from "../../../shared/web/lib/code-tokens";
-import { type Navigation, Pager, Picker, percent, Search, Trend, type View } from "./controls";
+import { CoverageMap, tone } from "./CoverageMap";
+import { type Navigation, Pager, Picker, percent, Trend, type View } from "./controls";
+import { FileSearch } from "./FileSearch";
 
 type Data = View<"coverage">;
-const tone = (n: number | null) => (n === null ? "muted" : n >= 80 ? "good" : n >= 50 ? "mid" : "low");
-function arc(x: number, y: number, r: number, t: number) {
-	const point = (a: number, d: number) => [110 + Math.sin(a) * d, 110 - Math.cos(a) * d].join(" ");
-	const flag = y - x > Math.PI ? 1 : 0;
-	return [
-		"M",
-		point(x, r),
-		"A",
-		r,
-		r,
-		0,
-		flag,
-		1,
-		point(y, r),
-		"L",
-		point(y, t),
-		"A",
-		t,
-		t,
-		0,
-		flag,
-		0,
-		point(x, t),
-		"Z",
-	].join(" ");
-}
-function Sunburst({ data, nav }: { data: Data; nav: Navigation }) {
-	const { subtotal, chart } = data.breakdown;
-	const slices = chart.flatMap((w, i) => {
-		const before = chart.slice(0, i).reduce((n, e) => n + e.found, 0);
-		return [
-			{ ...w, before, inner: true },
-			...w.children.map((v, j) => ({
-				...v,
-				before: before + w.children.slice(0, j).reduce((n, e) => n + e.found, 0),
-				inner: false,
-			})),
-		];
-	});
-	const a = (2 * Math.PI) / Math.max(1, subtotal.found);
-	return (
-		<div className="dq-sun">
-			<svg viewBox="0 0 220 220" aria-label="Tracked units by folder and file">
-				{!slices.length && <circle cx="110" cy="110" r="68" stroke="var(--color-line)" strokeWidth="24" fill="none" />}
-				{slices.map((s) => {
-					const key = s.folder ? "path" : "file";
-					const url = new URLSearchParams(nav.params);
-					url.set(key, s.name);
-					url.delete("offset");
-					const title = s.name + " · " + s.hit + "/" + s.found + " · " + percent(s.percent);
-					return (
-						<a
-							key={s.name}
-							href={"?" + url}
-							aria-label={title}
-							onClick={(e) => {
-								e.preventDefault();
-								nav.go({ [key]: s.name });
-							}}
-						>
-							<title>{title}</title>
-							<path
-								data-tone={tone(s.percent)}
-								opacity={s.inner ? 1 : 0.78}
-								d={arc(a * s.before, a * (s.before + s.found) - 0.000001, s.inner ? 72 : 106, s.inner ? 43 : 72)}
-							/>
-						</a>
-					);
-				})}
-				<text x="110" y="110" textAnchor="middle" className="dq-total">
-					{percent(subtotal.percent)}
-				</text>
-				<text x="110" y="126" textAnchor="middle">
-					Selection
-				</text>
-			</svg>
-			<div>
-				{chart.slice(0, 6).map((s) => (
-					<button type="button" key={s.name} onClick={() => nav.go({ [s.folder ? "path" : "file"]: s.name })}>
-						<i data-tone={tone(s.percent)} />
-						{s.name.split("/").at(-1)} <b>{percent(s.percent)}</b>
-					</button>
-				))}
-			</div>
-		</div>
-	);
-}
 export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 	const { go, params: p } = nav;
 	const { rows, subtotal, total } = data.breakdown;
@@ -98,7 +13,7 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 	const metric = p.get("metric") ?? "lines";
 	const drill = (kind: string, name: string) =>
 		go(kind === "file" ? { file: name } : kind === "tree" ? { path: name } : { [kind]: name, group: "file" });
-	const change = (group: string) => go({ group, path: "", module: "", component: "", package: "" });
+	const change = (group: string) => go({ group, module: "", component: "" });
 	return (
 		<>
 			<div className="dq-modes">
@@ -119,7 +34,13 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 			</div>
 			<div className="dq-metrics">
 				{data.metrics.map((m) => (
-					<button type="button" key={m.key} aria-pressed={metric === m.key} onClick={() => go({ metric: m.key })}>
+					<button
+						type="button"
+						key={m.key}
+						data-tone={tone(m.percent)}
+						aria-pressed={metric === m.key}
+						onClick={() => go({ metric: m.key })}
+					>
 						<span>{m.key}</span>
 						<strong>{percent(m.percent)}</strong>
 						{m.delta !== null && (
@@ -135,7 +56,7 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 			</div>
 			<div className="dq-graphs">
 				<Trend points={data.trend} nav={nav} field="snapshot" />
-				<Sunburst data={data} nav={nav} />
+				<CoverageMap data={data} nav={nav} />
 			</div>
 			{group === "profile" ? (
 				<div className="dq-scroll">
@@ -194,20 +115,21 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 								"conflict",
 							]}
 						/>
-						<Search nav={nav} placeholder="Search files" />
+						<FileSearch nav={nav} data={data} />
 					</div>
 					<nav className="dq-crumbs" aria-label="Coverage path">
-						<button type="button" onClick={() => change("tree")}>
+						<button type="button" onClick={() => go({ group: "tree", path: "", module: "", component: "" })}>
 							Repository
 						</button>
-						{path?.split("/").map((name, i, parts) => {
-							const target = parts.slice(0, i + 1).join("/");
-							return (
-								<button key={target} type="button" onClick={() => go({ path: target })}>
-									/ {name}
-								</button>
-							);
-						})}
+						{path.length > 0 &&
+							path.split("/").map((name, i, parts) => {
+								const target = parts.slice(0, i + 1).join("/");
+								return (
+									<button key={target} type="button" onClick={() => go({ path: target })}>
+										/ {name}
+									</button>
+								);
+							})}
 						{p.get("module") ?? p.get("component")}
 					</nav>
 					{group === "component" && (
@@ -255,6 +177,11 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 								</tr>
 							</thead>
 							<tbody>
+								{!rows.length && (
+									<tr>
+										<td colSpan={6}>No files match the selected filters.</td>
+									</tr>
+								)}
 								{rows.map((r) => (
 									<tr key={r.name}>
 										<td>
@@ -307,7 +234,7 @@ export function Source({ data, nav }: { data: View<"source">; nav: Navigation })
 	);
 	return (
 		<>
-			<div className="dq-tools">
+			<div className="dq-tools dq-source-head">
 				<button type="button" onClick={() => nav.go({ file: "", line: "", side: "" })}>
 					← Results
 				</button>

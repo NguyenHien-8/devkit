@@ -57,7 +57,7 @@
 }
 .dq button:not(:disabled):hover,
 .dq tbody tr:hover,
-.dq-sun button:hover {
+.dq-legend button:hover {
 	background: var(--color-hover);
 }
 .dq :focus-visible {
@@ -67,8 +67,8 @@
 .dq header nav button,
 .dq-crumbs button,
 .dq table button,
-.dq-sun button {
-	border: 0;
+.dq-legend button {
+	border: 1px solid transparent;
 	background: none;
 }
 .dq header nav button[aria-current],
@@ -76,7 +76,7 @@
 	font-weight: 600;
 	background: var(--color-surface-2);
 	color: var(--brand);
-	box-shadow: inset 0 -2px var(--color-accent-strong);
+	border: 1px solid var(--line);
 }
 .dq-controls,
 .dq-meta,
@@ -123,22 +123,14 @@
 	gap: 10px;
 	margin: 14px 0;
 }
+.dq-modes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
 .dq-modes button {
-	text-align: left;
-	padding: 11px 14px;
-	font-weight: 500;
-}
-.dq-modes button::after {
-	content: "";
-	height: 13px;
-	width: 13px;
-	border-radius: 50%;
-	float: right;
-	margin-top: 3px;
-	border: 1px solid var(--color-ink-3);
-}
-.dq-modes [aria-pressed="true"]::after {
-	border: 4px solid var(--brand);
+	background: transparent;
+	border-color: transparent;
 }
 .dq-metrics {
 	grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
@@ -194,14 +186,17 @@
 	background: var(--tone, var(--color-accent-strong));
 }
 .dq-graphs {
-	grid-template-columns: 1.2fr 1fr;
-	border-block: 1px solid var(--line);
-	padding: 12px 0;
+	grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+	padding: 0;
 	align-items: center;
 }
 .dq-graphs > div {
 	min-width: 0;
-	padding: 0 15px;
+	padding: 12px 16px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-panel);
+	height: 100%;
+	background: var(--color-surface);
 }
 .dq-graphs svg {
 	width: 100%;
@@ -213,45 +208,199 @@
 }
 .dq-graphs .dq-total {
 	fill: var(--color-ink);
-	font-size: 16px;
+	font-size: 13px;
 	font-weight: 600;
 }
-.dq-sun {
-	display: flex;
-	align-items: center;
-	border-left: 1px solid var(--line);
-	gap: 10px;
+
+.dq-map .dq-tools {
+	margin: 0 0 8px;
+	gap: 3px;
 }
-.dq-sun svg {
-	width: 52%;
-	flex-shrink: 0;
-}
-.dq-sun path {
-	fill: var(--tone, var(--line));
-	stroke: var(--color-surface);
-	stroke-width: 1px;
-}
-.dq-sun a:is(:hover, :focus-visible) path {
-	stroke: var(--color-ink);
-	stroke-width: 2px;
-}
-.dq-sun button {
-	width: 100%;
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	overflow-wrap: anywhere;
+.dq-map .dq-tools button {
+	padding: 4px 9px;
 	font-size: 12px;
 }
-.dq-sun i {
+.dq-plot {
+	position: relative;
+	display: grid;
+	grid-template-columns: 1.15fr 1fr;
+	align-items: center;
+	gap: 10px;
+}
+.dq-plot svg {
+	min-width: 0;
+	overflow: visible;
+}
+.dq-plot a {
+	fill: var(--tone);
+	stroke: var(--color-surface);
+	stroke-width: 0.8;
+	transition: opacity 0.12s;
+}
+.dq-plot a[data-highlight="true"] {
+	stroke: var(--color-ink);
+	stroke-width: 1.6;
+}
+.dq-plot [role="tooltip"] {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	pointer-events: none;
+	font: 12px var(--font-mono);
+	background: var(--color-ink);
+	color: var(--color-on-ink);
+	padding: 6px 9px;
+	border-radius: var(--radius-control);
+}
+.dq-legend {
+	min-width: 0;
+	max-height: 205px;
+	overflow: auto;
+}
+.dq-legend button {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	gap: 6px;
+	font-size: 12px;
+	padding: 4px 6px;
+}
+.dq-legend span {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.dq-legend b {
+	margin-left: auto;
+}
+.dq-legend i {
+	background: var(--tone);
 	width: 8px;
 	height: 8px;
-	flex-shrink: 0;
-	background: var(--tone);
 	border-radius: 2px;
+	flex-shrink: 0;
 }
-.dq-sun button b {
+.dq-map small {
+	margin-top: 6px;
+}
+.dq [data-status="passed"] {
+	color: var(--good);
+}
+.dq [data-status="failed"],
+.dq [data-status="error"] {
+	color: var(--low);
+}
+.dq [data-status="unavailable"],
+.dq [data-status="skipped"] {
+	color: var(--mid);
+}
+.dq-note,
+.dq-finding {
+	border: 1px solid var(--line);
+	padding: 10px 12px;
+	border-radius: var(--radius-control);
+	overflow-wrap: anywhere;
+}
+.dq-finding {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) 1fr 2fr;
+	gap: 10px;
+}
+.dq-finding button {
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.dq .dq-proof,
+.dq-meta details {
+	font-size: 12px;
+	margin: 0;
+	padding: 5px 8px;
+}
+.dq details[open] summary {
+	margin-bottom: 8px;
+}
+.dq details p {
+	color: var(--color-ink-2);
+}
+.dq-search {
+	position: relative;
 	margin-left: auto;
+	min-width: 0;
+	max-width: 100%;
+	width: clamp(230px, 24vw, 380px);
+}
+.dq-search > svg {
+	position: absolute;
+	top: 9px;
+	left: 10px;
+	color: var(--color-ink-3);
+	pointer-events: none;
+}
+.dq-search input {
+	width: 100%;
+	padding-left: 32px;
+}
+.dq-search [role="listbox"] {
+	position: absolute;
+	right: 0;
+	top: 100%;
+	margin-top: 4px;
+	width: min(500px, 100vw - 64px);
+	max-height: 230px;
+	overflow: auto;
+	z-index: 3;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-control);
+	padding: 4px;
+	background: var(--color-surface);
+	box-shadow: var(--shadow-lg);
+}
+.dq-search button {
+	display: block;
+	width: 100%;
+	border: none;
+	text-align: left;
+	overflow-wrap: anywhere;
+	font: 12px var(--font-mono);
+}
+.dq-search [aria-selected="true"] {
+	background: var(--color-hover);
+	color: var(--brand);
+}
+.dq .dq-scroll {
+	border: 1px solid var(--line);
+	border-radius: var(--radius-control);
+}
+.dq thead {
+	background: var(--color-surface);
+}
+.dq .dq-tools:has(.dq-search) {
+	align-items: flex-end;
+}
+.dq .dq-metrics > * {
+	background: var(--color-surface);
+}
+.dq .dq-metrics button[aria-pressed="true"] {
+	border-color: var(--color-accent-strong);
+	color: var(--color-ink);
+}
+.dq .dq-tools:has(.dq-search) label {
+	flex: 0 1 130px;
+}
+.dq-crumbs {
+	font-size: 12px;
+}
+.dq table:not(.dq-code):has([data-status]) :is(th, td) {
+	text-align: left;
+	white-space: normal;
+}
+.dq .dq-source-head {
+	background: var(--color-surface);
+	padding: 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-control);
 }
 .dq-trend .dq-tools {
 	margin: 0;
@@ -396,20 +545,21 @@
 		padding-inline: 3px;
 		overflow-wrap: anywhere;
 	}
-	.dq .dq-sun {
-		border-left: 0;
-		padding: 0;
+	.dq-search {
+		width: 100%;
+		margin: 0;
 	}
-	.dq .dq-sun svg {
-		width: 45%;
+	.dq-search [role="listbox"] {
+		width: 100%;
+	}
+	.dq-finding {
+		grid-template-columns: 1fr;
 	}
 	.dq .dq-modes button {
 		padding: 8px;
 		overflow-wrap: anywhere;
 	}
-	.dq .dq-modes button::after {
-		display: none;
-	}
+
 	.dq .dq-metrics {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}

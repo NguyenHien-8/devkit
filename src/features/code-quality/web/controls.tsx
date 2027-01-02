@@ -1,6 +1,7 @@
 import type { Dashboard } from "../services/dashboard";
 export type View<K extends Dashboard["view"]> = Extract<Dashboard, { view: K }>;
 export type Navigation = {
+	busy?: boolean;
 	params: URLSearchParams;
 	go: (params: Record<string, string | number | undefined>, replace?: boolean) => void;
 };
@@ -56,6 +57,7 @@ export function Pager({
 	field?: string;
 }) {
 	const from = Number(nav.params.get(field) ?? 0);
+	if (!from && total <= limit) return null;
 	return (
 		<div className="dq-tools">
 			<span>
@@ -85,6 +87,7 @@ export function Search({ nav, placeholder }: { nav: Navigation; placeholder: str
 				placeholder={placeholder}
 				maxLength={200}
 				aria-label={placeholder}
+				key={nav.params.get("search")}
 				defaultValue={nav.params.get("search") ?? ""}
 			/>
 			<button type="submit">Search</button>

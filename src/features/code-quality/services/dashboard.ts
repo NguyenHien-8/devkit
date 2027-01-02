@@ -12,6 +12,7 @@ import {
 } from "../domain/analytics.ts";
 import { compareFiles } from "../domain/comparison.ts";
 import { assessCoverage } from "../domain/coverage-gates.ts";
+import { coverageHierarchy, normalizeSearch, rankMatches } from "../domain/explorer.ts";
 import { objects } from "../domain/history.ts";
 import { effectiveGates } from "../domain/policy.ts";
 import { canonicalPath } from "../domain/source-path.ts";
@@ -117,12 +118,13 @@ function tree(
 			partial?: number;
 		}
 	>();
+	const term = normalizeSearch(q.search ?? "").toLowerCase();
 	const selected = files.filter(
 		(f) =>
 			(!q.package || f.pkg === q.package) &&
 			(!q.module || f.module === q.module) &&
 			(!q.component || (owners.get(f.path) ?? ["Unassigned"]).includes(q.component)) &&
-			(!q.search || f.path.toLowerCase().includes(q.search.toLowerCase())) &&
+			(!term || f.path.toLowerCase().includes(term)) &&
 			(!q.state || f.state === q.state) &&
 			f.path.startsWith(prefix),
 	);
@@ -174,43 +176,14 @@ function tree(
 			sign * (key ? (a[key] ?? -1) - (b[key] ?? -1) : a.name.localeCompare(b.name)) ||
 			a.name.localeCompare(b.name),
 	);
-	const paths = new Set(files.map((f) => f.path));
-	const arcs = new Map<
-		string,
-		{ name: string; sum: ReturnType<typeof counter>; children: Map<string, ReturnType<typeof counter>> }
-	>();
-	for (const f of selected) {
-		if (!f.total?.found) continue;
-		const [name = "", child] = f.path.slice(prefix.length).split("/");
-		const top = arcs.get(name) ?? { name, sum: counter(), children: new Map<string, ReturnType<typeof counter>>() };
-		add(top.sum, f.total);
-		arcs.set(name, top);
-		if (child) {
-			const sub = top.children.get(child) ?? counter();
-			add(sub, f.total);
-			top.children.set(child, sub);
-		}
-	}
-	const bySize = (a: { found: number }, b: { found: number }) => b.found - a.found;
-	const chart = [...arcs.values()]
-		.map((a) => ({
-			name: prefix + a.name,
-			...a.sum,
-			percent: percent(a.sum),
-			folder: a.children.size > 0,
-			children: [...a.children]
-				.map(([n, v]) => ({
-					name: prefix + a.name + "/" + n,
-					...v,
-					percent: percent(v),
-					folder: !paths.has(prefix + a.name + "/" + n),
-				}))
-				.sort(bySize)
-				.slice(0, 8),
-		}))
-		.sort(bySize)
-		.slice(0, 16);
+	const chart = coverageHierarchy(selected, prefix);
 	return {
+		suggestions: term
+			? rankMatches(
+					selected.map((f) => f.path),
+					term,
+				)
+			: [],
 		rows: rows.slice(offset, offset + limit),
 		total: rows.length,
 		chart,

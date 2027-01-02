@@ -5,6 +5,7 @@ import { $ } from "bun";
 import { DevKitServer } from "../../src/app/api/index.ts";
 import { Core } from "../../src/app/devkit.ts";
 import { openTools } from "../../src/app/mcp/tools.ts";
+import { coverageHierarchy, normalizeSearch, rankMatches } from "../../src/features/code-quality/domain/explorer.ts";
 import { testAnalytics } from "../../src/features/code-quality/domain/test-analytics.ts";
 import { cases, samples, validateRun } from "../../src/features/code-quality/domain/test-results.ts";
 import { coverageStore, runQuality, saveNative } from "../../src/features/code-quality/services/application.ts";
@@ -33,6 +34,36 @@ async function commit() {
 const signal = new AbortController().signal;
 
 const query = (filters: Record<string, string>) => qualityQuery(core, filters, signal);
+it("ranks canonical paths and bounds depth without dropping measured units", () => {
+	expect(normalizeSearch(".\\src\\lib.ts")).toBe("src/lib.ts");
+	expect(rankMatches(["src/old-lib.ts", "src/library", "src/lib", "lib"], "lib")).toEqual([
+		"lib",
+		"src/lib",
+		"src/library",
+		"src/old-lib.ts",
+	]);
+	const files = Array.from({ length: 90 }, (_, i) => ({
+		path: "a/b/c/d/e/f/g/" + i + ".ts",
+		total: { found: 2, hit: 1 },
+		state: "partial",
+		semantics: "",
+		points: [],
+		module: ".",
+		pkg: ".",
+	}));
+	const chart = coverageHierarchy(files, "");
+	expect(chart[0]).toMatchObject({ name: "a", found: 180, hit: 90, percent: 50 });
+	let layer = chart;
+	for (let i = 0; i < 6; i++) layer = layer[0]?.children ?? [];
+	expect(layer).toHaveLength(0);
+	expect(coverageHierarchy(files, "a/b/c/d/e/f/")[0]?.children).toHaveLength(8);
+	expect(
+		coverageHierarchy(
+			files.map((f) => ({ ...f, total: undefined, state: "unmeasured" })),
+			"",
+		),
+	).toEqual([]);
+});
 it("keeps case identity, timings and opaque retries separate from flaky observations", () => {
 	const go = samples("go", JSON.stringify({ Test: "TestX/case1", Action: "pass", Elapsed: 0.014, Package: "pkg" }));
 	const duplicate = cases("scope", [...go, ...go, { name: "token=do-not-store", suite: "pkg", outcome: "failed" }]);
@@ -182,6 +213,19 @@ it("shares a bounded, owner-checked observation across CLI, MCP and browser with
 		expect(page.breakdown.rows[0]?.hit).toBeGreaterThan(0);
 		expect(page.breakdown.rows[0]?.hit).toBe(page.breakdown.subtotal.hit);
 		expect(page.breakdown.chart[0]?.found).toBe(page.breakdown.subtotal.found);
+		const narrowed = await query({ snapshot, search: "SRC\\lib", path: "src", group: "file", limit: "1" });
+		expect(narrowed).toMatchObject({
+			view: "coverage",
+			breakdown: { suggestions: ["src/lib.ts"], total: 1, subtotal: { hit: page.breakdown.subtotal.hit } },
+		});
+		const emptyFilters: Record<string, string>[] = [{ state: "excluded" }, { path: "another" }, { search: "no-match" }];
+		for (const filter of emptyFilters) {
+			expect(await query({ snapshot, search: "lib", ...filter })).toMatchObject({
+				breakdown: { total: 0, suggestions: [], chart: [], subtotal: { found: 0, percent: null } },
+			});
+		}
+		for (const view of ["providers", "configuration", "gates", "changes"] as const)
+			expect((await query({ view, snapshot })).view).toBe(view);
 		const source = { snapshot, file: "src/lib.ts", limit: "1" };
 		await write(source.file, "unrelated();");
 		expect(await query(source)).toMatchObject({

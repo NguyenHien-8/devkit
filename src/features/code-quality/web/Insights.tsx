@@ -35,8 +35,8 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 					</button>
 				)}
 			</div>
-			<details id="context">
-				<summary>Provenance and evidence</summary>
+			<details className="dq-proof">
+				<summary>Evidence</summary>
 				<code>
 					{r.evidence ?? "No verified evidence"} · {r.digest}
 				</code>
@@ -46,7 +46,7 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 			</details>
 			<div className="dq-metrics">
 				{Object.entries({ total: r.total, ...r.counts }).map(([key, n]) => (
-					<div key={key}>
+					<div key={key} data-status={key}>
 						<span>{key}</span>
 						<strong>{n}</strong>
 					</div>
@@ -74,7 +74,7 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 				</div>
 			</div>
 			{!r.individual ? (
-				<p>Only aggregate results are available for this run.</p>
+				<p className="dq-note">Only aggregate results are available for this run.</p>
 			) : (
 				<>
 					{r.truncated && <p>Case list incomplete</p>}
@@ -117,6 +117,7 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 							))}
 						</section>
 					)}
+					{!t.total && <p className="dq-note">No matching tests.</p>}
 					<div className="dq-scroll">
 						<table>
 							<thead>
@@ -137,7 +138,7 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 											</button>
 										</td>
 										<td>{c.suite}</td>
-										<td>
+										<td data-status={c.outcome}>
 											{c.outcome} {c.flaky && " · flaky"} {c.regression && " · regression"}
 										</td>
 										<td>{c.ms ?? "—"} ms</td>
@@ -170,7 +171,7 @@ export function Details({
 					{data.totals.recovered} recovered · {data.totals.measurementChanges} scope changes
 				</p>
 				{data.changes?.map((c) => (
-					<div className="dq-tools" key={c.path}>
+					<div className="dq-tools dq-finding" key={c.path}>
 						<code>
 							{c.type} {c.from !== c.path && c.from + " → "}
 							{c.path}
@@ -190,9 +191,14 @@ export function Details({
 						))}
 					</div>
 				))}
-				<h3>Regressions and gaps</h3>
+				<h3>Regressions and gaps · {data.count}</h3>
+				{!data.count && (
+					<p className="dq-note">
+						{data.reason ? "A valid comparison is needed to assess losses." : "No findings for this selection."}
+					</p>
+				)}
 				{data.findings.map((f) => (
-					<div key={JSON.stringify(f)} className="dq-tools">
+					<div key={JSON.stringify(f)} className="dq-tools dq-finding">
 						<button type="button" onClick={() => nav.go({ file: f.path, line: f.line })}>
 							{f.path} {f.line}
 						</button>
@@ -232,7 +238,9 @@ export function Details({
 							{data.providers.map((p) => (
 								<tr key={p.id}>
 									<td>{p.id}</td>
-									<td>{p.available ? "Detected" : "Unavailable"}</td>
+									<td data-status={p.available ? "passed" : "unavailable"}>
+										{p.available ? "Detected" : "Unavailable"}
+									</td>
 									<td>
 										{p.pin} / {p.observed ?? "—"}
 									</td>
@@ -254,13 +262,15 @@ export function Details({
 			</div>
 			{data.view === "gates" ? (
 				<>
-					<h2>Historical coverage verdict · {data.assessment.verdict}</h2>
+					<h2>
+						Historical coverage verdict · <span data-status={data.assessment.verdict}>{data.assessment.verdict}</span>
+					</h2>
 					<p>
 						Historical snapshot under selected policy · not a fresh verification ·{" "}
 						{data.assessment.limitations.join(", ")}
 					</p>
 					{data.assessment.total === 0 ? (
-						<p>No effective coverage conditions.</p>
+						<p className="dq-note">No coverage conditions configured for this profile.</p>
 					) : (
 						<div className="dq-scroll">
 							<table>
@@ -306,9 +316,13 @@ export function Details({
 						"Effective gates": data.policies.gates,
 						...data.policy,
 					}).map(([key, value]) => (
-						<details key={key} open={!key.startsWith("profiles")}>
+						<details key={key} open={key === "Effective gates" || key === "Effective rules"}>
 							<summary>{key}</summary>
-							<pre>{JSON.stringify(value, null, 2)}</pre>
+							{value && typeof value === "object" && !Object.keys(value).length ? (
+								<p>No entries configured.</p>
+							) : (
+								<pre>{JSON.stringify(value, null, 2)}</pre>
+							)}
 						</details>
 					))}
 				</>

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { IconButton } from "../../../shared/web/components/ui/IconButton";
+import { CloseIcon } from "../../../shared/web/components/ui/icons";
 import { sessionFetch } from "../../../shared/web/lib/browser-session";
 import { projectPageBase } from "../../workspaces/web/lib/workspace";
 import type { Dashboard } from "../services/dashboard";
@@ -11,7 +13,7 @@ const tabs = {
 	coverage: "Coverage",
 	tests: "Tests",
 	changes: "Changes",
-	gates: "Quality gates",
+	gates: "Quality Gates",
 	providers: "Providers",
 	configuration: "Configuration",
 };
@@ -19,8 +21,12 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 	const [params, setParams] = useSearchParams();
 	const filters = new URLSearchParams(params);
 	filters.delete("task");
+	filters.delete("chart");
 	const url = (projectId ? projectPageBase(projectId) : "") + "/api/quality?" + filters;
-	const [loaded, set] = useState<{ url: string; data?: Dashboard }>();
+	const context = new URLSearchParams(filters);
+	for (const k of ["search", "offset", "snapshot"]) context.delete(k);
+	const scope = (projectId ?? "") + "?" + context;
+	const [loaded, set] = useState<{ scope: string; url: string; data?: Dashboard }>();
 	const [retry, refresh] = useState(0);
 	useEffect(() => {
 		const c = new AbortController();
@@ -32,25 +38,42 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				if (!response.ok) throw Error();
 				const data: Dashboard = await response.json();
 				if (data.schemaVersion !== 1) throw Error();
-				if (!signal.aborted) set({ url, data });
+				if (!signal.aborted) set({ scope, url, data });
 			} catch {
-				if (!signal.aborted) set({ url });
+				if (!signal.aborted) set({ scope, url });
 			}
 		};
 		void get();
 		return () => c.abort();
-	}, [url, retry]);
+	}, [url, retry, scope]);
 	const view = params.get("view") ?? "coverage";
 	const updating = loaded?.url !== url;
-	const data = updating ? undefined : loaded?.data;
+	const waiting =
+		updating &&
+		loaded?.scope === scope &&
+		loaded.data?.view === "coverage" &&
+		filters.get("snapshot") === loaded.data.current.snapshot;
+	const data = updating && !waiting ? undefined : loaded?.data;
 	const nav: Navigation = {
+		busy: updating,
 		params,
 		go: (change, replace = false) => {
 			const next = new URLSearchParams(params);
+			if ("file" in change && change.file && loaded?.data && "current" in loaded.data)
+				next.set("snapshot", loaded.data.current.snapshot);
+			if ("case" in change && change.case && loaded?.data?.view === "tests" && loaded.data.tests)
+				next.set("run", loaded.data.tests.run.id);
 			if ("run" in change && !("case" in change)) next.delete("case");
 			if ("snapshot" in change) {
+				next.delete("side");
+				if (change.snapshot === next.get("baseline")) next.delete("baseline");
 				next.delete("file");
 				next.delete("line");
+			}
+			if ("package" in change && view === "tests") {
+				next.delete("run");
+				next.delete("case");
+				next.delete("historyOffset");
 			}
 			if (!Object.hasOwn(change, "offset")) next.delete("offset");
 			if (
@@ -77,7 +100,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 		})) ?? [];
 	const snapshot = data && "current" in data ? data.current.snapshot : undefined;
 	return (
-		<section className="dq" aria-label="Code Quality">
+		<section aria-busy={updating} className="dq" aria-label="Code Quality">
 			<header>
 				<strong>Code Quality</strong>
 				<nav aria-label="Quality views">
@@ -92,6 +115,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 									path: "",
 									group: "",
 									sort: "",
+									direction: "",
 									state: "",
 									case: "",
 									suite: "",
@@ -109,23 +133,38 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 						</button>
 					))}
 				</nav>
-				<button
-					type="button"
+				{[...filters.keys()].some((k) => k !== "view") && (
+					<IconButton label="Clear filters" onClick={() => setParams({ view })}>
+						<CloseIcon />
+					</IconButton>
+				)}
+				<IconButton
+					label={"Reload measurements"}
 					onClick={() => {
 						set(undefined);
 						refresh(retry + 1);
 					}}
 				>
-					Refresh
-				</button>
+					<svg
+						width="15"
+						height="15"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.8"
+						aria-hidden="true"
+					>
+						<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
+					</svg>
+				</IconButton>
 			</header>
-			{updating ? (
+			{updating && !waiting ? (
 				<p role="status">Loading measurements…</p>
 			) : !data ? (
 				<div role="alert">
 					<h2>Quality data unavailable</h2>Check the selected repository, quality.json and history references.{" "}
-					<button type="button" onClick={() => setParams({})}>
-						Reset filters
+					<button type="button" onClick={() => refresh(retry + 1)}>
+						Retry
 					</button>
 				</div>
 			) : (
@@ -169,9 +208,6 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 								</>
 							)
 						)}
-						<button type="button" onClick={() => setParams({ view })}>
-							Reset
-						</button>
 					</div>
 					{data.historyTotal > 40 && <Pager nav={nav} total={data.historyTotal} limit={40} field="historyOffset" />}
 					{"current" in data && (
@@ -186,6 +222,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 							{data.current.evidence && (
 								<details>
 									<summary>Evidence</summary>
+									<p>{data.current.snapshot}</p>
 									<code>{data.current.evidence}</code> · {data.current.limitations?.join(", ")}
 								</details>
 							)}
