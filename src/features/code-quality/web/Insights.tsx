@@ -1,8 +1,10 @@
 import { useBrowserAccess } from "../../../shared/web/contexts/BrowserAccessContext";
 import { taskPageHref } from "../../tasks/web/lib/task-links";
 import { projectPageBase } from "../../workspaces/web/lib/workspace";
+import { Changes } from "./Changes";
 import { Configuration } from "./Configuration";
 import { type Navigation, Pager, Picker, percent, Search, Trend, type View } from "./controls";
+import { Gates } from "./Gates";
 export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 	const { projectId } = useBrowserAccess();
 	const t = data.tests;
@@ -95,9 +97,7 @@ export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
 							{b.key} · {b.runs}
 						</p>
 					))}
-					<p>
-						Pass rate {percent(r.passRate)} · {t.trend.length} recent runs
-					</p>
+					<p>Pass rate {percent(r.passRate)}</p>
 				</div>
 			</div>
 			{!r.individual ? (
@@ -196,49 +196,7 @@ export function Details({
 	if (data.view === "changes")
 		return (
 			<>
-				<h2>Revision changes</h2>
-				<p>
-					{data.baseline?.revision.slice(0, 10) ?? "No comparable baseline"} → {data.current.revision.slice(0, 10)} ·
-					Patch {percent(data.patch?.percent)} · {data.patch?.status ?? "unavailable"} · {data.totals.lost} lost ·{" "}
-					{data.totals.recovered} recovered · {data.totals.measurementChanges} scope changes
-				</p>
-				{data.changes?.map((c) => (
-					<div className="dq-tools dq-finding" key={c.path}>
-						<code>
-							{c.type} {c.from !== c.path && c.from + " → "}
-							{c.path}
-						</code>
-						<button
-							type="button"
-							onClick={() =>
-								nav.go({ file: c.path, line: Math.max(1, c.hunks[0]?.start ?? 1), side: c.type === "D" ? "base" : "" })
-							}
-						>
-							Inspect
-						</button>
-						{c.hunks.slice(0, 3).map((h) => (
-							<span key={h.start}>
-								+{h.count} −{h.removed}
-							</span>
-						))}
-					</div>
-				))}
-				<h3>Regressions and gaps · {data.count}</h3>
-				{!data.count && (
-					<p className="dq-note">
-						{data.reason ? "A valid comparison is needed to assess losses." : "No findings for this selection."}
-					</p>
-				)}
-				{data.findings.map((f) => (
-					<div key={JSON.stringify(f)} className="dq-tools dq-finding">
-						<button type="button" onClick={() => nav.go({ file: f.path, line: f.line })}>
-							{f.path} {f.line}
-						</button>
-						<b>{f.kind}</b>
-						{f.recommendation}
-					</div>
-				))}
-				<Pager nav={nav} limit={data.limit} total={Math.max(data.count, data.changesCount ?? 0)} />
+				<Changes data={data} nav={nav} />
 				<details>
 					<summary>Snapshot history</summary>
 					<div className="dq-history">
@@ -261,7 +219,7 @@ export function Details({
 	if (data.view === "providers")
 		return (
 			<>
-				<p>Passive discovery only. A detected tool or a past run does not certify this platform.</p>
+				<p>Detection and prior runs do not certify this platform.</p>
 				<div className="dq-scroll">
 					<table>
 						<thead>
@@ -307,56 +265,7 @@ export function Details({
 				/>
 				<span className="dq-policy-name">{data.policies.name ?? "Repository rules"}</span>
 			</div>
-			{data.view === "gates" ? (
-				<>
-					<h2>
-						Historical coverage verdict · <span data-status={data.assessment.verdict}>{data.assessment.verdict}</span>
-					</h2>
-					<p>
-						Historical snapshot under selected policy · not a fresh verification
-						{data.assessment.limitations.length > 0 && " · " + data.assessment.limitations.join(", ")}
-					</p>
-					{data.assessment.total === 0 ? (
-						<p className="dq-note">No coverage conditions configured for this profile.</p>
-					) : (
-						<div className="dq-scroll">
-							<table>
-								<thead>
-									<tr>
-										<th>Gate</th>
-										<th>Observed</th>
-										<th>Threshold</th>
-										<th>Severity</th>
-										<th>Decision</th>
-										<th>Evidence</th>
-									</tr>
-								</thead>
-								<tbody>
-									{data.assessment.conditions.map((c) => (
-										<tr key={c.id + c.scope + c.kind}>
-											<td>
-												{c.origin} · {c.scope} · {c.metric} · {c.kind}
-											</td>
-											<td>{c.observed ?? "—"}</td>
-											<td>{c.threshold}</td>
-											<td>{c.severity}</td>
-											<td>
-												{c.state} · {c.reason}
-											</td>
-											<td>
-												<code>{c.evidence}</code>
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-					)}
-					<Pager nav={nav} total={data.assessment.total} limit={data.limit} />
-				</>
-			) : (
-				<Configuration data={data} />
-			)}
+			{data.view === "gates" ? <Gates data={data} nav={nav} /> : <Configuration data={data} />}
 		</>
 	);
 }

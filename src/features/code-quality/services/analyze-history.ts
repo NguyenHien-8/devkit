@@ -11,7 +11,7 @@ import {
 	type Observation,
 	summary,
 } from "../domain/analytics.ts";
-import { compareFiles } from "../domain/comparison.ts";
+import { type AnalysisOptions, compareFiles } from "../domain/comparison.ts";
 import { objects } from "../domain/history.ts";
 import { canonicalPath } from "../domain/source-path.ts";
 import { coverageStore, type Query } from "./coverage-store.ts";
@@ -79,7 +79,12 @@ export async function architecture(
 export async function analyzeHistory(core: Core, q: Options, signal: AbortSignal) {
 	return (await resolveHistory(core, q, signal)).analysis;
 }
-export async function resolveHistory(core: Core, q: Options, signal: AbortSignal) {
+export async function resolveHistory(
+	core: Core,
+	q: Options,
+	signal: AbortSignal,
+	filePage?: AnalysisOptions["filePage"],
+) {
 	const {
 		history: action,
 		snapshot,
@@ -171,7 +176,7 @@ export async function resolveHistory(core: Core, q: Options, signal: AbortSignal
 		(provider && !current.report.provenance.some((o) => o.provider === provider))
 	)
 		throw Error("Snapshot does not match query.");
-	const options = { level, path: q.path, limit, offset: trendMode ? 0 : offset };
+	const options = { filePage, level, path: q.path, limit, offset: trendMode ? 0 : offset };
 	let chosen: ReturnType<typeof compareFiles> | undefined;
 	const files = metricFiles(current, metric);
 	const within = (file: string) => !q.path || file === q.path || file.startsWith(q.path + "/");

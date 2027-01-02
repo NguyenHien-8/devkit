@@ -95,6 +95,13 @@ historical tool version cannot establish that a current installation works.
   branch detail. Select a `file` and one-based `line` for a source window.
   Only matching content digests qualify. Missing objects, binary data, unsafe
   paths and sources above 1 MiB can leave the source unavailable.
+- In `changes`, the Browser requests `group=findings` to page files, including
+  changed files without findings. Search by path or finding kind and sort by
+  `path`, `count` or `lost`. In this mode `offset` pages files in `filePage`.
+  Set `path` to expand a file on that page and `findingOffset` to page its
+  findings independently. Both pages respect `limit`. Omit the group for the
+  original flat finding and Git change pages. Missing comparisons show a dash,
+  while zero means the comparison found no losses.
 - Use `changes` for Git correspondence and gaps, `gates` for historical evaluation
   under current policy, and `providers` or `configuration` to inspect requirements
   and effective settings. Historical decisions cannot satisfy a current gate.

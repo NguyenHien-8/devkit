@@ -5,6 +5,7 @@ import { $ } from "bun";
 import { DevKitServer } from "../../src/app/api/index.ts";
 import { Core } from "../../src/app/devkit.ts";
 import { openTools } from "../../src/app/mcp/tools.ts";
+import { compareFiles } from "../../src/features/code-quality/domain/comparison.ts";
 import { coverageHierarchy, normalizeSearch, rankMatches } from "../../src/features/code-quality/domain/explorer.ts";
 import { testAnalytics } from "../../src/features/code-quality/domain/test-analytics.ts";
 import { cases, samples, validateRun } from "../../src/features/code-quality/domain/test-results.ts";
@@ -207,6 +208,9 @@ it("shares a bounded, owner-checked observation across CLI, MCP and browser with
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual(plain);
 		expect((await fetch(url + "view=tests&view=gates")).status).toBe(400);
+		const grouped = await query({ view: "changes", snapshot, group: "findings", limit: "1" });
+		expect(grouped).toMatchObject({ view: "changes", filePage: { total: expect.any(Number) } });
+		await expect(query({ view: "changes", snapshot, group: "findings", findingOffset: "-1" })).rejects.toThrow();
 		const page = await query({ snapshot, group: "file", search: "lib.ts", limit: "1" });
 		if (page.view !== "coverage") throw Error();
 		expect(page.breakdown.total).toBe(1);
@@ -244,4 +248,44 @@ it("shares a bounded, owner-checked observation across CLI, MCP and browser with
 		await safeCleanup(tests.folder);
 		await safeCleanup(history.folder);
 	}
+});
+
+it("groups all findings before filtering and paginating files and detail lines independently", () => {
+	const files = new Map(
+		["src/a.ts", "src/b.ts", "src/c.ts"].map((path, i) => {
+			const found = i + 3;
+			return [
+				path,
+				{
+					path,
+					module: ".",
+					pkg: ".",
+					semantics: "",
+					state: "uncovered",
+					total: { hit: 0, found },
+					points: Array.from({ length: found }, (_, j) => ({ key: String(j), line: j + 1, weight: 1, hit: false })),
+				},
+			];
+		}),
+	);
+	const selection = { offset: 0, limit: 1, findingOffset: 0 };
+	const read = (
+		params: Partial<typeof selection> & { path?: string; search?: string; sort?: string; direction?: string },
+	) =>
+		compareFiles(files, undefined, undefined, undefined, {
+			level: "repository",
+			offset: 0,
+			limit: 1,
+			filePage: { ...selection, ...params },
+		});
+	const first = read({});
+	expect(first.findings).toHaveLength(1);
+	expect(first.findingCount).toBe(12);
+	expect(first.filePage).toMatchObject({ total: 3, rows: [{ path: "src/c.ts", count: 5 }] });
+	expect(
+		read({ offset: 1, path: "src/b.ts", findingOffset: 2 }).filePage?.rows[0]?.details?.map((f) => f.line),
+	).toEqual([3]);
+	expect(read({ search: "SRC\\a" }).filePage?.total).toBe(1);
+	expect(read({ sort: "path", direction: "asc" }).filePage?.rows[0]?.path).toBe("src/a.ts");
+	expect(read({ search: "missing" }).filePage?.total).toBe(0);
 });

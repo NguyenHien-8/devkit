@@ -54,6 +54,7 @@ const fields = [
 	"side",
 	"policy",
 	"historyOffset",
+	"findingOffset",
 ] as const;
 type Params = Partial<Record<(typeof fields)[number], string>>;
 function number(value: string | undefined, init: number, max: number) {
@@ -291,6 +292,7 @@ async function read(core: Core, input: unknown, signal: AbortSignal) {
 	const id = q.snapshot ?? history[0]?.id;
 	if (!id) return { ...common, view: "empty" as const, policies };
 	const comparison = !!q.baseline || view === "changes" || view === "gates";
+	const grouped = view === "changes" && q.group === "findings" && !q.file;
 	const resolved = await resolveHistory(
 		core,
 		{
@@ -301,13 +303,24 @@ async function read(core: Core, input: unknown, signal: AbortSignal) {
 			provider: q.provider,
 			revision: q.revision,
 			metric: q.file ? "lines" : metric,
-			details: view === "changes",
-			offset,
+			details: view === "changes" && !grouped,
+			offset: grouped ? 0 : offset,
 			limit,
 			ancestorOnly: true,
 			cache: true,
 		},
 		signal,
+		grouped
+			? {
+					search: q.search,
+					sort: q.sort,
+					direction: q.direction,
+					path: q.path,
+					limit,
+					offset,
+					findingOffset: number(q.findingOffset, 0, 10000000),
+				}
+			: undefined,
 	);
 	const { current, prior, analysis, reason } = resolved;
 	if (q.branch && current.branch !== q.branch) throw Error("Wrong branch.");
@@ -357,6 +370,7 @@ async function read(core: Core, input: unknown, signal: AbortSignal) {
 			view: "changes" as const,
 			patch: analysis.patch,
 			totals: analysis.totals,
+			...(analysis.filePage && { filePage: analysis.filePage }),
 			findings: analysis.findings,
 			count: analysis.findingCount,
 			changes: analysis.details?.changes,

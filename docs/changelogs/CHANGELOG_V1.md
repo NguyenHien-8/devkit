@@ -69,6 +69,8 @@
 
 ### Fixed
 
+- Code Quality groups findings by file, separates unavailable comparisons from zero losses and identifies each historical gate target. Compatible refreshes keep results mounted and flag failed updates.
+
 - Repository coverage history spaces observations by elapsed time and leaves gaps between incomparable runs. Responsive coverage maps show measured counts, clearer hierarchy and file labels where space permits.
 
 - Settings and other standalone Browser pages can render their project header outside a router while routed lists retain their compact titles.

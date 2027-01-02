@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IconButton } from "../../../shared/web/components/ui/IconButton";
 import { ActivityIcon, ListIcon, ShapesIcon } from "../../../shared/web/components/ui/icons";
@@ -24,6 +24,29 @@ const tabs = {
 	providers: "Providers",
 	configuration: "Configuration",
 };
+function Reference({ id }: { id: string }) {
+	const [message, setMessage] = useState("Copy");
+	return (
+		<div className="dq-ref">
+			<code>{id}</code>
+			{navigator.clipboard && (
+				<button
+					type="button"
+					onClick={async () => {
+						try {
+							await navigator.clipboard.writeText(id);
+							setMessage("Copied");
+						} catch {
+							setMessage("Select ID manually");
+						}
+					}}
+				>
+					{message}
+				</button>
+			)}
+		</div>
+	);
+}
 function SnapshotEvidence({ data }: { data: Extract<Dashboard, { current: unknown }> }) {
 	const { current, dirty, reason } = data;
 	return (
@@ -51,11 +74,19 @@ function SnapshotEvidence({ data }: { data: Extract<Dashboard, { current: unknow
 				<dd>{current.providers.map((p) => p.provider + " " + p.version).join(", ") || "—"}</dd>
 				<dt>Snapshot</dt>
 				<dd>
-					<code>{current.snapshot}</code>
+					<Reference key={current.snapshot} id={current.snapshot} />
 				</dd>
+				{data.baseline && (
+					<>
+						<dt>Baseline</dt>
+						<dd>
+							<Reference key={data.baseline.snapshot} id={data.baseline.snapshot} />
+						</dd>
+					</>
+				)}
 				<dt>Evidence ID</dt>
 				<dd>
-					<code>{current.evidence ?? "No verified evidence"}</code>
+					{current.evidence ? <Reference key={current.evidence} id={current.evidence} /> : "No verified evidence"}
 				</dd>
 				{!!current.limitations?.length && (
 					<>
@@ -73,13 +104,21 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 	const filters = new URLSearchParams(params);
 	filters.delete("task");
 	filters.delete("chart");
+	const view = params.get("view") ?? "coverage";
+	if (view === "changes") {
+		if (!params.has("file")) filters.set("group", "findings");
+		else for (const key of ["offset", "findingOffset", "path", "search", "sort", "direction"]) filters.delete(key);
+	}
 	const url = (projectId ? projectPageBase(projectId) : "") + "/api/quality?" + filters;
 	// Presentation changes keep the explorer mounted while the same snapshot scope reloads.
 	const context = new URLSearchParams(filters);
 	for (const k of ["search", "offset", "snapshot", "group", "sort", "direction", "state", "module", "component"])
 		context.delete(k);
+	if (view === "changes") {
+		context.delete("path");
+		context.delete("findingOffset");
+	}
 	const scope = (projectId ?? "") + "?" + context;
-	const view = params.get("view") ?? "coverage";
 	const requestedSnapshot = filters.get("snapshot");
 	const [loaded, set] = useState<{
 		projectId?: string;
@@ -89,6 +128,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 		retry: number;
 		requestedSnapshot: string | null;
 		data?: Dashboard;
+		failed?: boolean;
 	}>();
 	const [retry, refresh] = useState(0);
 	useEffect(() => {
@@ -103,7 +143,17 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				if (data.schemaVersion !== 1) throw Error();
 				if (!signal.aborted) set({ projectId, view, scope, url, retry, requestedSnapshot, data });
 			} catch {
-				if (!signal.aborted) set({ projectId, view, scope, url, retry, requestedSnapshot });
+				if (!signal.aborted)
+					set((previous) => ({
+						projectId,
+						view,
+						scope,
+						url,
+						retry,
+						requestedSnapshot,
+						failed: true,
+						data: previous?.url === url && previous.projectId === projectId ? previous.data : undefined,
+					}));
 			}
 		};
 		void get();
@@ -113,44 +163,75 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 	const updating = changing || loaded.retry !== retry;
 	const waiting =
 		changing &&
+		loaded?.projectId === projectId &&
+		loaded?.view === view &&
 		loaded?.scope === scope &&
-		loaded.data?.view === "coverage" &&
-		(requestedSnapshot === loaded.data.current.snapshot || requestedSnapshot === loaded.requestedSnapshot);
+		(loaded.data?.view === "coverage" ||
+			loaded.data?.view === "changes" ||
+			loaded.data?.view === "tests" ||
+			loaded.data?.view === "gates") &&
+		(("current" in loaded.data && requestedSnapshot === loaded.data.current.snapshot) ||
+			requestedSnapshot === loaded.requestedSnapshot);
 	const data = changing && !waiting ? undefined : loaded?.data;
-	const nav: Navigation = {
-		busy: updating,
-		params,
-		go: (change, replace = false) => {
-			const next = new URLSearchParams(params);
-			if ("view" in change) expand(false);
-			if ("file" in change && change.file && loaded?.data && "current" in loaded.data)
-				next.set("snapshot", loaded.data.current.snapshot);
-			if ("case" in change && change.case && loaded?.data?.view === "tests" && loaded.data.tests)
-				next.set("run", loaded.data.tests.run.id);
-			if ("run" in change && !("case" in change)) next.delete("case");
-			if ("snapshot" in change) {
-				next.delete("side");
-				if (change.snapshot === next.get("baseline")) next.delete("baseline");
-				next.delete("file");
-				next.delete("line");
-			}
-			if ("package" in change && view === "tests") {
-				next.delete("run");
-				next.delete("case");
-				next.delete("historyOffset");
-			}
-			if (!Object.hasOwn(change, "offset")) next.delete("offset");
-			if (
-				["branch", "provider", "profile", "revision", "days"].some((k) => k in change) ||
-				(change.historyOffset !== undefined && change.historyOffset !== "")
-			)
-				for (const k of ["snapshot", "run", "case", "file", "line", "side", "baseline"]) next.delete(k);
-			for (const [key, value] of Object.entries(change))
-				if (value === undefined || value === "") next.delete(key);
-				else next.set(key, String(value));
-			if (next.toString() !== params.toString()) setParams(next, { replace });
-		},
-	};
+	const nav = useMemo<Navigation>(
+		() => ({
+			busy: waiting,
+			params,
+			go: (change, replace = false) => {
+				const next = new URLSearchParams(params);
+				if ("view" in change) expand(false);
+				if ("file" in change && change.file && data && "current" in data) next.set("snapshot", data.current.snapshot);
+				if ("case" in change && change.case && data?.view === "tests" && data.tests) next.set("run", data.tests.run.id);
+				if ("run" in change && !("case" in change)) next.delete("case");
+				if ("snapshot" in change) {
+					next.delete("side");
+					if (change.snapshot === next.get("baseline")) next.delete("baseline");
+					next.delete("file");
+					next.delete("line");
+				}
+				if ("package" in change && view === "tests") {
+					next.delete("run");
+					next.delete("case");
+					next.delete("historyOffset");
+				}
+				if (
+					!Object.hasOwn(change, "offset") &&
+					!(view === "changes" && ["file", "line", "side", "findingOffset"].some((k) => k in change))
+				)
+					next.delete("offset");
+				if (
+					view === "changes" &&
+					[
+						"offset",
+						"view",
+						"snapshot",
+						"baseline",
+						"branch",
+						"profile",
+						"provider",
+						"revision",
+						"days",
+						"search",
+						"sort",
+						"historyOffset",
+					].some((k) => k in change)
+				) {
+					next.delete("path");
+					next.delete("findingOffset");
+				}
+				if (
+					["branch", "provider", "profile", "revision", "days"].some((k) => k in change) ||
+					(change.historyOffset !== undefined && change.historyOffset !== "")
+				)
+					for (const k of ["snapshot", "run", "case", "file", "line", "side", "baseline"]) next.delete(k);
+				for (const [key, value] of Object.entries(change))
+					if (value === undefined || value === "") next.delete(key);
+					else next.set(key, String(value));
+				if (next.toString() !== params.toString()) setParams(next, { replace });
+			},
+		}),
+		[params, setParams, data, waiting, view],
+	);
 	const { go } = nav;
 	const group = params.get("group") ?? "tree";
 	const providers = view === "providers";
@@ -171,7 +252,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 		...(providers ? ["days", "historyOffset"] : view === "tests" ? ["run"] : ["snapshot", "baseline"]),
 	].filter((key) => filters.has(key)).length;
 	const history =
-		options?.history.map((h) => ({
+		(expanded ? options : undefined)?.history.map((h) => ({
 			value: h.id,
 			label:
 				(h.revision?.slice(0, 8) ?? "—") +
@@ -257,6 +338,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 							type="button"
 							aria-current={view === k ? "page" : undefined}
 							onClick={() =>
+								(view !== k || params.has("file") || params.has("case")) &&
 								go({
 									view: k,
 									path: "",
@@ -320,6 +402,19 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 					{expanded && fields}
 				</div>
 			)}
+			{updating && data && (
+				<span className="sr-only" role="status">
+					Updating…
+				</span>
+			)}
+			{!updating && data && loaded?.failed && (
+				<p role="alert">
+					Refresh failed. Showing previous results.{" "}
+					<button type="button" onClick={() => refresh(retry + 1)}>
+						Retry
+					</button>
+				</p>
+			)}
 			{updating && !data ? (
 				<p role="status">Loading measurements…</p>
 			) : !data ? (
@@ -330,27 +425,33 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 					</button>
 				</div>
 			) : (
-				<>
-					{"current" in data && <SnapshotEvidence data={data} />}
-					{data.view === "invalid" ? (
-						<p role="alert">{data.diagnostic}</p>
-					) : data.view === "empty" ? (
-						<div className="dq-empty">
-							<h2>No measurements in this selection</h2>
-							<p>Choose another context or save a trusted test run from the CLI.</p>
-							<code>devkit quality test --file path/to/file.test.ts --coverage --persist --allow-execution</code>
-						</div>
-					) : data.view === "coverage" ? (
-						<Coverage data={data} nav={nav} />
-					) : data.view === "source" ? (
-						<Source data={data} nav={nav} />
-					) : data.view === "tests" ? (
-						<Tests data={data} nav={nav} />
-					) : (
-						<Details data={data} nav={nav} />
-					)}
-				</>
+				<Results data={data} nav={nav} />
 			)}
 		</section>
 	);
 }
+
+const Results = memo(function Results({ data, nav }: { data: Dashboard; nav: Navigation }) {
+	return (
+		<>
+			{"current" in data && <SnapshotEvidence data={data} />}
+			{data.view === "invalid" ? (
+				<p role="alert">{data.diagnostic}</p>
+			) : data.view === "empty" ? (
+				<div className="dq-empty">
+					<h2>No measurements in this selection</h2>
+					<p>Choose another context or save a trusted test run from the CLI.</p>
+					<code>devkit quality test --file path/to/file.test.ts --coverage --persist --allow-execution</code>
+				</div>
+			) : data.view === "coverage" ? (
+				<Coverage data={data} nav={nav} />
+			) : data.view === "source" ? (
+				<Source data={data} nav={nav} />
+			) : data.view === "tests" ? (
+				<Tests data={data} nav={nav} />
+			) : (
+				<Details data={data} nav={nav} />
+			)}
+		</>
+	);
+});

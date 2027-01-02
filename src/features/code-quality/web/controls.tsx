@@ -73,8 +73,8 @@ export function Pager({
 	return (
 		<div className="dq-tools">
 			<span>
-				{field === "historyOffset" ? "History · " : ""}
-				{total ? from + 1 : 0}–{Math.min(from + limit, total)} of {total}
+				{field === "historyOffset" ? "History · " : field === "findingOffset" ? "Findings · " : ""}
+				{from < total ? from + 1 : 0}–{from < total ? Math.min(from + limit, total) : 0} of {total}
 			</span>
 			<button type="button" disabled={!from} onClick={() => nav.go({ [field]: Math.max(0, from - limit) })}>
 				Previous

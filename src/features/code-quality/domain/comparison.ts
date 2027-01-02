@@ -1,5 +1,6 @@
 import { add, counter, type FileMetric, group, type Level, type Point, percent } from "./analytics.ts";
 import { type Change, type Diff, originalLine, removed } from "./correspondence.ts";
+import { type FileSelection, findingPage } from "./finding-page.ts";
 export const advice = {
 	"changed-uncovered": "Exercise the changed executable unit.",
 	lost: "Recheck the previously covered behavior and its tests.",
@@ -69,6 +70,7 @@ function identify(p: Point, line = p.line) {
 }
 const within = (s: string, path?: string) => !path || s === path || s.startsWith(path + "/");
 export type AnalysisOptions = {
+	filePage?: FileSelection;
 	matched?: (point: Point, previous: Point) => void;
 	level: Level;
 	path?: string;
@@ -86,6 +88,7 @@ export function compareFiles(
 	const { level, path, limit, offset } = options;
 	const rows = new Map<string, Counts>();
 	const all = bucket();
+	const page = options.filePage && findingPage(options.filePage, diff);
 	const findings = new Map<Reason, Finding[]>();
 	let count = 0;
 	function record(
@@ -98,8 +101,9 @@ export function compareFiles(
 	) {
 		count++;
 		const list = findings.get(kind) ?? [];
-		if (list.length >= limit + offset) return;
-		list.push({
+		const detail = page?.record(file.path, kind, p?.weight ?? 1);
+		if (!detail && list.length >= limit + offset) return;
+		const finding: Finding = {
 			kind,
 			path: file.path,
 			previousPath: change?.type === "R" ? change.from : undefined,
@@ -112,7 +116,10 @@ export function compareFiles(
 			candidate: p ? p.hit : null,
 			reason: why,
 			recommendation: advice[kind],
-		});
+		};
+		if (detail) page?.details.push(finding);
+		if (list.length >= limit + offset) return;
+		list.push(finding);
 		findings.set(kind, list);
 	}
 	const get = (f: FileMetric) => {
@@ -239,6 +246,7 @@ export function compareFiles(
 				if (!p.hit) record("uncovered", file, c, p);
 				continue;
 			}
+			page?.compared.add(file.path);
 			options.matched?.(p, prior);
 			add(row.comparable, { found: p.weight, hit: p.hit ? p.weight : 0 });
 			if (prior.hit && !p.hit) {
@@ -276,6 +284,7 @@ export function compareFiles(
 		totals: { ...result(all, !!previous), ...(reason ? { state: "incomparable", percentagePoints: null } : {}) },
 		groupCount: rows.size,
 		groups: selected,
+		...(page && { filePage: page.result() }),
 		findingCount: count,
 		findings: prioritized.slice(offset, offset + limit),
 		patch: diff

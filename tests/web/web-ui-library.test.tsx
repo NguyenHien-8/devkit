@@ -443,6 +443,7 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 	const original = globalThis.fetch;
 	const first = Promise.withResolvers<Response>();
 	const second = Promise.withResolvers<Response>();
+	let refuse = false;
 	const result = (files: number) =>
 		Response.json({
 			schemaVersion: 1,
@@ -484,6 +485,7 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 	globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {
 		const url = new URL(String(input), "http://localhost");
 		requests.push(url.search);
+		if (refuse) return new Response(null, { status: 500 });
 		if (url.searchParams.has("days"))
 			return Response.json({
 				schemaVersion: 1,
@@ -560,7 +562,13 @@ it("keeps the coverage toolbar mounted during grouping and state changes and ign
 		await act(async () => period().click());
 		await act(async () => required(container.querySelector<HTMLElement>('[role=option][data-value=""]')).click());
 		expect(requests.at(-1)).toBe("?group=file&state=covered");
-		expect(container.querySelector("table")).toBeTruthy();
+		const previous = required(container.querySelector("table"));
+		refuse = true;
+		await act(async () =>
+			required(container.querySelector<HTMLButtonElement>('[aria-label="Reload measurements"]')).click(),
+		);
+		expect(previous.isConnected).toBe(true);
+		expect(container.querySelector('[role="alert"]')?.textContent).toContain("Showing previous results");
 	} finally {
 		globalThis.fetch = original;
 	}
@@ -652,5 +660,137 @@ it("renders dashboard dates like the explicit local zone around midnight and DST
 		expect(formatStoredDateForCompactDisplay(value, {}, now)).toEqual(
 			formatStoredDateForCompactDisplay(value, { timeZone }, now),
 		);
+	}
+});
+
+it("keeps condition targets distinct and drops previous project results during a delayed update", async () => {
+	const container = installDom(false);
+	activeRoot = createRoot(container);
+	const original = globalThis.fetch;
+	const late = Promise.withResolvers<Response>();
+	const next = Promise.withResolvers<Response>();
+	const common = {
+		schemaVersion: 1,
+		history: [],
+		choices: { branches: [], revisions: [], providers: [], profiles: [], packages: [] },
+	};
+	const gates = {
+		...common,
+		view: "gates",
+		current: {
+			revision: "abc",
+			providers: [],
+			snapshot: "unique-snapshot",
+			trust: "verified-run",
+			status: "complete",
+			limitations: [],
+		},
+		policies: { profiles: [] },
+		assessment: {
+			verdict: "blocked",
+			limitations: ["unverified-evidence"],
+			total: 2,
+			conditions: ["core", "dom"].map((target) => ({
+				id: "policy/main/requiredScopes " + target,
+				origin: "policy/main",
+				kind: "requiredScopes",
+				scope: "repository",
+				metric: "lines",
+				state: "unavailable",
+				reason: "unverified-evidence",
+				severity: "blocking",
+				threshold: "present",
+				denominator: null,
+				observed: null,
+				evidence: "unique-snapshot",
+			})),
+		},
+	};
+	const calls: string[] = [];
+	globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {
+		calls.push(String(input));
+		return calls.length === 1 ? Response.json(gates) : calls.length === 2 ? late.promise : next.promise;
+	}, original);
+	const render = async (projectId: string) =>
+		act(async () =>
+			activeRoot?.render(
+				<MemoryRouter initialEntries={["/quality?view=gates"]}>
+					<I18nProvider>
+						<QualityPage projectId={projectId} />
+					</I18nProvider>
+				</MemoryRouter>,
+			),
+		);
+	try {
+		await render("first");
+		expect([...container.querySelectorAll("tbody code")].map((e) => e.textContent)).toEqual(["core", "dom"]);
+		expect(container.textContent?.split("unique-snapshot")).toHaveLength(2);
+		const table = required(container.querySelector("table"));
+		const filter = required(container.querySelector<HTMLButtonElement>("[aria-controls=quality-filters]"));
+		await act(async () => filter.click());
+		expect(calls).toHaveLength(1);
+		expect(table.isConnected).toBe(true);
+		await render("second");
+		expect(table.isConnected).toBe(false);
+		expect(container.textContent).not.toContain("unique-snapshot");
+		await render("third");
+		await act(async () => next.resolve(Response.json({ ...common, view: "empty" })));
+		await act(async () => late.resolve(Response.json(gates)));
+		expect(container.textContent).toContain("No measurements");
+		expect(container.textContent).not.toContain("unique-snapshot");
+		expect(calls).toHaveLength(3);
+	} finally {
+		globalThis.fetch = original;
+	}
+});
+
+it("resets both Changes pages on sort and search and distinguishes unknown from zero losses", async () => {
+	const container = installDom(false);
+	activeRoot = createRoot(container);
+	const original = globalThis.fetch;
+	const calls: URLSearchParams[] = [];
+	globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {
+		const params = new URL(String(input), "http://localhost").searchParams;
+		calls.push(params);
+		return Response.json({
+			schemaVersion: 1,
+			view: "changes",
+			history: [],
+			limit: 1,
+			choices: { branches: [], revisions: [], providers: [], profiles: [], packages: [] },
+			current: { revision: "abc", providers: [], snapshot: "s1", status: "complete", trust: "verified-run" },
+			baseline: params.has("sort") ? { revision: "def", snapshot: "s0" } : undefined,
+			totals: { comparable: { found: 1 }, lost: 0, recovered: 0, measurementChanges: 0, state: "unchanged" },
+			filePage: { total: 4, rows: [{ path: "a.ts", count: 3, kinds: ["persistent"], lost: 0, comparable: true }] },
+		});
+	}, original);
+	try {
+		await act(async () =>
+			activeRoot?.render(
+				<MemoryRouter initialEntries={["/quality?view=changes&offset=1&findingOffset=1&path=a.ts&search=a"]}>
+					<I18nProvider>
+						<QualityPage />
+					</I18nProvider>
+				</MemoryRouter>,
+			),
+		);
+		const losses = () => container.querySelector(".dq-summary > div:nth-child(2) strong")?.textContent;
+		expect(losses()).toBe("—");
+		await act(async () => required(container.querySelector<HTMLButtonElement>("th button")).click());
+		expect(losses()).toBe("0");
+		for (const key of ["offset", "findingOffset", "path"]) expect(calls.at(-1)?.has(key)).toBe(false);
+		const next = required([...container.querySelectorAll("button")].find((b) => b.textContent === "Next"));
+		await act(async () => next.click());
+		expect(calls.at(-1)?.get("offset")).toBe("1");
+		await act(async () => {
+			required(container.querySelector("form")).dispatchEvent(
+				new window.Event("submit", { bubbles: true, cancelable: true }),
+			);
+		});
+		expect(calls.at(-1)?.has("offset")).toBe(false);
+		expect(calls.at(-1)?.get("search")).toBe("a");
+		expect(calls).toHaveLength(4);
+	} finally {
+		globalThis.fetch = original;
 	}
 });
