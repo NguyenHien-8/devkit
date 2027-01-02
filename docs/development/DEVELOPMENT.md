@@ -10,6 +10,11 @@ React and Vue bundle the synchronous TypeScript SDK and its matching WebAssembly
 compiler. Keep both pins aligned in the scanner workspace. The TypeScript scanner
 continues to use the asynchronous native SDK.
 
+For OpenTUI, [the bun-ffi-structs patch](../../patches/bun-ffi-structs@0.3.1.patch)
+pins the installed peer to the exact project compiler version. The lockfile
+retains the registry declaration. Recheck the declarations and struct round trip
+when changing the compiler and retire the patch once upstream supports it.
+
 Run these commands to bootstrap the project:
 
 ```bash
@@ -251,11 +256,12 @@ The `reviewOnly` entries pin Git blob IDs for files maintained separately from
 scanner code. Changes require manual review. The comparison never imports
 these files or rewrites the notice archive.
 
-For refactored scanner files, `scannerAdaptations` records a SHA-256 digest of
+For adapted scanner files and content-checked suites, `scannerAdaptations` records a SHA-256 digest of
 the reference Git blob ID, one NUL byte and the local UTF-8 file with LF line
 endings. The comparison stops if either side changes, including with `--write`.
 Review the diff and run the affected scanner checks before updating the
-corresponding digest. Never copy a reference file over a shared implementation.
+corresponding digest, even for formatting changes. Run the comparison again
+after formatting. Never copy a reference file over a shared implementation.
 
 DevKit's own architecture map excludes `engines/groma/test/fixtures/`. Those
 sample projects contain deliberate duplicates. Run the plugin lint command tests

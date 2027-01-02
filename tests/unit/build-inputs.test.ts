@@ -9,6 +9,22 @@ import { officialScannerCatalog } from "../../engines/groma/src/features/scannin
 const root = resolve(import.meta.dir, "../..");
 const source = (path: string) => readFileSync(resolve(root, path), "utf8");
 
+test("OpenTUI pins the project TypeScript peer and round-trips FFI structs", async () => {
+	const core = Bun.resolveSync("@opentui/core", resolve(root, "engines/groma"));
+	const entry = Bun.resolveSync("bun-ffi-structs", core);
+	const ffi = JSON.parse(source(resolve(entry, "../../package.json")));
+	const compiler = JSON.parse(source(Bun.resolveSync("typescript/package.json", entry)));
+	expect(compiler.version).toBe(JSON.parse(source("package.json")).devDependencies.typescript);
+	expect(ffi.peerDependencies.typescript).toBe(compiler.version);
+	const { defineStruct } = await import(pathToFileURL(entry).href);
+	const point = defineStruct([
+		["x", "i32"],
+		["y", "i32"],
+	]);
+	const value = { x: -12, y: 34 };
+	expect(point.unpack(point.pack(value))).toEqual(value);
+});
+
 // Match local file references while allowing repository URLs and SPDX identifiers.
 test("build, export and scanner entrypoints do not use repository or dependency notice files", () => {
 	const scannerRoot = "engines/groma/plugins/scanners";

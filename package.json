@@ -107,6 +107,7 @@
     "node-pty"
   ],
   "patchedDependencies": {
+    "bun-ffi-structs@0.3.1": "patches/bun-ffi-structs@0.3.1.patch",
     "gray-matter@4.0.3": "patches/gray-matter@4.0.3.patch",
     "@parcel/watcher@2.6.0": "engines/groma/patches/@parcel%2Fwatcher@2.6.0.patch"
   },

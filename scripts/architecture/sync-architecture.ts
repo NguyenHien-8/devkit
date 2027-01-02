@@ -109,6 +109,10 @@ function adapt(file: string, bytes: Buffer) {
 // tar reader's filename encoding must not change a worker, WASM file or Unicode path.
 // Files maintained separately are reviewed by Git identity only. Never load their blobs or stage them.
 const reviewOnly = new Map<string, string>(Object.entries(pin.reviewOnly));
+const suitesToCheck = pin.tests.map((name) => `test-bun/${name}.test.ts`);
+for (const file of suitesToCheck) {
+	if (!Object.hasOwn(pin.scannerAdaptations, file)) throw new Error(`Missing suite adaptation: ${file}`);
+}
 const entries = execFileSync(
 	"git",
 	[
@@ -122,6 +126,7 @@ const entries = execFileSync(
 		"test/fixtures",
 		"scripts/package-csharp-scanner.ts",
 		"patches/typescript@7.1.2.patch",
+		...suitesToCheck,
 	],
 	{ encoding: "utf8" },
 )
@@ -231,17 +236,6 @@ const expectedExcluded = pin.excludedSuites.map((name) => name.replace(/^work-so
 if (json(excluded) !== json(expectedExcluded.sort()))
 	throw new Error(`Review upstream test coverage: ${excluded.join(", ")}`);
 
-for (const name of pin.tests)
-	sync(`${target}tests/upstream/${name}.test.ts`, (ref) =>
-		at(ref, `test-bun/${name}.test.ts`)
-			.replaceAll("@groma/work-source", "@devkit/work-source")
-			.replaceAll("from './helpers.ts'", "from '../support/helpers.ts'")
-			.replaceAll("../src/types.ts", "../../src/features/model/types.ts")
-			.replaceAll("../src/work/", "../../src/features/work/")
-			.replaceAll("../src/sheet/", "../../src/features/visualization/layout/")
-			.replaceAll("../src/viewers/web/work/", "../../src/features/work/web/work/")
-			.replaceAll("../src/viewers/web/iso/", "../../src/features/visualization/web/iso/"),
-	);
 sync(
 	"scripts/architecture/upstream.json",
 	(ref) => `${JSON.stringify({ ...pin, scannerHost: JSON.parse(at(ref, "package.json")).version }, null, "\t")}\n`,

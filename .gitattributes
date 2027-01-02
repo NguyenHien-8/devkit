@@ -15,3 +15,4 @@
 # Bash entry points must also run from Windows checkouts and archives.
 scripts/**/*.sh text eol=lf
 *.nix text eol=lf
+/patches/*.patch text eol=lf
