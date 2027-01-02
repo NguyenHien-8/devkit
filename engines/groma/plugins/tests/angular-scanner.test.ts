@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { ScannerPlugin, SourceReference } from '@groma/scanner'
+import type { SourceReference } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/angular/build.ts'
 import manifest from '../../plugins/scanners/angular/package.json'
 import typescriptManifest from '../../plugins/scanners/typescript/package.json'
@@ -19,7 +19,10 @@ import { createScannerRegistry } from '../../src/features/scanning/runtime/regis
 import { createScannerSession } from '../../src/features/scanning/runtime/session.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
 import { requireValue } from '../../src/shared/require-value.ts'
+import { frameworkPackage } from './framework-package.ts'
 import { approveLiveScan } from './scan-review.ts'
+
+const packaged = frameworkPackage(buildPackage)
 
 /** The files Groma hands each scanner with its package defaults, and the Angular candidates a listing selects from. */
 const angularFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -29,17 +32,15 @@ const typescriptFiles = (root: string) => scannerFiles(root, typescriptManifest.
 const fixture = path.resolve(import.meta.dir, '../../test/fixtures/angular-output')
 const outlineFixture = path.resolve(import.meta.dir, '../../test/fixtures/angular-outline')
 
-/** A Git repository that `fill` writes, and the Angular package built beside it. */
+/** A Git repository that `fill` writes, and the packaged Angular scanner. */
 async function repository(fill: (root: string) => Promise<unknown>) {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-angular-test-'))
   const root = path.join(temporary, 'project')
-  const artifact = path.join(temporary, 'scanner')
   await mkdir(root, { recursive: true })
   await fill(root)
   const child = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
   expect(await child.exited, await new Response(child.stderr).text()).toBe(0)
-  await buildPackage(artifact)
-  const scanner: ScannerPlugin = (await import(path.join(artifact, 'dist/index.js'))).default
+  const { artifact, scanner } = await packaged()
   return { temporary, root, artifact, scanner }
 }
 

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { ScannerPlugin, ScanObservation, SourceReference } from '@groma/scanner'
+import type { ScanObservation, SourceReference } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/react/build.ts'
 import manifest from '../../plugins/scanners/react/package.json'
 import typescriptManifest from '../../plugins/scanners/typescript/package.json'
@@ -17,6 +17,9 @@ import { inferRelationships } from '../../src/features/relationships/relationshi
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
 import { requireValue } from '../../src/shared/require-value.ts'
+import { frameworkPackage } from './framework-package.ts'
+
+const packaged = frameworkPackage(buildPackage)
 
 /** The files Groma hands each scanner with its package defaults. */
 const reactFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -25,25 +28,39 @@ const typescriptFiles = (root: string) => scannerFiles(root, typescriptManifest.
 async function setup() {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-react-test-'))
   const root = path.join(temporary, 'project')
-  const artifact = path.join(temporary, 'scanner')
   await cp(path.resolve(import.meta.dir, '../../test/fixtures/empty-project'), root, { recursive: true })
   await cp(path.resolve(import.meta.dir, '../../test/fixtures/react-callback'), root, { recursive: true })
   for (const name of ['editor', 'host'])
     await rename(path.join(root, `${name}.tsx.fixture`), path.join(root, `${name}.tsx`))
   const child = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
   expect(await child.exited, await new Response(child.stderr).text()).toBe(0)
-  await buildPackage(artifact)
-  const scanner: ScannerPlugin = (await import(path.join(artifact, 'dist/index.js'))).default
+  const { artifact, scanner } = await packaged()
   return { temporary, root, artifact, scanner }
 }
+
+test('concurrent React projects reuse the packaged compiler but not project inputs', async () => {
+  const projects = await Promise.all([setup(), setup()])
+  try {
+    const [left, right] = projects
+    expect(left.scanner).toBe(right.scanner)
+    const files = await Promise.all(
+      projects.map(async ({ root, scanner }, index) => {
+        await writeFile(path.join(root, `unique${index}.tsx`), 'export const Widget = () => <div />')
+        const result = requireValue(await scanner.scan(root, {}, await reactFiles(root)))
+        return result.files.map(file => file.file).filter(file => file.startsWith('unique'))
+      }),
+    )
+    expect(files).toEqual([['unique0.tsx'], ['unique1.tsx']])
+  } finally {
+    await Promise.all(projects.map(({ temporary }) => rm(temporary, { recursive: true, force: true })))
+  }
+})
 
 async function outlineSetup() {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-react-outline-'))
   const root = path.join(temporary, 'project')
-  const artifact = path.join(temporary, 'scanner')
   await cp(path.resolve(import.meta.dir, '../../test/fixtures/react-outline'), root, { recursive: true })
-  await buildPackage(artifact)
-  const scanner: ScannerPlugin = (await import(path.join(artifact, 'dist/index.js'))).default
+  const { artifact, scanner } = await packaged()
   return { temporary, root, artifact, scanner }
 }
 

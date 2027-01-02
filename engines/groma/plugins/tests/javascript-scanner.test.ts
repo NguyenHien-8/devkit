@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { CodeSymbol, ScannerPlugin, ScanOperation } from '@groma/scanner'
+import type { CodeSymbol, ScanOperation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/javascript/build.ts'
 import manifest from '../../plugins/scanners/javascript/package.json'
 import javascript from '../../plugins/scanners/javascript/src/index.ts'
@@ -17,6 +17,9 @@ import { scannerFiles, scannerSelection } from '../../src/features/scanning/runt
 import { loadScannerRegistry } from '../../src/features/scanning/runtime/registry.ts'
 import { readCodeStructure } from '../../src/features/visualization/shared/source/structure.ts'
 import { requireValue } from '../../src/shared/require-value.ts'
+import { frameworkPackage } from './framework-package.ts'
+
+const packaged = frameworkPackage(buildPackage)
 
 const fixtures = path.resolve(import.meta.dir, '../../test/fixtures')
 
@@ -26,13 +29,11 @@ const javascriptFiles = (root: string) => scannerFiles(root, manifest.groma.scan
 async function setup(fixture = 'javascript-source') {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'groma-javascript-test-'))
   const root = path.join(temporary, 'project')
-  const artifact = path.join(temporary, 'scanner')
   await cp(path.join(fixtures, 'empty-project'), root, { recursive: true })
   await cp(path.join(fixtures, fixture), root, { recursive: true })
   const git = Bun.spawn(['git', 'init', '--quiet', root], { stdout: 'ignore', stderr: 'pipe' })
   expect(await git.exited).toBe(0)
-  await buildPackage(artifact)
-  const scanner: ScannerPlugin = (await import(path.join(artifact, 'dist/index.js'))).default
+  const { artifact, scanner } = await packaged()
   return { temporary, root, artifact, scanner }
 }
 

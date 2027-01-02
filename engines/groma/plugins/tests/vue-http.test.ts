@@ -2,12 +2,15 @@ import { expect, test } from 'bun:test'
 import { cp, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { ScannerPlugin, ScanObservation } from '@groma/scanner'
+import type { ScanObservation } from '@groma/scanner'
 import { buildPackage } from '../../plugins/scanners/vue/build.ts'
 import manifest from '../../plugins/scanners/vue/package.json'
 import { inferRelationships } from '../../src/features/relationships/relationship-inference.ts'
 import { scannerFiles } from '../../src/features/scanning/runtime/modules/selection.ts'
 import { requireValue } from '../../src/shared/require-value.ts'
+import { frameworkPackage } from './framework-package.ts'
+
+const packaged = frameworkPackage(buildPackage)
 
 /** The files Groma hands the Vue scanner with its package defaults. */
 const vueFiles = (root: string) => scannerFiles(root, manifest.groma.scanner)
@@ -22,8 +25,7 @@ async function setup() {
   }
   const git = Bun.spawn(['git', 'init', '--quiet'], { cwd: root, stdout: 'ignore', stderr: 'pipe' })
   expect(await git.exited, await new Response(git.stderr).text()).toBe(0)
-  await buildPackage(path.join(temporary, 'scanner'))
-  const scanner: ScannerPlugin = (await import(path.join(temporary, 'scanner', 'dist/index.js'))).default
+  const { scanner } = await packaged()
   return { temporary, root, scanner }
 }
 
