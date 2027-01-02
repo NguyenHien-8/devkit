@@ -209,6 +209,9 @@ export async function digest(file: string, signal?: AbortSignal) {
 export async function checkoutRevision(source: string, signal?: AbortSignal) {
 	const git = await revision(source, signal);
 	if (!git) return null;
+	return { ...git, branch: await currentBranch(source, signal) };
+}
+export async function currentBranch(source: string, signal?: AbortSignal) {
 	const ref = await execute(
 		source,
 		[localGit(), "symbolic-ref", "--quiet", "--short", "HEAD"],
@@ -216,5 +219,5 @@ export async function checkoutRevision(source: string, signal?: AbortSignal) {
 		readOnlyGitEnvironment,
 	);
 	if (ref.incomplete || ![0, 1].includes(ref.exitCode)) throw new Error("Cannot verify Git branch.");
-	return { ...git, branch: ref.exitCode ? null : ref.stdout.trim() };
+	return ref.exitCode ? null : ref.stdout.trim();
 }

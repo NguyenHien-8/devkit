@@ -22,6 +22,9 @@ export type Snapshot = {
 	scopes: string[];
 	providers: string[];
 	profile?: string;
+	branch?: string;
+	testReference?: string;
+	packageRoot?: string;
 	managed?: boolean;
 	evidence?: string;
 	trust: "imported" | "verified-run" | "unverified" | "rollup";
@@ -56,6 +59,10 @@ export function validate(owner: string, { id, manifest: m }: Entry) {
 		m.modelVersion !== modelVersion ||
 		m.inventoryVersion !== inventoryVersion ||
 		m.reusable !== false ||
+		(m.testReference !== undefined && !/^quality:v1:[a-f0-9]{64}$/.test(m.testReference)) ||
+		[m.branch, m.packageRoot].some(
+			(v) => v !== undefined && (typeof v !== "string" || !v.length || v.length > 256 || /\p{Cc}/u.test(v)),
+		) ||
 		(m.managed !== undefined && typeof m.managed !== "boolean") ||
 		(m.managed && (!m.profile || !m.evidence || m.trust !== "verified-run")) ||
 		!["complete", "partial", "invalid"].includes(m.status) ||

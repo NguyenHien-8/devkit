@@ -29,6 +29,7 @@ export const projectPagePaths = [
 	"/documentation/*",
 	"/decisions",
 	"/decisions/*",
+	"/quality",
 	"/statistics",
 	"/settings",
 ];

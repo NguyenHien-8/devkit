@@ -31,12 +31,14 @@ import {
 	snapshotPrefix,
 	validate,
 } from "../domain/history.ts";
+import { validateRun } from "../domain/test-results.ts";
 import { artifact, sha256 } from "./artifact.ts";
 import { evidenceStore, hashQuality, qualityBase } from "./evidence-store.ts";
 import { projectContext } from "./project.ts";
 
+const cache = new Map<string, { payload: ReturnType<typeof decode>; size: number }>();
 const info = (file: string) => lstatSync(file, { throwIfNoEntry: false });
-function decode(body: Snapshot, text: string) {
+function decode(body: Snapshot, text: string, collection: string) {
 	const value = JSON.parse(text);
 	const invalid = () => {
 		throw new Error("Coverage model, provenance or owner mismatch.");
@@ -49,6 +51,22 @@ function decode(body: Snapshot, text: string) {
 		value.status !== body.status
 	)
 		invalid();
+	if (collection === "tests") {
+		const run = validateRun(value.run);
+		if (
+			body.trust !== "unverified" ||
+			body.campaign !== "tests" ||
+			run.revision !== body.revisions[0] ||
+			run.provider !== body.providers[0] ||
+			run.profile !== body.profile ||
+			run.branch !== body.branch ||
+			run.packageRoot !== body.packageRoot ||
+			(body.testReference !== undefined && run.evidence !== body.testReference) ||
+			run.complete !== (body.status === "complete")
+		)
+			invalid();
+		return value;
+	}
 	if (body.trust === "rollup") {
 		if (
 			value.verified !== false ||
@@ -110,6 +128,10 @@ function newest(a: Entry, b: Entry) {
 			: 1;
 }
 export type Query = {
+	since?: number;
+	packageRoot?: string;
+	startAt?: string;
+	branch?: string;
 	before?: string;
 	campaign?: string;
 	repository?: string;
@@ -121,7 +143,11 @@ export type Query = {
 	limit?: number;
 	offset?: number;
 };
-export async function coverageStore(core: Core, signal = new AbortController().signal) {
+export async function coverageStore(
+	core: Core,
+	signal = new AbortController().signal,
+	collection: "coverage" | "tests" = "coverage",
+) {
 	const data = directory(core.fs.rootDir);
 	const central = externalWorkspace(data);
 	const pin = pinOwner(data, central);
@@ -131,7 +157,7 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 	const owner = pin && reg?.id ? hashQuality(["workspace", reg.id, pin.id]) : local;
 	const base = qualityBase(data, source, !!pin);
 	const parent = directoryIdentity(dirname(base));
-	const folder = join(base, "coverage-" + owner);
+	const folder = join(base, collection + "-" + owner);
 	const index = join(folder, "index.json");
 	const path = (name: string) => join(folder, name);
 	let identity: string | undefined;
@@ -248,11 +274,22 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 		if (Buffer.byteLength(text) !== o.bytes || sha256(text) !== o.digest) throw new Error("Damaged coverage content.");
 		return text;
 	}
-	async function readEntry(entry: Entry, seen = new Set<string>()) {
+	async function readEntry(entry: Entry, seen = new Set<string>(), useCache = false) {
 		const body = entry.manifest;
 		const token = hashQuality({ ...body, execution: undefined, created: undefined });
 		if (seen.has(token)) return;
-		const payload = decode(body, await blob(body.normalized));
+		const bytes = await blob(body.normalized);
+		const tokenKey = collection + ":" + entry.id;
+		const cached = useCache ? cache.get(tokenKey) : undefined;
+		const payload = cached?.payload ?? decode(body, bytes, collection);
+		if (useCache && !cached && body.normalized.bytes <= 24 * 1024 * 1024) {
+			cache.set(tokenKey, { payload, size: body.normalized.bytes });
+			while (cache.size > 24 || [...cache.values()].reduce((s, i) => s + i.size, 0) > 48 * 1024 * 1024) {
+				const key = cache.keys().next().value;
+				if (!key) break;
+				cache.delete(key);
+			}
+		}
 		for (const report of body.reports)
 			if (report.artifact && !seen.has(report.artifact.digest)) {
 				await blob(report.artifact);
@@ -262,11 +299,11 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 		ensure();
 		return { ...entry, payload };
 	}
-	async function inspect(id: string, budget = Number.POSITIVE_INFINITY) {
+	async function inspect(id: string, budget = Number.POSITIVE_INFINITY, useCache = false) {
 		const entry = await manifest(id);
 		if (objects(entry.manifest).reduce((n, o) => n + o.bytes, 0) > budget)
 			throw Error("History byte budget exceeded. Narrow the query.");
-		const result = await readEntry(entry);
+		const result = await readEntry(entry, undefined, useCache);
 		if (!result) throw new Error("Missing coverage observation.");
 		return result;
 	}
@@ -322,7 +359,7 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 		let linked: string | undefined;
 		if (q.evidence) {
 			if (!/^quality:v1:[a-f0-9]{64}$/.test(q.evidence)) throw new Error("Invalid evidence reference.");
-			if (source && !entries.some((e) => e.manifest.evidence === q.evidence)) {
+			if (collection === "coverage" && source && !entries.some((e) => e.manifest.evidence === q.evidence)) {
 				linked = evidenceStore(await projectContext(core)).read(q.evidence).snapshot;
 			}
 		}
@@ -331,16 +368,24 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 		const rows = entries.filter(
 			({ id, manifest: m }, index) =>
 				index > anchor &&
+				(q.since === undefined || Date.parse(m.created) >= q.since) &&
+				(q.packageRoot === undefined || m.packageRoot === q.packageRoot) &&
+				(q.branch === undefined || q.branch === m.branch) &&
 				(q.campaign === undefined || q.campaign === m.campaign) &&
 				(q.profile === undefined || q.profile === m.profile) &&
-				(q.evidence === undefined || q.evidence === m.evidence || id === linked) &&
+				(q.evidence === undefined ||
+					q.evidence === m.evidence ||
+					(collection === "tests" && q.evidence === m.testReference) ||
+					id === linked) &&
 				(q.scope === undefined || m.scopes.includes(q.scope)) &&
 				(q.provider === undefined || m.providers.includes(q.provider)) &&
 				(q.repository === undefined || m.repositories.includes(q.repository)) &&
 				(q.revision === undefined || m.revisions.includes(q.revision)),
 		);
 		const results = [];
-		for (const row of rows.slice(offset, offset + limit)) {
+		const first = q.startAt ? rows.findIndex((e) => e.id === q.startAt) : offset;
+		if (first < 0) throw Error("Observation outside selection.");
+		for (const row of rows.slice(first, first + limit)) {
 			const checked = await manifest(row.id);
 			results.push({ ...checked, pinned: pinned.has(row.id) });
 		}
@@ -398,7 +443,7 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 		const id = snapshotId(body);
 		const entry = { id, manifest: body };
 		validate(owner, entry);
-		decode(body, text);
+		decode(body, text, collection);
 		const main = JSON.stringify(body);
 		if (Buffer.byteLength(main) > maxManifest) throw new Error("Coverage manifest too large.");
 		return write(async () => {
@@ -519,5 +564,32 @@ export async function coverageStore(core: Core, signal = new AbortController().s
 			return { id, pinned: value };
 		});
 	}
-	return { owner, folder, list, inspect, exportReport, usage, verify, cleanup, setPin, stage, publish };
+	async function options(repository: string) {
+		const { entries } = await catalog(inventory(true).sizes);
+		const rows = entries.filter((e) => e.manifest.repositories.includes(repository)).map((e) => e.manifest);
+		const unique = (list: (string | undefined)[]) => [...new Set(list.filter((v): v is string => !!v))].slice(0, 100);
+		ensure();
+		return {
+			branches: unique(rows.map((m) => m.branch)),
+			revisions: unique(rows.flatMap((m) => m.revisions)),
+			providers: unique(rows.flatMap((m) => m.providers)),
+			profiles: unique(rows.map((m) => m.profile)),
+			packages: unique(rows.map((m) => m.packageRoot)),
+		};
+	}
+	return {
+		owner,
+		folder,
+		metadata: manifest,
+		options,
+		list,
+		inspect,
+		exportReport,
+		usage,
+		verify,
+		cleanup,
+		setPin,
+		stage,
+		publish,
+	};
 }

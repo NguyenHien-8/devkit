@@ -40,6 +40,7 @@ export async function bindQuality(core: Core, task: Task, specs?: PlanRecord[]):
 				throw new Error("Task requirements changed during quality verification.");
 		},
 		id: task.id,
+		specification: spec?.id,
 		specRevision: record && hashQuality([record.content, spec?.claims]),
 		claim:
 			specs && record && spec?.claims.length

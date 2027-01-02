@@ -1,6 +1,7 @@
 import { relative, resolve, sep } from "node:path";
 import { SaxesParser } from "saxes";
 import { isWithin } from "../../../shared/path-within.ts";
+import type { Sample } from "./test-results.ts";
 
 // Bun nests describe blocks and includes TODO in the skipped count at every level.
 function inspectJUnit(xml: string, root: string, selection: string[]) {
@@ -17,6 +18,8 @@ function inspectJUnit(xml: string, root: string, selection: string[]) {
 	const parser = new SaxesParser();
 	const totals = { tests: 0, failures: 0, skipped: 0 };
 	let todo = 0;
+	const cases: Sample[] = [];
+	let truncated = false;
 	const stack: { name: string; file?: string; attrs: Record<string, string>; start: typeof totals }[] = [];
 	let outcome: string | undefined;
 	// Bun emits CI metadata once, before the children of a file suite.
@@ -68,13 +71,33 @@ function inspectJUnit(xml: string, root: string, selection: string[]) {
 			if (name === "failure") totals.failures++;
 			else {
 				totals.skipped++;
-				if (attrs.message === "TODO") todo++;
+				if (attrs.message === "TODO") {
+					todo++;
+					outcome = "todo";
+				}
 			}
 		} else invalid();
 		stack.push({ name, file, attrs, start: { ...totals } });
 	});
 	parser.on("closetag", () => {
 		const node = stack.pop();
+		if (node?.name === "testcase") {
+			if (cases.length < 10000)
+				cases.push({
+					suite: [node.file, ...stack.slice(2).map((x) => x.attrs.name)].join(" › "),
+					name: node.attrs.name ?? "",
+					ms: Number(node.attrs.time) * 1000,
+					outcome:
+						outcome === "todo"
+							? "todo"
+							: outcome === "failure"
+								? "failed"
+								: outcome === "skipped"
+									? "skipped"
+									: "passed",
+				});
+			else truncated = true;
+		}
 		if (node?.name === "properties" && !properties.size) invalid();
 		if (node?.name === "testsuite" || node?.name === "testsuites") {
 			if (totals.tests === node.start.tests && node.name === "testsuite" && stack.length === 1) invalid();
@@ -86,6 +109,8 @@ function inspectJUnit(xml: string, root: string, selection: string[]) {
 	parser.write(xml).close();
 	if (expected.size && expected.size !== seen.size) invalid();
 	return {
+		cases,
+		truncated,
 		files: [...seen],
 		commit: metadata.get("commit"),
 		summary: {
@@ -103,6 +128,7 @@ export function validateJUnit(
 	summary: Record<string, number>,
 	fileCount: number,
 	expectedCommit?: string,
+	capture?: (cases: Sample[], truncated: boolean) => void,
 ) {
 	const report = inspectJUnit(xml, root, selection);
 	if (
@@ -111,6 +137,7 @@ export function validateJUnit(
 		Object.entries(report.summary).some(([k, v]) => v !== summary[k])
 	)
 		throw new Error("Incomplete or inconsistent Bun JUnit report.");
+	capture?.(report.cases, report.truncated);
 	return report.files;
 }
 export function successfulJUnit(xml: string, root: string, selection: string[], expectedCommit?: string) {
@@ -121,5 +148,5 @@ export function successfulJUnit(xml: string, root: string, selection: string[], 
 		report.summary.failed
 	)
 		throw new Error("No successful test execution.");
-	return report;
+	return { files: report.files, summary: report.summary, commit: report.commit };
 }

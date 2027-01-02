@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import * as promises from "node:fs/promises";
 import { mkdir, rename, rmdir, utimes } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -22,6 +23,34 @@ describe("file-lock", () => {
 		await safeCleanup(testDir);
 	});
 
+	it.skipIf(process.platform !== "win32")(
+		"retries a delete-pending Windows lock directory but propagates persistent mkdir denial",
+		async () => {
+			const path = join(testDir, "devkit-index.lock");
+			const original = promises.mkdir;
+			const denied = Object.assign(new Error("denied"), { code: "EPERM", syscall: "mkdir" });
+			let remaining = 1;
+			const spy = spyOn(promises, "mkdir").mockImplementation((async (
+				target: string,
+				opts: Parameters<typeof original>[1],
+			) => {
+				if (target === path && remaining-- > 0) throw denied;
+				return original(target, opts);
+			}) as typeof original);
+			try {
+				const release = await acquireFileLock(path, { retries: 2 });
+				expect(remaining).toBe(-1);
+				expect(await isFileLockHeld(path)).toBe(true);
+				await release();
+				remaining = 6;
+				await expect(acquireFileLock(path, { retries: 2 })).rejects.toBe(denied);
+				expect(remaining).toBe(3);
+				expect(await isFileLockHeld(path)).toBe(false);
+			} finally {
+				spy.mockRestore();
+			}
+		},
+	);
 	it("does not install signal listeners when importing stable-read, file-lock, or FileSystem", async () => {
 		const script = `
 const count = () => ["SIGTERM", "SIGINT", "SIGHUP"].map((name) => process.listenerCount(name));

@@ -94,6 +94,7 @@ export const ja = {
 	"nav.architectureMap": "アーキテクチャマップ",
 	"nav.milestones": "マイルストーン",
 	"nav.drafts": "下書き",
+	"nav.quality": "コード品質",
 	"nav.statistics": "統計",
 	"nav.docs": "ドキュメント",
 	"nav.decisions": "意思決定",

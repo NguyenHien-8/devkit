@@ -1,6 +1,7 @@
 import { ProtocolError, ResourceNotFoundError } from "@modelcontextprotocol/server";
 import { externalWorkspace, inside, scopeWorkspace } from "../../../shared/external-storage.ts";
 import { scopeMap } from "../../features/architecture/services/scope-map.ts";
+import { qualityQuery } from "../../features/code-quality/services/dashboard.ts";
 import { documentSelector } from "../../features/documents/domain/document-id.ts";
 import { MilestoneHandlers } from "../../features/milestones/services/milestones.ts";
 import { fields, type PlanKind } from "../../features/planning/domain/records.ts";
@@ -82,6 +83,12 @@ const readTools = [
 		"Search descendants by owner. Page each owner separately.",
 		["scope", "query"],
 		[...page, "ownerOffset", "aggregate", "type"],
+	),
+	tool(
+		"quality_query",
+		"Read saved quality data for one repository. Optional query is a JSON object of dashboard filters.",
+		["scope"],
+		["query"],
 	),
 	tool("architecture", "Read saved C4 and dependency evidence without scanning.", ["scope"]),
 ];
@@ -416,6 +423,17 @@ export async function openTools(
 			return { scopes: items.map(describe), nextOffset };
 		}
 		const scope = requireScope(entries, input.scope ?? "");
+		if (name === "quality_query") {
+			try {
+				const result = await qualityQuery(open(scope), JSON.parse(input.query ?? "{}"), signal);
+				const after = requireScope(await current(), scope.id);
+				if (after.revision !== scope.revision) throw Error();
+				return result;
+			} catch {
+				signal.throwIfAborted();
+				throw new ProtocolError(-32602, "Invalid or unavailable repository quality query.");
+			}
+		}
 		if (name === "resolve_scope") return describe(scope);
 		if (!descriptor) throw new ProtocolError(-32602, "Invalid tool.");
 		if (!descriptor.annotations.readOnlyHint) {

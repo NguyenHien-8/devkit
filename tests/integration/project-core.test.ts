@@ -146,6 +146,7 @@ it("pins grants and record revisions across agents, cancellation, detach and res
 		confirm: true,
 	});
 	const call = (id: string) => service.call("create_task", create(id), signal);
+	await expect(restricted.call("quality_query", { scope: "b" }, signal)).rejects.toThrow("unavailable");
 	await expect(restricted.call("records", { scope: "b" }, signal)).rejects.toThrow("unavailable");
 	await expect(restricted.call("create_task", create("a"), signal)).rejects.toThrow("Invalid tool");
 	const [left, right] = await Promise.all([call("a"), call("b")]);

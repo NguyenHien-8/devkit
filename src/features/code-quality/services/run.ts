@@ -18,7 +18,7 @@ import { defaultOutputBytes, execute, type OutputBudget } from "./execute.ts";
 import { fingerprint } from "./fingerprint.ts";
 import { probeTool } from "./probe.ts";
 import { projectContext } from "./project.ts";
-import { repositoryIdentity, revision, sourcePaths } from "./scope.ts";
+import { currentBranch, repositoryIdentity, revision, sourcePaths } from "./scope.ts";
 import { builtins, selectPlan, Unavailable } from "./selection.ts";
 import { nativeCapture } from "./snapshots.ts";
 
@@ -69,6 +69,7 @@ async function checkProject(
 	const start = performance.now();
 	const context = await projectContext(core, request.packageRoot);
 	const { root, source, project } = context;
+	let branch: string | null = null;
 	let resolved: ExecutionPlan | undefined;
 	let before: Awaited<ReturnType<typeof revision>> = null;
 	let observed: Awaited<ReturnType<typeof fingerprint>> | undefined;
@@ -240,6 +241,7 @@ async function checkProject(
 			},
 			version,
 			revision: before,
+			branch,
 			scope: {
 				project,
 				packageRoot: request.packageRoot ?? ".",
@@ -269,6 +271,7 @@ async function checkProject(
 		signal.throwIfAborted();
 
 		before = await revision(source, signal);
+		if (before?.head && request.persistCoverage) branch = await currentBranch(source, signal);
 		const execution = await selectPlan(context, request, providers);
 		resolved = execution;
 		const { provider, tool } = execution;

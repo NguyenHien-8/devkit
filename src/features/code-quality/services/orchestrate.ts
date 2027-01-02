@@ -25,8 +25,10 @@ import { runQuality } from "./run.ts";
 import { revision, revisionOutsideTask } from "./scope.ts";
 import { builtins, selectPlan } from "./selection.ts";
 import { saveNative } from "./snapshots.ts";
+import { saveTests } from "./test-store.ts";
 
 export type TaskBinding = {
+	specification?: string;
 	specRevision?: string;
 	claim?: { file: string; previous: string };
 	pins?: string;
@@ -355,7 +357,8 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 			providers,
 			budget,
 		);
-		if (!result.evidence.verified || hashQuality(before) !== hashQuality(result.revision))
+		if (!result.evidence.verified || hashQuality(before) !== hashQuality(result.revision)) {
+			await saveTests(core, result, signal, undefined, name, task);
 			return {
 				...failure(
 					job,
@@ -367,8 +370,10 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 				limitations: result.evidence.limitations,
 				durationMs: result.durationMs,
 			};
+		}
 		const body = compact(result, job.identity, job.request);
 		if (result.inventory?.campaign) body.snapshot = await saveNative(core, result, signal, name);
+
 		const base = baseline(store, checkedBaseline, body);
 		if (
 			body.coverage &&
@@ -388,6 +393,7 @@ async function evaluateProfile(core: Core, name: string, options: Options, run: 
 				body.request.packageRoot,
 			).catch(() => undefined);
 		}
+		await saveTests(core, result, signal, body.snapshot, name, task, referenceOf(body));
 		records.set(job.identity, body);
 		return outcome(body, false);
 	}

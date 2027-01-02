@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import ArchitecturePage from "../../features/architecture/web/components/ArchitecturePage";
 import { getDecisionStatusValues } from "../../features/decisions/domain/decision-status";
@@ -569,6 +569,16 @@ export function AppContent({
 			{(canWrite || snapshot?.architectureMap) && (
 				<Route path="architecture" element={<ArchitecturePage projectId={projectId} />} />
 			)}
+			{!snapshot && (
+				<Route
+					path="quality"
+					element={
+						<Suspense fallback={<p role="status">Loading…</p>}>
+							<QualityPage projectId={projectId} />
+						</Suspense>
+					}
+				/>
+			)}
 			<Route
 				path="statistics"
 				element={
@@ -864,3 +874,4 @@ function App({
 }
 
 export default App;
+const QualityPage = lazy(() => import("../../features/code-quality/web/QualityPage"));

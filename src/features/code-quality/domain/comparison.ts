@@ -68,7 +68,14 @@ function identify(p: Point, line = p.line) {
 	return JSON.stringify([line, p.end && p.line ? p.end - p.line : undefined, p.key]);
 }
 const within = (s: string, path?: string) => !path || s === path || s.startsWith(path + "/");
-export type AnalysisOptions = { level: Level; path?: string; limit: number; groupLimit?: number; offset: number };
+export type AnalysisOptions = {
+	matched?: (point: Point, previous: Point) => void;
+	level: Level;
+	path?: string;
+	limit: number;
+	groupLimit?: number;
+	offset: number;
+};
 export function compareFiles(
 	next: Map<string, FileMetric>,
 	previous: Map<string, FileMetric> | undefined,
@@ -232,6 +239,7 @@ export function compareFiles(
 				if (!p.hit) record("uncovered", file, c, p);
 				continue;
 			}
+			options.matched?.(p, prior);
 			add(row.comparable, { found: p.weight, hit: p.hit ? p.weight : 0 });
 			if (prior.hit && !p.hit) {
 				row.lost += p.weight;

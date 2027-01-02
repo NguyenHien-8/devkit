@@ -5,6 +5,8 @@ export type Output = {
 	exitCode: number;
 	incomplete?: boolean;
 	junit?: string;
+	cases?: import("./test-results.ts").Sample[];
+	casesTruncated?: boolean;
 	report?: string;
 	steps?: (Pick<Output, "stdout" | "stderr" | "exitCode" | "incomplete"> & { phase: string; durationMs: number })[];
 	reportErrors?: string[];

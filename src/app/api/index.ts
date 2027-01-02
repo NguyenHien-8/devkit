@@ -11,6 +11,7 @@ import {
 	GromaPluginHost,
 	hasGromaArchitecture,
 } from "../../features/architecture/api/groma-plugin.ts";
+import { qualityQuery } from "../../features/code-quality/services/dashboard.ts";
 import {
 	type ArchivedMilestoneRow,
 	listArchivedMilestones,
@@ -698,6 +699,25 @@ export class DevKitServer {
 		const projects = this.standaloneProject ? [this.standaloneProject] : this.projects.values();
 		for (const project of projects) {
 			const base = project.basePath;
+			addHandlers(
+				`${base}/api/quality`,
+				{
+					GET: async (req) => {
+						try {
+							const params = new URL(req.url).searchParams;
+							if (params.size > 24 || new Set(params.keys()).size !== params.size) throw Error();
+							const result = await qualityQuery(project.core, Object.fromEntries(params), req.signal);
+							return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
+						} catch {
+							return Response.json(
+								{ error: "Quality query unavailable. Check the repository, snapshot and quality configuration." },
+								{ status: 400 },
+							);
+						}
+					},
+				},
+				project,
+			);
 			addHandlers(`${base}/api/overview`, { GET: (req) => project.overview(req) }, project);
 			if (base) {
 				routes[base] = spaIndexHtml;

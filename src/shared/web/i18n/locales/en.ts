@@ -92,6 +92,7 @@ export const en = {
 	"nav.architectureMap": "Architecture map",
 	"nav.milestones": "Milestones",
 	"nav.drafts": "Drafts",
+	"nav.quality": "Code Quality",
 	"nav.statistics": "Statistics",
 	"nav.docs": "Docs",
 	"nav.decisions": "Decisions",

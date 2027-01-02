@@ -3,6 +3,7 @@
 @import "./task-flow.css";
 @import "./treemap.css";
 @import "./workspace-overview.css";
+@import "../../../features/code-quality/web/quality.css";
 @import "./motion.css";
 @import '@uiw/react-markdown-preview/markdown.css';
 

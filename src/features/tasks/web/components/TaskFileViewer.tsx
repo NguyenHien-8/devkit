@@ -8,7 +8,7 @@ import {
 import { Button } from "../../../../shared/web/components/ui";
 import { useBrowserAccess } from "../../../../shared/web/contexts/BrowserAccessContext";
 import { useI18n } from "../../../../shared/web/contexts/I18nContext";
-import { codeLines, type TokenKind } from "../../../../shared/web/lib/code-tokens";
+import { TOKEN_CLASS, tokenizedLines } from "../../../../shared/web/lib/code-tokens";
 import { FileIcon } from "./TaskFileList";
 
 interface TaskFileViewerProps {
@@ -21,13 +21,6 @@ interface TaskFileViewerProps {
 /** The URL keeps the task's path. Git may have moved the file since the task was written. */
 type FileRead =
 	{ recordedPath: string; file: { path: string; content: string } } | { recordedPath: string; error: string };
-
-const TOKEN_CLASS: Record<TokenKind, string> = {
-	keyword: "text-syntax-keyword",
-	string: "text-syntax-string",
-	number: "text-syntax-number",
-	comment: "italic text-ink-3",
-};
 
 /**
  * A file of the task, read-only, in place of the task text: Back, the path, the line count, Open in editor and Copy
@@ -167,18 +160,3 @@ export default function TaskFileViewer({ path, onBack }: TaskFileViewerProps) {
  * The lines of a file, each as its tokens: colored for the kinds of file the viewer colors, one plain token otherwise.
  * A final line break does not start another line, as editors count lines.
  */
-function tokenizedLines(content: string, path: string) {
-	const lines = content.replace(/\r\n/g, "\n").split("\n");
-	if (lines.at(-1) === "") lines.pop();
-	return codeLines(path, lines).map((tokens, index) => {
-		let offset = 0;
-		return {
-			line: index + 1,
-			tokens: tokens.map((token) => {
-				const start = offset;
-				offset += token.text.length;
-				return { ...token, offset: start };
-			}),
-		};
-	});
-}

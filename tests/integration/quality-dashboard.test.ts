@@ -1,0 +1,203 @@
+import { afterEach, beforeEach, expect, it } from "bun:test";
+import { realpath } from "node:fs/promises";
+import { join } from "node:path";
+import { $ } from "bun";
+import { DevKitServer } from "../../src/app/api/index.ts";
+import { Core } from "../../src/app/devkit.ts";
+import { openTools } from "../../src/app/mcp/tools.ts";
+import { testAnalytics } from "../../src/features/code-quality/domain/test-analytics.ts";
+import { cases, samples, validateRun } from "../../src/features/code-quality/domain/test-results.ts";
+import { coverageStore, runQuality, saveNative } from "../../src/features/code-quality/services/application.ts";
+import { qualityQuery } from "../../src/features/code-quality/services/dashboard.ts";
+import { saveTests } from "../../src/features/code-quality/services/test-store.ts";
+import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
+import { getTestCliPath } from "../support/test-cli.ts";
+import { createTestDirOutsideRepository, safeCleanup } from "../support/test-utils.ts";
+
+let root: string;
+let core: Core;
+const write = (path: string, text: string) => Bun.write(join(root, path), text);
+beforeEach(async () => {
+	root = await realpath(await createTestDirOutsideRepository("quality-dashboard"));
+	await write("devkit/config.yml", "project_name: Native\ndevkit_data_version: " + DEVKIT_DATA_VERSION + "\n");
+	core = new Core(root, { enableWatchers: false });
+	await $`git init -q`.cwd(root).quiet();
+});
+afterEach(() => safeCleanup(root));
+async function commit() {
+	await $`git add .`.cwd(root).quiet();
+	await $`git -c commit.gpgsign=false -c user.name=Fixture -c user.email=test@example.org commit -qm fixture`
+		.cwd(root)
+		.quiet();
+}
+const signal = new AbortController().signal;
+
+const query = (filters: Record<string, string>) => qualityQuery(core, filters, signal);
+it("keeps case identity, timings and opaque retries separate from flaky observations", () => {
+	const go = samples("go", JSON.stringify({ Test: "TestX/case1", Action: "pass", Elapsed: 0.014, Package: "pkg" }));
+	const duplicate = cases("scope", [...go, ...go, { name: "token=do-not-store", suite: "pkg", outcome: "failed" }]);
+	expect(duplicate[0]?.attempts[0]?.ms).toBe(14);
+	expect(duplicate[0]?.id).not.toBe(duplicate[1]?.id);
+	expect(duplicate[0]?.duplicate).toBe(true);
+	expect(duplicate[2]?.name).toBe("[redacted]");
+	expect(cases("scope", go)[0]?.id).toBe(duplicate[0]?.id);
+	const v = samples(
+		"vitest-v8",
+		JSON.stringify({
+			testResults: [
+				{
+					name: "/private/pkg/s.test.js",
+					assertionResults: [
+						{ ancestorTitles: ["suite"], title: "case 2", retryCount: 2, status: "passed", duration: 76 },
+					],
+				},
+			],
+		}),
+	);
+	expect(cases("scope", v)[0]).toMatchObject({ retries: 2, name: "case 2", suite: "s.test.js › suite" });
+});
+it("uses validated runs, excludes incomplete, retried, dirty or incompatible observations from flakiness", async () => {
+	await write("x.test.ts", 'import {test, expect} from "bun:test";test("fails",()=>expect(1).toBe(2));');
+	await commit();
+	const result = await runQuality(core, { provider: "test", allowExecution: true, file: "x.test.ts" }, signal);
+	expect(result.status).toBe("failed");
+	const store = await coverageStore(core, signal, "tests");
+	try {
+		const id = await saveTests(core, result, signal);
+		expect(id).toBeTruthy();
+		const q = await query({ view: "tests" });
+		if (q.view !== "tests" || !q.tests) throw Error("Missing failure");
+		expect(q.tests.run.counts.failed).toBe(1);
+		expect(q.tests.run.evidence).toBeUndefined();
+		const r = validateRun((await store.inspect(String(id))).payload.run);
+		expect(r.cases).toHaveLength(1);
+		const pass = validateRun({
+			...r,
+			counts: { ...r.counts, failed: 0, passed: 1 },
+			status: "passed",
+			cases: r.cases.map((c) => ({ ...c, attempts: [{ outcome: "passed" }] })),
+		});
+		const analyze = (third: typeof r) =>
+			testAnalytics(
+				[r, pass, third].map((run, i) => ({ id: String(i), run, at: "now" })),
+				{},
+				0,
+				1,
+			)?.rows[0];
+		expect(analyze(r)).toMatchObject({ flaky: true, recurring: true, regression: true });
+		for (const override of [
+			{ complete: false },
+			{ environment: "a".repeat(64) },
+			{ dirty: true },
+			{ selection: "b".repeat(64) },
+			{ revision: "b".repeat(40) },
+			{ cases: r.cases.map((c) => ({ ...c, retries: 1 })) },
+		])
+			expect(analyze({ ...r, ...override })?.flaky).toBe(false);
+		expect(() => validateRun({ ...r, cases: [...r.cases, ...r.cases] })).toThrow();
+		expect(() => validateRun({ ...r, counts: { ...r.counts, failed: 0 } })).toThrow();
+	} finally {
+		await safeCleanup(store.folder);
+	}
+});
+it("bounds long case histories and rejects damaged test blobs even on a warm query", async () => {
+	await write("probe.test.ts", 'import {test} from "bun:test";test("probe",()=>{});');
+	await commit();
+	const result = await runQuality(core, { provider: "test", allowExecution: true, file: "probe.test.ts" }, signal);
+	const store = await coverageStore(core, signal, "tests");
+	try {
+		const id = await saveTests(core, result, signal);
+		if (!id) throw Error("Expected a recorded test");
+		const record = await store.inspect(id);
+		const r = validateRun(record.payload.run);
+		const suite = cases(
+			"many",
+			Array.from({ length: 10000 }, (_, i) => ({ suite: "stable", name: "parameter " + i, ms: i, outcome: "passed" })),
+		);
+		const run = validateRun({ ...r, cases: suite, counts: { ...r.counts, passed: suite.length } });
+		const points = Array.from({ length: 40 }, (_, i) => ({ run, id: String(i), at: "now" }));
+		const page = testAnalytics(points, { case: suite[9999]?.id }, 0, 30);
+		expect(page?.total).toBe(10000);
+		expect(page?.rows).toHaveLength(30);
+		expect(page?.rows[0]?.ms).toBe(9999);
+		expect(page?.detail?.history).toHaveLength(40);
+		expect(JSON.stringify(page).length).toBeLessThan(512 * 1024);
+		expect((await query({ view: "tests", run: id })).view).toBe("tests");
+		const blob = join(store.folder, record.manifest.normalized.digest + ".blob");
+		const saved = await Bun.file(blob).text();
+		await Bun.write(blob, "!" + saved.slice(1));
+		await expect(query({ view: "tests", run: id })).rejects.toThrow("Damaged");
+	} finally {
+		await safeCleanup(store.folder);
+	}
+});
+it("shares a bounded, owner-checked observation across CLI, MCP and browser with digest-bound historical source", async () => {
+	const code = "export const id=(a:number)=>a+1;\n";
+	await write("src/lib.ts", code);
+	await write(
+		"x.test.ts",
+		'import {test,expect} from "bun:test";import {id} from "./src/lib.ts";test("plus one",()=>expect(id(3)).toBe(4));',
+	);
+	await commit();
+	const tests = await coverageStore(core, signal, "tests");
+	const history = await coverageStore(core, signal);
+	const server = new DevKitServer(root);
+	try {
+		expect((await query({})).view).toBe("empty");
+		expect(await Bun.file(join(history.folder, "index.json")).exists()).toBe(false);
+		const result = await runQuality(
+			core,
+			{ provider: "test", allowExecution: true, file: "x.test.ts", coverage: true, persistCoverage: true },
+			signal,
+		);
+		expect(result.status).toBe("passed");
+		const snapshot = await saveNative(core, result, signal);
+		const run = await saveTests(core, result, signal, snapshot);
+		const filters = { view: "tests", limit: "1" };
+		const testsPage = await query(filters);
+		expect(testsPage).toMatchObject({
+			view: "tests",
+			tests: { run: { id: run, snapshot, individual: 1 }, rows: [{ name: "plus one" }] },
+		});
+		const plain = JSON.parse(JSON.stringify(testsPage));
+		const cli = await $`bun ${getTestCliPath()} quality query --filters ${JSON.stringify(filters)} --json`
+			.cwd(root)
+			.quiet();
+		expect(cli.json()).toEqual(plain);
+		const mcp = await openTools(root, ".", []);
+		expect(
+			JSON.parse(
+				JSON.stringify(await mcp.call("quality_query", { scope: ".", query: JSON.stringify(filters) }, signal)),
+			),
+		).toEqual(plain);
+		await server.start(0, false);
+		const url = "http://127.0.0.1:" + server.getPort() + "/api/quality?";
+		const response = await fetch(url + new URLSearchParams(filters));
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual(plain);
+		expect((await fetch(url + "view=tests&view=gates")).status).toBe(400);
+		const page = await query({ snapshot, group: "file", search: "lib.ts", limit: "1" });
+		if (page.view !== "coverage") throw Error();
+		expect(page.breakdown.total).toBe(1);
+		expect(page.breakdown.rows[0]?.hit).toBeGreaterThan(0);
+		expect(page.breakdown.rows[0]?.hit).toBe(page.breakdown.subtotal.hit);
+		expect(page.breakdown.chart[0]?.found).toBe(page.breakdown.subtotal.found);
+		const source = { snapshot, file: "src/lib.ts", limit: "1" };
+		await write(source.file, "unrelated();");
+		expect(await query(source)).toMatchObject({
+			view: "source",
+			source: { rows: [{ text: code.trim(), state: "covered" }] },
+		});
+		await write("src/devkit/config.yml", await Bun.file(join(root, "devkit/config.yml")).text());
+		expect(await query(source)).toMatchObject({ view: "source", source: undefined });
+		await expect(query({ file: "../other.ts" })).rejects.toThrow();
+		await write("devkit/quality.json", "{");
+		expect((await query({ view: "configuration" })).view).toBe("invalid");
+		await expect(query({ limit: "61" })).rejects.toThrow();
+		await expect(qualityQuery(core, {}, AbortSignal.abort())).rejects.toThrow();
+	} finally {
+		await server.stop();
+		await safeCleanup(tests.folder);
+		await safeCleanup(history.folder);
+	}
+});

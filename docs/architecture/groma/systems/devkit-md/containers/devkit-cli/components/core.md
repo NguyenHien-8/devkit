@@ -67,6 +67,8 @@ The coverage CLI reads a bounded history through src/features/code-quality/servi
 
 Native coverage recipes in src/features/code-quality/providers declare package markers, version probes and test and export steps. The shared supervisor runs authorized tools. The native-collect.ts service validates private artifacts through the reader registry while bun-collect.ts reconciles Bun passes against JUnit. The planner combines compatible checks without treating optional tool failures as measured coverage.
 
+The local Browser, CLI and MCP share the owner-bound read service in src/features/code-quality/services/dashboard.ts. Test observations use a separate versioned model and private collection. The dashboard joins snapshots and test results through immutable references. Its source windows require both repository access and matching source digests.
+
 ## Relationships
 
 | Source | Target | Description | Technology |

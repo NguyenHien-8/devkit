@@ -14,6 +14,7 @@ export const APP_PAGES = {
 	architecture: { path: "/architecture", label: "Architecture", labelKey: "nav.architecture" as TranslationKey },
 	milestones: { path: "/milestones", label: "Milestones", labelKey: "nav.milestones" as TranslationKey },
 	drafts: { path: "/drafts", label: "Drafts", labelKey: "nav.drafts" as TranslationKey },
+	quality: { path: "/quality", label: "Code Quality", labelKey: "nav.quality" as TranslationKey },
 	statistics: { path: "/statistics", label: "Statistics", labelKey: "nav.statistics" as TranslationKey },
 	documents: { path: "/documentation", label: "Docs", labelKey: "nav.docs" as TranslationKey },
 	decisions: { path: "/decisions", label: "Decisions", labelKey: "nav.decisions" as TranslationKey },

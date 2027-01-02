@@ -94,6 +94,7 @@ export const ko = {
 	"nav.architectureMap": "아키텍처 맵",
 	"nav.milestones": "마일스톤",
 	"nav.drafts": "초안",
+	"nav.quality": "코드 품질",
 	"nav.statistics": "통계",
 	"nav.docs": "문서",
 	"nav.decisions": "의사결정",

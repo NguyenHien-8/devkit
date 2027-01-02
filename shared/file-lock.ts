@@ -156,7 +156,7 @@ function retryDelay(options: FileLockOptions): number {
 	return Math.floor(minDelay + Math.random() * (maxDelay - minDelay));
 }
 
-async function tryAcquireOnce(lockPath: string, staleMs: number): Promise<boolean> {
+async function tryAcquireOnce(lockPath: string, staleMs: number, retryDenied: () => boolean): Promise<boolean> {
 	let recoveredStale = false;
 	let retriedMissing = false;
 	while (true) {
@@ -164,7 +164,11 @@ async function tryAcquireOnce(lockPath: string, staleMs: number): Promise<boolea
 			await mkdir(lockPath);
 			return true;
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+			const code = (error as NodeJS.ErrnoException).code;
+			// A Windows directory pending deletion can deny recreation. Never infer ownership
+			// or clear a stale directory from EPERM. Spend only existing contention retries.
+			if (process.platform === "win32" && code === "EPERM" && retryDenied()) return false;
+			if (code !== "EEXIST") throw error;
 		}
 		let info: Stats;
 		try {
@@ -213,9 +217,10 @@ async function acquireFileLockInternal(
 	}
 	await mkdir(dirname(canonicalLockPath), { recursive: true });
 
+	let denials = 0;
 	for (let attempt = 0; attempt <= retries; attempt++) {
 		options.signal?.throwIfAborted();
-		if (await tryAcquireOnce(canonicalLockPath, staleMs)) {
+		if (await tryAcquireOnce(canonicalLockPath, staleMs, () => attempt < retries && ++denials <= 3)) {
 			const info = lstatSync(canonicalLockPath);
 			if (!info.isDirectory()) throw codedError(`Invalid lock path: ${canonicalLockPath}`, "ECOMPROMISED");
 			const entry: ActiveLock = {

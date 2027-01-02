@@ -6,7 +6,7 @@ import { execute } from "./execute.ts";
 import { checkoutParent } from "./scope.ts";
 
 const revision = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
-async function git(root: string, args: string[], signal: AbortSignal) {
+export async function git(root: string, args: string[], signal: AbortSignal) {
 	const parent = checkoutParent(root);
 	if (!parent) throw Error("Missing checkout.");
 	const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
@@ -17,7 +17,7 @@ async function git(root: string, args: string[], signal: AbortSignal) {
 		root,
 		[localGit(), "--no-replace-objects", ...args],
 		deadline,
-		{ ...readOnlyGitEnvironment, LC_ALL: "C" },
+		{ ...readOnlyGitEnvironment, GIT_NO_LAZY_FETCH: "1", LC_ALL: "C" },
 		{ remaining: 16 * 1024 * 1024 },
 	);
 	signal.throwIfAborted();

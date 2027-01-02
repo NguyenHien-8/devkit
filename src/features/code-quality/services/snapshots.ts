@@ -11,7 +11,7 @@ import type { coverageRollup } from "./rollup.ts";
 import type { QualityResult } from "./run.ts";
 
 type Report = ReturnType<typeof aggregateCoverage>;
-const sensitive =
+export const sensitive =
 	/(?:-----BEGIN |\bBearer\s|(?:token|secret|password|api[_-]?key)\s*[=:]|gh[pousr]_|github_pat_|AKIA[A-Z0-9]{16}|:\/\/[^/\s]+@)/i;
 
 // Only retain native bytes with a closed vocabulary. Arbitrary JSON/XML, free
@@ -127,6 +127,8 @@ export async function saveCampaign(core: Core, report: Report, capture: Capture,
 	const normalized = privateCoverage(report);
 	return store.publish(
 		{
+			branch: native?.branch && !sensitive.test(native.branch) ? native.branch : undefined,
+			packageRoot: native?.scope.packageRoot,
 			campaign: c.campaign,
 			repositories: [c.repository],
 			revisions: [c.revision],

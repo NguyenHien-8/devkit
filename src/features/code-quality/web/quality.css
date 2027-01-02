@@ -1,0 +1,419 @@
+.dq {
+	--good: var(--color-syntax-string);
+	--mid: var(--color-you);
+	--low: var(--color-blocked);
+	--brand: var(--color-accent-text);
+	--line: var(--color-line);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	overflow: auto;
+	min-width: 0;
+	flex: 1;
+	color: var(--color-ink);
+	padding: 0 clamp(12px, 2vw, 32px) 24px;
+}
+.dq header,
+.dq header nav,
+.dq-tools,
+.dq-controls,
+.dq-meta,
+.dq-crumbs,
+.dq form {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.dq header {
+	border-bottom: 1px solid var(--line);
+	justify-content: space-between;
+	gap: 16px;
+	padding: 10px 0;
+}
+.dq header strong {
+	font-size: 18px;
+	letter-spacing: -0.04em;
+}
+.dq header nav {
+	flex: 1;
+	gap: 3px;
+}
+.dq button,
+.dq select,
+.dq input {
+	font: inherit;
+	background: var(--color-surface);
+	color: inherit;
+	cursor: pointer;
+	border-radius: 6px;
+	border: 1px solid var(--line);
+	padding: 6px 10px;
+	min-height: 32px;
+	max-width: 100%;
+}
+.dq button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+.dq button:not(:disabled):hover,
+.dq tbody tr:hover,
+.dq-sun button:hover {
+	background: var(--color-hover);
+}
+.dq :focus-visible {
+	outline: 2px solid var(--brand);
+	outline-offset: 1px;
+}
+.dq header nav button,
+.dq-crumbs button,
+.dq table button,
+.dq-sun button {
+	border: 0;
+	background: none;
+}
+.dq header nav button[aria-current],
+.dq button[aria-pressed="true"] {
+	font-weight: 600;
+	background: var(--color-surface-2);
+	color: var(--brand);
+	box-shadow: inset 0 -2px var(--color-accent-strong);
+}
+.dq-controls,
+.dq-meta,
+.dq-tools {
+	margin: 12px 0;
+	align-items: end;
+}
+.dq label {
+	display: grid;
+	gap: 4px;
+	text-transform: capitalize;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--color-ink-2);
+	max-width: 230px;
+	min-width: 0;
+}
+.dq select {
+	color: var(--color-ink);
+	text-transform: none;
+	width: 100%;
+}
+.dq-controls label {
+	flex: 1 1 100px;
+}
+.dq-controls label:nth-child(6) {
+	flex-grow: 2;
+}
+.dq-meta {
+	color: var(--color-ink-2);
+	gap: 14px;
+	align-items: center;
+}
+.dq-meta b,
+.dq-inset {
+	color: var(--mid);
+	font-weight: 500;
+}
+.dq-modes,
+.dq-metrics,
+.dq-graphs {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+	margin: 14px 0;
+}
+.dq-modes button {
+	text-align: left;
+	padding: 11px 14px;
+	font-weight: 500;
+}
+.dq-modes button::after {
+	content: "";
+	height: 13px;
+	width: 13px;
+	border-radius: 50%;
+	float: right;
+	margin-top: 3px;
+	border: 1px solid var(--color-ink-3);
+}
+.dq-modes [aria-pressed="true"]::after {
+	border: 4px solid var(--brand);
+}
+.dq-metrics {
+	grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+.dq-metrics > * {
+	padding: 11px 14px !important;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	text-align: left;
+}
+.dq-metrics span,
+.dq small {
+	display: block;
+	font-size: 12px;
+	color: var(--color-ink-2);
+	font-weight: 400;
+}
+.dq-metrics span {
+	text-transform: capitalize;
+}
+.dq-metrics strong {
+	font-size: 23px;
+	letter-spacing: -0.04em;
+	margin-right: 7px;
+}
+.dq [data-tone="good"] {
+	--tone: var(--good);
+}
+.dq [data-tone="low"] {
+	--tone: var(--low);
+}
+.dq [data-tone="mid"] {
+	--tone: var(--mid);
+}
+.dq progress {
+	width: 100%;
+	height: 5px;
+	vertical-align: middle;
+	display: block;
+	margin: 5px 0 8px;
+	border: 0;
+	background: var(--line);
+	border-radius: 4px;
+	overflow: hidden;
+}
+.dq progress::-webkit-progress-bar {
+	background: var(--line);
+}
+.dq progress::-webkit-progress-value {
+	background: var(--tone, var(--color-accent-strong));
+}
+.dq progress::-moz-progress-bar {
+	background: var(--tone, var(--color-accent-strong));
+}
+.dq-graphs {
+	grid-template-columns: 1.2fr 1fr;
+	border-block: 1px solid var(--line);
+	padding: 12px 0;
+	align-items: center;
+}
+.dq-graphs > div {
+	min-width: 0;
+	padding: 0 15px;
+}
+.dq-graphs svg {
+	width: 100%;
+	max-height: 210px;
+}
+.dq-graphs text {
+	fill: var(--color-ink-2);
+	font-size: 11px;
+}
+.dq-graphs .dq-total {
+	fill: var(--color-ink);
+	font-size: 16px;
+	font-weight: 600;
+}
+.dq-sun {
+	display: flex;
+	align-items: center;
+	border-left: 1px solid var(--line);
+	gap: 10px;
+}
+.dq-sun svg {
+	width: 52%;
+	flex-shrink: 0;
+}
+.dq-sun path {
+	fill: var(--tone, var(--line));
+	stroke: var(--color-surface);
+	stroke-width: 1px;
+}
+.dq-sun a:is(:hover, :focus-visible) path {
+	stroke: var(--color-ink);
+	stroke-width: 2px;
+}
+.dq-sun button {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	overflow-wrap: anywhere;
+	font-size: 12px;
+}
+.dq-sun i {
+	width: 8px;
+	height: 8px;
+	flex-shrink: 0;
+	background: var(--tone);
+	border-radius: 2px;
+}
+.dq-sun button b {
+	margin-left: auto;
+}
+.dq-trend .dq-tools {
+	margin: 0;
+	justify-content: space-between;
+	align-items: center;
+}
+.dq-trend p,
+.dq-empty {
+	text-align: center;
+	padding: 55px 0;
+	color: var(--color-ink-3);
+}
+.dq h2 {
+	font-size: 17px;
+	font-weight: 600;
+	margin: 12px 0;
+}
+.dq h3 {
+	font-size: 14px;
+	font-weight: 600;
+	margin: 8px 0;
+}
+.dq .dq-tools > span:first-child,
+.dq form {
+	margin-left: auto;
+}
+.dq .dq-tools {
+	align-items: center;
+}
+.dq form {
+	flex-wrap: nowrap;
+	max-width: 100%;
+}
+.dq input {
+	min-width: 0;
+	cursor: text;
+}
+.dq-scroll {
+	overflow: auto;
+	border-block: 1px solid var(--line);
+	margin-top: 8px;
+}
+.dq table {
+	width: 100%;
+	text-align: right;
+	border-collapse: collapse;
+}
+.dq th,
+.dq td {
+	padding: 9px 12px;
+	border-bottom: 1px solid var(--color-line-soft);
+	min-width: 78px;
+}
+.dq tr > :first-child {
+	text-align: left;
+}
+.dq table button,
+.dq-crumbs button {
+	display: inline-flex;
+	align-items: center;
+	text-align: left;
+	gap: 7px;
+	color: var(--brand);
+	padding: 1px 0;
+	min-height: 23px;
+}
+.dq tbody button {
+	overflow-wrap: anywhere;
+	min-width: 180px;
+}
+.dq table button svg {
+	flex-shrink: 0;
+}
+.dq th,
+.dq th button {
+	font-weight: 550;
+	color: var(--color-ink-2);
+	white-space: nowrap;
+}
+.dq td progress {
+	width: clamp(50px, 7vw, 125px);
+	display: inline-block;
+	margin: 0 9px 0 0;
+}
+.dq tfoot {
+	font-weight: 600;
+	background: var(--color-surface-2);
+}
+.dq td:last-child {
+	white-space: nowrap;
+}
+.dq .dq-code td {
+	font-family: var(--font-mono);
+	padding: 3px 8px;
+	min-width: 40px;
+	font-size: 12px;
+}
+.dq .dq-code :is(th, td):last-child {
+	text-align: left;
+	white-space: pre;
+	tab-size: 3;
+	width: 100%;
+}
+.dq [data-state="covered"] {
+	background: color-mix(in srgb, var(--good) 8%, transparent);
+}
+.dq [data-state="partial"] {
+	background: var(--color-you-bg);
+}
+.dq [data-state="missed"] {
+	background: var(--color-blocked-bg);
+}
+.dq code {
+	overflow-wrap: anywhere;
+}
+.dq details,
+.dq-inset {
+	padding: 12px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	margin: 8px 0;
+}
+.dq summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.dq pre {
+	overflow: auto;
+	margin: 10px 0;
+}
+@media (max-width: 980px) {
+	.dq-graphs {
+		grid-template-columns: 1fr;
+	}
+	.dq header nav {
+		order: 3;
+		flex-basis: 100%;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.dq header nav button {
+		padding-inline: 3px;
+		overflow-wrap: anywhere;
+	}
+	.dq .dq-sun {
+		border-left: 0;
+		padding: 0;
+	}
+	.dq .dq-sun svg {
+		width: 45%;
+	}
+	.dq .dq-modes button {
+		padding: 8px;
+		overflow-wrap: anywhere;
+	}
+	.dq .dq-modes button::after {
+		display: none;
+	}
+	.dq .dq-metrics {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.dq form {
+		margin-left: 0;
+	}
+}

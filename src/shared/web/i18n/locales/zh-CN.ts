@@ -93,6 +93,7 @@ export const zhCN = {
 	"nav.architectureMap": "架构图",
 	"nav.milestones": "里程碑",
 	"nav.drafts": "草稿",
+	"nav.quality": "代码质量",
 	"nav.statistics": "统计",
 	"nav.docs": "文档",
 	"nav.decisions": "决策",

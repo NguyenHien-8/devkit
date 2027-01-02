@@ -93,6 +93,7 @@ export const fr = {
 	"nav.architectureMap": "Carte d'architecture",
 	"nav.milestones": "Jalons",
 	"nav.drafts": "Brouillons",
+	"nav.quality": "Qualité du code",
 	"nav.statistics": "Statistiques",
 	"nav.docs": "Docs",
 	"nav.decisions": "Décisions",

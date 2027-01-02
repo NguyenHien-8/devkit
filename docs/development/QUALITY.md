@@ -65,6 +65,70 @@ action also checks its installation on each affected native host.
 - Tooling uses Node's test runner. [Discovery tests](../../scripts/ci/tests/test-profiles.test.cjs)
   compare the combined file lists against Git so an omitted or duplicated suite fails.
 
+## Local quality dashboard
+
+Open **Code Quality** in the local Browser for the selected repository. The static
+reviewer does not publish private results. Collect a real observation in a trusted
+checkout, then inspect it without starting a provider.
+
+```sh
+devkit quality test --allow-execution --file tests/unit/quality-reports.test.ts --coverage --persist --json
+devkit quality query --filters '{"group":"file","sort":"missed","direction":"desc","limit":"20"}' --json
+devkit quality query --filters '{"view":"tests","state":"failed"}' --json
+devkit quality coverage --test-history --history list --json
+```
+
+Use a project test path in place of this DevKit example. Omit `--coverage` for
+test-only history. Executed quality profiles also record test observations.
+The [shared read service](../../src/features/code-quality/services/dashboard.ts)
+returns schema version 1 to the CLI, local project GET route `/api/quality` and
+MCP `quality_query`. Pass string filters in the CLI filters object, URL query or
+MCP JSON string. Use the usual exact repository grant. Reads use saved artifacts,
+local files and local Git objects. Provider availability is passive. A pin or a
+historical tool version cannot establish that a current installation works.
+
+- Select `branch`, `revision`, `profile`, `provider` or `days`. Pin a coverage
+  `snapshot` and optional `baseline` from history, or a test `run`.
+- In `coverage` choose a `metric` and group by tree, file, module, package or
+  component. Filter with `path`, `search`, `state`, `package`, `component` or
+  `module`. The repository trend and metric cards give context. Table subtotals
+  and the two-level chart use the filtered population once per file, even when
+  owners overlap. Chart drill-down shows the largest 16 groups and eight children
+  each. Unmeasured units have no percentage. Partial line status requires known
+  branch detail. Select a `file` and one-based `line` for a source window.
+  Only matching content digests qualify. Missing objects, binary data, unsafe
+  paths and sources above 1 MiB can leave the source unavailable.
+- Use `changes` for Git correspondence and gaps, `gates` for historical evaluation
+  under current policy, and `providers` or `configuration` to inspect requirements
+  and effective settings. Historical decisions cannot satisfy a current gate.
+- Use `tests` with `suite`, `case`, `search` or `state`. The default order is slowest
+  first. Pass rate divides passed by passed plus failed for complete runs. Raw
+  logs and exception messages stay outside test history. Treat test names as
+  metadata and keep secrets out of names. JUnit, Go and Vitest can supply individual
+  cases. Summary-only observations never invent cases or attempt outcomes.
+
+The [versioned test model](../../src/features/code-quality/domain/test-results.ts)
+uses its own owner-private collection with the same immutable manifests, integrity
+checks and [retention controls](#private-coverage-history) as coverage. Add
+`--test-history` to history maintenance commands to target that collection.
+Incomplete and failing runs remain observations. A retained reference identifies
+the original evidence and does not grant access or guarantee reuse.
+
+[Case history](../../src/features/code-quality/domain/test-analytics.ts) matches
+provider, package, suite, parameterized name and occurrence. It excludes duplicate
+names, opaque retries, incomplete or truncated reports and different environment
+or selection fingerprints. A new failure after a pass indicates a regression.
+Two failures indicate recurrence. A flaky signal needs at least three comparable
+clean observations at the same revision including a pass and a failure. This
+is a signal for investigation, never a waiver for a failed check.
+
+Use `offset` and `limit` (1–60) for result windows and `historyOffset` for older
+history pages. Each page considers up to 40 manifests. Trends use up to 12
+coverage snapshots or 40 test runs within a 96 MiB history read budget. Counts
+for individual cases cover at most 10,000 cases per run. Results above 512 KiB
+are rejected. Narrow the query or reduce its limit. Missing or incompatible
+observations cannot establish a trend.
+
 ## Native toolchains
 
 Choose a package with `--package-root` relative to the authorized repository.

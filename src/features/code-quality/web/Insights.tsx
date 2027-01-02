@@ -1,0 +1,318 @@
+import { useBrowserAccess } from "../../../shared/web/contexts/BrowserAccessContext";
+import { taskPageHref } from "../../tasks/web/lib/task-links";
+import { projectPageBase } from "../../workspaces/web/lib/workspace";
+import { type Navigation, Pager, Picker, percent, Search, Trend, type View } from "./controls";
+export function Tests({ data, nav }: { data: View<"tests">; nav: Navigation }) {
+	const { projectId } = useBrowserAccess();
+	const t = data.tests;
+	if (!t) return <p>No recorded runs. Use a trusted test command with --persist.</p>;
+	const { run: r, detail: d } = t;
+	return (
+		<>
+			<div className="dq-tools">
+				<h2>
+					{r.provider} {r.toolVersion} · {r.platform}
+				</h2>
+				<code>{r.revision.slice(0, 10)}</code>
+				<b>
+					{r.complete ? r.status : "Incomplete execution · " + r.status} · {r.durationMs} ms
+				</b>
+				{r.task && <a href={taskPageHref({ id: r.task, title: "" }, projectId)}>{r.task}</a>}
+				{r.specification && (
+					<a
+						href={
+							(projectId ? projectPageBase(projectId) : "") +
+							"/api/specifications/" +
+							encodeURIComponent(r.specification)
+						}
+					>
+						{r.specification}
+					</a>
+				)}
+				{r.snapshot && (
+					<button type="button" onClick={() => nav.go({ view: "coverage", snapshot: r.snapshot, run: "", case: "" })}>
+						View coverage
+					</button>
+				)}
+			</div>
+			<details id="context">
+				<summary>Provenance and evidence</summary>
+				<code>
+					{r.evidence ?? "No verified evidence"} · {r.digest}
+				</code>
+				<p>
+					{r.task} {r.specification} · {r.packageRoot}
+				</p>
+			</details>
+			<div className="dq-metrics">
+				{Object.entries({ total: r.total, ...r.counts }).map(([key, n]) => (
+					<div key={key}>
+						<span>{key}</span>
+						<strong>{n}</strong>
+					</div>
+				))}
+			</div>
+			<div className="dq-graphs">
+				<Trend
+					points={t.trend.map((p) => ({
+						...p,
+						percent: p.environment === r.environment && p.selection === r.selection ? p.passRate : null,
+					}))}
+					field="run"
+					nav={nav}
+				/>
+				<div>
+					<h3>Runs by environment</h3>
+					{t.breakdown.map((b) => (
+						<p key={b.key}>
+							{b.key} · {b.runs}
+						</p>
+					))}
+					<p>
+						Pass rate {percent(r.passRate)} · {t.trend.length} recent runs {r.dirty && "· Working tree"}
+					</p>
+				</div>
+			</div>
+			{!r.individual ? (
+				<p>Only aggregate results are available for this run.</p>
+			) : (
+				<>
+					{r.truncated && <p>Case list incomplete</p>}
+					<div className="dq-tools">
+						<Picker nav={nav} field="suite" label="Suite" values={t.suites.map((s) => String(s[0]))} />
+						<Picker
+							nav={nav}
+							field="state"
+							label="Outcome"
+							values={["passed", "failed", "skipped", "todo", "flaky", "recurring", "regression"]}
+						/>
+						<Picker nav={nav} field="sort" label="Rank" empty="Slowest" values={["name", "failures"]} />
+						<Search nav={nav} placeholder="Search tests" />
+					</div>
+					{d && (
+						<section className="dq-inset">
+							<button type="button" onClick={() => nav.go({ case: "" })}>
+								Close case
+							</button>
+							<h3>{d.name}</h3>
+							{d.suite} · {d.outcome} · {d.retries} reported retries · {d.failures} comparable failures
+							<p>
+								{d.duplicate
+									? "Duplicate name, automatic attribution disabled"
+									: d.flaky
+										? "Flaky on the same clean revision"
+										: d.comparable < 3
+											? "Insufficient comparable observations for flakiness"
+											: "No confirmed flakiness"}
+							</p>
+							{d.attempts.map((a, i) => (
+								<p key={d.id + String(i)}>
+									Recorded attempt {i + 1} · {a.outcome} · {a.ms ?? "—"} ms
+								</p>
+							))}
+							{d.history?.map((p) => (
+								<button type="button" key={p.id} onClick={() => nav.go({ run: p.id })}>
+									{p.revision.slice(0, 8)} · {p.outcome} · {p.ms ?? "—"} ms
+								</button>
+							))}
+						</section>
+					)}
+					<div className="dq-scroll">
+						<table>
+							<thead>
+								<tr>
+									<th>Test case</th>
+									<th>Suite</th>
+									<th>Outcome</th>
+									<th>Duration</th>
+									<th>Failures</th>
+								</tr>
+							</thead>
+							<tbody>
+								{t.rows.map((c) => (
+									<tr key={c.id}>
+										<td>
+											<button type="button" onClick={() => nav.go({ case: c.id })}>
+												{c.name}
+											</button>
+										</td>
+										<td>{c.suite}</td>
+										<td>
+											{c.outcome} {c.flaky && " · flaky"} {c.regression && " · regression"}
+										</td>
+										<td>{c.ms ?? "—"} ms</td>
+										<td>{c.failures}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+					<Pager nav={nav} total={t.total} limit={data.limit} />
+				</>
+			)}
+		</>
+	);
+}
+export function Details({
+	data,
+	nav,
+}: {
+	data: View<"changes" | "configuration" | "providers" | "gates">;
+	nav: Navigation;
+}) {
+	if (data.view === "changes")
+		return (
+			<>
+				<h2>Revision changes</h2>
+				<p>
+					{data.baseline?.revision.slice(0, 10) ?? "No comparable baseline"} → {data.current.revision.slice(0, 10)} ·
+					Patch {percent(data.patch?.percent)} · {data.patch?.status ?? "unavailable"} · {data.totals.lost} lost ·{" "}
+					{data.totals.recovered} recovered · {data.totals.measurementChanges} scope changes
+				</p>
+				{data.changes?.map((c) => (
+					<div className="dq-tools" key={c.path}>
+						<code>
+							{c.type} {c.from !== c.path && c.from + " → "}
+							{c.path}
+						</code>
+						<button
+							type="button"
+							onClick={() =>
+								nav.go({ file: c.path, line: Math.max(1, c.hunks[0]?.start ?? 1), side: c.type === "D" ? "base" : "" })
+							}
+						>
+							Inspect
+						</button>
+						{c.hunks.slice(0, 3).map((h) => (
+							<span key={h.start}>
+								+{h.count} −{h.removed}
+							</span>
+						))}
+					</div>
+				))}
+				<h3>Regressions and gaps</h3>
+				{data.findings.map((f) => (
+					<div key={JSON.stringify(f)} className="dq-tools">
+						<button type="button" onClick={() => nav.go({ file: f.path, line: f.line })}>
+							{f.path} {f.line}
+						</button>
+						<b>{f.kind}</b>
+						{f.recommendation}
+					</div>
+				))}
+				<Pager nav={nav} limit={data.limit} total={Math.max(data.count, data.changesCount ?? 0)} />
+				<details>
+					<summary>Snapshot history</summary>
+					{data.history.map((h) => (
+						<button type="button" key={h.id} onClick={() => nav.go({ snapshot: h.id })}>
+							{h.revision?.slice(0, 10)} · {new Date(h.created).toLocaleString()} · {h.status}
+						</button>
+					))}
+				</details>
+			</>
+		);
+	if (data.view === "providers")
+		return (
+			<>
+				<h2>Toolchains</h2>
+				<p>Passive discovery only. A detected tool or a past run does not certify this platform.</p>
+				<div className="dq-scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Provider</th>
+								<th>Availability</th>
+								<th>Pin / observed version</th>
+								<th>Capabilities</th>
+								<th>Prerequisites</th>
+								<th>Last observation</th>
+							</tr>
+						</thead>
+						<tbody>
+							{data.providers.map((p) => (
+								<tr key={p.id}>
+									<td>{p.id}</td>
+									<td>{p.available ? "Detected" : "Unavailable"}</td>
+									<td>
+										{p.pin} / {p.observed ?? "—"}
+									</td>
+									<td>{p.capabilities.join(", ")}</td>
+									<td>{p.requirements}</td>
+									<td>{p.last ?? "Not qualified"}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			</>
+		);
+	return (
+		<>
+			<div className="dq-tools">
+				<Picker nav={nav} label="Policy profile" field="policy" values={data.policies.profiles} empty="Default" />
+				<strong>{data.policies.name ?? "Repository rules"}</strong>
+			</div>
+			{data.view === "gates" ? (
+				<>
+					<h2>Historical coverage verdict · {data.assessment.verdict}</h2>
+					<p>
+						Historical snapshot under selected policy · not a fresh verification ·{" "}
+						{data.assessment.limitations.join(", ")}
+					</p>
+					{data.assessment.total === 0 ? (
+						<p>No effective coverage conditions.</p>
+					) : (
+						<div className="dq-scroll">
+							<table>
+								<thead>
+									<tr>
+										<th>Gate</th>
+										<th>Observed</th>
+										<th>Threshold</th>
+										<th>Severity</th>
+										<th>Decision</th>
+										<th>Evidence</th>
+									</tr>
+								</thead>
+								<tbody>
+									{data.assessment.conditions.map((c) => (
+										<tr key={c.id + c.scope + c.kind}>
+											<td>
+												{c.origin} · {c.scope} · {c.metric} · {c.kind}
+											</td>
+											<td>{c.observed ?? "—"}</td>
+											<td>{c.threshold}</td>
+											<td>{c.severity}</td>
+											<td>
+												{c.state} · {c.reason}
+											</td>
+											<td>
+												<code>{c.evidence}</code>
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					)}
+					<Pager nav={nav} total={data.assessment.total} limit={data.limit} />
+				</>
+			) : (
+				<>
+					<h2>Effective configuration</h2>
+					<p>Repository · devkit/quality.json · coverage gates inherit repository defaults.</p>
+					{Object.entries({
+						"Effective rules": data.policies.rules,
+						"Effective gates": data.policies.gates,
+						...data.policy,
+					}).map(([key, value]) => (
+						<details key={key} open={!key.startsWith("profiles")}>
+							<summary>{key}</summary>
+							<pre>{JSON.stringify(value, null, 2)}</pre>
+						</details>
+					))}
+				</>
+			)}
+		</>
+	);
+}

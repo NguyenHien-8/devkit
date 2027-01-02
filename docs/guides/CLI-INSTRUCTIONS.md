@@ -148,6 +148,8 @@ Use [Task Continuity](TASK-CONTINUITY.md) to checkpoint progress, inspect change
 
 ## Code Quality
 
+Use `devkit quality query --json` for saved results. The [local dashboard guide](../development/QUALITY.md#local-quality-dashboard) covers filters, test history, source access and comparison limits.
+
 Use one trusted checkout at a time. From a workspace select a repository with
 `--project <key>`. External storage resolves its registered source. Aggregate scopes
 cannot run tools. Inspect scripts, dependencies, test preloads and configuration first.

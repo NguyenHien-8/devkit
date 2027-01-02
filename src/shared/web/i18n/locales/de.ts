@@ -95,6 +95,7 @@ export const de = {
 	"nav.architectureMap": "Architekturkarte",
 	"nav.milestones": "Meilensteine",
 	"nav.drafts": "Entwürfe",
+	"nav.quality": "Codequalität",
 	"nav.statistics": "Statistiken",
 	"nav.docs": "Doku",
 	"nav.decisions": "Entscheidungen",

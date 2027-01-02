@@ -116,3 +116,24 @@ function appendCodeTokens(tokens: CodeToken[], line: string, lineComment: LineCo
 function tokenKind(token: string, lineComment: LineComment): TokenKind | undefined {
 	return basicTokenKind(token, lineComment);
 }
+export const TOKEN_CLASS: Record<TokenKind, string> = {
+	keyword: "text-syntax-keyword",
+	string: "text-syntax-string",
+	number: "text-syntax-number",
+	comment: "italic text-ink-3",
+};
+export function tokenizedLines(content: string, path: string) {
+	const lines = content.replace(/\r\n/g, "\n").split("\n");
+	if (lines.at(-1) === "") lines.pop();
+	return codeLines(path, lines).map((tokens, index) => {
+		let offset = 0;
+		return {
+			line: index + 1,
+			tokens: tokens.map((token) => {
+				const start = offset;
+				offset += token.text.length;
+				return { ...token, offset: start };
+			}),
+		};
+	});
+}

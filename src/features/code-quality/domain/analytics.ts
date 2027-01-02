@@ -9,6 +9,7 @@ export type Level = (typeof levels)[number];
 export type Report = ReturnType<typeof aggregateCoverage>;
 type Measurement = Report["units"][number];
 export type Observation = {
+	branch?: string;
 	id: string;
 	execution?: string;
 	created?: string;

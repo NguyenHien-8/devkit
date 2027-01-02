@@ -3,6 +3,7 @@ import { Core } from "../../../app/devkit.ts";
 import { analyzeHistory, coverageStore, nativeReport } from "../services/application.ts";
 
 type Options = {
+	testHistory?: boolean;
 	metric?: string;
 	reportFormat?: string;
 	qualityProfile?: string;
@@ -37,6 +38,7 @@ function number(value?: string) {
 	return Number(value);
 }
 export const historyKeys = [
+	"testHistory",
 	"reportFormat",
 	"metric",
 	"groupBy",
@@ -61,6 +63,11 @@ export async function history(options: Options, signal: AbortSignal) {
 	const core = new Core(await requireProjectOrSuperprojectRoot());
 	const print = (result: unknown) => console.log(JSON.stringify(result, null, json ? undefined : 2));
 	function only(...keys: string[]) {
+		if (
+			options.testHistory &&
+			["list", "inspect", "pin", "unpin", "verify", "cleanup", "usage", "rebuild"].includes(action)
+		)
+			keys.push("testHistory");
 		if (Object.keys(options).some((k) => !["history", "json", ...keys].includes(k)))
 			throw new Error("Unexpected coverage history option.");
 	}
@@ -155,7 +162,7 @@ export async function history(options: Options, signal: AbortSignal) {
 		if (options.details) print(result.details);
 		return;
 	}
-	const store = await coverageStore(core, signal);
+	const store = await coverageStore(core, signal, options.testHistory ? "tests" : "coverage");
 	switch (action) {
 		case "list": {
 			only("campaign", "repository", "revision", "scope", "provider", "profile", "reference", "limit", "offset");

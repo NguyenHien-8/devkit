@@ -94,6 +94,7 @@ export const ptBR = {
 	"nav.architectureMap": "Mapa de arquitetura",
 	"nav.milestones": "Marcos",
 	"nav.drafts": "Rascunhos",
+	"nav.quality": "Qualidade do código",
 	"nav.statistics": "Estatísticas",
 	"nav.docs": "Docs",
 	"nav.decisions": "Decisões",

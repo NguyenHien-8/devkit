@@ -6,6 +6,8 @@
 
 ### Added
 
+- Explore [local Code Quality](../development/QUALITY.md#local-quality-dashboard) from the Browser, CLI and MCP. Inspect coverage trees, revision-bound source, test failures, trends, gates and provider settings from private observations.
+
 - Plan and run [native coverage toolchains](../development/QUALITY.md#native-toolchains) across packages, with authorized version probes, separate test and export results, and provider-specific measurements in coverage history.
 
 - Evaluate [coverage gates](../development/QUALITY.md#native-coverage-gates-and-reports) locally and in CI with inherited policies, patch and regression findings, offline reports and a shared PR summary.
@@ -62,6 +64,8 @@
 - Use numeric or hierarchical task IDs, UTC timestamps ending in `Z` and marked Markdown sections. DevKit leaves unversioned instruction blocks untouched.
 
 ### Fixed
+
+- Handle transient Windows directory recreation failures during concurrent Task commits within the existing lock retry budget.
 
 - Reassess verified requirements when an indirect prerequisite changes or reopens. Task Continuity now reports linked planning changes and the current owner-local references on resume.
 

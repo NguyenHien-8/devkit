@@ -19,6 +19,7 @@ import { commonBase, revisionDiff } from "./patch.ts";
 import { qualitySource, repositoryIdentity, revision } from "./scope.ts";
 
 type Options = Query & {
+	cache?: boolean;
 	ancestorOnly?: boolean;
 	history: string;
 	reference?: string;
@@ -37,7 +38,13 @@ function choice<T extends string>(values: readonly T[], value: string) {
 	if (!found) throw Error("Choose one of " + values.join(", "));
 	return found;
 }
-async function architecture(core: Core, source: string, candidate: Observation, paths: string[], signal: AbortSignal) {
+export async function architecture(
+	core: Core,
+	source: string,
+	candidate: Observation,
+	paths: string[],
+	signal: AbortSignal,
+) {
 	try {
 		if (!paths.length || candidate.dirty || !directoryHasGroma(core.fs.rootDir)) return;
 		const current = await revision(source, signal);
@@ -130,13 +137,14 @@ export async function resolveHistory(core: Core, q: Options, signal: AbortSignal
 	let budget = 128 * 1024 * 1024;
 	async function load(id: string): Promise<Observation> {
 		signal.throwIfAborted();
-		const { manifest: m, payload: p } = await store.inspect(id, budget);
+		const { manifest: m, payload: p } = await store.inspect(id, budget, q.cache);
 		budget -= objects(m).reduce((n, o) => n + o.bytes, 0);
 
 		if (!p.report || m.repositories[0] !== repository || m.trust === "rollup")
 			throw Error("Expected a repository campaign in this owner.");
 		return {
 			id,
+			branch: m.branch,
 			report: p.report,
 			created: m.created,
 			execution: m.execution,

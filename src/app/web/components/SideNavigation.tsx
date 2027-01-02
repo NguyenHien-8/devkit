@@ -64,6 +64,19 @@ const NavigationCount = ({
 
 // Icon components for better semantics and performance
 const Icons = {
+	Quality: () => (
+		<svg
+			aria-hidden="true"
+			className="w-4 h-4"
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.45"
+		>
+			<circle cx="8" cy="8" r="6.6" />
+			<path d="m4.5 8 2.4 2.4 4.6-4.8" />
+		</svg>
+	),
 	Overview: () => (
 		<svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 16 16">
 			<rect x="2" y="2" width="4.5" height="4.5" rx="1" strokeWidth={1.4} />
@@ -303,6 +316,12 @@ const SideNavigation = memo(function SideNavigation({
 			label: t(APP_PAGES.architecture.labelKey),
 			Icon: Icons.Architecture,
 			visible: hasProjectView,
+		},
+		{
+			path: APP_PAGES.quality.path,
+			label: t(APP_PAGES.quality.labelKey),
+			Icon: Icons.Quality,
+			visible: !snapshot && !selectedProject?.isSuperproject,
 		},
 		{
 			path: APP_PAGES.statistics.path,

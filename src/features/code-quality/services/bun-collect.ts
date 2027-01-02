@@ -39,7 +39,18 @@ export const bunReports: NonNullable<Provider["reports"]>["collect"] = async (
 	if (raw.junit && terminal.fileCount !== undefined) {
 		let checkingFiles = false;
 		try {
-			const reported = validateJUnit(raw.junit, root, files, terminal.summary, terminal.fileCount);
+			const reported = validateJUnit(
+				raw.junit,
+				root,
+				files,
+				terminal.summary,
+				terminal.fileCount,
+				undefined,
+				(cases, truncated) => {
+					raw.cases = cases;
+					raw.casesTruncated = truncated;
+				},
+			);
 			checkingFiles = true;
 			const folders = new Set<string>();
 			for (const path of reported) {

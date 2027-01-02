@@ -25,6 +25,7 @@ export const vi: TranslationDictionary = {
 	"nav.architecture": "Kiến trúc",
 	"nav.architectureMap": "Bản đồ kiến trúc",
 	"nav.drafts": "Bản nháp",
+	"nav.quality": "Chất lượng mã",
 	"nav.statistics": "Thống kê",
 	"nav.docs": "Tài liệu",
 	"nav.allDocs": "Tất cả tài liệu",

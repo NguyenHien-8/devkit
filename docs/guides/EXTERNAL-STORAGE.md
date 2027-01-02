@@ -122,7 +122,7 @@ and the scope key in this example with trusted values.
 Omitting `--scope` grants the workspace and its descendants. A standalone
 tracked project can be opened for reading. Use `scopes` or the resource
 `devkit://workspace/scopes` to discover keys. Call `resolve_scope`, `records`,
-`search` or `architecture` with an exact `scope`. Record resources are listed
+`search` or `architecture` with an exact `scope`. For a repository, `quality_query` accepts the same scope and an optional `query` JSON string of [dashboard filters](../development/QUALITY.md#local-quality-dashboard). Record resources are listed
 by `resources/list`. Search includes descendants and returns each owner.
 Use `records` for the selected owner, or set `aggregate: true` for its subtree. Set
 `aggregate: false` on `search` to stay with one owner. Filter records by `type` (task,

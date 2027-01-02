@@ -19,9 +19,10 @@ import {
 	saveNative,
 	saveRollup,
 } from "../services/application.ts";
+import { qualityQuery } from "../services/dashboard.ts";
 import { importCoverage } from "../services/import-coverage.ts";
-
 import { coverageRollup } from "../services/rollup.ts";
+import { saveTests } from "../services/test-store.ts";
 import { history, historyKeys } from "./history.ts";
 export function registerQualityCommand(program: Command) {
 	program
@@ -29,6 +30,7 @@ export function registerQualityCommand(program: Command) {
 		.description("inspect or run local quality checks and evaluate revision-scoped evidence")
 		.addArgument(
 			new Argument("<check>").choices([
+				"query",
 				"coverage",
 				"biome",
 				"types",
@@ -43,6 +45,7 @@ export function registerQualityCommand(program: Command) {
 			]),
 		)
 		.addArgument(new Argument("[capabilities...]", "for plan/run").choices([...capabilities]))
+		.option("--filters <json>", "read-only dashboard filters for query")
 		.option("--provider <id>", "choose a built-in provider")
 		.option("--package-root <path>", "select a source package inside this repository")
 		.option("--allow-execution", "trust this checkout to execute local tools, scripts and tests")
@@ -50,7 +53,8 @@ export function registerQualityCommand(program: Command) {
 		.option("--profile <name>", "execute the project quality:plan:<name> Bun test profile")
 		.option("--rollup", "read the same relative manifest in each authorized repository of this scope")
 		.option("--manifest <file>", "validate and combine a coverage campaign")
-		.option("--persist", "save this imported or executed coverage observation")
+		.option("--test-history", "use the test observation collection for history maintenance")
+		.option("--persist", "save test observations or coverage history")
 		.option(
 			"--history <operation>",
 			"analyze, compare, patch, trend, gaps, report, list, inspect, export, verify, rebuild, usage, pin, unpin or cleanup",
@@ -85,10 +89,29 @@ export function registerQualityCommand(program: Command) {
 		.option("--json", "print structured evidence with raw diagnostics")
 		.action(
 			async (
-				command: "coverage" | Check | "inspect" | "run" | "plan" | "profiles" | "status" | "evaluate" | "evidence",
+				command:
+					| "query"
+					| "coverage"
+					| Check
+					| "inspect"
+					| "run"
+					| "plan"
+					| "profiles"
+					| "status"
+					| "evaluate"
+					| "evidence",
 				wanted: Capability[],
 				options,
 			) => {
+				if (command === "query") {
+					if (wanted.length || Object.keys(options).some((k) => !["filters", "json"].includes(k)))
+						throw Error("Use quality query --filters <json>.");
+					const core = new Core(await requireProjectRoot(), { enableWatchers: false });
+					const result = await supervised((signal) => qualityQuery(core, JSON.parse(options.filters ?? "{}"), signal));
+					console.log(JSON.stringify(result, null, options.json ? undefined : 2));
+					return;
+				}
+				if (options.filters !== undefined) throw Error("Use quality query with filters.");
 				if (historyKeys.some((k) => options[k] !== undefined)) {
 					if (command !== "coverage" || wanted.length || !options.history)
 						throw new Error("Use quality coverage --history <operation>.");
@@ -99,11 +122,11 @@ export function registerQualityCommand(program: Command) {
 					!(command === "coverage"
 						? options.manifest
 						: (command === "test" || command === "run") &&
-							(options.coverage || wanted.includes("coverage")) &&
+							(command === "test" || wanted.includes("test") || options.coverage || wanted.includes("coverage")) &&
 							!options.task &&
 							!options.qualityProfile)
 				)
-					throw new Error("Persist a coverage execution or manifest only.");
+					throw new Error("Persist a test execution or coverage manifest only.");
 				if (options.rollup) {
 					if (
 						command !== "coverage" ||
@@ -290,9 +313,14 @@ export function registerQualityCommand(program: Command) {
 					options.persist && result.inventory?.campaign
 						? await supervised((signal) => saveNative(core, result, signal))
 						: undefined;
-				if (options.persist && !snapshot) console.error("No validated coverage observation to persist.");
+				const testRun = options.persist
+					? await supervised((signal) => saveTests(core, result, signal, snapshot))
+					: undefined;
+				if (options.persist && request.coverage && !snapshot)
+					console.error("No validated coverage observation to persist.");
+				if (testRun && !options.json) console.error("Test run", testRun);
 				if (snapshot && !options.json) console.error(snapshot);
-				if (options.json) console.log(JSON.stringify({ ...result, snapshot }));
+				if (options.json) console.log(JSON.stringify({ ...result, snapshot, testRun }));
 				else if (command === "run" && (!request.coverage || result.raw?.steps)) {
 					console.log(
 						result.provider ?? command,
@@ -320,7 +348,11 @@ export function registerQualityCommand(program: Command) {
 					} else if (result.raw?.stdout) process.stdout.write(result.raw.stdout);
 				}
 				process.exitCode =
-					result.status === "passed" && (!options.persist || snapshot) ? 0 : result.status === "cancelled" ? 130 : 1;
+					result.status === "passed" && (!options.persist || snapshot || (!request.coverage && testRun))
+						? 0
+						: result.status === "cancelled"
+							? 130
+							: 1;
 			},
 		);
 }

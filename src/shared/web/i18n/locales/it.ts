@@ -94,6 +94,7 @@ export const it = {
 	"nav.architectureMap": "Mappa dell'architettura",
 	"nav.milestones": "Milestone",
 	"nav.drafts": "Bozze",
+	"nav.quality": "Qualità del codice",
 	"nav.statistics": "Statistiche",
 	"nav.docs": "Doc",
 	"nav.decisions": "Decisioni",

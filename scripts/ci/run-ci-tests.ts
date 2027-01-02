@@ -31,6 +31,7 @@ const PLATFORM_CONTRACT_FILES = [
 	"tests/unit/quality-coverage.test.ts",
 	"tests/integration/quality-providers.test.ts",
 	"tests/integration/quality-native.test.ts",
+	"tests/integration/quality-dashboard.test.ts",
 	"tests/unit/quality-toolchains.test.ts",
 	"tests/integration/coverage-history.test.ts",
 	"tests/cli/cli-browser-port.test.ts",

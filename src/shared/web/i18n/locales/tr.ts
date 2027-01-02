@@ -95,6 +95,7 @@ export const tr: TranslationDictionary = {
 	"nav.architectureMap": "Mimari haritası",
 	"nav.milestones": "Kilometre taşları",
 	"nav.drafts": "Taslaklar",
+	"nav.quality": "Kod kalitesi",
 	"nav.statistics": "İstatistikler",
 	"nav.docs": "Dokümanlar",
 	"nav.decisions": "Kararlar",
