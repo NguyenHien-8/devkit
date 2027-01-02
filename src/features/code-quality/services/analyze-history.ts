@@ -18,6 +18,7 @@ import { coverageStore, type Query } from "./coverage-store.ts";
 import { commonBase, revisionDiff } from "./patch.ts";
 import { qualitySource, repositoryIdentity, revision } from "./scope.ts";
 
+export const maxAnalysisOffset = 10000;
 type Options = Query & {
 	cache?: boolean;
 	ancestorOnly?: boolean;
@@ -79,6 +80,38 @@ export async function architecture(
 export async function analyzeHistory(core: Core, q: Options, signal: AbortSignal) {
 	return (await resolveHistory(core, q, signal)).analysis;
 }
+
+type Store = Awaited<ReturnType<typeof coverageStore>>;
+export function observation(
+	{ id, manifest: m, payload: p }: Awaited<ReturnType<Store["inspect"]>>,
+	repository: string,
+): Observation {
+	if (!p.report || m.repositories[0] !== repository || m.trust === "rollup")
+		throw Error("Expected a repository campaign in this owner.");
+	return {
+		id,
+		branch: m.branch,
+		report: p.report,
+		created: m.created,
+		execution: m.execution,
+		evidence: m.evidence,
+		limitations: p.verification?.limitations,
+		policy: p.measurementPolicy ?? p.policy,
+		configuration: p.configuration,
+		selection: p.verification?.selection,
+		dirty: !!p.verification?.revision?.dirty,
+		profile: m.profile,
+		trust: m.trust,
+		excluded: p.excluded ?? [],
+	};
+}
+
+export async function ancestry(root: string, from: string, to: string, gitSignal: AbortSignal) {
+	if (from === to) return { kind: "repeated", ancestor: from };
+	const ancestor = await commonBase(root, from, to, gitSignal);
+	return { kind: ancestor === from ? "ancestor" : ancestor === to ? "descendant" : "divergent", ancestor };
+}
+
 export async function resolveHistory(
 	core: Core,
 	q: Options,
@@ -110,7 +143,7 @@ export async function resolveHistory(
 		limit > 100 ||
 		!Number.isSafeInteger(offset) ||
 		offset < 0 ||
-		offset > 10000
+		offset > maxAnalysisOffset
 	)
 		throw Error("Invalid analysis operation or page.");
 	if (q.path) canonicalPath(q.path);
@@ -142,27 +175,10 @@ export async function resolveHistory(
 	let budget = 128 * 1024 * 1024;
 	async function load(id: string): Promise<Observation> {
 		signal.throwIfAborted();
-		const { manifest: m, payload: p } = await store.inspect(id, budget, q.cache);
-		budget -= objects(m).reduce((n, o) => n + o.bytes, 0);
+		const entry = await store.inspect(id, budget, q.cache);
+		budget -= objects(entry.manifest).reduce((n, o) => n + o.bytes, 0);
 
-		if (!p.report || m.repositories[0] !== repository || m.trust === "rollup")
-			throw Error("Expected a repository campaign in this owner.");
-		return {
-			id,
-			branch: m.branch,
-			report: p.report,
-			created: m.created,
-			execution: m.execution,
-			evidence: m.evidence,
-			limitations: p.verification?.limitations,
-			policy: p.measurementPolicy ?? p.policy,
-			configuration: p.configuration,
-			selection: p.verification?.selection,
-			dirty: !!p.verification?.revision?.dirty,
-			profile: m.profile,
-			trust: m.trust,
-			excluded: p.excluded ?? [],
-		};
+		return observation(entry, repository);
 	}
 	const id = await lookup(snapshot ?? reference, sha);
 	if (!id) throw Error("No matching coverage snapshot.");
@@ -190,11 +206,6 @@ export async function resolveHistory(
 	const trend = [];
 	const skipped: { id: string; reason: string }[] = [];
 	const gitSignal = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
-	async function ancestry(from: string, to: string) {
-		if (from === to) return { kind: "repeated", ancestor: from };
-		const ancestor = await commonBase(root, from, to, gitSignal);
-		return { kind: ancestor === from ? "ancestor" : ancestor === to ? "descendant" : "divergent", ancestor };
-	}
 	if (baseline || baseRevision) {
 		selection = baseline ? "explicit-reference" : "explicit-revision";
 		if (baseline) {
@@ -205,7 +216,7 @@ export async function resolveHistory(
 		selected = prior?.report.campaign.revision ?? baseRevision;
 		if (!selected) throw Error("Missing base revision.");
 		try {
-			const a = await ancestry(selected, revision);
+			const a = await ancestry(root, selected, revision, gitSignal);
 			lineage = a.kind;
 			if (mergeBase) {
 				selection = "merge-base";
@@ -244,7 +255,7 @@ export async function resolveHistory(
 			let link = "unavailable";
 			let delta: typeof diff | undefined;
 			try {
-				link = (await ancestry(from, to)).kind;
+				link = (await ancestry(root, from, to, gitSignal)).kind;
 				if (link === "ancestor" || link === "repeated") {
 					if (!mismatch) delta = await revisionDiff(root, from, to, gitSignal);
 				} else mismatch ??= "divergent-history";

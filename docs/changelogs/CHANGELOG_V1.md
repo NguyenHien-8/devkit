@@ -69,6 +69,8 @@
 
 ### Fixed
 
+- Coverage trends leave gaps for incompatible measurements and divergent history. Test analytics requires an eligible case for recurrence and skips ambiguous case history. Coverage Explorer pages beyond 10,000 files independently of the analysis limit.
+
 - Code Quality groups findings by file, separates unavailable comparisons from zero losses and identifies each historical gate target. Compatible refreshes keep results mounted and flag failed updates.
 
 - Repository coverage history spaces observations by elapsed time and leaves gaps between incomparable runs. Responsive coverage maps show measured counts, clearer hierarchy and file labels where space permits.

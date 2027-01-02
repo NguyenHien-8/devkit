@@ -122,7 +122,10 @@ the original evidence and does not grant access or guarantee reuse.
 provider, package, suite, parameterized name and occurrence. It excludes duplicate
 names, opaque retries, incomplete or truncated reports and different environment
 or selection fingerprints. A new failure after a pass indicates a regression.
-Two failures indicate recurrence. A flaky signal needs at least three comparable
+Recurrence requires an eligible current case and at least two failures in the
+comparable window, including the current result when it failed. Earlier failure
+counts can remain visible for an ineligible run. Duplicate names receive no
+case history. A flaky signal needs at least three comparable
 clean observations at the same revision including a pass and a failure. This
 is a signal for investigation, never a waiver for a failed check.
 
@@ -131,7 +134,16 @@ history pages. Each page considers up to 40 manifests. Trends use up to 12
 coverage snapshots or 40 test runs within a 96 MiB history read budget. Counts
 for individual cases cover at most 10,000 cases per run. Results above 512 KiB
 are rejected. Narrow the query or reduce its limit. Missing or incompatible
-observations cannot establish a trend.
+observations cannot establish a trend. Coverage trend points use the same
+compatibility rules as coverage analysis and also match provider, version,
+platform and package root. Each side of the selected snapshot must follow
+one Git lineage. Repeated measurements at the same revision are allowed.
+A gap has `percent: null` and a `reason`. Its hit and tracked counts remain
+available if the snapshot measured the metric.
+
+The Coverage Explorer pages its own rows with offsets up to 1,000,000.
+Flat Changes queries page analysis findings directly and retain the analysis
+offset limit of 10,000.
 
 ## Native toolchains
 

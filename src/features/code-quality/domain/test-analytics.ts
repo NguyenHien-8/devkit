@@ -42,7 +42,8 @@ export function testAnalytics(
 	const suites = new Map<string, number>();
 	const cases = r.cases.map((c) => {
 		suites.set(c.suite, (suites.get(c.suite) ?? 0) + 1);
-		const history = index.get(c.id) ?? [];
+		// The first duplicate shares the ID of a formerly unique case.
+		const history = c.duplicate ? [] : (index.get(c.id) ?? []);
 		const same = history.filter((p) => !p.dirty && p.revision === r.revision);
 		const failures = history.filter((p) => p.outcome === "failed").length;
 		const valid = history[0]?.id === current.id;
@@ -60,7 +61,7 @@ export function testAnalytics(
 			failures,
 			regression,
 			flaky,
-			recurring: failures >= 2,
+			recurring: valid && failures >= 2,
 			comparable: history.length,
 			history: c.id === query.case ? history : undefined,
 		};

@@ -9,8 +9,11 @@ import { compareFiles } from "../../src/features/code-quality/domain/comparison.
 import { coverageHierarchy, normalizeSearch, rankMatches } from "../../src/features/code-quality/domain/explorer.ts";
 import { testAnalytics } from "../../src/features/code-quality/domain/test-analytics.ts";
 import { cases, samples, validateRun } from "../../src/features/code-quality/domain/test-results.ts";
+import { analyzeHistory } from "../../src/features/code-quality/services/analyze-history.ts";
 import { coverageStore, runQuality, saveNative } from "../../src/features/code-quality/services/application.ts";
+import { sha256 } from "../../src/features/code-quality/services/artifact.ts";
 import { qualityQuery } from "../../src/features/code-quality/services/dashboard.ts";
+import { saveCampaign } from "../../src/features/code-quality/services/snapshots.ts";
 import { saveTests } from "../../src/features/code-quality/services/test-store.ts";
 import { DEVKIT_DATA_VERSION } from "../../src/shared/constants/index.ts";
 import { getTestCliPath } from "../support/test-cli.ts";
@@ -117,6 +120,41 @@ it("uses validated runs, excludes incomplete, retried, dirty or incompatible obs
 				1,
 			)?.rows[0];
 		expect(analyze(r)).toMatchObject({ flaky: true, recurring: true, regression: true });
+		const sample = { suite: "s", name: "same", outcome: "failed" as const };
+		const prior = { ...r, cases: cases("scope", [sample]) };
+		const results = (run: typeof r, state?: string) =>
+			testAnalytics(
+				[run, prior, prior].map((run, i) => ({ run, id: String(i), at: "now" })),
+				{ case: prior.cases[0]?.id, state },
+				0,
+				5,
+			);
+		expect(results(prior, "recurring")?.total).toBe(1);
+		for (const override of [
+			{ complete: false },
+			{ truncated: true },
+			{ cases: cases("scope", [{ ...sample, retries: 1 }]) },
+		]) {
+			const current = { ...prior, ...override };
+			expect(results(current)?.detail).toMatchObject({
+				failures: 2,
+				recurring: false,
+				regression: false,
+				flaky: false,
+			});
+			expect(results(current, "recurring")?.total).toBe(0);
+		}
+		for (const override of [{ environment: "a".repeat(64) }, { selection: "b".repeat(64) }])
+			expect(results({ ...prior, ...override })?.detail).toMatchObject({ failures: 1, recurring: false });
+		const duplicates = results({ ...prior, cases: cases("scope", [sample, sample]) });
+		expect(duplicates?.detail).toMatchObject({
+			duplicate: true,
+			failures: 0,
+			comparable: 0,
+			history: [],
+			recurring: false,
+		});
+		expect(duplicates?.rows.every((c) => !c.recurring && !c.failures)).toBe(true);
 		for (const override of [
 			{ complete: false },
 			{ environment: "a".repeat(64) },
@@ -247,6 +285,101 @@ it("shares a bounded, owner-checked observation across CLI, MCP and browser with
 		await server.stop();
 		await safeCleanup(tests.folder);
 		await safeCleanup(history.folder);
+	}
+});
+
+async function nativeCampaign() {
+	await write("lib.ts", "export const x=1;\n");
+	await write(
+		"x.test.ts",
+		'import {test,expect} from "bun:test";import {x} from "./lib.ts";test("one",()=>expect(x).toBe(1));',
+	);
+	await commit();
+	const native = await runQuality(
+		core,
+		{ provider: "test", allowExecution: true, file: "x.test.ts", coverage: true, persistCoverage: true },
+		signal,
+	);
+	const report = native.inventory?.campaign;
+	const lcov = native.coverage?.lcov;
+	if (!report || !lcov || !native.policyDigest || !native.revision) throw Error("Missing fixture");
+	const capture = {
+		raw: new Map([[sha256(lcov), lcov]]),
+		configuration: "a".repeat(64),
+		policy: native.policyDigest,
+		evidence: native.evidence.reference,
+		excluded: [],
+		native,
+	};
+	return { report, capture, revision: native.revision };
+}
+
+it("does not connect dirty, differently configured or incomplete coverage observations", async () => {
+	const store = await coverageStore(core, signal);
+	try {
+		const { report, capture, revision } = await nativeCampaign();
+		const dirty = await saveCampaign(
+			core,
+			report,
+			{ ...capture, native: { ...capture.native, revision: { ...revision, dirty: true } } },
+			signal,
+		);
+		const config = await saveCampaign(core, report, { ...capture, configuration: "b".repeat(64) }, signal);
+		const missing = await saveCampaign(
+			core,
+			{ ...report, status: "partial", missing: report.campaign.expected },
+			capture,
+			signal,
+		);
+		const snapshot = await saveCampaign(core, report, capture, signal);
+		const page = await query({ snapshot });
+		if (page.view !== "coverage") throw Error();
+		expect(page.trend.find((p) => p.id === snapshot)?.percent).toBe(100);
+		for (const [id, reason] of [
+			[dirty, "dirty-worktree"],
+			[config, "configuration"],
+			[missing, "incomplete-campaign"],
+		] as const) {
+			expect((await analyzeHistory(core, { history: "compare", baseline: id, snapshot }, signal)).reason).toBe(reason);
+			expect(page.trend.find((p) => p.id === id)).toMatchObject({ percent: null, reason });
+		}
+	} finally {
+		await safeCleanup(store.folder);
+	}
+});
+
+it("pages 10001, 50000 and 100000 files independently from bounded analysis findings", async () => {
+	const store = await coverageStore(core, signal);
+	try {
+		const { report, capture } = await nativeCampaign();
+		const excluded = Array.from({ length: 100000 }, (_, i) => ({
+			path: "large/" + (i < 50000 ? "first/" : "") + (i < 10001 ? "part/" : "") + String(i).padStart(6, "0") + ".ts",
+			reason: "fixture",
+		}));
+		const snapshot = await saveCampaign(core, report, { ...capture, excluded }, signal);
+		for (const [path, total] of [
+			["large/first/part", 10001],
+			["large/first", 50000],
+			["large", 100000],
+		] as const) {
+			const offset = Math.floor((total - 1) / 30) * 30;
+			const page = await query({ snapshot, group: "file", path, offset: String(offset) });
+			if (page.view !== "coverage") throw Error();
+			expect(page.breakdown.total).toBe(total);
+			expect(page.breakdown.rows).toHaveLength(total - offset);
+			expect(page.breakdown.subtotal.files).toBe(total);
+		}
+		const deep = await query({ snapshot, group: "file", path: "large", offset: "10020" });
+		if (deep.view !== "coverage") throw Error();
+		expect(deep.breakdown.rows).toHaveLength(30);
+		expect(deep.breakdown.rows[0]?.name).toBe("large/060020.ts");
+		await expect(analyzeHistory(core, { history: "analyze", snapshot, offset: 10020 }, signal)).rejects.toThrow(
+			"Invalid analysis",
+		);
+		await expect(query({ snapshot, view: "changes", offset: "10020" })).rejects.toThrow();
+		await expect(query({ snapshot, offset: "1000001" })).rejects.toThrow();
+	} finally {
+		await safeCleanup(store.folder);
 	}
 });
 

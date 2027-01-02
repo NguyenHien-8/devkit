@@ -18,7 +18,7 @@ import { effectiveGates } from "../domain/policy.ts";
 import { canonicalPath } from "../domain/source-path.ts";
 import { type TestPoint, testAnalytics } from "../domain/test-analytics.ts";
 import { cleanLabel, validateRun } from "../domain/test-results.ts";
-import { architecture, resolveHistory } from "./analyze-history.ts";
+import { ancestry, architecture, maxAnalysisOffset, observation, resolveHistory } from "./analyze-history.ts";
 import { inspectQuality } from "./application.ts";
 import { coverageStore } from "./coverage-store.ts";
 import { projectContext } from "./project.ts";
@@ -76,12 +76,15 @@ function parse(input: unknown) {
 	if (!metric) throw Error("Unknown metric.");
 	const limit = number(q.limit, 30, 60);
 	if (!limit) throw Error("Invalid limit.");
+	// Only the original flat Changes response consumes history's finding window.
+	const flatChanges = view === "changes" && !q.file && q.group !== "findings";
 	return {
 		q,
 		view,
 		metric,
 		limit,
-		offset: number(q.offset, 0, 1000000),
+		flatChanges,
+		offset: number(q.offset, 0, flatChanges ? maxAnalysisOffset : 1000000),
 		days: number(q.days, 0, 3650),
 		historyOffset: number(q.historyOffset, 0, 8192),
 	};
@@ -191,8 +194,43 @@ function tree(
 		subtotal: { ...summary(new Map(selected.map((f) => [f.path, f]))), partial },
 	};
 }
+async function checkTrendHistory(
+	root: string,
+	current: Observation,
+	trend: { id: string; at: string; revision: string; percent: number | null; reason?: string }[],
+	signal: AbortSignal,
+) {
+	// Follow one chain in each direction from the selection, even when it is outside the window.
+	const pivot = trend.findIndex(
+		(p) => p.at < (current.created ?? "") || (p.at === current.created && p.id >= current.id),
+	);
+	const split = pivot < 0 ? trend.length : pivot;
+	const gitSignal = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+	for (const newer of [false, true]) {
+		let anchor = current.report.campaign.revision;
+		const points = newer ? trend.slice(0, split).reverse() : trend.slice(split);
+		for (const point of points) {
+			if (point.reason || point.revision === anchor) continue;
+			try {
+				const from = newer ? anchor : point.revision;
+				const to = newer ? point.revision : anchor;
+				const { kind } = await ancestry(root, from, to, gitSignal);
+				if (kind === "ancestor" || kind === "repeated") {
+					anchor = point.revision;
+					continue;
+				}
+				point.reason = "divergent-history";
+			} catch {
+				signal.throwIfAborted();
+				point.reason = "history-unavailable";
+			}
+			point.percent = null;
+		}
+	}
+}
+
 async function read(core: Core, input: unknown, signal: AbortSignal) {
-	const { q, view, metric, limit, offset, days, historyOffset } = parse(input);
+	const { q, view, metric, limit, offset, days, historyOffset, flatChanges } = parse(input);
 	const { root } = await qualitySource(core);
 	const repository = repositoryIdentity(core, root);
 	const store = await coverageStore(core, signal, view === "tests" ? "tests" : "coverage");
@@ -303,8 +341,8 @@ async function read(core: Core, input: unknown, signal: AbortSignal) {
 			provider: q.provider,
 			revision: q.revision,
 			metric: q.file ? "lines" : metric,
-			details: view === "changes" && !grouped,
-			offset: grouped ? 0 : offset,
+			details: flatChanges,
+			offset: flatChanges ? offset : 0,
 			limit,
 			ancestorOnly: true,
 			cache: true,
@@ -397,31 +435,31 @@ async function read(core: Core, input: unknown, signal: AbortSignal) {
 	);
 	const trend = [];
 	const packages = new Set([...files.values()].map((f) => f.pkg));
+	const providerKey = (o: Observation) =>
+		JSON.stringify(o.report.provenance.map((p) => [p.provider, p.version, p.platform, p.packageRoot]));
+	const providers = providerKey(current);
 	for (const item of history.slice(0, 12)) {
+		if (item.trust === "rollup") continue;
 		if (item.bytes > budget) break;
+		const sample =
+			item.id === current.id ? current : observation(await store.inspect(item.id, budget, true), repository);
 		budget -= item.bytes;
-		const m = await store.inspect(item.id, 96 * 1024 * 1024, true);
-		const report: Observation["report"] = m.payload.report;
-		if (!report) continue;
-		const total = report.metrics.repository[metric];
-		const sameScope =
-			report.campaign.expected.join("\n") === current.report.campaign.expected.join("\n") &&
-			current.profile === item.profile &&
-			current.trust === item.trust &&
-			current.policy === (m.payload.measurementPolicy ?? m.payload.policy) &&
-			report.provenance.map((p) => [p.provider, p.version, p.platform, p.packageRoot].join(":")).join("\n") ===
-				current.report.provenance.map((p) => [p.provider, p.version, p.platform, p.packageRoot].join(":")).join("\n") &&
-			current.selection === m.payload.verification?.selection;
+		const total = sample.report.metrics.repository[metric];
+		const reason =
+			comparable(sample, current, metric) ??
+			(providerKey(sample) !== providers ? "provider" : !total?.found ? "no-measurement" : undefined);
 		trend.push({
 			id: item.id,
 			at: item.created,
 			profile: item.profile,
-			revision: item.revision,
-			percent: sameScope && total ? percent(total) : null,
+			revision: sample.report.campaign.revision,
+			percent: !reason && total ? percent(total) : null,
+			reason,
 			found: total?.found,
 			hit: total?.hit,
 		});
 	}
+	await checkTrendHistory(root, current, trend, signal);
 	const metrics = dimensions.map((key) => {
 		const value = current.report.metrics.repository[key];
 		const previous = prior?.report.metrics.repository[key];

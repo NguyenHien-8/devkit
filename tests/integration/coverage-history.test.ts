@@ -7,6 +7,7 @@ import { Core } from "../../src/app/devkit.ts";
 import { filename, historyLimit } from "../../src/features/code-quality/domain/history.ts";
 import { analyzeHistory, coverageStore } from "../../src/features/code-quality/services/application.ts";
 import { sha256 } from "../../src/features/code-quality/services/artifact.ts";
+import { qualityQuery } from "../../src/features/code-quality/services/dashboard.ts";
 import { importCoverage } from "../../src/features/code-quality/services/import-coverage.ts";
 import { revisionDiff } from "../../src/features/code-quality/services/patch.ts";
 import {
@@ -187,10 +188,35 @@ it("finds a lost test behind an improving total and maps shifted units across ed
 	expect(patch.totals.comparable.found).toBe(1);
 });
 
+it("keeps ancestors but leaves trend gaps across divergent revisions", async () => {
+	const base = await save();
+	const fork = (await $`git rev-parse HEAD`.cwd(source).quiet()).text().trim();
+	await Bun.write(join(source, "side.txt"), "side");
+	await commit();
+	const side = await publish({ "app.ts": [0] });
+	await $`git checkout -q -b other ${fork}`.cwd(source).quiet();
+	await Bun.write(join(source, "other.txt"), "main");
+	await commit();
+	const snapshot = await publish({ "app.ts": [1] });
+	const page = await qualityQuery(core, { snapshot }, signal);
+	if (page.view !== "coverage") throw Error();
+	const point = (id: string) => page.trend.find((p) => p.id === id);
+	expect(point(base)?.percent).toBe(100);
+	expect(point(side)).toMatchObject({ percent: null, reason: "divergent-history" });
+	const earlier = await qualityQuery(core, { snapshot: base }, signal);
+	if (earlier.view !== "coverage") throw Error();
+	expect(earlier.trend.find((p) => p.id === side)?.percent).toBe(0);
+	expect(earlier.trend.find((p) => p.id === snapshot)).toMatchObject({ percent: null, reason: "divergent-history" });
+});
+
 it("separates repeats, changed instrumentation, unavailable revisions and missing measurements", async () => {
 	const baseline = await save();
 	const repeat = await save();
 	const newer = await publish({ "app.ts": [0] }, "2");
+	const page = await qualityQuery(core, { snapshot: repeat }, signal);
+	if (page.view !== "coverage") throw Error();
+	expect(page.trend.find((p) => p.id === baseline)?.percent).toBe(100);
+	expect(page.trend.find((p) => p.id === newer)).toMatchObject({ percent: null, reason: "provider" });
 	const mismatch = await analyzeHistory(core, { history: "compare", snapshot: newer, baseline }, signal);
 	expect(mismatch.totals).toMatchObject({ lost: 0, state: "incomparable" });
 	const trend = await analyzeHistory(
