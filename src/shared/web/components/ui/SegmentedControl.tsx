@@ -71,6 +71,7 @@ function useSegmentedThumb(activeKey: string | undefined, persistSlot?: string) 
 	const activeKeyRef = useRef(activeKey);
 	activeKeyRef.current = activeKey;
 	const measuredOnceRef = useRef(false);
+	const awaitingLayout = useRef(typeof ResizeObserver !== "undefined");
 	const lastKeyRef = useRef(activeKey);
 	const [thumb, setThumb] = useState<ThumbGeometry | null>(null);
 
@@ -91,15 +92,12 @@ function useSegmentedThumb(activeKey: string | undefined, persistSlot?: string) 
 	);
 
 	useLayoutEffect(() => {
-		const target = activeKey !== undefined ? readNodeGeometry(itemRefs.current.get(activeKey)) : null;
-		if (!target) {
-			lastKeyRef.current = activeKey;
-			setThumb(null);
-			return;
-		}
+		// On first paint the selected button already has a background. Let the initial
+		// observer tick measure it after layout unless we need a cross-route glide.
+		const remembered = !measuredOnceRef.current && persistSlot ? NAV_THUMB_MEMORY.get(persistSlot) : undefined;
+		if (awaitingLayout.current && (!remembered || remembered.key === activeKey)) return;
 
 		// Cross-route SegmentedNav handoff: paint one frame at the previous route's pill coordinates, then glide.
-		const remembered = !measuredOnceRef.current && persistSlot ? NAV_THUMB_MEMORY.get(persistSlot) : undefined;
 		if (
 			persistSlot &&
 			remembered &&
@@ -107,6 +105,8 @@ function useSegmentedThumb(activeKey: string | undefined, persistSlot?: string) 
 			remembered.key !== activeKey &&
 			typeof requestAnimationFrame === "function"
 		) {
+			const target = readNodeGeometry(itemRefs.current.get(activeKey));
+			if (!target) return;
 			measuredOnceRef.current = true;
 			lastKeyRef.current = activeKey;
 			NAV_THUMB_MEMORY.set(persistSlot, { key: activeKey, ...target });
@@ -131,14 +131,11 @@ function useSegmentedThumb(activeKey: string | undefined, persistSlot?: string) 
 	useLayoutEffect(() => {
 		const track = trackRef.current;
 		if (!track || typeof ResizeObserver === "undefined") return;
-		let prevWidth = track.clientWidth;
-		let prevHeight = track.clientHeight;
 		const observer = new ResizeObserver(() => {
-			const nextWidth = track.clientWidth;
-			const nextHeight = track.clientHeight;
-			if (nextWidth === prevWidth && nextHeight === prevHeight) return;
-			prevWidth = nextWidth;
-			prevHeight = nextHeight;
+			const skip = awaitingLayout.current && measuredOnceRef.current;
+			awaitingLayout.current = false;
+			if (skip) return;
+			lastKeyRef.current = activeKeyRef.current;
 			syncThumb(activeKeyRef.current, false);
 		});
 		observer.observe(track);

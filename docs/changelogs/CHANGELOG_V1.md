@@ -69,6 +69,8 @@
 
 ### Fixed
 
+- Keep the coverage explorer in place when switching groups or filtering by state. Dashboard tabs now avoid blocking the first paint on layout measurements, and long task lists spend less time formatting local dates.
+
 - Handle transient Windows directory recreation failures during concurrent Task commits within the existing lock retry budget.
 
 - Reassess verified requirements when an indirect prerequisite changes or reopens. Task Continuity now reports linked planning changes and the current owner-local references on resume.

@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import BrowserFrame from "../../src/app/web/components/BrowserFrame.tsx";
 import SideNavigation from "../../src/app/web/components/SideNavigation.tsx";
+import QualityPage from "../../src/features/code-quality/web/QualityPage";
 import { RecordFilterTabs, RecordIndexHeader } from "../../src/features/records/web/components/RecordPage.tsx";
 import Modal from "../../src/shared/web/components/Modal.tsx";
 import { NewButton, PageHeader } from "../../src/shared/web/components/PageHeader.tsx";
@@ -20,6 +21,10 @@ import {
 } from "../../src/shared/web/components/ui/index.ts";
 import { I18nProvider } from "../../src/shared/web/contexts/I18nContext.tsx";
 import { ThemeProvider } from "../../src/shared/web/contexts/ThemeContext.tsx";
+import {
+	formatStoredDateForCompactDisplay,
+	formatStoredDateForDisplay,
+} from "../../src/shared/web/utils/date-display.ts";
 import { required } from "../support/required.ts";
 
 let activeRoot: Root | null = null;
@@ -431,3 +436,85 @@ function SwitchHarness() {
 		/>
 	);
 }
+
+it("keeps the coverage toolbar mounted during grouping and state changes and ignores late results", async () => {
+	const container = installDom(false);
+	activeRoot = createRoot(container);
+	const original = globalThis.fetch;
+	const first = Promise.withResolvers<Response>();
+	const second = Promise.withResolvers<Response>();
+	const result = (files: number) =>
+		Response.json({
+			schemaVersion: 1,
+			view: "coverage",
+			history: [],
+			current: { revision: "abc", providers: [], snapshot: "s1" },
+			trend: [],
+			metrics: [],
+			limit: 20,
+			breakdown: {
+				total: 0,
+				rows: [],
+				suggestions: [],
+				chart: [],
+				subtotal: { files, hit: 0, found: 0, counts: {}, percent: null },
+			},
+		});
+	const requests: string[] = [];
+	globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {
+		const url = new URL(String(input), "http://localhost");
+		requests.push(url.search);
+		if (url.searchParams.has("state")) return second.promise;
+		if (url.searchParams.has("group")) return first.promise;
+		return result(3);
+	}, original);
+	try {
+		await act(async () => {
+			activeRoot?.render(
+				<MemoryRouter initialEntries={["/quality"]}>
+					<I18nProvider>
+						<QualityPage />
+					</I18nProvider>
+				</MemoryRouter>,
+			);
+		});
+		const files = required([...container.querySelectorAll("button")].find((b) => b.textContent === "File list"));
+		const state = required(container.querySelector<HTMLButtonElement>("[role=combobox][aria-label=State]"));
+		expect(container.querySelector(".dq-crumbs")).toBeNull();
+		await act(async () => files.click());
+		expect(files.isConnected).toBe(true);
+		expect(files.getAttribute("aria-pressed")).toBe("true");
+		expect(container.querySelector(".dq-scroll[inert]")).toBeTruthy();
+		await act(async () => state.click());
+		const covered = required(
+			[...container.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent === "covered"),
+		);
+		await act(async () => covered.click());
+		expect(requests.at(-1)).toBe("?group=file&state=covered");
+		expect(state.isConnected).toBe(true);
+		await act(async () => second.resolve(result(1)));
+		await act(async () => first.resolve(result(2)));
+		expect(container.querySelector("tfoot")?.textContent).toContain("Subtotal · 1 files");
+		expect(container.querySelector(".dq-scroll[inert]")).toBeNull();
+		expect(state.dataset.value).toBe("covered");
+	} finally {
+		globalThis.fetch = original;
+	}
+});
+it("renders dashboard dates like the explicit local zone around midnight and DST boundaries", () => {
+	const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+	const now = new Date("2026-03-09T00:01:00Z");
+	for (const value of [
+		"2026-03-08T06:59:00Z",
+		"2026-03-08T07:01:00Z",
+		"2026-11-01T06:30:00Z",
+		"2026-03-09T00:00:00Z",
+	]) {
+		const explicit = formatStoredDateForDisplay(value, { timeZone });
+		expect(explicit.title).toBeDefined();
+		expect(formatStoredDateForDisplay(value)).toEqual(explicit);
+		expect(formatStoredDateForCompactDisplay(value, {}, now)).toEqual(
+			formatStoredDateForCompactDisplay(value, { timeZone }, now),
+		);
+	}
+});

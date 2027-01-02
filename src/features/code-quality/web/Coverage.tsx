@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ChevronLeftIcon } from "../../../shared/web/components/ui/icons";
 import { TOKEN_CLASS, tokenizedLines } from "../../../shared/web/lib/code-tokens";
 import { CoverageMap, tone } from "./CoverageMap";
 import { type Navigation, Pager, Picker, percent, Trend, type View } from "./controls";
@@ -101,21 +102,28 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 						/>
 						<FileSearch nav={nav} data={data} />
 					</div>
-					<nav className="dq-crumbs" aria-label="Coverage path">
-						<button type="button" onClick={() => go({ group: "tree", path: "", module: "", component: "" })}>
-							Repository
-						</button>
-						{path.length > 0 &&
-							path.split("/").map((name, i, parts) => {
-								const target = parts.slice(0, i + 1).join("/");
-								return (
-									<button key={target} type="button" onClick={() => go({ path: target })}>
-										/ {name}
-									</button>
-								);
-							})}
-						{p.get("module") ?? p.get("component")}
-					</nav>
+					{(path || p.has("module") || p.has("component")) && (
+						<nav className="dq-crumbs" aria-label="Coverage path">
+							<button
+								type="button"
+								aria-label="Back to root"
+								title="Back to root"
+								onClick={() => go({ group: "tree", path: "", module: "", component: "" })}
+							>
+								<ChevronLeftIcon />
+							</button>
+							{path.length > 0 &&
+								path.split("/").map((name, i, parts) => {
+									const target = parts.slice(0, i + 1).join("/");
+									return (
+										<button key={target} type="button" onClick={() => go({ path: target })}>
+											/ {name}
+										</button>
+									);
+								})}
+							{p.get("module") ?? p.get("component")}
+						</nav>
+					)}
 					{group === "component" && (
 						<p>
 							{data.components
@@ -123,7 +131,7 @@ export function Coverage({ data, nav }: { data: Data; nav: Navigation }) {
 								: "Ownership requires a clean, matching revision with an architecture map."}
 						</p>
 					)}
-					<div className="dq-scroll">
+					<div className="dq-scroll" inert={nav.busy}>
 						<table>
 							<thead>
 								<tr>

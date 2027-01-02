@@ -1,3 +1,4 @@
+import SelectPopover from "../../../shared/web/components/ui/SelectPopover";
 import type { Dashboard } from "../services/dashboard";
 export type View<K extends Dashboard["view"]> = Extract<Dashboard, { view: K }>;
 export type Navigation = {
@@ -21,28 +22,37 @@ export function Picker({
 }) {
 	const options = values.map((v) => (typeof v === "string" ? { value: v, label: v } : v));
 	const current = nav.params.get(field) ?? "";
+	const choice = options.find((o) => o.value === current);
+	const name = label.charAt(0).toUpperCase() + label.slice(1);
+	const selected = choice?.label ?? (current || empty);
 	return (
-		<label>
-			{label}
-			<select
-				title={current}
-				value={current}
-				onChange={(e) =>
-					nav.go({
-						[field]: e.target.value,
-						...(["branch", "provider", "profile", "days", "revision"].includes(field) ? { historyOffset: "" } : {}),
-					})
-				}
-			>
-				<option value="">{empty}</option>
-				{current && !options.some((o) => o.value === current) && <option>{current}</option>}
-				{options.map((o) => (
-					<option key={o.value} value={o.value}>
-						{o.label}
-					</option>
-				))}
-			</select>
-		</label>
+		<SelectPopover
+			label={name}
+			title={selected}
+			value={current}
+			choices={[
+				...(current && !choice ? [{ value: current, label: current, hidden: true }] : []),
+				{ value: "", label: empty },
+				...options,
+			]}
+			onChange={(value) =>
+				nav.go({
+					[field]: value,
+					...(["branch", "provider", "profile", "days", "revision"].includes(field) ? { historyOffset: "" } : {}),
+				})
+			}
+			showCaret
+			align="auto"
+			wrapperClassName={
+				field === "snapshot" || field === "run"
+					? "dq-picker dq-history-picker relative min-w-0"
+					: "dq-picker relative min-w-0"
+			}
+			menuClassName="min-w-full max-w-72 max-h-56"
+		>
+			<span className="shrink-0">{name}</span>
+			<span className="ml-auto truncate text-ink-3">{selected}</span>
+		</SelectPopover>
 	);
 }
 export function Pager({

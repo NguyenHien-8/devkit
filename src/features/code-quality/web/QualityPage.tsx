@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IconButton } from "../../../shared/web/components/ui/IconButton";
-import { CloseIcon } from "../../../shared/web/components/ui/icons";
+import { ActivityIcon, CloseIcon, ListIcon, ShapesIcon } from "../../../shared/web/components/ui/icons";
+import { SegmentedControl } from "../../../shared/web/components/ui/SegmentedControl";
 import { sessionFetch } from "../../../shared/web/lib/browser-session";
 import { FilterButton } from "../../tasks/web/components/TaskToolbar";
 import { projectPageBase } from "../../workspaces/web/lib/workspace";
@@ -10,6 +11,11 @@ import { Coverage, Source } from "./Coverage";
 import { type Navigation, Pager, Picker } from "./controls";
 import { Details, Tests } from "./Insights";
 
+const modes = [
+	{ value: "tree", label: "Overview", icon: <ActivityIcon /> },
+	{ value: "profile", label: "Profiles", icon: <ListIcon /> },
+	{ value: "component", label: "Components", icon: <ShapesIcon /> },
+];
 const tabs = {
 	coverage: "Coverage",
 	tests: "Tests",
@@ -25,11 +31,21 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 	filters.delete("task");
 	filters.delete("chart");
 	const url = (projectId ? projectPageBase(projectId) : "") + "/api/quality?" + filters;
+	// Presentation changes keep the explorer mounted while the same snapshot scope reloads.
 	const context = new URLSearchParams(filters);
-	for (const k of ["search", "offset", "snapshot"]) context.delete(k);
+	for (const k of ["search", "offset", "snapshot", "group", "sort", "direction", "state", "module", "component"])
+		context.delete(k);
 	const scope = (projectId ?? "") + "?" + context;
 	const view = params.get("view") ?? "coverage";
-	const [loaded, set] = useState<{ projectId?: string; view: string; scope: string; url: string; data?: Dashboard }>();
+	const requestedSnapshot = filters.get("snapshot");
+	const [loaded, set] = useState<{
+		projectId?: string;
+		view: string;
+		scope: string;
+		url: string;
+		requestedSnapshot: string | null;
+		data?: Dashboard;
+	}>();
 	const [retry, refresh] = useState(0);
 	useEffect(() => {
 		const c = new AbortController();
@@ -41,20 +57,20 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 				if (!response.ok) throw Error();
 				const data: Dashboard = await response.json();
 				if (data.schemaVersion !== 1) throw Error();
-				if (!signal.aborted) set({ projectId, view, scope, url, data });
+				if (!signal.aborted) set({ projectId, view, scope, url, requestedSnapshot, data });
 			} catch {
-				if (!signal.aborted) set({ projectId, view, scope, url });
+				if (!signal.aborted) set({ projectId, view, scope, url, requestedSnapshot });
 			}
 		};
 		void get();
 		return () => c.abort();
-	}, [url, retry, scope, projectId, view]);
+	}, [url, retry, scope, projectId, view, requestedSnapshot]);
 	const updating = loaded?.url !== url;
 	const waiting =
 		updating &&
 		loaded?.scope === scope &&
 		loaded.data?.view === "coverage" &&
-		filters.get("snapshot") === loaded.data.current.snapshot;
+		(requestedSnapshot === loaded.data.current.snapshot || requestedSnapshot === loaded.requestedSnapshot);
 	const data = updating && !waiting ? undefined : loaded?.data;
 	const nav: Navigation = {
 		busy: updating,
@@ -86,7 +102,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 			for (const [key, value] of Object.entries(change))
 				if (value === undefined || value === "") next.delete(key);
 				else next.set(key, String(value));
-			setParams(next, { replace });
+			if (next.toString() !== params.toString()) setParams(next, { replace });
 		},
 	};
 	const { go } = nav;
@@ -167,18 +183,13 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 			</header>
 			<div className="dq-bar">
 				{view === "coverage" && !params.has("file") && (
-					<div className="dq-modes">
-						{Object.entries({ tree: "Overview", profile: "Profiles", component: "Components" }).map(([value, name]) => (
-							<button
-								key={value}
-								type="button"
-								aria-pressed={value === group || (value === "tree" && !["profile", "component"].includes(group))}
-								onClick={() => go({ group: value, module: "", component: "" })}
-							>
-								{name}
-							</button>
-						))}
-					</div>
+					<SegmentedControl
+						label="Coverage views"
+						className="dq-modes"
+						options={modes}
+						value={group === "profile" || group === "component" ? group : "tree"}
+						onChange={(value) => go({ group: value, module: "", component: "" })}
+					/>
 				)}
 				<div className="dq-actions">
 					{[...filters.keys()].some((k) => k !== "view") && (
@@ -198,7 +209,7 @@ export default function QualityPage({ projectId }: { projectId?: string }) {
 									key={key}
 									nav={nav}
 									field={key}
-									label={key === "branch" ? "Branch context" : key}
+									label={key === "branch" ? "Branch Context" : key}
 									values={
 										key === "branch"
 											? options.choices.branches

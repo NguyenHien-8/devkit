@@ -27,7 +27,7 @@ export type StoredDateDisplay = {
 };
 
 // Building a formatter costs far more than using one, and a task list renders a date per row.
-// Keyed by the resolved zone, so a cached formatter is never reused after the runtime zone changes.
+// Only explicit zones need Intl. Local date getters already follow the system timezone.
 const localFormatters = new Map<string, Intl.DateTimeFormat>();
 const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
 
@@ -39,8 +39,7 @@ function relativeFormatterFor(locale: string): Intl.RelativeTimeFormat {
 	return formatter;
 }
 
-function localFormatterFor(timeZone: string | undefined): Intl.DateTimeFormat {
-	const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+function localFormatterFor(zone: string): Intl.DateTimeFormat {
 	const cached = localFormatters.get(zone);
 	if (cached) return cached;
 
@@ -59,6 +58,11 @@ function localFormatterFor(timeZone: string | undefined): Intl.DateTimeFormat {
 
 /** Renders an instant as `yyyy-mm-dd hh:mm` wall-clock time in the given (or runtime) timezone. */
 function toLocalCanonical(date: Date, timeZone?: string): string | null {
+	if (timeZone === undefined) {
+		const pad = (value: number) => String(value).padStart(2, "0");
+		const day = [String(date.getFullYear()).padStart(4, "0"), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
+		return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+	}
 	const parts = localFormatterFor(timeZone).formatToParts(date);
 
 	const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((candidate) => candidate.type === type)?.value;

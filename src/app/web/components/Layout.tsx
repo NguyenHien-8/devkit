@@ -15,7 +15,6 @@ import { useWorkspace } from "../../../features/workspaces/web/contexts/Workspac
 import { useLatestDefined, usePresence } from "../../../shared/web/components/ui";
 import { useAddressBarLocation } from "../../../shared/web/contexts/AddressBarLocationContext";
 import { useBrowserAccess } from "../../../shared/web/contexts/BrowserAccessContext";
-import { useOnLayoutChange } from "../../../shared/web/hooks/useOnChange.ts";
 import BrowserFrame from "./BrowserFrame";
 import SideNavigation from "./SideNavigation";
 
@@ -131,15 +130,9 @@ export default function Layout({
 	taskPage,
 	taskPresentation = "page",
 }: LayoutProps) {
-	const pageScroll = useRef<HTMLDivElement>(null);
 	const addressBarLocation = useAddressBarLocation();
 	const panel = readActivePanelRecord(addressBarLocation);
 	const hasOverlayPanel = panel?.kind === "doc" || panel?.kind === "decision";
-	// While a task is open, pagePath is that of the page beneath it, so opening and closing a task keep the reading
-	// position of that page.
-	useOnLayoutChange(pagePath, () => {
-		if (pageScroll.current) pageScroll.current.scrollTop = 0;
-	});
 
 	const workspace = useWorkspace();
 	const { apiClient, canWrite } = useBrowserAccess();
@@ -192,12 +185,13 @@ export default function Layout({
 		>
 			<DuplicateIdWarning plan={duplicateRepairPlan} tasks={tasks} onRepaired={onRefreshData} />
 			<main tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 flex-col focus-ring">
+				{/* Only a new page resets scrolling. Filters and task overlays keep the underlying pagePath. */}
 				<div
-					ref={pageScroll}
+					key={pagePath}
 					inert={Boolean(taskPage || hasOverlayPanel)}
 					className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
 				>
-					<div key={pagePath} className="ui-view-enter min-h-full md:h-full">
+					<div className="min-h-full md:h-full">
 						<Outlet context={{ tasks, docs, decisions, isLoading, error, onRefreshData }} />
 					</div>
 				</div>

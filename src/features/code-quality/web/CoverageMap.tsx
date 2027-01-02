@@ -103,8 +103,6 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 	const grid = mode === "Grid";
 	const ring = mode === "Sunburst";
 	const sum = (nodes: Segment[]) => nodes.reduce((s, n) => s + n.found, 0);
-	const omitted =
-		sum(chart) < subtotal.found || tiles.some((t) => t.node.folder && sum(t.node.children) < t.node.found);
 	let roots = chart;
 	while (roots.length === 1 && roots[0]?.children.length && sum(roots[0].children) === roots[0].found)
 		roots = roots[0].children;
@@ -216,7 +214,7 @@ export function CoverageMap({ data, nav }: { data: View<"coverage">; nav: Naviga
 			)}
 			<small>
 				{subtotal.hit}/{subtotal.found} measured · {skipped} files without a measurement (
-				{subtotal.counts.excluded ?? 0} excluded){omitted && " · Detail limited. Drill down or use the file list."}
+				{subtotal.counts.excluded ?? 0} excluded)
 			</small>
 		</div>
 	);
