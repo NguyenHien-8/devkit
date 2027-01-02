@@ -1,8 +1,8 @@
 DevKit v1.1.0 — AGPL-3.0
-Corresponding source, build scripts and changes: https://github.com/NguyenHien-8/devkit/tree/61b35353a05779a261903fd57dde624413c8d799
-Download: https://github.com/NguyenHien-8/devkit/archive/61b35353a05779a261903fd57dde624413c8d799.tar.gz
-Build and relinking instructions: https://github.com/NguyenHien-8/devkit/blob/61b35353a05779a261903fd57dde624413c8d799/.github/license/README.md
-Changes and dated history: https://github.com/NguyenHien-8/devkit/commits/61b35353a05779a261903fd57dde624413c8d799
+Corresponding source, build scripts and changes: https://github.com/NguyenHien-8/devkit/tree/7747d68780a0fb2108963aac02c206affd34a650
+Download: https://github.com/NguyenHien-8/devkit/archive/7747d68780a0fb2108963aac02c206affd34a650.tar.gz
+Build and relinking instructions: https://github.com/NguyenHien-8/devkit/blob/7747d68780a0fb2108963aac02c206affd34a650/.github/license/README.md
+Changes and dated history: https://github.com/NguyenHien-8/devkit/commits/7747d68780a0fb2108963aac02c206affd34a650
 Standalone DevKit uses Bun with JavaScriptCore (GNU Library GPL 2) and TinyCC (GNU Lesser GPL 2.1).
 Their terms cover these libraries and their use. See runtimes/WebKit.txt and runtimes/Native.txt below.
 You may modify the work for your own use and reverse engineer it to debug such modifications.
